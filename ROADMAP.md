@@ -84,7 +84,7 @@ Released 2026-11-27, and in the Marketplace catalog. Milestone [v2.0.0](https://
 
 ### v2.0.x: a scheduler that is easy to use
 
-Small updates on v2.0 before v2.1, mostly the schedule editor: more drag and drop, fewer taps. v2.0.1 to v2.0.4 are done, milestones [v2.0.3](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/8?closed=1) and [v2.0.4](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/10?closed=1); what comes next is in milestone [v2.0.x](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/9).
+Small updates on v2.0 before v2.1, mostly the schedule editor: more drag and drop, fewer taps. v2.0.1 to v2.0.5 are done, milestones [v2.0.3](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/8?closed=1) and [v2.0.4](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/10?closed=1); what comes next is in milestone [v2.0.x](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/9).
 
 - **Easier to start** (v2.0.1, v2.0.2): a new schedule starts with Eco, Warm from 07:00 to 22:00, Eco; switch rooms inside the editor with a room dropdown; tap a room in the Today view to open its schedule; tap a copied day again to undo; rooms that only heat along are labelled so.
 - **Drag to edit** (v2.0.3, [#191](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/pull/191), [#192](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/pull/192)): grips on every switch point, drag a whole block, tap twice to split, and paint a preset by dragging, also down over more days.
@@ -93,6 +93,7 @@ Small updates on v2.0 before v2.1, mostly the schedule editor: more drag and dro
 - **A switch point to Off asks for no heat** (v2.0.3, [#196](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/pull/196)): the CH switch goes off and a night can start, without an automation that switches rooms off; below the off temperature a room still heats (frost protection).
 - **Drag a preset onto the week** (v2.0.4, [#199](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/pull/199)): from the palette or side panel onto a day; a room without a schedule shows none, with Make schedule or Use its last week.
 - **PID advice only where it fits** (v2.0.4, [#201](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/201)): no advice and no automatic writes without a firmware PID on the ESPHome scale.
+- **Presets: type or hold** (v2.0.5, [#208](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/pull/208)): type a preset temperature, or hold − or + to keep going.
 
 ### v2.1: warm when you need it, live learning data
 

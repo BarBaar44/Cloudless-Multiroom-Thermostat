@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 2.0.5
+
+Presets dialog: type a temperature, or hold − or + to keep going.
 
 - **Presets: type a temperature.** In the Presets dialog the temperature of the selected room and preset is a field: tap it and type (a comma works too). It is kept within the room's range and rounded to its step.
 - **Presets: hold − or + to keep going.** Holding the button keeps lowering or raising the temperature, faster the longer you hold, until you let go. A tap still steps once.
