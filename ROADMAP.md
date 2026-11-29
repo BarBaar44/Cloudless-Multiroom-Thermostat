@@ -103,7 +103,7 @@ The step from "switch on at" to "be warm at". Built on the per room cooling and 
 - **Early stop:** before a switch point to a cooler preset, stop heating when the room will coast to the end within a set margin.
 - **Show it:** the card and the room attributes show the planned start and why ("starts 06:20, needs 40 min at 3 °C outside").
 - **No heat request into closed valves** ([#186](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/186)): when every TRV in the rooms that drive the heat source is closed, the heat request stops.
-- **Balance fanless radiators** ([#187](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/187)): a radiator with an inlet and an outlet sensor but no fans is balanced on its ΔT through the TRV's valve opening (Sonoff TRVZB first). The TRV still opens and closes for the room.
+- **Balancing assistant for fanless radiators** ([#187](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/187)): a radiator with an inlet and an outlet sensor shows its ΔT and tells you when it is steady, so you can set the lockshield once, step by step. No valve writes: a TRV can't throttle the flow in a useful way ([#209](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/209)).
 - **Always open bypass room** ([#188](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/188)): an option that keeps one radiator fully open, for houses where every radiator has a TRV and there is no bypass.
 
 ### v2.2: a controller per room, cooler water, a safe boiler
@@ -139,7 +139,7 @@ In the Netherlands a heat pump next to the boiler is set to become the norm when
 
 For houses without gas, and the house this integration ends up in once the boiler goes.
 
-- **Room balancing instead of a winner:** with a heat pump as the only source, rooms with demand are kept open and in balance at the lowest flow that meets every room, instead of one room driving and the rest throttled.
+- **Room balancing instead of a winner:** with a heat pump as the only source, rooms with demand are kept open at the lowest flow that meets every room, instead of one room driving and the rest closed. The balance itself is set on the lockshields; smart TRVs only open and close ([#209](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/209)). Steering the flow per room continuously needs valves or actuators that can modulate.
 - **Cooling:** the same rooms, schedules and comfort band in summer for heat pumps that cool.
 - **Hot water by price:** heat the tank when electricity is cheapest, with a minimum temperature and the legionella cycle kept.
 - **Home energy coordination:** take part in a local energy plan with a home battery, solar and an EV charger (through Home Assistant's own energy data), without a vendor cloud.

@@ -52,6 +52,8 @@ The hardware this was built and tested on. None of it is required: any TRV and t
 
 Sonoff is the better choice where it fits: cheaper, fully local and well supported.
 
+**TRVs don't balance radiators.** A smart TRV controls *when* a radiator gets heat, not *how much* water flows through it. Tested on a TRVZB ([#209](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/209)): limiting `valve_opening_degree` has no measurable effect above about 20 %, and 10 % is about closed, so all useful throttling sits in a narrow band at the start of the stroke. Moving the valve often also costs battery and can make the TRVZB lose its calibration. Balance each radiator with its lockshield (the valve on the return side) and let the TRV do on and off. To hold a TRVZB in one place, also while idle, set `valve_opening_degree` to X and `valve_closing_degree` to 100 minus X (100 and 0 keeps it fully open).
+
 **Room sensors:** the LYWSD03MMC speaks Bluetooth with its stock firmware. Reflashed with Zigbee firmware ([instructions on the Zigbee2MQTT page](https://www.zigbee2mqtt.io/devices/LYWSD03MMC-z.html)) it joins the same Zigbee network as the TRVs, so no Bluetooth proxies are needed per room.
 
 **Booster fans:** each radiator has a fan board that measures flow and return temperature and blows air across the fins while the radiator still gives off heat. They work independently of the integration: they make the heat a radiator receives reach the room faster, whichever room is the winner. Hardware files are in [BarBaar44/EasyEDA](https://github.com/BarBaar44/EasyEDA).
