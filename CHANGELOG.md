@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.0.6
 
 A change by hand on a room with scheduling off ends by itself, and a room's target can always be changed.
 
