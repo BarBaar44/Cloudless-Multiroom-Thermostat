@@ -1078,7 +1078,7 @@ test("scheduling off: a running change shows when it ends and what comes back (2
   const until = todayAt(23);
   const h = intHass({ [BED]: room("Bedroom", 17, 19, mineAttrs({ manual: { until, restore: { on: false, target: 15, preset: null } } })) });
   const c = render(h);
-  assert.strictEqual(schedLine(c, "Bedroom").text, "Manual 19° until 23:00 · then Off");
+  assert.strictEqual(schedLine(c, "Bedroom").text, "Until 23:00, then Off");
   assert(schedLine(c, "Bedroom").el.classList.contains("manual"));
   c.shadowRoot.querySelector(".row .rtgt").click();
   c.shadowRoot.querySelector(".dlg .back").click();
