@@ -75,7 +75,7 @@ Attributes added since v1.9:
 | `cloudless_multiroom_thermostat.resume_room` | target: room climate entities | End a manual pause |
 | `cloudless_multiroom_thermostat.set_all_off` | `config_entry_id` (optional) | Set every room to Off, or only the rooms of that heating system |
 | `cloudless_multiroom_thermostat.set_schedule` | room climate; `week`, `scheduling` | Save a room's week schedule, or turn scheduling on or off. See [Schedules](schedules.md#actions) |
-| `cloudless_multiroom_thermostat.set_override` | room climate; `temperature` or `preset`, `until` or `duration`, `keep_when_away` | A change by hand on a room with a schedule. See [Schedules](schedules.md#changes-by-hand) |
+| `cloudless_multiroom_thermostat.set_override` | room climate; `temperature` or `preset`, `until` or `duration`, `keep_when_away` | A change by hand on a room (with scheduling off: for the room's own time). See [Schedules](schedules.md#changes-by-hand) |
 | `cloudless_multiroom_thermostat.resume_schedule` | room climate | End a change by hand: back to the schedule |
 | `cloudless_multiroom_thermostat.set_presets` | `presets`, `temperatures`, `config_entry_id` (needed with more than one system) | The preset list and each room's temperature per preset. See [Presets](schedules.md#presets) |
 | `cloudless_multiroom_thermostat.set_guest_mode` | `on` (default true), `until` or `duration`, `config_entry_id` (optional) | Someone is home: presence is ignored until switched off or the end. See [Away](away.md#guest-mode) |

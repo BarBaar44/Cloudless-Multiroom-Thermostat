@@ -50,6 +50,8 @@ from .sun import (
 )
 from .const import (
     CONF_INITIAL_SCHEDULE,
+    CONF_MANUAL_HOURS,
+    DEFAULT_MANUAL_HOURS,
     CONF_NO_SCHEDULE_TEMP,
     DEFAULT_INITIAL_SCHEDULE,
     DEFAULT_WEEK_CHOICE,
@@ -547,6 +549,11 @@ ROOM_SCHEMA = vol.Schema(
         vol.Required(CONF_MAX_TEMP, default=DEFAULT_MAX_TEMP): _temp(5, 35),
         vol.Required(CONF_STEP, default=str(DEFAULT_STEP)): selector.SelectSelector(
             selector.SelectSelectorConfig(options=["0.1", "0.5", "1.0"])
+        ),
+        vol.Required(CONF_MANUAL_HOURS, default=DEFAULT_MANUAL_HOURS): selector.NumberSelector(
+            selector.NumberSelectorConfig(
+                min=0, max=24, step=0.5, mode=selector.NumberSelectorMode.BOX, unit_of_measurement="h"
+            )
         ),
     }
 )

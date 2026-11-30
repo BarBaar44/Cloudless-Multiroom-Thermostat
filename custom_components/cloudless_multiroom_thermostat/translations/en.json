@@ -33,11 +33,13 @@
           "drives_heat_source": "Drives the heat source",
           "min_temp": "Minimum target",
           "max_temp": "Maximum target",
-          "target_temp_step": "Target step"
+          "target_temp_step": "Target step",
+          "manual_change_hours": "Change by hand lasts"
         },
         "data_description": {
           "overshoot_buffer": "Added to the TRV targets only while this room drives the heat source.",
-          "drives_heat_source": "Turn off for a room that may heat along but must never make the heat source run, such as a hallway that cools much faster than the rest of the house. Its TRVs still get its target and open while another room drives the heat source."
+          "drives_heat_source": "Turn off for a room that may heat along but must never make the heat source run, such as a hallway that cools much faster than the rest of the house. Its TRVs still get its target and open while another room drives the heat source.",
+          "manual_change_hours": "Only with scheduling off. A change by hand (card, Home Assistant, an automation) ends after this many hours and the room goes back to how it was before, off included. 0: it lasts until you change it again. Rooms with a schedule end a change at the next schedule change."
         }
       },
       "room_sensors": {
@@ -232,11 +234,13 @@
             "drives_heat_source": "Drives the heat source",
             "min_temp": "Minimum target",
             "max_temp": "Maximum target",
-            "target_temp_step": "Target step"
+            "target_temp_step": "Target step",
+            "manual_change_hours": "Change by hand lasts"
           },
           "data_description": {
             "overshoot_buffer": "Added to the TRV targets only while this room drives the heat source.",
-            "drives_heat_source": "Turn off for a room that may heat along but must never make the heat source run, such as a hallway that cools much faster than the rest of the house. Its TRVs still get its target and open while another room drives the heat source."
+            "drives_heat_source": "Turn off for a room that may heat along but must never make the heat source run, such as a hallway that cools much faster than the rest of the house. Its TRVs still get its target and open while another room drives the heat source.",
+            "manual_change_hours": "Only with scheduling off. A change by hand (card, Home Assistant, an automation) ends after this many hours and the room goes back to how it was before, off included. 0: it lasts until you change it again. Rooms with a schedule end a change at the next schedule change."
           }
         },
         "reconfigure": {
@@ -250,11 +254,13 @@
             "drives_heat_source": "Drives the heat source",
             "min_temp": "Minimum target",
             "max_temp": "Maximum target",
-            "target_temp_step": "Target step"
+            "target_temp_step": "Target step",
+            "manual_change_hours": "Change by hand lasts"
           },
           "data_description": {
             "overshoot_buffer": "Added to the TRV targets only while this room drives the heat source.",
-            "drives_heat_source": "Turn off for a room that may heat along but must never make the heat source run, such as a hallway that cools much faster than the rest of the house. Its TRVs still get its target and open while another room drives the heat source."
+            "drives_heat_source": "Turn off for a room that may heat along but must never make the heat source run, such as a hallway that cools much faster than the rest of the house. Its TRVs still get its target and open while another room drives the heat source.",
+            "manual_change_hours": "Only with scheduling off. A change by hand (card, Home Assistant, an automation) ends after this many hours and the room goes back to how it was before, off included. 0: it lasts until you change it again. Rooms with a schedule end a change at the next schedule change."
           }
         },
         "sensors": {

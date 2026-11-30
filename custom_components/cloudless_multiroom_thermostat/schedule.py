@@ -206,6 +206,7 @@ def empty_data() -> dict[str, Any]:
         "unsuspended": [],
         "guest": None,
         "sun": {},
+        "manual": {},  # changes by hand on rooms with scheduling off (2.0.6)
     }
 
 
@@ -264,6 +265,23 @@ def validate_data(data: Any) -> dict[str, Any]:
             if isinstance(rec, Mapping) and isinstance(rec.get("point"), str)
             and rec.get("status") in ("pending", "holding", "started")
         }
+    manual = data.get("manual", {})
+    if isinstance(manual, Mapping):  # changes by hand (2.0.6): dropped rather than refused when odd
+        for rid, rec in manual.items():
+            back = rec.get("restore") if isinstance(rec, Mapping) else None
+            if not isinstance(back, Mapping) or not (rec.get("until") is None or isinstance(rec["until"], str)):
+                continue
+            try:
+                clean["manual"][str(rid)] = {
+                    "until": rec.get("until"),
+                    "restore": {
+                        "hvac_on": bool(back["hvac_on"]),
+                        "target": float(back["target"]),
+                        "preset": None if back.get("preset") is None else str(back["preset"]),
+                    },
+                }
+            except (KeyError, TypeError, ValueError):
+                continue
     return clean
 
 
@@ -295,7 +313,7 @@ def sync_rooms(
                 row[pid] = float(value)
             elif new or row[pid] is None:
                 row[pid] = float(default)
-    for key in ("temperatures", "rooms", "overrides", "sun"):
+    for key in ("temperatures", "rooms", "overrides", "sun", "manual"):
         for room_id in [r for r in data.setdefault(key, {}) if r not in rooms]:
             del data[key][room_id]
     data["unsuspended"] = [r for r in data.get("unsuspended", []) if r in rooms]

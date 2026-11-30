@@ -219,15 +219,13 @@ class RoomClimate(ClimateEntity, RestoreEntity):
         temperature = kwargs.get(ATTR_TEMPERATURE)
         hvac_mode = kwargs.get("hvac_mode")
         if hvac_mode is not None:
-            self._controller.set_room_state(
-                self._room.room_id, hvac_on=hvac_mode == HVACMode.HEAT
-            )
+            await self._controller.scheduler.async_request_hvac(self._room, hvac_mode == HVACMode.HEAT)
         if temperature is not None:
             value = min(max(float(temperature), self.min_temp), self.max_temp)
             await self._controller.scheduler.async_request_target(self._room, value)
 
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
-        self._controller.set_room_state(self._room.room_id, hvac_on=hvac_mode == HVACMode.HEAT)
+        await self._controller.scheduler.async_request_hvac(self._room, hvac_mode == HVACMode.HEAT)
 
     async def async_set_preset_mode(self, preset_mode: str) -> None:
         await self._controller.scheduler.async_request_preset(

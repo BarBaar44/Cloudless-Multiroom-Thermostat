@@ -10,6 +10,8 @@ Each room is in one of five schedule states:
 - none: the room has no schedule and holds the Temperature without schedule
   (15 °C by default); target and preset calls are refused;
 - off: scheduling off, the room is the user's (presets and targets as in v1);
+  a change by hand there ends after the room's Change by hand lasts (3 hours
+  by default) and the room goes back to how it was, off included (2.0.6);
 - suspended: schedules are suspended for the whole system; rooms with a
   schedule hold the Temperature without schedule. A change by hand takes that
   one room out of the suspend: it follows its schedule again, with the change
@@ -18,8 +20,9 @@ Each room is in one of five schedule states:
   rooms had scheduling off can't be known, so every room holds the
   Temperature without schedule.
 
-Hvac mode is never touched: off is off, whatever the schedule says, and
-turning heat back on picks up what the schedule says now. The scheduler only
+Off is off, whatever the schedule says, and turning heat back on picks up
+what the schedule says now. A target set by hand above the room temperature
+turns an off room on (2.0.6). The scheduler only
 sets the room's target and preset; away, windows and pauses still work on
 top, as in v1.
 """
@@ -38,8 +41,12 @@ from homeassistant.helpers.event import async_track_point_in_utc_time
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    CONF_MANUAL_HOURS,
     CONF_MAX_TEMP,
     CONF_MIN_TEMP,
+    CONF_STEP,
+    DEFAULT_MANUAL_HOURS,
+    DEFAULT_STEP,
     CONF_NO_SCHEDULE_TEMP,
     DEFAULT_MAX_TEMP,
     DEFAULT_MIN_TEMP,
@@ -237,10 +244,48 @@ class Scheduler:
             "next_change": None
             if change is None
             else {"at": dt_util.as_local(change[0]).isoformat(), "preset": change[1]},
+            "manual": self._manual_attributes(room),
+            "manual_change_hours": self.manual_hours(room),
             "override_until": None
             if override is None or override.get("until") is None
             else dt_util.as_local(dt_util.parse_datetime(override["until"])).isoformat(),
         }
+
+    def manual(self, room: Room, now: datetime | None = None) -> dict[str, Any] | None:
+        """The running change by hand on a room with scheduling off (2.0.6), if any."""
+        data = self.data
+        if data is None or self.state(room) != SCHEDULE_OFF:
+            return None
+        found = data["manual"].get(room.room_id)
+        if not found:
+            return None
+        until = found.get("until")
+        if until is not None and dt_util.parse_datetime(until) <= (now or dt_util.utcnow()):
+            return None
+        return found
+
+    def _manual_attributes(self, room: Room) -> dict[str, Any] | None:
+        found = self.manual(room)
+        if found is None:
+            return None
+        back = found["restore"]
+        return {
+            "until": None if found.get("until") is None
+            else dt_util.as_local(dt_util.parse_datetime(found["until"])).isoformat(),
+            "restore": {"on": back["hvac_on"], "target": back["target"], "preset": back["preset"]},
+        }
+
+    def manual_hours(self, room: Room) -> float:
+        return float(room.config.get(CONF_MANUAL_HOURS, DEFAULT_MANUAL_HOURS))
+
+    def room_now_target(self, room: Room) -> float | None:
+        """The room temperature on the room's step, within min and max: the target a room turned on starts at."""
+        if room.current is None:
+            return None
+        step = float(room.config.get(CONF_STEP, DEFAULT_STEP)) or DEFAULT_STEP
+        low = float(room.config.get(CONF_MIN_TEMP, DEFAULT_MIN_TEMP))
+        high = float(room.config.get(CONF_MAX_TEMP, DEFAULT_MAX_TEMP))
+        return round(min(max(round(room.current / step) * step, low), high), 2)
 
     # ------------------------------------------------------------ applying
     @callback
@@ -294,7 +339,20 @@ class Scheduler:
         ]
         for rid in expired:
             del data["overrides"][rid]
-        if expired:
+        ended = [
+            rid for rid, m in data["manual"].items()
+            if m.get("until") is not None and dt_util.parse_datetime(m["until"]) <= now
+        ]
+        for rid in ended:
+            back = data["manual"].pop(rid)["restore"]
+            room = self.controller.rooms.get(rid)
+            if room is None or self.state(room) != SCHEDULE_OFF:
+                continue
+            room.hvac_on = bool(back["hvac_on"])
+            room.preset = back["preset"] if back["preset"] in self.preset_ids() else None
+            room.target = self.preset_temp(room, room.preset) if room.preset else float(back["target"])
+            _LOGGER.debug("%s: change by hand ended, back to %s", room.name, back)
+        if expired or ended:
             self.store.async_delay_save()
 
     def _arm(self, now: datetime) -> None:
@@ -309,6 +367,9 @@ class Scheduler:
             override = self.override(room, now)
             if override is not None and override.get("until") is not None:
                 moments.append(dt_util.parse_datetime(override["until"]))
+            manual = self.manual(room, now)
+            if manual is not None and manual.get("until") is not None:
+                moments.append(dt_util.parse_datetime(manual["until"]))
         moments.extend(m for m in self.sun.moments() if m > now)
         guest = self.guest(now)
         if guest is not None and guest.get("until") is not None:
@@ -359,12 +420,102 @@ class Scheduler:
             return SCHEDULE_ACTIVE
         return state
 
+    def _warms(self, room: Room, target: float) -> bool:
+        """A target above the room temperature turns an off room on (2.0.6)."""
+        return not room.hvac_on and room.current is not None and target > room.current
+
     async def async_request_target(self, room: Room, target: float) -> None:
-        """A target set by hand: v1 with scheduling off, else an override until the next change."""
+        """A target set by hand: a timed change with scheduling off, else an override until the next change."""
         if self._check_can_change(room) == SCHEDULE_OFF:
-            self.controller.set_room_state(room.room_id, target=target, preset=None)
+            await self.async_manual_change(
+                room, target=target, preset=None, hvac_on=True if self._warms(room, target) else None
+            )
             return
+        if self._warms(room, target):
+            room.hvac_on = True
         await self._async_set_override(room, target, None)
+
+    async def async_request_hvac(self, room: Room, on: bool) -> None:
+        """Heat or off by hand. Scheduling off: a room turned on starts at its room temperature (2.0.6)."""
+        if self.state(room) != SCHEDULE_OFF:
+            self.controller.set_room_state(room.room_id, hvac_on=on)
+            return
+        if on == room.hvac_on:
+            return
+        start = self.room_now_target(room) if on else None
+        await self.async_manual_change(
+            room, hvac_on=on, target=start, preset=None if start is not None else ...
+        )
+
+    async def async_manual_change(
+        self,
+        room: Room,
+        *,
+        hvac_on: bool | None = None,
+        target: float | None = None,
+        preset: str | None | type[Ellipsis] = ...,
+        until: str | timedelta | None = None,
+    ) -> None:
+        """A change by hand on a room with scheduling off (2.0.6).
+
+        The room's state from before the first change of a run is kept; the
+        run ends after the room's Change by hand lasts (or `until`: a duration,
+        or UNTIL_PERMANENT), and the room goes back to that state. A change
+        that brings the room back to it ends the run. A later change without
+        `until` starts the room's time again, except in a run without end.
+        """
+        data = self.data
+        if data is not None:
+            self._drop_expired(dt_util.utcnow())  # a run that just ended goes back first
+        before = {"hvac_on": room.hvac_on, "target": room.target, "preset": room.preset}
+        self.controller.set_room_state(room.room_id, hvac_on=hvac_on, target=target, preset=preset)
+        if data is None:
+            return
+        running = self.manual(room)
+        restore = running["restore"] if running is not None else before
+        after = {"hvac_on": room.hvac_on, "target": room.target, "preset": room.preset}
+        same = restore["hvac_on"] == after["hvac_on"] and (
+            not after["hvac_on"] or (restore["target"] == after["target"] and restore["preset"] == after["preset"])
+        )
+        ends: datetime | None
+        if isinstance(until, timedelta):
+            ends = dt_util.utcnow() + until
+        elif until == UNTIL_PERMANENT or (until is None and running is not None and running.get("until") is None):
+            ends = None
+        else:
+            hours = self.manual_hours(room)
+            if hours <= 0:
+                same = True  # lasts until changed again: nothing to go back to
+                ends = None
+            else:
+                ends = dt_util.utcnow() + timedelta(hours=hours)
+        if same:
+            if data["manual"].pop(room.room_id, None) is not None:
+                await self.store.async_save()
+        else:
+            data["manual"][room.room_id] = {
+                "until": None if ends is None else ends.isoformat(),
+                "restore": restore,
+            }
+            await self.store.async_save()
+        self._arm(dt_util.utcnow())
+        self.controller.request_recompute()  # the card shows the end time
+
+    async def async_clear_manual(self) -> None:
+        """Forget every change by hand without going back (all off)."""
+        data = self.data
+        if data is not None and data["manual"]:
+            data["manual"].clear()
+            await self.store.async_save()
+            self._arm(dt_util.utcnow())
+
+    async def async_end_manual(self, room: Room) -> None:
+        """Back to how it was: end the room's change by hand now."""
+        found = self.manual(room)
+        if found is None:
+            return
+        found["until"] = dt_util.utcnow().isoformat()
+        self.apply()
 
     async def async_request_preset(self, room: Room, preset: str | None) -> None:
         """A preset chosen by hand; none on a scheduled room goes back to the schedule."""
@@ -375,7 +526,7 @@ class Scheduler:
             if preset is None:
                 self.controller.set_room_state(room.room_id, preset=None)
             else:
-                self.controller.set_room_state(room.room_id, target=self.preset_temp(room, preset), preset=preset)
+                await self.async_manual_change(room, target=self.preset_temp(room, preset), preset=preset)
             return
         if preset is None:
             await self.async_resume(room)
@@ -419,13 +570,26 @@ class Scheduler:
         if (target is None) == (preset is None):
             raise _refuse("override_target_or_preset")
         state = self._check_can_change(room)
-        if state == SCHEDULE_OFF:
-            raise _refuse("scheduling_off", room=room.name)
         if preset is not None:
             if preset != PRESET_OFF and preset not in self.preset_ids():
                 raise _refuse("unknown_preset", preset=preset)
+            if state == SCHEDULE_OFF and preset == PRESET_OFF:
+                raise _refuse("unknown_preset", preset=preset)
             target = self.preset_temp(room, preset)
-        await self._async_set_override(room, float(target), preset, until, keep_away)
+        target = float(target)
+        warms = self._warms(room, target)
+        if state == SCHEDULE_OFF:
+            # Scheduling off (2.0.6): next change means the room's own time; keep when away doesn't apply
+            if until == UNTIL_NEXT_CHANGE:  # the room's own time, chosen explicitly
+                hours = self.manual_hours(room)
+                until = timedelta(hours=hours) if hours > 0 else UNTIL_PERMANENT
+            await self.async_manual_change(
+                room, target=target, preset=preset, hvac_on=True if warms else None, until=until
+            )
+            return
+        if warms:
+            room.hvac_on = True
+        await self._async_set_override(room, target, preset, until, keep_away)
 
     @callback
     def drop_overrides_for_away(self) -> None:
@@ -441,7 +605,10 @@ class Scheduler:
             self.apply()
 
     async def async_resume(self, room: Room) -> None:
-        """Back to schedule: drop the room's override."""
+        """Back to schedule: drop the room's override. Scheduling off: end the change by hand now (2.0.6)."""
+        if self.manual(room) is not None:
+            await self.async_end_manual(room)
+            return
         if self.data is not None and self.data["overrides"].pop(room.room_id, None) is not None:
             await self.store.async_save()
         self.apply()
@@ -538,6 +705,7 @@ class Scheduler:
             raise _refuse("no_week", room=room.name)
         data["rooms"][room.room_id] = {"scheduling": scheduling, "week": week}
         data["overrides"].pop(room.room_id, None)
+        data["manual"].pop(room.room_id, None)
         await self.store.async_save()
         self.apply()
 

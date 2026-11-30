@@ -56,6 +56,10 @@ A change by hand on a room with a schedule lasts until the next schedule change,
 | For a time (1 or 3 hours in the card, up to 7 days) | After that time |
 | Until I change it | Only with Back to schedule: the schedule is skipped for this room until then |
 
+**Rooms with scheduling off** have no next schedule change, so a change by hand there lasts for the room's **Change by hand lasts** (Edit room, 3 hours by default). Then the room goes back to how it was before the change: off when it was off, or the target or preset it had. That covers switching on or off, a target and a preset, from the card, Home Assistant or an automation. A change that brings the room back to where it was ends it, a next change starts the time again, and `set_override` can pick another time (`next_change` means the room's own time there) or `permanent`. Set **Change by hand lasts** to 0 to keep changes until you change them again. Changes by hand on these rooms don't end when everyone leaves; away works on top as before.
+
+**A target above the room temperature turns an off room on,** with or without a schedule, so you never need to switch heating on first. With scheduling off, a room switched on without a target starts at its room temperature (on its step).
+
 **When everyone leaves, changes by hand end,** straight away, also "until I change it". Coming home gives what the schedule says. Tick **Keep when everyone is away** for a change that must stay, for example for a visitor Home Assistant doesn't track: it then ranks above away for that room. An open window and a pause still win.
 
 **Off is off:** a room switched off stays off whatever its schedule says. Switch it back to heat and it does what the schedule says at that moment. A switch point to **Off** is different: the room stays on heat and holds the off temperature until the next point, but asks for no heat, just like a room that is switched off. When no room that drives the heat source is left heating, the central heating switch goes off and a [night](experimental.md#night-cooldown-model) can start. The same goes for Off chosen by hand and for a preset the room marks *not used*. Frost protection stays: a room at Off that drops below the off temperature heats again, up to the off temperature. A target set by hand during an Off block heats the room again until the next switch point, so a schedule needs no automation that switches rooms off and on.
@@ -75,8 +79,8 @@ Away, windows and pauses work on top of the schedule, as before. The schedule ke
 | Action | Target | Fields |
 |---|---|---|
 | `cloudless_multiroom_thermostat.set_schedule` | a room climate | `week`: seven lists of `{time, preset}`, Monday first. `scheduling`: `on` (default) or `off`. Without `week`, turning on uses the schedule the room already had |
-| `cloudless_multiroom_thermostat.set_override` | a room climate | A change by hand: `temperature` or `preset`; `until` (`next_change`, default, or `permanent`) or `duration`; `keep_when_away` (default off) |
-| `cloudless_multiroom_thermostat.resume_schedule` | a room climate | Ends a change by hand: back to the schedule |
+| `cloudless_multiroom_thermostat.set_override` | a room climate | A change by hand: `temperature` or `preset`; `until` (`next_change`, default, or `permanent`) or `duration`; `keep_when_away` (default off). With scheduling off, `next_change` is the room's Change by hand lasts and `keep_when_away` doesn't apply |
+| `cloudless_multiroom_thermostat.resume_schedule` | a room climate | Ends a change by hand: back to the schedule, or with scheduling off back to how the room was |
 | `cloudless_multiroom_thermostat.set_presets` | optional heating system | `presets`: the whole list (`id`, `name`, `color`; no id is new); `temperatures`: per room climate `{preset: value or null}`. See [Presets](#presets) |
 | `cloudless_multiroom_thermostat.suspend_schedules` | optional heating system | Every room with a schedule holds the Temperature without schedule; a change by hand starts that room's schedule again |
 | `cloudless_multiroom_thermostat.resume_schedules` | optional heating system | Rooms follow their schedules again |

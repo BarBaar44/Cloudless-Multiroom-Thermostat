@@ -1020,6 +1020,71 @@ test("presets dialog: Eco and Warm can't be removed, others can", () => {
   assert.strictEqual(c.shadowRoot.querySelectorAll(".ph").length, 2);
 });
 
+// ------------------------------------------------ 2.0.6: changes by hand
+const mineAttrs = (o = {}) => sched({ schedule_state: "off", schedule: null, next_change: null, preset_mode: "none", manual: null, manual_change_hours: 3, ...o });
+
+test("an off room shows its room temperature as target and can be raised (2.0.6)", async () => {
+  const BED = "climate.virtual_thermostat_bedroom";
+  const h = intHass({ [BED]: room("Bedroom", 15.4, 19, mineAttrs(), "off") });
+  const c = render(h);
+  const r = c.shadowRoot.querySelector(".row");
+  assert.strictEqual(r.querySelector(".rtgt").textContent, "15.5°", "room temperature on the step");
+  assert(!r.querySelector(".up").disabled, "+ works on an off room");
+  assert(r.querySelector(".down").disabled, "lowering an off room does nothing");
+  r.querySelector(".up").click();
+  assert.strictEqual(r.querySelector(".rtgt").textContent, "16.0°");
+  await new Promise((res) => setTimeout(res, 900));
+  same(h.calls.pop(), ["climate", "set_temperature", { entity_id: BED, temperature: 16 }]);
+});
+
+test("holding + on a room row keeps raising, one call after release (2.0.6)", async () => {
+  const h = intHass({ [LIVING]: room("Living Room", 18, 19, sched()) });
+  const c = render(h);
+  const r = c.shadowRoot.querySelector(".row");
+  r.querySelector(".up").dispatchEvent(new w.Event("pointerdown", { bubbles: true }));
+  await new Promise((res) => setTimeout(res, 800));
+  w.dispatchEvent(new w.Event("pointerup"));
+  const held = Number(r.querySelector(".rtgt").textContent.replace("°", ""));
+  assert(held >= 20.5, `held ${held}`);
+  await new Promise((res) => setTimeout(res, 900));
+  assert.strictEqual(h.calls.length, 1);
+  same(h.calls.pop(), ["climate", "set_temperature", { entity_id: LIVING, temperature: held }]);
+});
+
+test("scheduling off: tap the target, type a value, keep it for the room's time (2.0.6)", () => {
+  const BED = "climate.virtual_thermostat_bedroom";
+  const h = intHass({ [BED]: room("Bedroom", 15.4, 19, mineAttrs(), "off") });
+  const c = render(h);
+  c.shadowRoot.querySelector(".row .rtgt").click();
+  const d = c.shadowRoot.querySelector(".dlg");
+  assert(d.querySelector('input[value="next_change"]').checked, "the room setting first");
+  assert(!d.querySelector(".keep"), "keep when away is for scheduled rooms");
+  const input = d.querySelector(".dv input");
+  assert.strictEqual(input.value, "15.5");
+  input.value = "19,3";
+  input.dispatchEvent(new w.Event("change"));
+  assert.strictEqual(input.value, "19.5", "snapped to the step");
+  assert.strictEqual(d.querySelector(".set").textContent, "Heat to 19.5°");
+  d.querySelector(".set").click();
+  same(h.calls.pop(), [INT, "set_override", { entity_id: BED, temperature: 19.5, until: "next_change" }]);
+  c.shadowRoot.querySelector(".row .rtgt").click();
+  c.shadowRoot.querySelector('.dlg input[value="1"]').checked = true;
+  c.shadowRoot.querySelector(".dlg .set").click();
+  same(h.calls.pop(), [INT, "set_override", { entity_id: BED, temperature: 15.5, duration: { hours: 1 } }]);
+});
+
+test("scheduling off: a running change shows when it ends and what comes back (2.0.6)", () => {
+  const BED = "climate.virtual_thermostat_bedroom";
+  const until = todayAt(23);
+  const h = intHass({ [BED]: room("Bedroom", 17, 19, mineAttrs({ manual: { until, restore: { on: false, target: 15, preset: null } } })) });
+  const c = render(h);
+  assert.strictEqual(schedLine(c, "Bedroom").text, "Manual 19° until 23:00 · then Off");
+  assert(schedLine(c, "Bedroom").el.classList.contains("manual"));
+  c.shadowRoot.querySelector(".row .rtgt").click();
+  c.shadowRoot.querySelector(".dlg .back").click();
+  same(h.calls.pop(), [INT, "resume_schedule", { entity_id: BED }]);
+});
+
 test("registers once, also when another copy of the card loaded first", () => {
   const before = w.customCards.length;
   w.eval(fs.readFileSync(CARD, "utf8").replace(/^const /gm, "var "));

@@ -77,6 +77,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             controller: HeatingController = entry.runtime_data
             for room_id in controller.rooms:
                 controller.set_room_state(room_id, hvac_on=False)
+            # All off is final: no change by hand turns a room back on later (2.0.6)
+            await controller.scheduler.async_clear_manual()
 
     hass.services.async_register(
         DOMAIN,
