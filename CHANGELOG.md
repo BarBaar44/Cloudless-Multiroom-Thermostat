@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+A change by hand on a room with scheduling off ends by itself, and a room's target can always be changed.
+
+- **A change by hand ends by itself with scheduling off.** A target, a preset or switching the room on or off by hand (card, Home Assistant, an automation) now lasts for the room's new **Change by hand lasts** setting (3 hours by default, in Edit room), then the room goes back to how it was before: off when it was off, or the target or preset it had. No more bedroom left heating all night. Set it to 0 for the old behaviour: the change lasts until you change it again. The end time survives a restart. A change that brings the room back to where it was ends it; the next change starts the time again.
+- **Above the room temperature turns a room on.** Setting a target above the room temperature on a room that is off switches it on, also on a room with a schedule. No more switching heating on first. A target at or below the room temperature leaves an off room off.
+- **A room switched on starts at its room temperature** with scheduling off, instead of the last target it had: one tap on + is "a bit warmer". A room with a schedule still picks up what the schedule says.
+- **Card: an off room shows its target** (the room temperature on the step, or what its schedule says) instead of `--`, and + works straight away.
+- **Card: hold − or + on a room** to keep going, faster the longer you hold; the room gets one change after you let go.
+- **Card: tap the target to type it,** on every room. With scheduling off the dialog asks how long to keep it: the room's setting, 1 hour, 3 hours or until I change it, and **Back now** ends a running change. The schedule line says when it ends and what comes back: *Manual 19° until 23:00 · then Off*. The *Keep this until* dialog of a room with a schedule gets the typed value and hold too.
+- **`set_override` works with scheduling off:** `next_change` (default) means the room's own time, `duration` and `permanent` as before; `keep_when_away` doesn't apply there. `resume_schedule` ends the change and puts the room back.
+
 ## 2.0.5
 
 Presets dialog: type a temperature, or hold − or + to keep going.

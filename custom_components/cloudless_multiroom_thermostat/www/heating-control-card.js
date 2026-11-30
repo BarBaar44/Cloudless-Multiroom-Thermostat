@@ -132,6 +132,41 @@ const minutes = (t) => {
   const [h, m] = String(t).split(":").map(Number);
   return h * 60 + m;
 };
+// A typed temperature: comma or point, with or without °
+const typedTemp = (text) => num(String(text).replace(",", ".").replace(/[°\s]/g, ""));
+
+// Tap steps once; hold repeats, speeding up the longer it is held (2.0.5, row and dialogs 2.0.6)
+function holdRepeat(btn, step) {
+  if (!btn) return;
+  let timer = null;
+  let n = 0;
+  const stop = () => {
+    if (timer === null) return;
+    clearTimeout(timer);
+    timer = null;
+    window.removeEventListener("pointerup", stop);
+    window.removeEventListener("pointercancel", stop);
+  };
+  const tick = () => {
+    if (btn.disabled) return stop();
+    step();
+    n++;
+    timer = setTimeout(tick, n < 8 ? 150 : n < 24 ? 80 : 40);
+  };
+  btn.addEventListener("pointerdown", (ev) => {
+    if ((ev.button !== undefined && ev.button !== 0) || btn.disabled) return;
+    ev.preventDefault();
+    stop();
+    n = 0;
+    step();
+    timer = setTimeout(tick, 450);
+    window.addEventListener("pointerup", stop);
+    window.addEventListener("pointercancel", stop);
+  });
+  btn.addEventListener("contextmenu", (ev) => ev.preventDefault());
+  // Keyboard (Enter, Space) and scripted clicks have no pointer
+  btn.addEventListener("click", (ev) => { if (ev.detail === 0) step(); });
+}
 
 // Presets of a room: id -> { name, color, temperature } (attribute presets).
 function presetMap(a) {
@@ -460,6 +495,9 @@ ${Object.values(COLORS).map(([v, d]) => `    ${v}: ${d};`).join("\n")}
   .dset { display: flex; align-items: center; justify-content: center; gap: 18px; }
   .dset .adj { width: 48px; height: 48px; border-radius: 12px; }
   .dval { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: center; min-width: 110px; }
+  .dval .dv { display: flex; align-items: baseline; justify-content: center; }
+  .dval .dv input { width: 3.4em; font: inherit; color: inherit; text-align: right; font-variant-numeric: tabular-nums; background: transparent; border: 1px solid transparent; border-radius: 10px; padding: 0 2px; }
+  .dval .dv input:hover, .dval .dv input:focus { border-color: var(--hc-accent); outline: none; background: var(--hc-soft); }
   .dval small { display: block; font-size: 12px; font-weight: 400; color: var(--secondary-text-color); }
   fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
   legend { font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--secondary-text-color); margin-bottom: 6px; padding: 0; }
@@ -964,8 +1002,8 @@ class HeatingControlCard extends HTMLElement {
       const state = { refs, pending: prev ? prev.pending : null, timer: prev ? prev.timer : null, clear: prev ? prev.clear : null, room };
       this._rows.set(room.entity, state);
       q(".rinfo").addEventListener("click", () => this._moreInfo(room.entity));
-      refs.up.addEventListener("click", () => this._adjust(room.entity, 1));
-      refs.down.addEventListener("click", () => this._adjust(room.entity, -1));
+      holdRepeat(refs.up, () => this._adjust(room.entity, 1));
+      holdRepeat(refs.down, () => this._adjust(room.entity, -1));
       refs.mode.addEventListener("click", () => this._modeTap(room.entity));
       refs.tgt.addEventListener("click", () => this._targetTap(room.entity));
       refs.sched.addEventListener("click", (ev) => {
@@ -997,7 +1035,7 @@ class HeatingControlCard extends HTMLElement {
       r.pending = null;
       clearTimeout(r.clear);
     }
-    const target = r.pending !== null ? r.pending : a.temperature;
+    const target = r.pending !== null ? r.pending : isOff ? this._offTarget(r.room, a) : a.temperature;
     const min = a.min_temp ?? 5;
     const max = a.max_temp ?? 30;
     const below = num(a.temperature) !== null && num(a.current_temperature) !== null && num(a.current_temperature) < num(a.temperature);
@@ -1032,12 +1070,13 @@ class HeatingControlCard extends HTMLElement {
     f.rtext.textContent = role;
     f.ricon.setAttribute("icon", roleIcon);
     f.cur.textContent = `${fmt(a.current_temperature)}°`;
-    f.tgt.textContent = isOff && r.pending === null ? "--" : `${fmt(target)}°`;
+    // An off room shows where + starts (2.0.6): its room temperature, or with a schedule what that says
+    f.tgt.textContent = `${fmt(target)}°`;
 
     f.micon.setAttribute("icon", isOff ? "mdi:radiator-off" : "mdi:radiator");
     f.mode.title = isOff ? "Turn heating on" : "Turn heating off";
 
-    const sched = this._schedLine(a);
+    const sched = this._schedLine(a, !isOff);
     f.sched.classList.toggle("show", !!sched);
     f.sched.className = `rsched${sched ? ` show ${sched.cls}` : ""}`;
     f.stext.textContent = sched ? sched.text : "";
@@ -1045,11 +1084,12 @@ class HeatingControlCard extends HTMLElement {
     this._strip(f.strip, a);
     const noSchedule = ["none", "blocked"].includes(a.schedule_state);
     const scheduledRoom = a.schedule_state === "active" || a.schedule_state === "suspended";
-    f.tgt.classList.toggle("tap", scheduledRoom && !isOff && !unavailable);
-    f.tgt.title = scheduledRoom ? "Keep this until…" : "";
+    f.tgt.classList.toggle("tap", !noSchedule && !unavailable);
+    f.tgt.title = noSchedule ? "" : scheduledRoom ? "Keep this until…" : "Set the temperature and for how long";
 
-    const locked = unavailable || isOff || noSchedule;
-    f.down.disabled = locked || num(target) === null || num(target) <= min;
+    // An off room can always be raised: above the room temperature turns it on (2.0.6)
+    const locked = unavailable || noSchedule;
+    f.down.disabled = locked || isOff || num(target) === null || num(target) <= min;
     f.up.disabled = locked || num(target) === null || num(target) >= max;
     f.mode.disabled = unavailable;
 
@@ -1064,11 +1104,11 @@ class HeatingControlCard extends HTMLElement {
     cls.toggle("pending", r.pending !== null);
     cls.toggle("unavailable", unavailable);
     cls.toggle("nosched", a.schedule_state === "none");
-    cls.toggle("manual", !!a.override);
+    cls.toggle("manual", !!a.override || !!a.manual);
   }
 
   // The schedule line under a room's role: { text, icon, cls } or null (v1 room).
-  _schedLine(a) {
+  _schedLine(a, on = true) {
     const st = a.schedule_state;
     if (st === undefined) return null;
     const P = presetMap(a);
@@ -1076,7 +1116,15 @@ class HeatingControlCard extends HTMLElement {
     const temp = (v) => `${fmt(v, 1).replace(/\.0$/, "")}°`;
     if (st === "none") return { text: `No schedule · holds ${temp(a.temperature)}`, icon: "mdi:alert", cls: "none" };
     if (st === "blocked") return { text: `Schedules can't be read · holds ${temp(a.temperature)}`, icon: "mdi:alert", cls: "none" };
-    if (st === "off") return { text: "Scheduling off · you control it", icon: "mdi:account-cog-outline", cls: "mine" };
+    if (st === "off") {
+      const m = a.manual;
+      if (!m) return { text: "Scheduling off · you control it", icon: "mdi:account-cog-outline", cls: "mine" };
+      // A change by hand ends and the room goes back to how it was (2.0.6)
+      const now = on ? `Manual ${temp(a.temperature)}` : "Off";
+      const back = m.restore.on ? (m.restore.preset ? name(m.restore.preset) : temp(m.restore.target)) : "Off";
+      const text = m.until ? `${now} until ${this._when(m.until)} · then ${back}` : `${now} until you change it`;
+      return { text, icon: "mdi:hand-back-right-outline", cls: "manual" };
+    }
     if (st === "suspended") return { text: `Suspended · holds ${temp(a.temperature)}`, icon: "mdi:pause", cls: "susp" };
     const o = a.override;
     if (o) {
@@ -1342,42 +1390,15 @@ class HeatingControlCard extends HTMLElement {
           st.temps[e][pid] = clamp(e, st.temps[e][pid] + dir * (s.target_temp_step || 0.5));
           paint();
         };
-        // Tap steps once; hold repeats, speeding up the longer it is held
-        const hold = (btn, dir) => {
-          if (!btn) return;
-          let timer = null;
-          let n = 0;
-          const stop = () => {
-            if (timer === null) return;
-            clearTimeout(timer);
-            timer = null;
-            window.removeEventListener("pointerup", stop);
-            window.removeEventListener("pointercancel", stop);
-          };
-          const tick = () => { step(dir); n++; timer = setTimeout(tick, n < 8 ? 150 : n < 24 ? 80 : 40); };
-          btn.addEventListener("pointerdown", (ev) => {
-            if (ev.button !== undefined && ev.button !== 0) return;
-            ev.preventDefault();
-            stop();
-            n = 0;
-            step(dir);
-            timer = setTimeout(tick, 450);
-            window.addEventListener("pointerup", stop);
-            window.addEventListener("pointercancel", stop);
-          });
-          btn.addEventListener("contextmenu", (ev) => ev.preventDefault());
-          // Keyboard (Enter, Space) and scripted clicks have no pointer
-          btn.addEventListener("click", (ev) => { if (ev.detail === 0) step(dir); });
-        };
-        hold(d.querySelector(".cdown"), -1);
-        hold(d.querySelector(".cup"), 1);
+        holdRepeat(d.querySelector(".cdown"), () => step(-1));
+        holdRepeat(d.querySelector(".cup"), () => step(1));
         const typed = d.querySelector(".cval input");
         if (typed) {
           typed.addEventListener("focus", () => typed.select());
           typed.addEventListener("keydown", (ev) => { if (ev.key === "Enter") typed.blur(); });
           typed.addEventListener("change", () => {
             const [e, pid] = st.cell;
-            const v = num(typed.value.replace(",", ".").replace(/[°\s]/g, ""));
+            const v = typedTemp(typed.value);
             if (v !== null) st.temps[e][pid] = clamp(e, v);
             paint();
           });
@@ -2136,58 +2157,102 @@ class HeatingControlCard extends HTMLElement {
     return `<label class="opt"><input type="radio" name="${name}" value="${esc(value)}"${checked ? " checked" : ""}><span><b>${esc(title)}</b>${small ? `<small>${esc(small)}</small>` : ""}</span></label>`;
   }
 
-  // "Keep this until": a change by hand on a room with a schedule (set_override).
+  // "Keep this until" (set_override): on a room with a schedule until a
+  // schedule change, with scheduling off for the room's own time (2.0.6).
+  // Type a value or hold − or +; above the room temperature turns an off room on.
   _targetTap(entityId) {
     const s = this._state(entityId);
     const r = this._rows.get(entityId);
-    if (!s || !r) return;
+    if (!s || !r || BAD.includes(s.state)) return;
     const a = s.attributes;
-    if (!["active", "suspended"].includes(a.schedule_state) || s.state === "off") return;
+    const scheduled = ["active", "suspended"].includes(a.schedule_state);
+    const mine = ["off", undefined].includes(a.schedule_state);
+    if (!scheduled && !mine) return;
     const P = presetMap(a);
-    const step = Number(r.room.step || this._config.step || a.target_temp_step || 0.5);
-    let value = num(r.pending !== null ? r.pending : a.temperature) ?? 20;
-    const nc = a.next_change;
+    const isOff = s.state === "off";
+    const step = this._step(r.room, a);
+    let value = num(r.pending !== null ? r.pending : isOff ? this._offTarget(r.room, a) : a.temperature) ?? 20;
     const later = (h) => { const d = new Date(Date.now() + h * 3600e3); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
-    const past = (h) => nc && new Date(nc.at) < new Date(Date.now() + h * 3600e3) ? `, past the ${hhmm(nc.at)} change` : "";
-    const o = a.override;
-    const says = nc ? `Schedule says ${P[a.preset_mode] ? P[a.preset_mode].name : ""} until ${hhmm(nc.at)}` : "Follows its schedule";
-    const html = `${this._head(r.room.label, says)}
-      <div class="dset"><button class="adj ddown" aria-label="Lower target"><ha-icon icon="mdi:minus"></ha-icon></button>
-        <div class="dval"><span class="dv"></span><small>now ${fmt(a.current_temperature)}°</small></div>
-        <button class="adj dup" aria-label="Raise target"><ha-icon icon="mdi:plus"></ha-icon></button></div>
-      <fieldset><legend>Keep this until</legend>
-        ${this._opt("until", "next_change", "Next schedule change", nc ? `${P[nc.preset] ? P[nc.preset].name : nc.preset} at ${hhmm(nc.at)}` : "", !o || !!o.until)}
-        ${this._opt("until", "1", "1 hour", `until ${later(1)}${past(1)}`, false)}
-        ${this._opt("until", "3", "3 hours", `until ${later(3)}${past(3)}`, false)}
-        ${this._opt("until", "permanent", "Until I change it", "schedule off for this room until Back to schedule", !!o && !o.until)}
-      </fieldset>
-      <label class="opt"><input type="checkbox" class="keep"${o && o.keep_when_away ? " checked" : ""}><span><b>Keep when everyone is away</b>
-        <small>Off: this change ends when the house goes away. On: for a visitor Home Assistant doesn't track.</small></span></label>
-      <div class="dbtns"><button class="btn back">Back to schedule</button><button class="btn primary set"></button></div>`;
+    const hours = (h) => `${fmt(h, 1).replace(/\.0$/, "")} ${h === 1 ? "hour" : "hours"}`;
+    let html;
+    if (scheduled) {
+      const nc = a.next_change;
+      const past = (h) => nc && new Date(nc.at) < new Date(Date.now() + h * 3600e3) ? `, past the ${hhmm(nc.at)} change` : "";
+      const o = a.override;
+      const says = nc ? `Schedule says ${P[a.preset_mode] ? P[a.preset_mode].name : ""} until ${hhmm(nc.at)}` : "Follows its schedule";
+      html = `${this._head(r.room.label, says)}${this._dset(a)}
+        <fieldset><legend>Keep this until</legend>
+          ${this._opt("until", "next_change", "Next schedule change", nc ? `${P[nc.preset] ? P[nc.preset].name : nc.preset} at ${hhmm(nc.at)}` : "", !o || !!o.until)}
+          ${this._opt("until", "1", "1 hour", `until ${later(1)}${past(1)}`, false)}
+          ${this._opt("until", "3", "3 hours", `until ${later(3)}${past(3)}`, false)}
+          ${this._opt("until", "permanent", "Until I change it", "schedule off for this room until Back to schedule", !!o && !o.until)}
+        </fieldset>
+        <label class="opt"><input type="checkbox" class="keep"${o && o.keep_when_away ? " checked" : ""}><span><b>Keep when everyone is away</b>
+          <small>Off: this change ends when the house goes away. On: for a visitor Home Assistant doesn't track.</small></span></label>
+        <div class="dbtns"><button class="btn back">Back to schedule</button><button class="btn primary set"></button></div>`;
+    } else {
+      // Scheduling off: the change ends after the room's own time, then the room goes back
+      const m = a.manual;
+      const own = num(a.manual_change_hours) ?? 3;
+      const back = m ? (m.restore.on ? (m.restore.preset ? P[m.restore.preset]?.name ?? m.restore.preset : `${fmt(m.restore.target)}°`) : "off") : isOff ? "off" : `${fmt(a.temperature)}°`;
+      const sub = m && m.until ? `Changed by hand until ${this._when(m.until)}, then ${back}` : "Scheduling off · you control it";
+      const choices = own > 0 ? [["next_change", `${hours(own)}`, `the room setting · until ${later(own)}`]] : [];
+      [1, 3].filter((h) => h !== own).forEach((h) => choices.push([String(h), hours(h), `until ${later(h)}`]));
+      html = `${this._head(r.room.label, sub)}${this._dset(a)}
+        <fieldset><legend>Keep this for</legend>
+          ${choices.map(([v, t, small], i) => this._opt("until", v, t, small, i === 0 && !(m && !m.until))).join("")}
+          ${this._opt("until", "permanent", "Until I change it", "no end: the room keeps this", own <= 0 || (!!m && !m.until))}
+        </fieldset>
+        <div class="hint">Then the room goes back to ${esc(back)}. Above the room temperature turns the room on.</div>
+        <div class="dbtns">${m ? '<button class="btn back">Back now</button>' : ""}<button class="btn primary set"></button></div>`;
+    }
     this._openDialog(html, (d) => {
       const min = a.min_temp ?? 5;
       const max = a.max_temp ?? 30;
+      const input = d.querySelector(".dv input");
       const show = () => {
-        d.querySelector(".dv").textContent = `${fmt(value)}°`;
-        d.querySelector(".set").textContent = `Set ${fmt(value)}°`;
+        if (document.activeElement !== input) input.value = fmt(value);
+        d.querySelector(".set").textContent = isOff && value > num(a.current_temperature) ? `Heat to ${fmt(value)}°` : `Set ${fmt(value)}°`;
       };
-      const move = (dir) => { value = Math.round(Math.min(max, Math.max(min, value + dir * step)) * 100) / 100; show(); };
-      d.querySelector(".ddown").addEventListener("click", () => move(-1));
-      d.querySelector(".dup").addEventListener("click", () => move(1));
-      d.querySelector(".back").addEventListener("click", () => {
+      const clamp = (v) => Math.round(Math.min(max, Math.max(min, Math.round(v / step) * step)) * 100) / 100;
+      const move = (dir) => { value = clamp(value + dir * step); show(); };
+      holdRepeat(d.querySelector(".ddown"), () => move(-1));
+      holdRepeat(d.querySelector(".dup"), () => move(1));
+      input.addEventListener("focus", () => input.select());
+      input.addEventListener("keydown", (ev) => { if (ev.key === "Enter") input.blur(); });
+      input.addEventListener("change", () => {
+        const v = typedTemp(input.value);
+        if (v !== null) value = clamp(v);
+        input.value = fmt(value);
+        show();
+      });
+      const back = d.querySelector(".back");
+      if (back) back.addEventListener("click", () => {
         this._call(INTEGRATION, "resume_schedule", { entity_id: entityId });
         this._closeDialog();
       });
       d.querySelector(".set").addEventListener("click", () => {
+        const typed = typedTemp(input.value);
+        if (typed !== null) value = clamp(typed);
         const until = d.querySelector('input[name="until"]:checked').value;
-        const data = { entity_id: entityId, temperature: value, keep_when_away: d.querySelector(".keep").checked };
-        if (until === "1" || until === "3") data.duration = { hours: Number(until) };
+        const data = { entity_id: entityId, temperature: value };
+        const keep = d.querySelector(".keep");
+        if (keep) data.keep_when_away = keep.checked;
+        if (/^\d+(\.\d+)?$/.test(until)) data.duration = { hours: Number(until) };
         else data.until = until;
+        r.pending = null;
         this._call(INTEGRATION, "set_override", data);
         this._closeDialog();
       });
       show();
     });
+  }
+
+  // The value of the target dialog: − or + (hold repeats) around a value you can type
+  _dset(a) {
+    return `<div class="dset"><button class="adj ddown" aria-label="Lower target"><ha-icon icon="mdi:minus"></ha-icon></button>
+      <div class="dval"><label class="dv"><input type="text" inputmode="decimal" enterkeyhint="done" aria-label="Target temperature"><span>°</span></label><small>now ${fmt(a.current_temperature)}°</small></div>
+      <button class="adj dup" aria-label="Raise target"><ha-icon icon="mdi:plus"></ha-icon></button></div>`;
   }
 
   // Every room without a schedule, also the ones this card doesn't list
@@ -2267,15 +2332,31 @@ class HeatingControlCard extends HTMLElement {
     });
   }
 
+  _step(room, a) {
+    return Number(room.step || this._config.step || a.target_temp_step || 0.5);
+  }
+
+  // Where an off room starts (2.0.6): with scheduling off its room temperature
+  // on the step (the integration turns a room on there), with a schedule what
+  // the schedule says.
+  _offTarget(room, a) {
+    const cur = num(a.current_temperature);
+    if (!["off", undefined].includes(a.schedule_state) || cur === null) return a.temperature;
+    const step = this._step(room, a);
+    const v = Math.round(cur / step) * step;
+    return Math.round(Math.min(a.max_temp ?? 30, Math.max(a.min_temp ?? 5, v)) * 100) / 100;
+  }
+
   _adjust(entityId, dir) {
     const r = this._rows.get(entityId);
     const s = this._state(entityId);
     if (!r || !s) return;
     const a = s.attributes;
-    const step = Number(r.room.step || this._config.step || a.target_temp_step || 0.5);
+    const step = this._step(r.room, a);
     const min = a.min_temp ?? 5;
     const max = a.max_temp ?? 30;
-    const base = Number(r.pending !== null ? r.pending : (a.temperature ?? min));
+    const start = s.state === "off" ? this._offTarget(r.room, a) : a.temperature;
+    const base = Number(r.pending !== null ? r.pending : (start ?? min));
     let v = Math.round((base + dir * step) / step) * step;
     v = Math.round(Math.min(max, Math.max(min, v)) * 100) / 100;
     r.pending = v;

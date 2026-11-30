@@ -111,7 +111,8 @@ async def _minute(hass: HomeAssistant, runner, temp: float, flame: bool = True) 
 async def _start_episode(hass: HomeAssistant, entry, minutes: int):
     runner = entry.runtime_data.experimental
     await hass.services.async_call(
-        "climate", "set_hvac_mode", {"entity_id": "climate.living", "hvac_mode": "heat"}, blocking=True
+        "climate", "set_temperature",
+        {"entity_id": "climate.living", "hvac_mode": "heat", "temperature": hass.states.get("climate.living").attributes["temperature"]}, blocking=True
     )
     for minute in range(minutes):
         await _minute(hass, runner, 18.0 + 0.01 * minute)
@@ -176,7 +177,8 @@ async def test_warm_up_episode_recorded(hass: HomeAssistant) -> None:
     entry = await _setup(hass, {**EXP, "exp_room": None})
     runner = entry.runtime_data.experimental
     await hass.services.async_call(
-        "climate", "set_hvac_mode", {"entity_id": "climate.living", "hvac_mode": "heat"}, blocking=True
+        "climate", "set_temperature",
+        {"entity_id": "climate.living", "hvac_mode": "heat", "temperature": hass.states.get("climate.living").attributes["temperature"]}, blocking=True
     )
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=3))
     await hass.async_block_till_done()
@@ -266,7 +268,8 @@ async def test_episode_survives_restart(hass: HomeAssistant, freezer: FrozenDate
     assert len(resumed._episode["samples"]) == 14
     assert resumed._episode["room_id"] == _living_id(entry)
     await hass.services.async_call(
-        "climate", "set_hvac_mode", {"entity_id": "climate.living", "hvac_mode": "heat"}, blocking=True
+        "climate", "set_temperature",
+        {"entity_id": "climate.living", "hvac_mode": "heat", "temperature": hass.states.get("climate.living").attributes["temperature"]}, blocking=True
     )
     await _minute(hass, resumed, 18.2)
     assert len(resumed._episode["samples"]) == 15
@@ -289,7 +292,8 @@ async def test_night_recorded(hass: HomeAssistant, freezer: FrozenDateTimeFactor
     entry = await _setup(hass, EXP)
     runner = entry.runtime_data.experimental
     await hass.services.async_call(
-        "climate", "set_hvac_mode", {"entity_id": "climate.living", "hvac_mode": "heat"}, blocking=True
+        "climate", "set_temperature",
+        {"entity_id": "climate.living", "hvac_mode": "heat", "temperature": hass.states.get("climate.living").attributes["temperature"]}, blocking=True
     )
     await hass.async_block_till_done()
     runner._heating_on = True
@@ -314,7 +318,8 @@ async def test_night_recorded(hass: HomeAssistant, freezer: FrozenDateTimeFactor
     assert runner._night is not None
 
     await hass.services.async_call(
-        "climate", "set_hvac_mode", {"entity_id": "climate.living", "hvac_mode": "heat"}, blocking=True
+        "climate", "set_temperature",
+        {"entity_id": "climate.living", "hvac_mode": "heat", "temperature": hass.states.get("climate.living").attributes["temperature"]}, blocking=True
     )
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
@@ -333,7 +338,8 @@ async def test_night_starts_while_a_non_driving_room_heats(
     runner = entry.runtime_data.experimental
     for entity_id in ("climate.living", "climate.hallway"):
         await hass.services.async_call(
-            "climate", "set_hvac_mode", {"entity_id": entity_id, "hvac_mode": "heat"}, blocking=True
+            "climate", "set_temperature",
+        {"entity_id": entity_id, "hvac_mode": "heat", "temperature": hass.states.get(entity_id).attributes["temperature"]}, blocking=True
         )
     await hass.async_block_till_done()
     assert runner._any_heating()
@@ -1284,7 +1290,8 @@ async def test_learning_start_failure_keeps_heating(hass: HomeAssistant) -> None
         entry = await _setup(hass, EXP)
     assert entry.state is ConfigEntryState.LOADED
     await hass.services.async_call(
-        "climate", "set_hvac_mode", {"entity_id": "climate.living", "hvac_mode": "heat"}, blocking=True
+        "climate", "set_temperature",
+        {"entity_id": "climate.living", "hvac_mode": "heat", "temperature": hass.states.get("climate.living").attributes["temperature"]}, blocking=True
     )
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=3))
     await hass.async_block_till_done()
@@ -1354,7 +1361,8 @@ async def test_heating_stopped_after_a_long_enough_watch_keeps_the_warm_up(hass:
     entry = await _setup(hass, {**EXP, "exp_room": None})
     runner = entry.runtime_data.experimental
     await hass.services.async_call(
-        "climate", "set_hvac_mode", {"entity_id": "climate.living", "hvac_mode": "heat"}, blocking=True
+        "climate", "set_temperature",
+        {"entity_id": "climate.living", "hvac_mode": "heat", "temperature": hass.states.get("climate.living").attributes["temperature"]}, blocking=True
     )
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=3))
     await hass.async_block_till_done()

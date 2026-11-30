@@ -138,8 +138,11 @@ async def setup(hass: HomeAssistant):
 
 
 async def _heat(hass: HomeAssistant, entity_id: str) -> None:
+    """Turn a room on at the target it had: turning on alone starts at the room temperature (2.0.6)."""
+    target = hass.states.get(entity_id).attributes["temperature"]
     await hass.services.async_call(
-        "climate", "set_hvac_mode", {"entity_id": entity_id, "hvac_mode": "heat"}, blocking=True
+        "climate", "set_temperature",
+        {"entity_id": entity_id, "hvac_mode": "heat", "temperature": target}, blocking=True,
     )
     await _tick(hass)
 

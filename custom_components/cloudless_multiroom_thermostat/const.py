@@ -43,6 +43,8 @@ CONF_DRIVES_SOURCE: Final = "drives_heat_source"
 CONF_MIN_TEMP: Final = "min_temp"
 CONF_MAX_TEMP: Final = "max_temp"
 CONF_STEP: Final = "target_temp_step"
+# How long a change by hand lasts on a room with scheduling off; 0: until changed again
+CONF_MANUAL_HOURS: Final = "manual_change_hours"
 CONF_ECO_TEMP: Final = "eco_temperature"
 CONF_WARM_TEMP: Final = "warm_temperature"
 # Handed over by Add room and moved into the schedule file on load (#115):
@@ -65,6 +67,7 @@ DEFAULT_DRIVES_SOURCE: Final = True
 DEFAULT_MIN_TEMP: Final = 5.0
 DEFAULT_MAX_TEMP: Final = 25.0
 DEFAULT_STEP: Final = 0.5
+DEFAULT_MANUAL_HOURS: Final = 3.0
 DEFAULT_ECO_TEMP: Final = 15.0
 DEFAULT_WARM_TEMP: Final = 19.0
 DEFAULT_NO_SCHEDULE_TEMP: Final = 15.0
