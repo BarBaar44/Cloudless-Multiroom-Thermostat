@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Under the hood: stricter code checks** ([#222](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/222)). Every change now has to pass a type check (mypy), the formatter and a wider lint, and keep test coverage at 92 % or more. The learning features code is split into smaller parts. Forms and services validate with probatio, the library Home Assistant itself uses. Nothing changes in how the heating works.
+- **Under the hood: tested as a whole house** ([#224](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/224)). Tests now run the integration against a simulated house (warm-up, open window, away, a room that heats along, a change by hand that ends), mutation tests check the core logic every week, and the type check covers every function. Nothing changes in how the heating works.
 
 ## 2.0.6
 

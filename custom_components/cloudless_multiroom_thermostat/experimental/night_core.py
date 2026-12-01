@@ -434,10 +434,10 @@ def predict(
     if k is None or room_now is None or out["outdoor_min"] is None:
         return out
     # Evening: room now + learned drop at 01:00 (straight line), then the model
-    quiet_at = datetime.fromisoformat(now_iso)
-    if quiet_at.hour >= 12:
-        quiet_at += timedelta(days=1)
-    quiet_at = quiet_at.replace(hour=QUIET_FROM_HOUR, minute=0, second=0, microsecond=0).isoformat(timespec="seconds")
+    quiet_dt = datetime.fromisoformat(now_iso)
+    if quiet_dt.hour >= 12:
+        quiet_dt += timedelta(days=1)
+    quiet_at = quiet_dt.replace(hour=QUIET_FROM_HOUR, minute=0, second=0, microsecond=0).isoformat(timespec="seconds")
     if _minutes(now_iso) < _minutes(quiet_at) < _minutes(comfort_at):
         points = [(now_iso, round(room_now, 2)), *simulate(room_now + evening_drop, quiet_at, forecast, k, comfort_at)]
     else:

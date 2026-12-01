@@ -102,3 +102,84 @@ def test_remote_option_ambiguous_or_missing():
     assert remote_option(["external", "external_2"]) is None
     assert remote_option(["local_temperature"]) is None
     assert remote_option(None) is None
+
+
+# Edge cases found by mutation testing (#224)
+
+
+def test_no_rooms_reports_off_with_off_temperature():
+    w = select_winner([], 10, 18.5)
+    assert w.room_id is None
+    assert w.name == "Off"
+    assert w.target == 10
+    assert w.current == 18.5
+    assert w.delta == 0.0
+
+
+def test_a_small_demand_still_wins():
+    w = select_winner([room("a", target=20, current=19.5)], 10, None)
+    assert w.room_id == "a"
+    assert w.name == "A"
+    assert w.current == 19.5
+    assert w.delta == 0.5
+
+
+def test_tie_keeps_the_first_room():
+    w = select_winner([room("a", target=20, current=19), room("b", target=21, current=20)], 10, None)
+    assert w.room_id == "a"
+
+
+def test_demand_beats_an_earlier_room_at_target():
+    w = select_winner([room("a", target=20, current=20), room("b", target=20, current=19.5)], 10, None)
+    assert w.room_id == "b"
+    assert w.delta == 0.5
+
+
+def test_demand_beats_a_bigger_overshoot_first():
+    w = select_winner([room("a", target=18, current=21), room("b", target=20, current=19.9)], 10, None)
+    assert w.room_id == "b"
+
+
+def test_largest_overshoot_fills_current_without_demand():
+    rooms = [room("a", target=20, current=20.4), room("b", target=20, current=21.5), room("c", target=20, current=20.2)]
+    w = select_winner(rooms, 10, None)
+    assert w.room_id is None
+    assert w.current == 21.5
+    assert w.delta == -1.5
+
+
+def test_equal_overshoot_keeps_the_first_room():
+    rooms = [room("a", target=20, current=21), room("b", target=19, current=20)]
+    w = select_winner(rooms, 10, None)
+    assert w.current == 21
+
+
+def test_round_to_step_zero_step_falls_back():
+    assert round_to_step(20.04, 0) == 20.0
+    assert round_to_step(20.04, None) == 20.0
+
+
+def test_round_to_step_two_decimals():
+    assert round_to_step(20.3, 0.333) == 20.31
+
+
+def test_trv_target_clamps_low_and_high():
+    assert trv_target(4.0, False, 1.0, 0.5, 5.0, 30.0) == 5.0
+    assert trv_target(35.0, False, 1.0, 0.5, 5.0, 30.0) == 30.0
+
+
+def test_room_at_target_does_not_replace_a_bigger_overshoot():
+    w = select_winner([room("a", target=20, current=21), room("b", target=20, current=20)], 10, None)
+    assert w.current == 21
+
+
+def test_overshoot_never_replaces_a_room_with_demand():
+    w = select_winner([room("a", target=20, current=19.5), room("b", target=18, current=20)], 10, None)
+    assert w.room_id == "a"
+    assert w.current == 19.5
+
+
+def test_remote_option_skips_lost_and_fallback_states():
+    assert remote_option(["local", "remote", "remote_lost"]) == "remote"
+    assert remote_option(["local", "remote", "remote_fallback"]) == "remote"
+    assert remote_option(["local", "remote", "external_offline"]) == "remote"

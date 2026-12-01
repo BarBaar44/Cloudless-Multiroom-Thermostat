@@ -95,6 +95,6 @@ Where it is going next: [ROADMAP.md](ROADMAP.md).
 ## Development
 
 - [`dev/`](dev/README.md): a simulated house (rooms that warm up and cool down, TRVs, a thermostat with a PID like `thermostat.yaml`, a boiler that short cycles like a real one, gas meter and weather) to try everything without hardware, as a Docker container or a VM for Virtual Machine Manager, with a script that sets it all up through the real forms.
-- `tests/`: tests on a real Home Assistant core (`pip install -r requirements_test.txt`, then `pytest --cov`). CI fails below the coverage floor in `pyproject.toml` and also runs `ruff check`, `ruff format --check`, `mypy`, shellcheck, hassfest and the Marketplace validation.
+- `tests/`: tests on a real Home Assistant core (`pip install -r requirements_test.txt`, then `pytest --cov`), including `test_sim_house.py`, which runs the integration in a closed loop with the simulated house of `dev/`. CI fails below the coverage floor in `pyproject.toml` and also runs `ruff check`, `ruff format --check`, `mypy`, shellcheck, hassfest and the Marketplace validation. Mutation tests on the pure logic (`mutmut run`) run weekly.
 - Every pull request that changes what users see or do also changes its page in [`docs/`](docs/).
 - A change in what a thermostat supports updates both the [Which thermostat](#which-thermostat) table here and [Thermostat requirements](docs/thermostat.md).

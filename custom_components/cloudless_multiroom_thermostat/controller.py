@@ -9,7 +9,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import timedelta
 from types import EllipsisType
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.climate import (
     ATTR_HVAC_MODE,
@@ -114,6 +114,9 @@ from .logic import (
     trv_target,
 )
 
+if TYPE_CHECKING:
+    from .schedule_store import ScheduleStore
+
 _LOGGER = logging.getLogger(__name__)
 
 _BAD_STATES = (None, STATE_UNAVAILABLE, STATE_UNKNOWN, "")
@@ -183,7 +186,7 @@ class HeatingController:
         self.presence_home = True  # what the presence entity says
         self._was_home = True  # effective, guest mode included: away starts when it turns False
         self.experimental: Any = None  # ExperimentalRunner when enabled in options
-        self.schedules: Any = None  # ScheduleStore, loaded in async_setup_entry (#112)
+        self.schedules: ScheduleStore | None = None  # loaded in async_setup_entry (#112)
         from .scheduler import Scheduler
 
         self.scheduler = Scheduler(hass, self)
@@ -408,7 +411,7 @@ class HeatingController:
         self._debouncer.async_cancel()
 
     # ------------------------------------------------------------ listeners
-    def _make_temp_listener(self, room_id: str):
+    def _make_temp_listener(self, room_id: str) -> Callable[[Event[EventStateChangedData]], None]:
         @callback
         def _listener(_event: Event[EventStateChangedData]) -> None:
             room = self.rooms[room_id]
@@ -420,7 +423,7 @@ class HeatingController:
 
         return _listener
 
-    def _make_ext_listener(self, room_id: str):
+    def _make_ext_listener(self, room_id: str) -> Callable[[Event[EventStateChangedData]], None]:
         @callback
         def _listener(event: Event[EventStateChangedData]) -> None:
             old = event.data["old_state"]
@@ -430,7 +433,7 @@ class HeatingController:
 
         return _listener
 
-    def _make_select_listener(self, room_id: str):
+    def _make_select_listener(self, room_id: str) -> Callable[[Event[EventStateChangedData]], None]:
         @callback
         def _listener(_event: Event[EventStateChangedData]) -> None:
             # A button press, re-pair or factory reset can put the TRV back on its own sensor
@@ -440,7 +443,7 @@ class HeatingController:
 
         return _listener
 
-    def _make_window_listener(self, room_id: str):
+    def _make_window_listener(self, room_id: str) -> Callable[[Event[EventStateChangedData]], None]:
         @callback
         def _listener(_event: Event[EventStateChangedData]) -> None:
             room = self.rooms[room_id]

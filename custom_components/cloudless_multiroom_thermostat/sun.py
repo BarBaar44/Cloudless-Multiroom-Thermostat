@@ -130,7 +130,7 @@ class SunAssist:
             late = now >= instant + self.check_delay
             rec = {"point": key, "status": STARTED if late else PENDING, "check_at": None}
             state[room.room_id] = rec
-            self.scheduler.store.async_delay_save()
+            self.scheduler.loaded_store.async_delay_save()
         retry_due = rec["status"] == STARTED and rec.get("retry_at") and parse_dt(rec["retry_at"]) <= now
         if (rec["status"] == PENDING or retry_due) and room.room_id not in self._tasks:
             self._tasks.add(room.room_id)
@@ -138,7 +138,7 @@ class SunAssist:
         if rec["status"] == HOLDING and rec.get("check_at") and parse_dt(rec["check_at"]) <= now:
             rec["check_at"] = None  # one check only
             rec["status"] = STARTED if self._still_cold(room) or self._dark() else HOLDING
-            self.scheduler.store.async_delay_save()
+            self.scheduler.loaded_store.async_delay_save()
         return None if rec["status"] == STARTED else self.hold_temp
 
     async def _async_decide(self, room: Room, instant: datetime) -> None:
@@ -170,7 +170,7 @@ class SunAssist:
         else:
             rec.update(status=STARTED, retry_at=None)
         _LOGGER.debug("Sun assist %s: %s", room.name, rec)
-        self.scheduler.store.async_delay_save()
+        self.scheduler.loaded_store.async_delay_save()
         self.scheduler.apply()
 
     async def _async_forecast(self, entity_id: str, kind: str) -> list[dict[str, Any]]:
