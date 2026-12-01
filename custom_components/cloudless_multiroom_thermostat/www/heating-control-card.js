@@ -108,6 +108,23 @@ const COLORS = {
   override: ["--hc-override", "#ffb26b"],
 };
 
+// Labels of the Colors section of the card settings. Its keys overlap with the
+// entity fields there (hot_water, fault), so they have their own map and travel
+// on the schema item.
+const COLOR_LABELS = {
+  heating: "Heating",
+  hot_water: "Hot water",
+  pumping: "Pumping",
+  idle: "Idle",
+  offline: "Offline",
+  fault: "Fault",
+  warning: "Pressure warning",
+  room: "Rooms in heat",
+  water: "Water flow",
+  accent: "Accent (buttons, selection)",
+  override: "Change by hand",
+};
+
 // Preset colours when a preset has none of its own (set in the presets dialog).
 const PRESET_COLORS = { eco: "#2f8f83", warm: "#ff8100", off: "#3d3d3d" };
 const PALETTE = ["#9b8bd6", "#5c9ded", "#d6a23a", "#c76fa8", "#6fbf73", "#e07a5f", "#8d99ae", "#4db6ac"];
@@ -126,7 +143,7 @@ const pad = (n) => String(n).padStart(2, "0");
 // Local wall time of an ISO time from the integration, e.g. 17:00
 const hhmm = (iso) => {
   const d = iso ? new Date(iso) : null;
-  return d && !isNaN(d) ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : "";
+  return d && !isNaN(d.getTime()) ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : "";
 };
 const minutes = (t) => {
   const [h, m] = String(t).split(":").map(Number);
@@ -165,20 +182,27 @@ function holdRepeat(btn, step) {
   });
   btn.addEventListener("contextmenu", (ev) => ev.preventDefault());
   // Keyboard (Enter, Space) and scripted clicks have no pointer
-  btn.addEventListener("click", (ev) => { if (ev.detail === 0) step(); });
+  btn.addEventListener("click", (ev) => {
+    if (ev.detail === 0) step();
+  });
 }
 
 // Presets of a room: id -> { name, color, temperature } (attribute presets).
 function presetMap(a) {
   const out = { off: { name: "Off", color: PRESET_COLORS.off, temperature: null } };
   (a.presets || []).forEach((p, i) => {
-    out[p.id] = { name: p.name, color: p.color || PRESET_COLORS[p.id] || PALETTE[(i - 2 + PALETTE.length) % PALETTE.length], temperature: p.temperature };
+    out[p.id] = {
+      name: p.name,
+      color: p.color || PRESET_COLORS[p.id] || PALETTE[(i - 2 + PALETTE.length) % PALETTE.length],
+      temperature: p.temperature,
+    };
   });
   return out;
 }
 
 // A room with Drives the heat source off: its schedule only sets what it heats along to (2.0.2)
-const ALONG_TEXT = "Heats along only: never starts the boiler. The schedule sets what it heats to while another room heats.";
+const ALONG_TEXT =
+  "Heats along only: never starts the boiler. The schedule sets what it heats to while another room heats.";
 
 const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const MAX_POINTS = 12; // switch points per day, as the integration allows
@@ -206,11 +230,13 @@ function weekBlocks(week) {
 // Neighbouring blocks with the same preset become one.
 function merge(blocks) {
   const out = [];
-  blocks.filter(([a, e]) => e > a).forEach((b) => {
-    const last = out[out.length - 1];
-    if (last && last[2] === b[2]) last[1] = b[1];
-    else out.push(b.slice());
-  });
+  blocks
+    .filter(([a, e]) => e > a)
+    .forEach((b) => {
+      const last = out[out.length - 1];
+      if (last && last[2] === b[2]) last[1] = b[1];
+      else out.push(b.slice());
+    });
   return out;
 }
 
@@ -262,7 +288,11 @@ function splitAt(blocks, i, m, other) {
 
 // The easy start (2.0.1): Eco, Warm 07:00 to 22:00, Eco, every day. Two
 // switch points, so the editor has handles to drag right away.
-const DEFAULT_DAY = [{ time: "00:00", preset: "eco" }, { time: "07:00", preset: "warm" }, { time: "22:00", preset: "eco" }];
+const DEFAULT_DAY = [
+  { time: "00:00", preset: "eco" },
+  { time: "07:00", preset: "warm" },
+  { time: "22:00", preset: "eco" },
+];
 const defaultWeek = () => Array.from({ length: 7 }, () => DEFAULT_DAY.map((p) => ({ ...p })));
 
 // Blocks -> the integration's week: every day starts with an explicit
@@ -286,7 +316,9 @@ function todayBlocks(week, now = new Date()) {
 
 const STYLE = `
   :host {
-${Object.values(COLORS).map(([v, d]) => `    ${v}: ${d};`).join("\n")}
+${Object.values(COLORS)
+  .map(([v, d]) => `    ${v}: ${d};`)
+  .join("\n")}
     --hc-soft: var(--secondary-background-color, rgba(127,127,127,.15));
   }
   ha-card { container-type: inline-size; padding: 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; }
@@ -593,12 +625,19 @@ class HeatingControlCard extends HTMLElement {
     const c = { ...DEFAULTS, ...(config || {}) };
     // Keys of the old YAML setup (without the integration) do nothing anymore.
     const old = ["climate", "name", "paused", "heating_area"].filter((k) => c[k] !== undefined);
-    if (old.length) console.warn(`heating-control-card: ${old.join(", ")} belonged to the YAML setup and are ignored. The card shows the rooms of Cloudless Multiroom Thermostat.`);
+    if (old.length)
+      console.warn(
+        `heating-control-card: ${old.join(", ")} belonged to the YAML setup and are ignored. The card shows the rooms of Cloudless Multiroom Thermostat.`,
+      );
     if (c.thermostats && !Array.isArray(c.thermostats)) throw new Error("thermostats must be a list");
-    if (c.colors != null && (typeof c.colors !== "object" || Array.isArray(c.colors))) throw new Error("colors must be a map, e.g. hot_water: orange");
+    if (c.colors != null && (typeof c.colors !== "object" || Array.isArray(c.colors)))
+      throw new Error("colors must be a map, e.g. hot_water: orange");
     this._config = c;
     this._applyColors(c.colors || {});
-    this._rows.forEach((r) => { clearTimeout(r.timer); clearTimeout(r.clear); });
+    this._rows.forEach((r) => {
+      clearTimeout(r.timer);
+      clearTimeout(r.clear);
+    });
     this._rows.clear();
     this._rowKey = "";
     this._build();
@@ -613,7 +652,8 @@ class HeatingControlCard extends HTMLElement {
   // Inline custom properties on the host beat the :host defaults.
   _applyColors(colors) {
     Object.keys(colors).forEach((k) => {
-      if (!COLORS[k]) console.warn(`heating-control-card: unknown colors key "${k}". Known: ${Object.keys(COLORS).join(", ")}`);
+      if (!COLORS[k])
+        console.warn(`heating-control-card: unknown colors key "${k}". Known: ${Object.keys(COLORS).join(", ")}`);
     });
     Object.entries(COLORS).forEach(([k, [v]]) => {
       const val = cssColor(colors[k]);
@@ -664,26 +704,49 @@ class HeatingControlCard extends HTMLElement {
     const $ = (id) => this.shadowRoot.getElementById(id);
     this._el = {
       card: this.shadowRoot.querySelector("ha-card"),
-      title: $("title"), winner: $("winner"), sub: $("sub"), flame: $("flame"),
-      hmode: $("hmode"), hmicon: $("hmicon"),
-      flowline: $("flowline"), flowText: $("flowText"),
-      sched: $("sched"), warn: $("warn"), warnText: $("warnText"), rooms: $("rooms"),
-      pills: $("pills"), spill: $("spill"), spillText: $("spillText"), gpill: $("gpill"), gpillText: $("gpillText"),
-      nosched: $("nosched"), noschedText: $("noschedText"), tabs: $("tabs"), weekv: $("weekv"), todayv: $("todayv"),
+      title: $("title"),
+      winner: $("winner"),
+      sub: $("sub"),
+      flame: $("flame"),
+      hmode: $("hmode"),
+      hmicon: $("hmicon"),
+      flowline: $("flowline"),
+      flowText: $("flowText"),
+      sched: $("sched"),
+      warn: $("warn"),
+      warnText: $("warnText"),
+      rooms: $("rooms"),
+      pills: $("pills"),
+      spill: $("spill"),
+      spillText: $("spillText"),
+      gpill: $("gpill"),
+      gpillText: $("gpillText"),
+      nosched: $("nosched"),
+      noschedText: $("noschedText"),
+      tabs: $("tabs"),
+      weekv: $("weekv"),
+      todayv: $("todayv"),
     };
     this._view = "rooms";
-    this.shadowRoot.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => {
-      this._view = t.dataset.v;
-      this._update();
-    }));
+    this.shadowRoot.querySelectorAll(".tab").forEach((t) =>
+      t.addEventListener("click", () => {
+        this._view = t.dataset.v;
+        this._update();
+      }),
+    );
     $("spill").addEventListener("click", () => this._suspendTap());
     $("gpill").addEventListener("click", () => this._guestDialog());
     $("nosched").addEventListener("click", () => this._noSchedDialog());
     $("icon").addEventListener("click", () => this._moreInfo(this._iconTarget));
-    $("htext").addEventListener("click", () => this._moreInfo(this._flowHead ? this._config.water_flow : this._winnerEntity));
+    $("htext").addEventListener("click", () =>
+      this._moreInfo(this._flowHead ? this._config.water_flow : this._winnerEntity),
+    );
     $("fault").addEventListener("click", () => this._moreInfo(this._config.fault));
     $("hmode").addEventListener("click", () => this._single && this._modeTap(this._single));
-    $("flowline").addEventListener("click", (ev) => { ev.stopPropagation(); this._moreInfo(this._config.water_flow); });
+    $("flowline").addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      this._moreInfo(this._config.water_flow);
+    });
     $("sched").addEventListener("click", () => this._moreInfo(this._config.ch_enabled));
     $("warn").addEventListener("click", () => this._moreInfo(this._config.pressure));
   }
@@ -782,7 +845,8 @@ class HeatingControlCard extends HTMLElement {
 
     const boilerState = this._state(c.boiler);
     const flameState = this._state(c.flame);
-    const offline = (!!boilerState && BAD.includes(boilerState.state)) || (!!flameState && BAD.includes(flameState.state));
+    const offline =
+      (!!boilerState && BAD.includes(boilerState.state)) || (!!flameState && BAD.includes(flameState.state));
     const chActive = !offline && !!boilerState && boilerState.state === "on";
     const dhw = !offline && this._on(c.hot_water);
     // Burner firing: the flame entity when there is one, else CH active.
@@ -826,7 +890,8 @@ class HeatingControlCard extends HTMLElement {
     // room does not (it only heats along), so only the first counts as demand.
     const calling = inHeat.filter((r) => this._roleOf(r) === "calls_for_heat");
     const waiting = inHeat.filter((r) => this._roleOf(r) === "waiting");
-    const roomsText = (list, one, many) => (list.length === 1 ? `${list[0].label} ${one}` : `${list.length} rooms ${many}`);
+    const roomsText = (list, one, many) =>
+      list.length === 1 ? `${list[0].label} ${one}` : `${list.length} rooms ${many}`;
     const modText = mod !== null ? ` · ${Math.round(mod)}%` : "";
     let activity;
     if (offline) activity = "thermostat offline";
@@ -843,13 +908,19 @@ class HeatingControlCard extends HTMLElement {
       e.sub.textContent = [temps, activity].filter(Boolean).join(" · ");
     } else {
       // No winner: either nothing is set to heat, or every room is at target.
-      e.winner.textContent = dhw ? "Hot water"
-        : !anyHeat || chOff ? "Heating off"
-        : awayAll ? "Heating off · nobody home"
-        : allPaused ? "Heating paused"
-        : calling.length ? roomsText(calling, "calls for heat", "call for heat")
-        : waiting.length ? "Heating off"
-        : "All rooms at target";
+      e.winner.textContent = dhw
+        ? "Hot water"
+        : !anyHeat || chOff
+          ? "Heating off"
+          : awayAll
+            ? "Heating off · nobody home"
+            : allPaused
+              ? "Heating paused"
+              : calling.length
+                ? roomsText(calling, "calls for heat", "call for heat")
+                : waiting.length
+                  ? "Heating off"
+                  : "All rooms at target";
       const note = !chOff && !calling.length && waiting.length ? roomsText(waiting, "waiting", "waiting") : "";
       e.sub.textContent = [activity.charAt(0).toUpperCase() + activity.slice(1), note].filter(Boolean).join(" · ");
     }
@@ -864,7 +935,9 @@ class HeatingControlCard extends HTMLElement {
     // Hot during a hot water run, else cold; offline we cannot tell. With no
     // winning room (and no offline or fault text) the flow takes the status
     // line, else it is a small line under the temperatures.
-    const flowText = flowing ? `${offline ? "Water" : dhw ? "Hot water" : "Cold water"} at ${flow.toFixed(1)} L/min` : "";
+    const flowText = flowing
+      ? `${offline ? "Water" : dhw ? "Hot water" : "Cold water"} at ${flow.toFixed(1)} L/min`
+      : "";
     this._flowHead = flowing && !offline && !fault && !w.area;
     if (this._flowHead) e.winner.textContent = flowText;
     const flowLine = flowing && !this._flowHead;
@@ -882,7 +955,17 @@ class HeatingControlCard extends HTMLElement {
     else if (flowing) icon = "mdi:water-pump";
     e.flame.setAttribute("icon", icon);
     const coldIcon = icon === "mdi:water-pump";
-    this._iconTarget = offline ? c.boiler : fault ? c.fault : dhw ? c.hot_water : coldIcon ? c.water_flow : c.flame && flameState ? c.flame : c.boiler;
+    this._iconTarget = offline
+      ? c.boiler
+      : fault
+        ? c.fault
+        : dhw
+          ? c.hot_water
+          : coldIcon
+            ? c.water_flow
+            : c.flame && flameState
+              ? c.flame
+              : c.boiler;
 
     // Schedules (v2): pills and rooms without a schedule
     const scheduled = house.filter((r) => {
@@ -894,13 +977,20 @@ class HeatingControlCard extends HTMLElement {
     e.spill.classList.toggle("susp", suspended);
     e.spill.querySelector("ha-icon").setAttribute("icon", suspended ? "mdi:pause" : "mdi:clock-outline");
     e.spillText.textContent = suspended ? "Suspended" : "Schedule";
-    e.spill.setAttribute("aria-label", suspended ? "Schedules suspended, tap to resume" : "Schedules on, tap to suspend");
+    e.spill.setAttribute(
+      "aria-label",
+      suspended ? "Schedules suspended, tap to resume" : "Schedules on, tap to suspend",
+    );
     this._guest = this._guestEntity();
     const gs = this._state(this._guest);
     e.gpill.style.display = gs ? "" : "none";
     const guestOn = !!gs && gs.state === "on";
     e.gpill.classList.toggle("on", guestOn);
-    e.gpillText.textContent = guestOn ? (gs.attributes.until ? `Guest · until ${this._when(gs.attributes.until)}` : "Guest · on") : "Guest mode";
+    e.gpillText.textContent = guestOn
+      ? gs.attributes.until
+        ? `Guest · until ${this._when(gs.attributes.until)}`
+        : "Guest · on"
+      : "Guest mode";
     e.pills.style.display = scheduled.length || gs ? "" : "none";
     // Views: Rooms, and Week once a room has schedules
     e.tabs.style.display = scheduled.length ? "" : "none";
@@ -913,7 +1003,10 @@ class HeatingControlCard extends HTMLElement {
     e.weekv.style.display = this._view === "week" ? "" : "none";
     e.todayv.style.display = this._view === "today" ? "" : "none";
     if (this._view === "week") this._renderWeek(scheduled);
-    if (this._view === "today") this._renderToday(house.filter((r) => this._state(r.entity) && this._state(r.entity).attributes.schedule_state !== undefined));
+    if (this._view === "today")
+      this._renderToday(
+        house.filter((r) => this._state(r.entity) && this._state(r.entity).attributes.schedule_state !== undefined),
+      );
     const none = scheduled.filter((r) => this._state(r.entity).attributes.schedule_state === "none");
     e.nosched.classList.toggle("show", none.length > 0);
     e.noschedText.textContent = none.length
@@ -924,7 +1017,9 @@ class HeatingControlCard extends HTMLElement {
     e.warn.classList.toggle("show", lowP || highP);
     e.warnText.textContent = lowP
       ? `Low CH pressure: ${fmt(p)} bar (min ${fmt(c.pressure_min)})`
-      : highP ? `High CH pressure: ${fmt(p)} bar (max ${fmt(c.pressure_max)})` : "";
+      : highP
+        ? `High CH pressure: ${fmt(p)} bar (max ${fmt(c.pressure_max)})`
+        : "";
 
     const cls = e.card.classList;
     cls.toggle("burning", heating);
@@ -995,11 +1090,28 @@ class HeatingControlCard extends HTMLElement {
         </div>`;
       const q = (s) => row.querySelector(s);
       const refs = {
-        row, ricon: q(".ricon"), rtext: q(".rtext"), cur: q(".rcurv"), tgt: q(".rtgt"), up: q(".up"), down: q(".down"),
-        mode: q(".mode"), micon: q(".micon"), sched: q(".rsched"), sicon: q(".sicon"), stext: q(".stext"), strip: q(".strip"),
+        row,
+        ricon: q(".ricon"),
+        rtext: q(".rtext"),
+        cur: q(".rcurv"),
+        tgt: q(".rtgt"),
+        up: q(".up"),
+        down: q(".down"),
+        mode: q(".mode"),
+        micon: q(".micon"),
+        sched: q(".rsched"),
+        sicon: q(".sicon"),
+        stext: q(".stext"),
+        strip: q(".strip"),
       };
       const prev = this._rows.get(room.entity);
-      const state = { refs, pending: prev ? prev.pending : null, timer: prev ? prev.timer : null, clear: prev ? prev.clear : null, room };
+      const state = {
+        refs,
+        pending: prev ? prev.pending : null,
+        timer: prev ? prev.timer : null,
+        clear: prev ? prev.clear : null,
+        room,
+      };
       this._rows.set(room.entity, state);
       q(".rinfo").addEventListener("click", () => this._moreInfo(room.entity));
       holdRepeat(refs.up, () => this._adjust(room.entity, 1));
@@ -1012,7 +1124,9 @@ class HeatingControlCard extends HTMLElement {
         if (["active", "suspended", "off"].includes(a.schedule_state) && a.schedule) this._editor(room.entity);
       });
       q(".make").addEventListener("click", () => this._makeDialog(room.entity));
-      q(".mine").addEventListener("click", () => this._call(INTEGRATION, "set_schedule", { entity_id: room.entity, scheduling: "off" }));
+      q(".mine").addEventListener("click", () =>
+        this._call(INTEGRATION, "set_schedule", { entity_id: room.entity, scheduling: "off" }),
+      );
       box.appendChild(row);
     });
     this._rowKey = key;
@@ -1038,34 +1152,78 @@ class HeatingControlCard extends HTMLElement {
     const target = r.pending !== null ? r.pending : isOff ? this._offTarget(r.room, a) : a.temperature;
     const min = a.min_temp ?? 5;
     const max = a.max_temp ?? 30;
-    const below = num(a.temperature) !== null && num(a.current_temperature) !== null && num(a.current_temperature) < num(a.temperature);
+    const below =
+      num(a.temperature) !== null &&
+      num(a.current_temperature) !== null &&
+      num(a.current_temperature) < num(a.temperature);
     const isWinner = ctx.winner === room.entity;
     // The integration's role when it sends one, else worked out here.
     const own = this._roleOf(room);
 
     // Role in the two-tier model
-    let role, roleIcon, along = false;
-    if (unavailable) { role = "Unavailable"; roleIcon = "mdi:help-circle-outline"; }
-    else if (paused && reason === "window") { role = "Paused · window open"; roleIcon = "mdi:window-open-variant"; }
+    let role,
+      roleIcon,
+      along = false;
+    if (unavailable) {
+      role = "Unavailable";
+      roleIcon = "mdi:help-circle-outline";
+    } else if (paused && reason === "window") {
+      role = "Paused · window open";
+      roleIcon = "mdi:window-open-variant";
+    }
     // Away is the normal state of an empty house, not something to act on:
     // a calm "Away", the header says "nobody home" for the whole house.
-    else if (paused && reason === "away") { role = "Away"; roleIcon = "mdi:home-export-outline"; }
-    else if (paused) { role = "Paused"; roleIcon = "mdi:pause"; }
-    else if (isOff) { role = "Off"; roleIcon = "mdi:power"; }
-    else if (isWinner && ctx.heating) { role = "Heating"; roleIcon = "mdi:fire"; }
-    else if (isWinner && ctx.pumping) { role = "Pumping"; roleIcon = "mdi:pump"; }
-    else if (isWinner) { role = "Calls for heat"; roleIcon = "mdi:fire"; }
-    else if (own === "waiting") { role = "Waiting for heat"; roleIcon = "mdi:timer-sand"; }
-    else if (own === "calls_for_heat") { role = "Calls for heat"; roleIcon = "mdi:thermometer-chevron-up"; }
-    else if (own === "reached") { role = "Reached"; roleIcon = "mdi:check"; }
+    else if (paused && reason === "away") {
+      role = "Away";
+      roleIcon = "mdi:home-export-outline";
+    } else if (paused) {
+      role = "Paused";
+      roleIcon = "mdi:pause";
+    } else if (isOff) {
+      role = "Off";
+      roleIcon = "mdi:power";
+    } else if (isWinner && ctx.heating) {
+      role = "Heating";
+      roleIcon = "mdi:fire";
+    } else if (isWinner && ctx.pumping) {
+      role = "Pumping";
+      roleIcon = "mdi:pump";
+    } else if (isWinner) {
+      role = "Calls for heat";
+      roleIcon = "mdi:fire";
+    } else if (own === "waiting") {
+      role = "Waiting for heat";
+      roleIcon = "mdi:timer-sand";
+    } else if (own === "calls_for_heat") {
+      role = "Calls for heat";
+      roleIcon = "mdi:thermometer-chevron-up";
+    } else if (own === "reached") {
+      role = "Reached";
+      roleIcon = "mdi:check";
+    }
     // The heat source runs for another room; the boiler entities only say
     // whether it fires or pumps (a switch heat source has neither: heating).
-    else if (own === "passenger" && ctx.pumping) { role = "Pumping along"; roleIcon = "mdi:pump"; }
-    else if (own === "passenger") { role = "Heating along"; roleIcon = "mdi:radiator"; along = true; }
-    else if (below && ctx.heating) { role = "Heating along"; roleIcon = "mdi:radiator"; along = true; }
-    else if (below && ctx.pumping) { role = "Pumping along"; roleIcon = "mdi:pump"; }
-    else if (below) { role = "Calls for heat"; roleIcon = "mdi:thermometer-chevron-up"; }
-    else { role = "Reached"; roleIcon = "mdi:check"; }
+    else if (own === "passenger" && ctx.pumping) {
+      role = "Pumping along";
+      roleIcon = "mdi:pump";
+    } else if (own === "passenger") {
+      role = "Heating along";
+      roleIcon = "mdi:radiator";
+      along = true;
+    } else if (below && ctx.heating) {
+      role = "Heating along";
+      roleIcon = "mdi:radiator";
+      along = true;
+    } else if (below && ctx.pumping) {
+      role = "Pumping along";
+      roleIcon = "mdi:pump";
+    } else if (below) {
+      role = "Calls for heat";
+      roleIcon = "mdi:thermometer-chevron-up";
+    } else {
+      role = "Reached";
+      roleIcon = "mdi:check";
+    }
 
     f.rtext.textContent = role;
     f.ricon.setAttribute("icon", roleIcon);
@@ -1115,14 +1273,17 @@ class HeatingControlCard extends HTMLElement {
     const name = (id) => (P[id] ? P[id].name : id);
     const temp = (v) => `${fmt(v, 1).replace(/\.0$/, "")}°`;
     if (st === "none") return { text: `No schedule · holds ${temp(a.temperature)}`, icon: "mdi:alert", cls: "none" };
-    if (st === "blocked") return { text: `Schedules can't be read · holds ${temp(a.temperature)}`, icon: "mdi:alert", cls: "none" };
+    if (st === "blocked")
+      return { text: `Schedules can't be read · holds ${temp(a.temperature)}`, icon: "mdi:alert", cls: "none" };
     if (st === "off") {
       const m = a.manual;
       if (!m) return { text: "Scheduling off · you control it", icon: "mdi:account-cog-outline", cls: "mine" };
       // A change by hand ends and the room goes back to how it was (2.0.6)
       // Short enough for a phone row: the hand icon says by hand, the target shows the value (2.0.7)
       const back = m.restore.on ? (m.restore.preset ? name(m.restore.preset) : temp(m.restore.target)) : "Off";
-      const text = m.until ? `${on ? "Until" : "Off until"} ${this._when(m.until)}, then ${back}` : `${on ? "By hand" : "Off"} until you change it`;
+      const text = m.until
+        ? `${on ? "Until" : "Off until"} ${this._when(m.until)}, then ${back}`
+        : `${on ? "By hand" : "Off"} until you change it`;
       return { text, icon: "mdi:hand-back-right-outline", cls: "manual" };
     }
     if (st === "suspended") return { text: `Suspended · holds ${temp(a.temperature)}`, icon: "mdi:pause", cls: "susp" };
@@ -1130,12 +1291,20 @@ class HeatingControlCard extends HTMLElement {
     if (o) {
       const what = o.preset ? name(o.preset) : `Manual ${temp(o.target)}`;
       const until = o.until ? `until ${this._when(o.until)}` : "until you change it";
-      return { text: `${what} ${until}${o.keep_when_away ? " · stays when away" : ""}`, icon: "mdi:hand-back-right-outline", cls: "manual" };
+      return {
+        text: `${what} ${until}${o.keep_when_away ? " · stays when away" : ""}`,
+        icon: "mdi:hand-back-right-outline",
+        cls: "manual",
+      };
     }
     if (a.sun_assist) {
       const pending = a.sun_assist.status === "pending";
       const check = a.sun_assist.check_at ? `, checks ${hhmm(a.sun_assist.check_at)}` : "";
-      return { text: pending ? "Sun assist · reading the forecast" : `Sun assist · ${name(a.preset_mode)} waits${check}`, icon: "mdi:white-balance-sunny", cls: "sun" };
+      return {
+        text: pending ? "Sun assist · reading the forecast" : `Sun assist · ${name(a.preset_mode)} waits${check}`,
+        icon: "mdi:white-balance-sunny",
+        cls: "sun",
+      };
     }
     const now = a.preset_mode && a.preset_mode !== "none" ? a.preset_mode : null;
     let text = now ? name(now) : "";
@@ -1149,17 +1318,23 @@ class HeatingControlCard extends HTMLElement {
   _strip(el, a) {
     const blocks = a.schedule_state ? todayBlocks(a.schedule) : [];
     el.classList.toggle("show", blocks.length > 0);
-    if (!blocks.length) { el.innerHTML = ""; return; }
+    if (!blocks.length) {
+      el.innerHTML = "";
+      return;
+    }
     const P = presetMap(a);
     const now = new Date();
     const nowMin = now.getHours() * 60 + now.getMinutes();
     const pct = (m) => `${(Math.max(0, Math.min(1440, m)) / 1440) * 100}%`;
-    const box = (from, to, cls, bg = "") => `<i class="${cls}" style="left:${pct(from)};width:${pct(to - from)}${bg ? `;background:${bg}` : ""}"></i>`;
-    let html = blocks.map(([from, to, p]) => {
-      // A preset the room doesn't use means Off there
-      const notUsed = p !== "off" && P[p] && P[p].temperature === null;
-      return box(from, to, "blk", esc(notUsed ? P.off.color : (P[p] || P.off).color));
-    }).join("");
+    const box = (from, to, cls, bg = "") =>
+      `<i class="${cls}" style="left:${pct(from)};width:${pct(to - from)}${bg ? `;background:${bg}` : ""}"></i>`;
+    let html = blocks
+      .map(([from, to, p]) => {
+        // A preset the room doesn't use means Off there
+        const notUsed = p !== "off" && P[p] && P[p].temperature === null;
+        return box(from, to, "blk", esc(notUsed ? P.off.color : (P[p] || P.off).color));
+      })
+      .join("");
     const untilMin = (iso) => {
       if (!iso) return 1440;
       const d = new Date(iso);
@@ -1173,7 +1348,7 @@ class HeatingControlCard extends HTMLElement {
 
   _when(iso) {
     const d = new Date(iso);
-    if (isNaN(d)) return "";
+    if (isNaN(d.getTime())) return "";
     const today = new Date();
     if (d.toDateString() === today.toDateString()) return hhmm(iso);
     return `${d.toLocaleDateString(undefined, { weekday: "short" })} ${hhmm(iso)}`;
@@ -1182,7 +1357,9 @@ class HeatingControlCard extends HTMLElement {
   // The integration's guest mode switch (only there with the Guest mode feature on).
   _guestEntity() {
     const ents = this._hass.entities || {};
-    const id = Object.keys(ents).find((k) => k.startsWith("switch.") && ents[k].platform === INTEGRATION && ents[k].translation_key === "guest_mode");
+    const id = Object.keys(ents).find(
+      (k) => k.startsWith("switch.") && ents[k].platform === INTEGRATION && ents[k].translation_key === "guest_mode",
+    );
     return id || null;
   }
 
@@ -1216,16 +1393,19 @@ class HeatingControlCard extends HTMLElement {
   }
 
   _bars(blocks, P, label = true) {
-    return blocks.map(([a, e, p], i) => {
-      const lab = label && e - a >= 120 && P[p] ? esc(P[p].name) : "";
-      return `<b data-i="${i}" style="left:${(a / 1440) * 100}%;width:${((e - a) / 1440) * 100}%;background:${esc(this._presetColor(P, p))};color:${p === "off" ? "#c8c8c8" : "#1c1c1c"}">${lab}</b>`;
-    }).join("");
+    return blocks
+      .map(([a, e, p], i) => {
+        const lab = label && e - a >= 120 && P[p] ? esc(P[p].name) : "";
+        return `<b data-i="${i}" style="left:${(a / 1440) * 100}%;width:${((e - a) / 1440) * 100}%;background:${esc(this._presetColor(P, p))};color:${p === "off" ? "#c8c8c8" : "#1c1c1c"}">${lab}</b>`;
+      })
+      .join("");
   }
 
   _renderWeek(scheduled) {
     const box = this._el.weekv;
     const withWeek = scheduled.filter((r) => Array.isArray(this._state(r.entity).attributes.schedule));
-    if (!withWeek.some((r) => r.entity === this._weekRoom)) this._weekRoom = withWeek.length ? withWeek[0].entity : null;
+    if (!withWeek.some((r) => r.entity === this._weekRoom))
+      this._weekRoom = withWeek.length ? withWeek[0].entity : null;
     if (!this._weekRoom) {
       box.innerHTML = `<div class="empty">No room has a schedule yet: Make schedule on a room first.</div>`;
       return;
@@ -1235,7 +1415,15 @@ class HeatingControlCard extends HTMLElement {
     const days = weekBlocks(a.schedule);
     const today = (new Date().getDay() + 6) % 7;
     const used = new Set(days.flat().map((b) => b[2]));
-    const key = JSON.stringify([this._weekRoom, a.schedule, a.presets, today, withWeek.map((r) => r.entity), a.schedule_state, a.drives_heat_source]);
+    const key = JSON.stringify([
+      this._weekRoom,
+      a.schedule,
+      a.presets,
+      today,
+      withWeek.map((r) => r.entity),
+      a.schedule_state,
+      a.drives_heat_source,
+    ]);
     if (key === this._weekKey) return;
     this._weekKey = key;
     box.innerHTML = `
@@ -1245,16 +1433,33 @@ class HeatingControlCard extends HTMLElement {
       <div class="lanes">${days.map((b, d) => `<div class="lane${d === today ? " today" : ""}" data-d="${d}"><span>${DAY_NAMES[d]}</span><div class="bar" role="button" aria-label="Edit ${DAY_NAMES[d]}">${this._bars(b, P)}</div></div>`).join("")}</div>
       ${a.drives_heat_source === false ? `<div class="hint along"><ha-icon icon="mdi:radiator" style="--mdc-icon-size:14px;vertical-align:-2px"></ha-icon> ${esc(ALONG_TEXT)}</div>` : ""}
       <div class="hint">Tap a day to edit it. Away and open windows still win over the schedule.</div>
-      <div class="dbtns"><button class="btn presets">Presets</button><button class="btn copy">Copy to room…</button>${a.schedule_state === "off"
-        ? `<button class="btn on">Turn schedule on</button>` : `<button class="btn off">Turn off schedule</button>`}</div>`;
-    box.querySelectorAll(".chip").forEach((c) => c.addEventListener("click", () => { this._weekRoom = c.dataset.e; this._weekKey = null; this._update(); }));
-    box.querySelectorAll(".lane").forEach((l) => l.addEventListener("click", () => this._editor(this._weekRoom, Number(l.dataset.d))));
+      <div class="dbtns"><button class="btn presets">Presets</button><button class="btn copy">Copy to room…</button>${
+        a.schedule_state === "off"
+          ? `<button class="btn on">Turn schedule on</button>`
+          : `<button class="btn off">Turn off schedule</button>`
+      }</div>`;
+    box.querySelectorAll(".chip").forEach((c) =>
+      c.addEventListener("click", () => {
+        this._weekRoom = c.dataset.e;
+        this._weekKey = null;
+        this._update();
+      }),
+    );
+    box
+      .querySelectorAll(".lane")
+      .forEach((l) => l.addEventListener("click", () => this._editor(this._weekRoom, Number(l.dataset.d))));
     box.querySelector(".copy").addEventListener("click", () => this._copyDialog(this._weekRoom));
     box.querySelector(".presets").addEventListener("click", () => this._presetsDialog());
     const off = box.querySelector(".off");
-    if (off) off.addEventListener("click", () => this._call(INTEGRATION, "set_schedule", { entity_id: this._weekRoom, scheduling: "off" }));
+    if (off)
+      off.addEventListener("click", () =>
+        this._call(INTEGRATION, "set_schedule", { entity_id: this._weekRoom, scheduling: "off" }),
+      );
     const on = box.querySelector(".on");
-    if (on) on.addEventListener("click", () => this._call(INTEGRATION, "set_schedule", { entity_id: this._weekRoom, scheduling: "on" }));
+    if (on)
+      on.addEventListener("click", () =>
+        this._call(INTEGRATION, "set_schedule", { entity_id: this._weekRoom, scheduling: "on" }),
+      );
   }
 
   // ----------------------------------------------------------- today view
@@ -1263,7 +1468,15 @@ class HeatingControlCard extends HTMLElement {
     const box = this._el.todayv;
     const now = new Date();
     const nowMin = now.getHours() * 60 + now.getMinutes();
-    const key = JSON.stringify([rooms.map((r) => [r.entity, this._state(r.entity).attributes.schedule, this._state(r.entity).attributes.override, this._state(r.entity).attributes.schedule_state]), Math.floor(nowMin / 5)]);
+    const key = JSON.stringify([
+      rooms.map((r) => [
+        r.entity,
+        this._state(r.entity).attributes.schedule,
+        this._state(r.entity).attributes.override,
+        this._state(r.entity).attributes.schedule_state,
+      ]),
+      Math.floor(nowMin / 5),
+    ]);
     if (key === this._todayKey) return;
     this._todayKey = key;
     const pct = (m) => `${(Math.max(0, Math.min(1440, m)) / 1440) * 100}%`;
@@ -1272,7 +1485,8 @@ class HeatingControlCard extends HTMLElement {
       const a = this._state(r.entity).attributes;
       const P = presetMap(a);
       const name = (p) => (P[p] ? P[p].name : p);
-      const label = (p) => `${name(p)}${P[p] && P[p].temperature !== null && p !== "off" ? ` ${fmt(P[p].temperature)}°` : ""}`;
+      const label = (p) =>
+        `${name(p)}${P[p] && P[p].temperature !== null && p !== "off" ? ` ${fmt(P[p].temperature)}°` : ""}`;
       if (a.schedule_state === "none" || a.schedule_state === "blocked") {
         return `<div class="tlane" role="button" data-e="${esc(r.entity)}" data-act="make"><span>${esc(r.label)}</span><div class="tbar"><div class="nosch">No schedule · holds ${fmt(a.temperature)}°</div></div></div>`;
       }
@@ -1281,16 +1495,29 @@ class HeatingControlCard extends HTMLElement {
       }
       const blocks = todayBlocks(a.schedule, now);
       blocks.forEach(([from, , p], i) => {
-        if (from > nowMin && i > 0 && a.schedule_state === "active") coming.push({ at: from, room: r.label, text: `${name(blocks[i - 1][2])} → ${label(p)}`, color: this._presetColor(P, p) });
+        if (from > nowMin && i > 0 && a.schedule_state === "active")
+          coming.push({
+            at: from,
+            room: r.label,
+            text: `${name(blocks[i - 1][2])} → ${label(p)}`,
+            color: this._presetColor(P, p),
+          });
       });
       let over = "";
       if (a.override) {
         const until = a.override.until ? new Date(a.override.until) : null;
-        const end = until && until.toDateString() === now.toDateString() ? until.getHours() * 60 + until.getMinutes() : 1440;
+        const end =
+          until && until.toDateString() === now.toDateString() ? until.getHours() * 60 + until.getMinutes() : 1440;
         over = `<div class="over" style="left:${pct(nowMin)};width:${pct(end - nowMin)}"></div>`;
-        if (until && end < 1440) coming.push({ at: end, room: r.label, text: "Change by hand ends", color: "var(--hc-override)" });
+        if (until && end < 1440)
+          coming.push({ at: end, room: r.label, text: "Change by hand ends", color: "var(--hc-override)" });
       }
-      const bars = blocks.map(([a1, e1, p]) => `<b style="left:${pct(a1)};width:${pct(e1 - a1)};background:${esc(this._presetColor(P, p))}"></b>`).join("");
+      const bars = blocks
+        .map(
+          ([a1, e1, p]) =>
+            `<b style="left:${pct(a1)};width:${pct(e1 - a1)};background:${esc(this._presetColor(P, p))}"></b>`,
+        )
+        .join("");
       return `<div class="tlane" role="button" aria-label="Edit ${esc(r.label)}" data-e="${esc(r.entity)}" data-act="edit"><span>${esc(r.label)}</span><div class="tbar">${bars}${over}<div class="now" style="left:${pct(nowMin)}"></div></div></div>`;
     });
     coming.sort((x, y) => x.at - y.at);
@@ -1306,14 +1533,24 @@ class HeatingControlCard extends HTMLElement {
       <div class="dsub">Today · ${days[now.getDay()]}</div>
       <div class="ticks tticks"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
       <div class="lanes">${lanes.join("")}</div>
-      <div class="coming"><h4>Coming up</h4>${grouped.length
-        ? grouped.slice(0, 6).map((c) => `<div class="citem"><b>${hm(c.at)}</b><i style="background:${esc(c.color)}"></i><span>${esc(c.room)}<small>${esc(c.text)}</small></span></div>`).join("")
-        : `<div class="hint">Nothing more changes today.</div>`}</div>`;
+      <div class="coming"><h4>Coming up</h4>${
+        grouped.length
+          ? grouped
+              .slice(0, 6)
+              .map(
+                (c) =>
+                  `<div class="citem"><b>${hm(c.at)}</b><i style="background:${esc(c.color)}"></i><span>${esc(c.room)}<small>${esc(c.text)}</small></span></div>`,
+              )
+              .join("")
+          : `<div class="hint">Nothing more changes today.</div>`
+      }</div>`;
     // Tap a room: its schedule opens on today (2.0.1)
-    box.querySelectorAll(".tlane[data-e]").forEach((l) => l.addEventListener("click", () => {
-      if (l.dataset.act === "make") this._makeDialog(l.dataset.e);
-      else this._editor(l.dataset.e, (new Date().getDay() + 6) % 7);
-    }));
+    box.querySelectorAll(".tlane[data-e]").forEach((l) =>
+      l.addEventListener("click", () => {
+        if (l.dataset.act === "make") this._makeDialog(l.dataset.e);
+        else this._editor(l.dataset.e, (new Date().getDay() + 6) % 7);
+      }),
+    );
   }
 
   // -------------------------------------------------------- presets dialog
@@ -1327,9 +1564,19 @@ class HeatingControlCard extends HTMLElement {
     if (!rooms.length) return;
     const first = this._state(rooms[0].entity).attributes;
     const st = {
-      presets: first.presets.map((p, i) => ({ id: p.id, name: p.name, color: p.color || PRESET_COLORS[p.id] || PALETTE[(i - 2 + PALETTE.length) % PALETTE.length] })),
-      temps: Object.fromEntries(rooms.map((r) => [r.entity, Object.fromEntries(this._state(r.entity).attributes.presets.map((p) => [p.id, p.temperature]))])),
-      cell: null, head: null,
+      presets: first.presets.map((p, i) => ({
+        id: p.id,
+        name: p.name,
+        color: p.color || PRESET_COLORS[p.id] || PALETTE[(i - 2 + PALETTE.length) % PALETTE.length],
+      })),
+      temps: Object.fromEntries(
+        rooms.map((r) => [
+          r.entity,
+          Object.fromEntries(this._state(r.entity).attributes.presets.map((p) => [p.id, p.temperature])),
+        ]),
+      ),
+      cell: null,
+      head: null,
     };
     const builtin = (id) => id === "eco" || id === "warm";
     const render = () => {
@@ -1367,8 +1614,20 @@ class HeatingControlCard extends HTMLElement {
         <div class="opt" style="cursor:default"><span><b>Off</b><small>uses the system off temperature for every room</small></span></div>
         <div class="dbtns"><button class="btn addp"${st.presets.length >= 10 ? " disabled" : ""}>+ Add preset</button><button class="btn primary save">Save</button></div>`;
       this._openDialog(html, (d) => {
-        d.querySelectorAll(".cell").forEach((c) => c.addEventListener("click", () => { st.cell = [c.dataset.e, c.dataset.p]; st.head = null; render(); }));
-        d.querySelectorAll(".ph").forEach((c) => c.addEventListener("click", () => { st.head = Number(c.dataset.h); st.cell = null; render(); }));
+        d.querySelectorAll(".cell").forEach((c) =>
+          c.addEventListener("click", () => {
+            st.cell = [c.dataset.e, c.dataset.p];
+            st.head = null;
+            render();
+          }),
+        );
+        d.querySelectorAll(".ph").forEach((c) =>
+          c.addEventListener("click", () => {
+            st.head = Number(c.dataset.h);
+            st.cell = null;
+            render();
+          }),
+        );
         // Clamp to the room's range and snap to its step
         const clamp = (e, v) => {
           const s = this._state(e).attributes;
@@ -1382,7 +1641,9 @@ class HeatingControlCard extends HTMLElement {
           const v = st.temps[e][pid];
           const inp = d.querySelector(".cval input");
           if (inp) inp.value = fmt(v);
-          d.querySelectorAll(".cell.sel").forEach((c) => { c.textContent = `${fmt(v)}°`; });
+          d.querySelectorAll(".cell.sel").forEach((c) => {
+            c.textContent = `${fmt(v)}°`;
+          });
         };
         const step = (dir) => {
           const [e, pid] = st.cell;
@@ -1395,7 +1656,9 @@ class HeatingControlCard extends HTMLElement {
         const typed = d.querySelector(".cval input");
         if (typed) {
           typed.addEventListener("focus", () => typed.select());
-          typed.addEventListener("keydown", (ev) => { if (ev.key === "Enter") typed.blur(); });
+          typed.addEventListener("keydown", (ev) => {
+            if (ev.key === "Enter") typed.blur();
+          });
           typed.addEventListener("change", () => {
             const [e, pid] = st.cell;
             const v = typedTemp(typed.value);
@@ -1404,26 +1667,45 @@ class HeatingControlCard extends HTMLElement {
           });
         }
         const nu = d.querySelector(".cedit .nu");
-        if (nu) nu.addEventListener("click", () => {
-          const [e, pid] = st.cell;
-          st.temps[e][pid] = st.temps[e][pid] === null ? num(this._state(e).attributes.presets.find((p) => p.id === "eco").temperature) ?? 18 : null;
-          render();
-        });
+        if (nu)
+          nu.addEventListener("click", () => {
+            const [e, pid] = st.cell;
+            st.temps[e][pid] =
+              st.temps[e][pid] === null
+                ? (num(this._state(e).attributes.presets.find((p) => p.id === "eco").temperature) ?? 18)
+                : null;
+            render();
+          });
         const name = d.querySelector(".pname");
-        if (name) name.addEventListener("change", () => { st.presets[st.head].name = name.value.trim() || st.presets[st.head].name; render(); });
+        if (name)
+          name.addEventListener("change", () => {
+            st.presets[st.head].name = name.value.trim() || st.presets[st.head].name;
+            render();
+          });
         const color = d.querySelector(".pcolor");
-        if (color) color.addEventListener("change", () => { st.presets[st.head].color = color.value; render(); });
+        if (color)
+          color.addEventListener("change", () => {
+            st.presets[st.head].color = color.value;
+            render();
+          });
         const rm = d.querySelector(".premove");
-        if (rm) rm.addEventListener("click", () => {
-          const p = st.presets.splice(st.head, 1)[0];
-          Object.values(st.temps).forEach((t) => delete t[p.key || p.id]);
-          st.head = null;
-          render();
-        });
+        if (rm)
+          rm.addEventListener("click", () => {
+            const p = st.presets.splice(st.head, 1)[0];
+            Object.values(st.temps).forEach((t) => delete t[p.key || p.id]);
+            st.head = null;
+            render();
+          });
         d.querySelector(".addp").addEventListener("click", () => {
           const key = `new${Date.now()}`;
-          st.presets.push({ key, name: `Preset ${st.presets.length + 1}`, color: PALETTE[st.presets.length % PALETTE.length] });
-          Object.values(st.temps).forEach((t) => { t[key] = null; });
+          st.presets.push({
+            key,
+            name: `Preset ${st.presets.length + 1}`,
+            color: PALETTE[st.presets.length % PALETTE.length],
+          });
+          Object.values(st.temps).forEach((t) => {
+            t[key] = null;
+          });
           st.head = st.presets.length - 1;
           st.cell = null;
           render();
@@ -1431,17 +1713,34 @@ class HeatingControlCard extends HTMLElement {
         d.querySelector(".save").addEventListener("click", async () => {
           // A new preset gets its id here (as the integration would from its name), so its
           // temperatures go in the same call
-          const taken = new Set(st.presets.filter((p) => !p.key).map((p) => p.id).concat(["off"]));
+          const taken = new Set(
+            st.presets
+              .filter((p) => !p.key)
+              .map((p) => p.id)
+              .concat(["off"]),
+          );
           const ids = {};
-          st.presets.filter((p) => p.key).forEach((p) => {
-            const base = (p.name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 28)) || "preset";
-            let id = base;
-            for (let n = 2; taken.has(id); n++) id = `${base}_${n}`;
-            taken.add(id);
-            ids[p.key] = id;
-          });
+          st.presets
+            .filter((p) => p.key)
+            .forEach((p) => {
+              const base =
+                p.name
+                  .toLowerCase()
+                  .replace(/[^a-z0-9]+/g, "_")
+                  .replace(/^_+|_+$/g, "")
+                  .slice(0, 28) || "preset";
+              let id = base;
+              for (let n = 2; taken.has(id); n++) id = `${base}_${n}`;
+              taken.add(id);
+              ids[p.key] = id;
+            });
           const presets = st.presets.map((p) => ({ id: p.key ? ids[p.key] : p.id, name: p.name, color: p.color }));
-          const temperatures = Object.fromEntries(Object.entries(st.temps).map(([e, t]) => [e, Object.fromEntries(Object.entries(t).map(([k, v]) => [ids[k] || k, v]))]));
+          const temperatures = Object.fromEntries(
+            Object.entries(st.temps).map(([e, t]) => [
+              e,
+              Object.fromEntries(Object.entries(t).map(([k, v]) => [ids[k] || k, v])),
+            ]),
+          );
           if (!(await this._call(INTEGRATION, "set_presets", { presets, temperatures }))) return;
           this._closeDialog();
         });
@@ -1465,7 +1764,22 @@ class HeatingControlCard extends HTMLElement {
     const days = weekBlocks(fresh ? defaultWeek() : a.schedule);
     const wide = (window.innerWidth || 1024) >= 900;
     const first = day === null ? (new Date().getDay() + 6) % 7 : day;
-    this._ed = { entity: entityId, label, days, orig: fresh ? "" : JSON.stringify(toWeek(days)), P: presetMap(a), sel: [first, 0], tool: null, day: first, also: new Set(), wide, switchTo: null, fresh, wasOff: a.schedule_state === "off", empty: fresh || a.schedule_state === "off" || a.schedule_state === "none" };
+    this._ed = {
+      entity: entityId,
+      label,
+      days,
+      orig: fresh ? "" : JSON.stringify(toWeek(days)),
+      P: presetMap(a),
+      sel: [first, 0],
+      tool: null,
+      day: first,
+      also: new Set(),
+      wide,
+      switchTo: null,
+      fresh,
+      wasOff: a.schedule_state === "off",
+      empty: fresh || a.schedule_state === "off" || a.schedule_state === "none",
+    };
     this._renderEd();
   }
 
@@ -1480,7 +1794,11 @@ class HeatingControlCard extends HTMLElement {
   _record() {
     const ed = this._ed;
     const now = JSON.stringify(ed.days);
-    if (!ed.hist) { ed.hist = [now]; ed.hpos = 0; return; }
+    if (!ed.hist) {
+      ed.hist = [now];
+      ed.hpos = 0;
+      return;
+    }
     if (ed.hist[ed.hpos] === now) return;
     ed.hist = ed.hist.slice(0, ed.hpos + 1);
     ed.hist.push(now);
@@ -1510,8 +1828,13 @@ class HeatingControlCard extends HTMLElement {
     d.addEventListener("keydown", (ev) => {
       if (!(ev.ctrlKey || ev.metaKey) || ev.target.tagName === "INPUT") return;
       const k = ev.key.toLowerCase();
-      if (k === "z" && !ev.shiftKey) { ev.preventDefault(); this._undo(-1); }
-      else if (k === "y" || (k === "z" && ev.shiftKey)) { ev.preventDefault(); this._undo(1); }
+      if (k === "z" && !ev.shiftKey) {
+        ev.preventDefault();
+        this._undo(-1);
+      } else if (k === "y" || (k === "z" && ev.shiftKey)) {
+        ev.preventDefault();
+        this._undo(1);
+      }
     });
   }
 
@@ -1539,7 +1862,10 @@ class HeatingControlCard extends HTMLElement {
       };
       const last = d.querySelector(".mklast");
       if (last) last.addEventListener("click", () => open(this._state(ed.entity).attributes.schedule));
-      d.querySelector(".mkdef").addEventListener("click", () => { if (kept) ed.orig = ""; open(defaultWeek()); });
+      d.querySelector(".mkdef").addEventListener("click", () => {
+        if (kept) ed.orig = "";
+        open(defaultWeek());
+      });
       d.querySelector(".cancel").addEventListener("click", () => this._closeDialog());
     });
   }
@@ -1568,14 +1894,25 @@ class HeatingControlCard extends HTMLElement {
       return (st === "off" ? " · scheduling off" : st === "none" ? " · no schedule" : "") + along;
     };
     const cur = this._state(ed.entity);
-    const along = cur && cur.attributes.drives_heat_source === false
-      ? `<div class="hint along" style="margin-top:6px"><ha-icon icon="mdi:radiator" style="--mdc-icon-size:14px;vertical-align:-2px"></ha-icon> ${esc(ALONG_TEXT)}</div>` : "";
-    const note = along + (ed.fresh
-      ? `<div class="hint" style="margin-top:6px">${esc(ed.label)} has no schedule yet: this is the default week. Save starts it.</div>`
-      : ed.wasOff ? `<div class="hint" style="margin-top:6px">Scheduling is off for ${esc(ed.label)}: Save turns it on with this week.</div>` : "");
-    const ask = ed.switchTo ? `<div class="warnline" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px">Unsaved changes in ${esc(ed.label)}.
-        <button class="btn swsave" style="flex:none">Save and switch</button><button class="btn swdrop" style="flex:none">Discard</button><button class="btn swstay" style="flex:none">Stay</button></div>` : "";
-    const pick = rooms.length < 2 ? "" : `<select class="edroom" aria-label="Room">${rooms.map((r) => `<option value="${esc(r.entity)}"${r.entity === ed.entity ? " selected" : ""}>${esc(r.label)}${why(r.entity)}</option>`).join("")}</select>`;
+    const along =
+      cur && cur.attributes.drives_heat_source === false
+        ? `<div class="hint along" style="margin-top:6px"><ha-icon icon="mdi:radiator" style="--mdc-icon-size:14px;vertical-align:-2px"></ha-icon> ${esc(ALONG_TEXT)}</div>`
+        : "";
+    const note =
+      along +
+      (ed.fresh
+        ? `<div class="hint" style="margin-top:6px">${esc(ed.label)} has no schedule yet: this is the default week. Save starts it.</div>`
+        : ed.wasOff
+          ? `<div class="hint" style="margin-top:6px">Scheduling is off for ${esc(ed.label)}: Save turns it on with this week.</div>`
+          : "");
+    const ask = ed.switchTo
+      ? `<div class="warnline" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px">Unsaved changes in ${esc(ed.label)}.
+        <button class="btn swsave" style="flex:none">Save and switch</button><button class="btn swdrop" style="flex:none">Discard</button><button class="btn swstay" style="flex:none">Stay</button></div>`
+      : "";
+    const pick =
+      rooms.length < 2
+        ? ""
+        : `<select class="edroom" aria-label="Room">${rooms.map((r) => `<option value="${esc(r.entity)}"${r.entity === ed.entity ? " selected" : ""}>${esc(r.label)}${why(r.entity)}</option>`).join("")}</select>`;
     return `${pick}${ask}${note}`;
   }
 
@@ -1583,23 +1920,31 @@ class HeatingControlCard extends HTMLElement {
     const ed = this._ed;
     const go = (id) => this._editor(id, ed.wide ? ed.sel[0] : ed.day);
     const pick = d.querySelector(".edroom");
-    if (pick) pick.addEventListener("change", () => {
-      const id = pick.value;
-      if (id === ed.entity) return;
-      if (this._edDirty()) { ed.switchTo = id; this._renderEd(); }
-      else go(id);
-    });
+    if (pick)
+      pick.addEventListener("change", () => {
+        const id = pick.value;
+        if (id === ed.entity) return;
+        if (this._edDirty()) {
+          ed.switchTo = id;
+          this._renderEd();
+        } else go(id);
+      });
     const save = d.querySelector(".swsave");
-    if (save) save.addEventListener("click", async () => {
-      const to = ed.switchTo;
-      if (this._tooMany()) return;
-      const ok = await this._call(INTEGRATION, "set_schedule", { entity_id: ed.entity, week: toWeek(ed.days) });
-      if (ok) go(to);
-    });
+    if (save)
+      save.addEventListener("click", async () => {
+        const to = ed.switchTo;
+        if (this._tooMany()) return;
+        const ok = await this._call(INTEGRATION, "set_schedule", { entity_id: ed.entity, week: toWeek(ed.days) });
+        if (ok) go(to);
+      });
     const drop = d.querySelector(".swdrop");
     if (drop) drop.addEventListener("click", () => go(ed.switchTo));
     const stay = d.querySelector(".swstay");
-    if (stay) stay.addEventListener("click", () => { ed.switchTo = null; this._renderEd(); });
+    if (stay)
+      stay.addEventListener("click", () => {
+        ed.switchTo = null;
+        this._renderEd();
+      });
   }
 
   // Merge the selected day and keep the selection on the same block, after a
@@ -1610,17 +1955,30 @@ class HeatingControlCard extends HTMLElement {
     const b = ed.days[sd][si];
     const mid = b ? (b[0] + b[1]) / 2 : 0;
     ed.days[sd] = merge(ed.days[sd]);
-    ed.sel = [sd, Math.max(0, ed.days[sd].findIndex(([a, e]) => a <= mid && mid < e))];
+    ed.sel = [
+      sd,
+      Math.max(
+        0,
+        ed.days[sd].findIndex(([a, e]) => a <= mid && mid < e),
+      ),
+    ];
   }
 
   _choicesHtml(current) {
     const P = this._ed.P;
-    return Object.entries(P).filter(([id]) => id !== "off").concat([["off", P.off]]).map(([id, p]) => {
-      const notUsed = id !== "off" && p.temperature === null;
-      const t = id === "off" ? "Off" : notUsed ? "not used · Off" : `${fmt(p.temperature)}°`;
-      const bg = id === current ? `background:${esc(this._presetColor(P, id))};color:${id === "off" ? "#c8c8c8" : "#1c1c1c"}` : "";
-      return `<button class="choice" data-p="${esc(id)}" style="${bg}">${esc(p.name)}<small>${t}</small></button>`;
-    }).join("");
+    return Object.entries(P)
+      .filter(([id]) => id !== "off")
+      .concat([["off", P.off]])
+      .map(([id, p]) => {
+        const notUsed = id !== "off" && p.temperature === null;
+        const t = id === "off" ? "Off" : notUsed ? "not used · Off" : `${fmt(p.temperature)}°`;
+        const bg =
+          id === current
+            ? `background:${esc(this._presetColor(P, id))};color:${id === "off" ? "#c8c8c8" : "#1c1c1c"}`
+            : "";
+        return `<button class="choice" data-p="${esc(id)}" style="${bg}">${esc(p.name)}<small>${t}</small></button>`;
+      })
+      .join("");
   }
 
   _tooMany() {
@@ -1633,11 +1991,17 @@ class HeatingControlCard extends HTMLElement {
     this._normalizeSel();
     this._record();
     // Copies belong to the day they came from: another day selected starts a new pick
-    if (ed.alsoFrom !== undefined && ed.alsoFrom !== ed.sel[0]) { ed.also = new Set(); ed.before = {}; ed.alsoFrom = undefined; }
+    if (ed.alsoFrom !== undefined && ed.alsoFrom !== ed.sel[0]) {
+      ed.also = new Set();
+      ed.before = {};
+      ed.alsoFrom = undefined;
+    }
     const [sd, si] = ed.sel;
     const b = ed.days[sd][si] || ed.days[sd][0];
     const P = ed.P;
-    const palette = Object.keys(P).filter((k) => k !== "off").concat(["off"]);
+    const palette = Object.keys(P)
+      .filter((k) => k !== "off")
+      .concat(["off"]);
     const tooMany = this._tooMany();
     const whole = ed.days[sd].length === 1;
     const html = `${this._head("Edit schedule", ed.label)}
@@ -1653,17 +2017,22 @@ class HeatingControlCard extends HTMLElement {
         <div class="panel">
           <div class="dsub">Selected block</div>
           <div class="dtitle" style="font-size:16px">${DAY_NAMES[sd]} · ${hm(b[0])} to ${hm(b[1])}</div>
-          ${whole ? `<div class="hint">One block for the whole day: split it to get a switch point you can move.</div>` : `<div class="trow"><span class="hint">From</span><button class="adj" data-t="0" data-d="-1" aria-label="Start 15 minutes earlier"${si === 0 ? " disabled" : ""}>−</button><b>${hm(b[0])}</b><button class="adj" data-t="0" data-d="1" aria-label="Start 15 minutes later"${si === 0 ? " disabled" : ""}>+</button></div>
-          <div class="trow"><span class="hint">To</span><button class="adj" data-t="1" data-d="-1" aria-label="End 15 minutes earlier"${si === ed.days[sd].length - 1 ? " disabled" : ""}>−</button><b>${hm(b[1])}</b><button class="adj" data-t="1" data-d="1" aria-label="End 15 minutes later"${si === ed.days[sd].length - 1 ? " disabled" : ""}>+</button></div>`}
+          ${
+            whole
+              ? `<div class="hint">One block for the whole day: split it to get a switch point you can move.</div>`
+              : `<div class="trow"><span class="hint">From</span><button class="adj" data-t="0" data-d="-1" aria-label="Start 15 minutes earlier"${si === 0 ? " disabled" : ""}>−</button><b>${hm(b[0])}</b><button class="adj" data-t="0" data-d="1" aria-label="Start 15 minutes later"${si === 0 ? " disabled" : ""}>+</button></div>
+          <div class="trow"><span class="hint">To</span><button class="adj" data-t="1" data-d="-1" aria-label="End 15 minutes earlier"${si === ed.days[sd].length - 1 ? " disabled" : ""}>−</button><b>${hm(b[1])}</b><button class="adj" data-t="1" data-d="1" aria-label="End 15 minutes later"${si === ed.days[sd].length - 1 ? " disabled" : ""}>+</button></div>`
+          }
           <div class="choices">${this._choicesHtml(b[2])}</div>
           <div class="dbtns"><button class="btn split"${b[1] - b[0] < 2 * SNAP ? " disabled" : ""}>Split block</button><button class="btn rmblock"${ed.days[sd].length < 2 ? " disabled" : ""}>Remove block</button></div>
           <div class="dbtns"><button class="btn copyday">Copy day to…</button></div>
-          <div class="chips copyto" style="display:none">${DAY_NAMES.map((n, d) => d === sd ? "" : `<button class="chip${ed.also.has(d) ? " pick" : ""}" data-also="${d}">${n}</button>`).join("")}</div>
+          <div class="chips copyto" style="display:none">${DAY_NAMES.map((n, d) => (d === sd ? "" : `<button class="chip${ed.also.has(d) ? " pick" : ""}" data-also="${d}">${n}</button>`)).join("")}</div>
           ${tooMany ? `<div class="warnline">${esc(tooMany)}</div>` : ""}
           <div class="dbtns" style="margin-top:auto"><button class="btn cancel">Cancel</button><button class="btn primary save"${tooMany ? " disabled" : ""}>Save</button></div>
         </div>
       </div>`;
-    const keepCopy = this._dlg && this._dlg.querySelector(".copyto") && this._dlg.querySelector(".copyto").style.display !== "none";
+    const keepCopy =
+      this._dlg && this._dlg.querySelector(".copyto") && this._dlg.querySelector(".copyto").style.display !== "none";
     this._openDialog(html, (d) => {
       d.querySelector(".dbox").classList.add("wide");
       if (keepCopy) d.querySelector(".copyto").style.display = "";
@@ -1676,22 +2045,28 @@ class HeatingControlCard extends HTMLElement {
       d.querySelectorAll(".bar.ed").forEach((bar) => {
         bar.addEventListener("pointerdown", (ev) => this._barDown(ev, bar, Number(bar.dataset.d)));
       });
-      d.querySelectorAll("[data-tool]").forEach((c) => c.addEventListener("click", () => {
-        if (this._dragged()) return;
-        ed.tool = ed.tool === c.dataset.tool ? null : c.dataset.tool;
-        this._renderWide();
-      }));
-      d.querySelectorAll(".trow .adj").forEach((btn) => btn.addEventListener("click", () => {
-        this._shift(Number(btn.dataset.t), Number(btn.dataset.d) * SNAP);
-        this._renderWide();
-      }));
-      d.querySelectorAll(".choice").forEach((c) => c.addEventListener("click", () => {
-        if (this._dragged()) return;
-        ed.days[sd][si][2] = c.dataset.p;
-        ed.days[sd] = merge(ed.days[sd]);
-        ed.sel = [sd, Math.min(si, ed.days[sd].length - 1)];
-        this._renderWide();
-      }));
+      d.querySelectorAll("[data-tool]").forEach((c) =>
+        c.addEventListener("click", () => {
+          if (this._dragged()) return;
+          ed.tool = ed.tool === c.dataset.tool ? null : c.dataset.tool;
+          this._renderWide();
+        }),
+      );
+      d.querySelectorAll(".trow .adj").forEach((btn) =>
+        btn.addEventListener("click", () => {
+          this._shift(Number(btn.dataset.t), Number(btn.dataset.d) * SNAP);
+          this._renderWide();
+        }),
+      );
+      d.querySelectorAll(".choice").forEach((c) =>
+        c.addEventListener("click", () => {
+          if (this._dragged()) return;
+          ed.days[sd][si][2] = c.dataset.p;
+          ed.days[sd] = merge(ed.days[sd]);
+          ed.sel = [sd, Math.min(si, ed.days[sd].length - 1)];
+          this._renderWide();
+        }),
+      );
       this._wireRoomChips(d);
       d.querySelector(".split").addEventListener("click", () => {
         const bl = ed.days[sd];
@@ -1714,21 +2089,23 @@ class HeatingControlCard extends HTMLElement {
         box.style.display = box.style.display === "none" ? "" : "none";
       });
       // Copy day to: tap a day to copy, tap it again to undo that copy (2.0.2)
-      d.querySelectorAll("[data-also]").forEach((c) => c.addEventListener("click", () => {
-        const day = Number(c.dataset.also);
-        ed.before = ed.before || {};
-        if (ed.also.has(day)) {
-          if (ed.before[day]) ed.days[day] = ed.before[day];
-          delete ed.before[day];
-          ed.also.delete(day);
-        } else {
-          ed.before[day] = ed.days[day].map((x) => x.slice());
-          ed.days[day] = ed.days[sd].map((x) => x.slice());
-          ed.also.add(day);
-        }
-        ed.alsoFrom = sd;
-        this._renderWide();
-      }));
+      d.querySelectorAll("[data-also]").forEach((c) =>
+        c.addEventListener("click", () => {
+          const day = Number(c.dataset.also);
+          ed.before = ed.before || {};
+          if (ed.also.has(day)) {
+            if (ed.before[day]) ed.days[day] = ed.before[day];
+            delete ed.before[day];
+            ed.also.delete(day);
+          } else {
+            ed.before[day] = ed.days[day].map((x) => x.slice());
+            ed.days[day] = ed.days[sd].map((x) => x.slice());
+            ed.also.add(day);
+          }
+          ed.alsoFrom = sd;
+          this._renderWide();
+        }),
+      );
       d.querySelector(".cancel").addEventListener("click", () => this._closeDialog());
       d.querySelector(".save").addEventListener("click", () => this._saveWeek());
       d.querySelector(".openpresets").addEventListener("click", () => this._presetsDialog());
@@ -1752,11 +2129,13 @@ class HeatingControlCard extends HTMLElement {
     const b = bl[si];
     if (edge === 0 && si > 0) {
       const v = Math.min(Math.max(to === null ? b[0] + delta : to, bl[si - 1][0]), b[1] - SNAP);
-      b[0] = v; bl[si - 1][1] = v;
+      b[0] = v;
+      bl[si - 1][1] = v;
     }
     if (edge === 1 && si < bl.length - 1) {
       const v = Math.min(Math.max(to === null ? b[1] + delta : to, b[0] + SNAP), bl[si + 1][1]);
-      b[1] = v; bl[si + 1][0] = v;
+      b[1] = v;
+      bl[si + 1][0] = v;
     }
   }
 
@@ -1765,8 +2144,13 @@ class HeatingControlCard extends HTMLElement {
   _edBar(blocks, day) {
     const ed = this._ed;
     const sel = ed.sel[0] === day ? ed.sel[1] : -1;
-    const bars = this._bars(blocks, ed.P).replace(/<b data-i="(\d+)"/g, (all, i) => (Number(i) === sel ? `<b class="sel" data-i="${i}"` : all));
-    const grips = blocks.slice(1).map(([a], k) => `<i class="g" data-k="${k + 1}" style="left:${(a / 1440) * 100}%"></i>`).join("");
+    const bars = this._bars(blocks, ed.P).replace(/<b data-i="(\d+)"/g, (all, i) =>
+      Number(i) === sel ? `<b class="sel" data-i="${i}"` : all,
+    );
+    const grips = blocks
+      .slice(1)
+      .map(([a], k) => `<i class="g" data-k="${k + 1}" style="left:${(a / 1440) * 100}%"></i>`)
+      .join("");
     return bars + grips;
   }
 
@@ -1786,9 +2170,15 @@ class HeatingControlCard extends HTMLElement {
     let k = -1;
     let best = 16 * perPx;
     start.forEach(([a], i) => {
-      if (i > 0 && Math.abs(a - m0) <= best) { best = Math.abs(a - m0); k = i; }
+      if (i > 0 && Math.abs(a - m0) <= best) {
+        best = Math.abs(a - m0);
+        k = i;
+      }
     });
-    const i0 = Math.max(0, start.findIndex(([a, e]) => a <= m0 && m0 < e));
+    const i0 = Math.max(
+      0,
+      start.findIndex(([a, e]) => a <= m0 && m0 < e),
+    );
     const mode = ed.tool ? "tool" : k > 0 ? "point" : "block";
     const x0 = ev.clientX;
     const y0 = ev.clientY || 0;
@@ -1800,14 +2190,23 @@ class HeatingControlCard extends HTMLElement {
       lanes.forEach((l, i) => {
         const r = l.getBoundingClientRect();
         const dd = y < r.top ? r.top - y : y > r.top + r.height ? y - r.top - r.height : 0;
-        if (dd < dist) { dist = dd; best = i; }
+        if (dd < dist) {
+          dist = dd;
+          best = i;
+        }
       });
       return best;
     };
     let moved = false;
     let bubble = null;
     if (ev.preventDefault) ev.preventDefault();
-    if (bar.setPointerCapture && ev.pointerId !== undefined) { try { bar.setPointerCapture(ev.pointerId); } catch (e) { /* not capturable */ } }
+    if (bar.setPointerCapture && ev.pointerId !== undefined) {
+      try {
+        bar.setPointerCapture(ev.pointerId);
+      } catch {
+        /* not capturable */
+      }
+    }
     const show = (blocks, at) => {
       bar.innerHTML = this._edBar(blocks, day);
       bubble = document.createElement("div");
@@ -1831,7 +2230,13 @@ class HeatingControlCard extends HTMLElement {
           ed.days[d] = d >= da && d <= db ? paint(bl, lo, Math.min(hi, 1440), ed.tool) : bl.map((b) => b.slice());
           if (lanes[d] && d !== day) lanes[d].innerHTML = this._edBar(ed.days[d], d);
         });
-        ed.sel = [day, Math.max(0, ed.days[day].findIndex(([a, x]) => a <= lo && lo < x))];
+        ed.sel = [
+          day,
+          Math.max(
+            0,
+            ed.days[day].findIndex(([a, x]) => a <= lo && lo < x),
+          ),
+        ];
         show(ed.days[day], Math.abs(m - m0) < 1 ? lo : m < m0 ? lo : hi);
       } else if (mode === "point") {
         const v = snap(m);
@@ -1841,7 +2246,13 @@ class HeatingControlCard extends HTMLElement {
         const [a, , p] = start[i0];
         const to = Math.min(Math.max(snap(a + (m - m0)), 0), 1440 - (start[i0][1] - a));
         ed.days[day] = moveBlock(start, i0, to);
-        ed.sel = [day, Math.max(0, ed.days[day].findIndex(([x, y, q]) => x <= to && to < y && q === p))];
+        ed.sel = [
+          day,
+          Math.max(
+            0,
+            ed.days[day].findIndex(([x, y, q]) => x <= to && to < y && q === p),
+          ),
+        ];
         show(ed.days[day], to);
       }
     };
@@ -1878,11 +2289,18 @@ class HeatingControlCard extends HTMLElement {
     let moved = false;
     let ghost = null;
     let drop = null;
-    if (el.setPointerCapture && ev.pointerId !== undefined) { try { el.setPointerCapture(ev.pointerId); } catch (e) { /* not capturable */ } }
-    const barAt = (x, y) => bars.findIndex((b) => {
-      const r = b.getBoundingClientRect();
-      return x >= r.left - 8 && x <= r.left + r.width + 8 && y >= r.top - 3 && y <= r.top + r.height + 3;
-    });
+    if (el.setPointerCapture && ev.pointerId !== undefined) {
+      try {
+        el.setPointerCapture(ev.pointerId);
+      } catch {
+        /* not capturable */
+      }
+    }
+    const barAt = (x, y) =>
+      bars.findIndex((b) => {
+        const r = b.getBoundingClientRect();
+        return x >= r.left - 8 && x <= r.left + r.width + 8 && y >= r.top - 3 && y <= r.top + r.height + 3;
+      });
     const move = (e) => {
       const x = e.clientX;
       const y = e.clientY || 0;
@@ -1921,7 +2339,14 @@ class HeatingControlCard extends HTMLElement {
       if (!moved) return; // a tap: the click handler picks or sets the preset
       this._dragEnd = Date.now();
       if (e.type === "pointercancel" || !drop) ed.days = all;
-      else ed.sel = [drop[0], Math.max(0, ed.days[drop[0]].findIndex(([a, x]) => a <= drop[1] && drop[1] < x))];
+      else
+        ed.sel = [
+          drop[0],
+          Math.max(
+            0,
+            ed.days[drop[0]].findIndex(([a, x]) => a <= drop[1] && drop[1] < x),
+          ),
+        ];
       ed.tool = null;
       this._renderWide();
     };
@@ -1939,14 +2364,23 @@ class HeatingControlCard extends HTMLElement {
     const y0 = ev.clientY || 0;
     let moved = false;
     if (ev.preventDefault) ev.preventDefault();
-    if (lab.setPointerCapture && ev.pointerId !== undefined) { try { lab.setPointerCapture(ev.pointerId); } catch (e) { /* not capturable */ } }
+    if (lab.setPointerCapture && ev.pointerId !== undefined) {
+      try {
+        lab.setPointerCapture(ev.pointerId);
+      } catch {
+        /* not capturable */
+      }
+    }
     const laneAt = (y) => {
       let best = day;
       let dist = Infinity;
       lanes.forEach((l, i) => {
         const r = l.getBoundingClientRect();
         const dd = y < r.top ? r.top - y : y > r.top + r.height ? y - r.top - r.height : 0;
-        if (dd < dist) { dist = dd; best = i; }
+        if (dd < dist) {
+          dist = dd;
+          best = i;
+        }
       });
       return best;
     };
@@ -1988,10 +2422,19 @@ class HeatingControlCard extends HTMLElement {
     } else if (ed.sel[0] === day && ed.sel[1] === i) {
       // A second tap on the selected block splits it there
       const p = blocks[i][2];
-      const other = Object.keys(ed.P).filter((x) => x !== "off").find((x) => x !== p) || "off";
+      const other =
+        Object.keys(ed.P)
+          .filter((x) => x !== "off")
+          .find((x) => x !== p) || "off";
       ed.days[day] = splitAt(blocks, i, m, other);
       const at = Math.min(blocks[i][1] - SNAP, Math.max(blocks[i][0] + SNAP, snap(m)));
-      ed.sel = [day, Math.max(0, ed.days[day].findIndex(([a, e]) => a <= at && at < e))];
+      ed.sel = [
+        day,
+        Math.max(
+          0,
+          ed.days[day].findIndex(([a, e]) => a <= at && at < e),
+        ),
+      ];
     } else {
       ed.sel = [day, i];
     }
@@ -2004,7 +2447,9 @@ class HeatingControlCard extends HTMLElement {
     const day = ed.day;
     const P = ed.P;
     const blocks = ed.days[day];
-    const options = Object.keys(P).filter((k) => k !== "off").concat(["off"]);
+    const options = Object.keys(P)
+      .filter((k) => k !== "off")
+      .concat(["off"]);
     const tooMany = this._tooMany();
     const html = `${this._head(ed.label, ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][day])}
       <div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1">${this._roomChipsHtml()}</div>${this._undoHtml()}</div>
@@ -2012,24 +2457,40 @@ class HeatingControlCard extends HTMLElement {
       <div><div class="bar" style="height:22px;cursor:default">${this._bars(blocks, P, false)}</div>
         <div class="ticks" style="margin-left:0"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div></div>
       <fieldset><legend>Switch points</legend><div class="pts">
-        ${blocks.map(([a, , p], i) => `<div class="pt" data-i="${i}">
+        ${blocks
+          .map(
+            ([a, , p], i) => `<div class="pt" data-i="${i}">
           <input type="time" step="900" aria-label="Time" value="${hm(a)}"${i === 0 ? " disabled" : ""}>
           <select aria-label="Preset">${options.map((k) => `<option value="${esc(k)}"${k === p ? " selected" : ""}>${esc(P[k].name)}${k !== "off" && P[k].temperature === null ? " (not used: Off)" : ""}</option>`).join("")}</select>
-          <button class="rm" aria-label="Remove switch point"${i === 0 ? " disabled" : ""}><ha-icon icon="mdi:close"></ha-icon></button></div>`).join("")}
+          <button class="rm" aria-label="Remove switch point"${i === 0 ? " disabled" : ""}><ha-icon icon="mdi:close"></ha-icon></button></div>`,
+          )
+          .join("")}
       </div><button class="btn addpt" style="margin-top:6px">+ Add switch point</button></fieldset>
-      <fieldset><legend>Also use for</legend><div class="chips">${DAY_NAMES.map((n, d) => d === day ? "" : `<button class="chip${ed.also.has(d) ? " pick" : ""}" data-also="${d}">${n}</button>`).join("")}</div></fieldset>
+      <fieldset><legend>Also use for</legend><div class="chips">${DAY_NAMES.map((n, d) => (d === day ? "" : `<button class="chip${ed.also.has(d) ? " pick" : ""}" data-also="${d}">${n}</button>`)).join("")}</div></fieldset>
       ${tooMany ? `<div class="warnline">${esc(tooMany)}</div>` : ""}
-      <div class="dbtns"><button class="btn cancel">Cancel</button><button class="btn primary save"${tooMany ? " disabled" : ""}>Save${ed.also.size ? ` ${[day, ...ed.also].sort().map((d) => DAY_NAMES[d]).join(" + ")}` : ""}</button></div>`;
+      <div class="dbtns"><button class="btn cancel">Cancel</button><button class="btn primary save"${tooMany ? " disabled" : ""}>Save${
+        ed.also.size
+          ? ` ${[day, ...ed.also]
+              .sort()
+              .map((d) => DAY_NAMES[d])
+              .join(" + ")}`
+          : ""
+      }</button></div>`;
     this._openDialog(html, (d) => {
-      const copyAlso = () => ed.also.forEach((o) => { ed.days[o] = ed.days[day].map((x) => x.slice()); });
+      const copyAlso = () =>
+        ed.also.forEach((o) => {
+          ed.days[o] = ed.days[day].map((x) => x.slice());
+        });
       this._wireUndo(d);
       this._wireRoomChips(d);
-      d.querySelectorAll("[data-day]").forEach((c) => c.addEventListener("click", () => {
-        copyAlso();
-        ed.day = Number(c.dataset.day);
-        ed.also = new Set();
-        this._renderList();
-      }));
+      d.querySelectorAll("[data-day]").forEach((c) =>
+        c.addEventListener("click", () => {
+          copyAlso();
+          ed.day = Number(c.dataset.day);
+          ed.also = new Set();
+          this._renderList();
+        }),
+      );
       d.querySelectorAll(".pt").forEach((row) => {
         const i = Number(row.dataset.i);
         row.querySelector("select").addEventListener("change", (ev) => {
@@ -2044,7 +2505,8 @@ class HeatingControlCard extends HTMLElement {
           const lo = bl[i - 1][0] + SNAP;
           const hi = i + 1 < bl.length ? bl[i + 1][0] - SNAP : 1440 - SNAP;
           const v = Math.min(Math.max(m, lo), hi);
-          bl[i][0] = v; bl[i - 1][1] = v;
+          bl[i][0] = v;
+          bl[i - 1][1] = v;
           copyAlso();
           this._renderList();
         });
@@ -2068,15 +2530,20 @@ class HeatingControlCard extends HTMLElement {
         copyAlso();
         this._renderList();
       });
-      d.querySelectorAll("[data-also]").forEach((c) => c.addEventListener("click", () => {
-        const o = Number(c.dataset.also);
-        if (ed.also.has(o)) ed.also.delete(o);
-        else ed.also.add(o);
-        copyAlso();
-        this._renderList();
-      }));
+      d.querySelectorAll("[data-also]").forEach((c) =>
+        c.addEventListener("click", () => {
+          const o = Number(c.dataset.also);
+          if (ed.also.has(o)) ed.also.delete(o);
+          else ed.also.add(o);
+          copyAlso();
+          this._renderList();
+        }),
+      );
       d.querySelector(".cancel").addEventListener("click", () => this._closeDialog());
-      d.querySelector(".save").addEventListener("click", () => { copyAlso(); this._saveWeek(); });
+      d.querySelector(".save").addEventListener("click", () => {
+        copyAlso();
+        this._saveWeek();
+      });
     });
   }
 
@@ -2093,30 +2560,41 @@ class HeatingControlCard extends HTMLElement {
     if (!s) return;
     const week = s.attributes.schedule;
     const P = presetMap(s.attributes);
-    const usedIds = new Set(weekBlocks(week).flat().map((b) => b[2]).filter((p) => p !== "off"));
+    const usedIds = new Set(
+      weekBlocks(week)
+        .flat()
+        .map((b) => b[2])
+        .filter((p) => p !== "off"),
+    );
     const targets = this._houseRooms(this._rooms()).filter((r) => {
       const t = this._state(r.entity);
       return r.entity !== entityId && t && t.attributes.schedule_state !== undefined && t.state !== "unavailable";
     });
     const picked = new Set();
     const render = () => {
-      const warn = [...picked].map((id) => {
-        const tp = presetMap(this._state(id).attributes);
-        const missing = [...usedIds].filter((p) => tp[p] && tp[p].temperature === null).map((p) => (P[p] ? P[p].name : p));
-        const name = targets.find((r) => r.entity === id).label;
-        return missing.length ? `${name} doesn't use ${missing.join(", ")}: that becomes Off there.` : null;
-      }).filter(Boolean);
+      const warn = [...picked]
+        .map((id) => {
+          const tp = presetMap(this._state(id).attributes);
+          const missing = [...usedIds]
+            .filter((p) => tp[p] && tp[p].temperature === null)
+            .map((p) => (P[p] ? P[p].name : p));
+          const name = targets.find((r) => r.entity === id).label;
+          return missing.length ? `${name} doesn't use ${missing.join(", ")}: that becomes Off there.` : null;
+        })
+        .filter(Boolean);
       const html = `${this._head("Copy schedule", `From ${(this._rows.get(entityId) || { room: { label: entityId } }).room.label} to`)}
         <div class="chips">${targets.map((r) => `<button class="chip${picked.has(r.entity) ? " pick" : ""}" data-e="${esc(r.entity)}">${esc(r.label)}</button>`).join("")}</div>
         ${warn.map((w) => `<div class="warnline">${esc(w)}</div>`).join("")}
         <div class="hint">The rooms you pick get this week; their changes by hand end.</div>
         <div class="dbtns"><button class="btn cancel">Cancel</button><button class="btn primary go"${picked.size ? "" : " disabled"}>${warn.length ? "Copy anyway" : "Copy"}</button></div>`;
       this._openDialog(html, (d) => {
-        d.querySelectorAll("[data-e]").forEach((c) => c.addEventListener("click", () => {
-          if (picked.has(c.dataset.e)) picked.delete(c.dataset.e);
-          else picked.add(c.dataset.e);
-          render();
-        }));
+        d.querySelectorAll("[data-e]").forEach((c) =>
+          c.addEventListener("click", () => {
+            if (picked.has(c.dataset.e)) picked.delete(c.dataset.e);
+            else picked.add(c.dataset.e);
+            render();
+          }),
+        );
         d.querySelector(".cancel").addEventListener("click", () => this._closeDialog());
         d.querySelector(".go").addEventListener("click", async () => {
           for (const id of picked) await this._call(INTEGRATION, "set_schedule", { entity_id: id, week });
@@ -2133,7 +2611,9 @@ class HeatingControlCard extends HTMLElement {
     const d = document.createElement("div");
     d.className = "dlg";
     d.innerHTML = `<div class="dbox" role="dialog" aria-modal="true">${html}</div>`;
-    d.addEventListener("click", (ev) => { if (ev.target === d) this._closeDialog(); });
+    d.addEventListener("click", (ev) => {
+      if (ev.target === d) this._closeDialog();
+    });
     this.shadowRoot.appendChild(d);
     this._dlg = d;
     const close = d.querySelector(".dclose");
@@ -2172,14 +2652,20 @@ class HeatingControlCard extends HTMLElement {
     const isOff = s.state === "off";
     const step = this._step(r.room, a);
     let value = num(r.pending !== null ? r.pending : isOff ? this._offTarget(r.room, a) : a.temperature) ?? 20;
-    const later = (h) => { const d = new Date(Date.now() + h * 3600e3); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+    const later = (h) => {
+      const d = new Date(Date.now() + h * 3600e3);
+      return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    };
     const hours = (h) => `${fmt(h, 1).replace(/\.0$/, "")} ${h === 1 ? "hour" : "hours"}`;
     let html;
     if (scheduled) {
       const nc = a.next_change;
-      const past = (h) => nc && new Date(nc.at) < new Date(Date.now() + h * 3600e3) ? `, past the ${hhmm(nc.at)} change` : "";
+      const past = (h) =>
+        nc && new Date(nc.at) < new Date(Date.now() + h * 3600e3) ? `, past the ${hhmm(nc.at)} change` : "";
       const o = a.override;
-      const says = nc ? `Schedule says ${P[a.preset_mode] ? P[a.preset_mode].name : ""} until ${hhmm(nc.at)}` : "Follows its schedule";
+      const says = nc
+        ? `Schedule says ${P[a.preset_mode] ? P[a.preset_mode].name : ""} until ${hhmm(nc.at)}`
+        : "Follows its schedule";
       html = `${this._head(r.room.label, says)}${this._dset(a)}
         <fieldset><legend>Keep this until</legend>
           ${this._opt("until", "next_change", "Next schedule change", nc ? `${P[nc.preset] ? P[nc.preset].name : nc.preset} at ${hhmm(nc.at)}` : "", !o || !!o.until)}
@@ -2194,8 +2680,17 @@ class HeatingControlCard extends HTMLElement {
       // Scheduling off: the change ends after the room's own time, then the room goes back
       const m = a.manual;
       const own = num(a.manual_change_hours) ?? 3;
-      const back = m ? (m.restore.on ? (m.restore.preset ? P[m.restore.preset]?.name ?? m.restore.preset : `${fmt(m.restore.target)}°`) : "off") : isOff ? "off" : `${fmt(a.temperature)}°`;
-      const sub = m && m.until ? `Changed by hand until ${this._when(m.until)}, then ${back}` : "Scheduling off · you control it";
+      const back = m
+        ? m.restore.on
+          ? m.restore.preset
+            ? (P[m.restore.preset]?.name ?? m.restore.preset)
+            : `${fmt(m.restore.target)}°`
+          : "off"
+        : isOff
+          ? "off"
+          : `${fmt(a.temperature)}°`;
+      const sub =
+        m && m.until ? `Changed by hand until ${this._when(m.until)}, then ${back}` : "Scheduling off · you control it";
       const choices = own > 0 ? [["next_change", `${hours(own)}`, `the room setting · until ${later(own)}`]] : [];
       [1, 3].filter((h) => h !== own).forEach((h) => choices.push([String(h), hours(h), `until ${later(h)}`]));
       html = `${this._head(r.room.label, sub)}${this._dset(a)}
@@ -2212,14 +2707,20 @@ class HeatingControlCard extends HTMLElement {
       const input = d.querySelector(".dv input");
       const show = () => {
         if (document.activeElement !== input) input.value = fmt(value);
-        d.querySelector(".set").textContent = isOff && value > num(a.current_temperature) ? `Heat to ${fmt(value)}°` : `Set ${fmt(value)}°`;
+        d.querySelector(".set").textContent =
+          isOff && value > num(a.current_temperature) ? `Heat to ${fmt(value)}°` : `Set ${fmt(value)}°`;
       };
       const clamp = (v) => Math.round(Math.min(max, Math.max(min, Math.round(v / step) * step)) * 100) / 100;
-      const move = (dir) => { value = clamp(value + dir * step); show(); };
+      const move = (dir) => {
+        value = clamp(value + dir * step);
+        show();
+      };
       holdRepeat(d.querySelector(".ddown"), () => move(-1));
       holdRepeat(d.querySelector(".dup"), () => move(1));
       input.addEventListener("focus", () => input.select());
-      input.addEventListener("keydown", (ev) => { if (ev.key === "Enter") input.blur(); });
+      input.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter") input.blur();
+      });
       input.addEventListener("change", () => {
         const v = typedTemp(input.value);
         if (v !== null) value = clamp(v);
@@ -2227,10 +2728,11 @@ class HeatingControlCard extends HTMLElement {
         show();
       });
       const back = d.querySelector(".back");
-      if (back) back.addEventListener("click", () => {
-        this._call(INTEGRATION, "resume_schedule", { entity_id: entityId });
-        this._closeDialog();
-      });
+      if (back)
+        back.addEventListener("click", () => {
+          this._call(INTEGRATION, "resume_schedule", { entity_id: entityId });
+          this._closeDialog();
+        });
       d.querySelector(".set").addEventListener("click", () => {
         const typed = typedTemp(input.value);
         if (typed !== null) value = clamp(typed);
@@ -2264,15 +2766,25 @@ class HeatingControlCard extends HTMLElement {
     });
     if (!rooms.length) return this._closeDialog();
     const html = `${this._head("Rooms without a schedule", "Each holds the Temperature without schedule until you choose")}
-      <div class="lanes">${rooms.map((r) => `<div class="dbtns" style="align-items:center"><span style="flex:1;font-weight:500">${esc(r.label)}</span>
-        <button class="btn primary make" data-e="${esc(r.entity)}" style="flex:none">Make schedule</button><button class="btn mine" data-e="${esc(r.entity)}" style="flex:none">Scheduling off</button></div>`).join("")}</div>
+      <div class="lanes">${rooms
+        .map(
+          (
+            r,
+          ) => `<div class="dbtns" style="align-items:center"><span style="flex:1;font-weight:500">${esc(r.label)}</span>
+        <button class="btn primary make" data-e="${esc(r.entity)}" style="flex:none">Make schedule</button><button class="btn mine" data-e="${esc(r.entity)}" style="flex:none">Scheduling off</button></div>`,
+        )
+        .join("")}</div>
       <div class="hint">Make schedule starts with Eco, Warm 07:00 to 22:00, Eco, every day. Scheduling off: the room is yours, as in v1.</div>`;
     this._openDialog(html, (d) => {
-      d.querySelectorAll(".make").forEach((b) => b.addEventListener("click", () => this._makeDialog(b.dataset.e, () => this._noSchedDialog())));
-      d.querySelectorAll(".mine").forEach((b) => b.addEventListener("click", async () => {
-        await this._call(INTEGRATION, "set_schedule", { entity_id: b.dataset.e, scheduling: "off" });
-        setTimeout(() => this._noSchedDialog(), 300);
-      }));
+      d.querySelectorAll(".make").forEach((b) =>
+        b.addEventListener("click", () => this._makeDialog(b.dataset.e, () => this._noSchedDialog())),
+      );
+      d.querySelectorAll(".mine").forEach((b) =>
+        b.addEventListener("click", async () => {
+          await this._call(INTEGRATION, "set_schedule", { entity_id: b.dataset.e, scheduling: "off" });
+          setTimeout(() => this._noSchedDialog(), 300);
+        }),
+      );
     });
   }
 
@@ -2321,11 +2833,18 @@ class HeatingControlCard extends HTMLElement {
       <div class="dbtns">${on ? `<button class="btn stop">Turn off</button>` : ""}<button class="btn primary start">${on ? "Save" : "Start guest mode"}</button></div>`;
     this._openDialog(html, (d) => {
       const stop = d.querySelector(".stop");
-      if (stop) stop.addEventListener("click", () => { this._call(INTEGRATION, "set_guest_mode", { on: false }); this._closeDialog(); });
-      d.querySelector(".at").addEventListener("focus", () => { d.querySelector('input[value="at"]').checked = true; });
+      if (stop)
+        stop.addEventListener("click", () => {
+          this._call(INTEGRATION, "set_guest_mode", { on: false });
+          this._closeDialog();
+        });
+      d.querySelector(".at").addEventListener("focus", () => {
+        d.querySelector('input[value="at"]').checked = true;
+      });
       d.querySelector(".start").addEventListener("click", () => {
         const data = { on: true };
-        if (d.querySelector('input[name="ends"]:checked').value === "at") data.until = new Date(d.querySelector(".at").value).toISOString();
+        if (d.querySelector('input[name="ends"]:checked').value === "at")
+          data.until = new Date(d.querySelector(".at").value).toISOString();
         this._call(INTEGRATION, "set_guest_mode", data);
         this._closeDialog();
       });
@@ -2382,7 +2901,10 @@ class HeatingControlCard extends HTMLElement {
     const s = this._state(entityId);
     if (!s) return;
     const modes = s.attributes.hvac_modes || [];
-    const onMode = (r && r.room.on_mode) || this._config.on_mode || (modes.includes("heat") ? "heat" : modes.find((m) => m !== "off"));
+    const onMode =
+      (r && r.room.on_mode) ||
+      this._config.on_mode ||
+      (modes.includes("heat") ? "heat" : modes.find((m) => m !== "off"));
     this._hass.callService("climate", "set_hvac_mode", {
       entity_id: entityId,
       hvac_mode: s.state === "off" ? onMode : "off",
@@ -2412,16 +2934,29 @@ const SCHEMA = [
   { name: "fault", selector: { entity: { domain: "binary_sensor" } } },
   { name: "water_flow", selector: { entity: { domain: "sensor" } } },
   {
-    type: "expandable", name: "colors", title: "Colors", schema: [
+    type: "expandable",
+    name: "colors",
+    title: "Colors",
+    schema: [
       {
-        type: "grid", name: "", schema: Object.keys(COLORS).map((k) => ({ name: k, selector: { text: {} } })),
+        type: "grid",
+        name: "",
+        schema: Object.keys(COLORS).map((k) => ({ name: k, label: COLOR_LABELS[k], selector: { text: {} } })),
       },
     ],
   },
   {
-    type: "grid", name: "", schema: [
-      { name: "pressure_min", selector: { number: { min: 0, max: 3, step: 0.1, mode: "box", unit_of_measurement: "bar" } } },
-      { name: "pressure_max", selector: { number: { min: 0, max: 4, step: 0.1, mode: "box", unit_of_measurement: "bar" } } },
+    type: "grid",
+    name: "",
+    schema: [
+      {
+        name: "pressure_min",
+        selector: { number: { min: 0, max: 3, step: 0.1, mode: "box", unit_of_measurement: "bar" } },
+      },
+      {
+        name: "pressure_max",
+        selector: { number: { min: 0, max: 4, step: 0.1, mode: "box", unit_of_measurement: "bar" } },
+      },
       { name: "step", selector: { number: { min: 0.1, max: 1, step: 0.1, mode: "box", unit_of_measurement: "°" } } },
     ],
   },
@@ -2442,17 +2977,6 @@ const LABELS = {
   pressure_min: "Low pressure threshold",
   pressure_max: "High pressure threshold",
   step: "Setpoint step",
-  heating: "Heating",
-  hot_water: "Hot water",
-  pumping: "Pumping",
-  idle: "Idle",
-  offline: "Offline",
-  fault: "Fault",
-  warning: "Pressure warning",
-  room: "Rooms in heat",
-  water: "Water flow",
-  accent: "Accent (buttons, selection)",
-  override: "Change by hand",
 };
 
 async function loadHaForm() {
@@ -2484,7 +3008,7 @@ class HeatingControlCardEditor extends HTMLElement {
     if (!this._form) {
       this._form = document.createElement("ha-form");
       this._form.schema = SCHEMA;
-      this._form.computeLabel = (s) => LABELS[s.name] || s.name;
+      this._form.computeLabel = (s) => s.label || LABELS[s.name] || s.name;
       this._form.addEventListener("value-changed", (ev) => {
         ev.stopPropagation();
         const cfg = { ...ev.detail.value };
@@ -2495,16 +3019,21 @@ class HeatingControlCardEditor extends HTMLElement {
           else delete cfg.colors;
         }
         this._config = cfg;
-        this.dispatchEvent(new CustomEvent("config-changed", {
-          detail: { config: this._config }, bubbles: true, composed: true,
-        }));
+        this.dispatchEvent(
+          new CustomEvent("config-changed", {
+            detail: { config: this._config },
+            bubbles: true,
+            composed: true,
+          }),
+        );
       });
       this.appendChild(this._form);
     }
     this._form.hass = this._hass;
     // Objects in YAML (entity + name) show as plain entities in the editor.
     const data = { ...this._config };
-    if (Array.isArray(data.thermostats)) data.thermostats = data.thermostats.map((t) => (typeof t === "string" ? t : t.entity));
+    if (Array.isArray(data.thermostats))
+      data.thermostats = data.thermostats.map((t) => (typeof t === "string" ? t : t.entity));
     this._form.data = data;
   }
 }
@@ -2518,11 +3047,13 @@ if (!customElements.get("heating-control-card-editor")) {
 
 // Once, also when a separately installed copy of the card loaded first.
 window.customCards = window.customCards || [];
-if (!window.customCards.some((c) => c.type === "heating-control-card")) window.customCards.push({
-  type: "heating-control-card",
-  name: "Heating Control Card",
-  description: "Every room of Cloudless Multiroom Thermostat, the room the boiler heats for, boiler status and pressure warning.",
-  preview: true,
-});
+if (!window.customCards.some((c) => c.type === "heating-control-card"))
+  window.customCards.push({
+    type: "heating-control-card",
+    name: "Heating Control Card",
+    description:
+      "Every room of Cloudless Multiroom Thermostat, the room the boiler heats for, boiler status and pressure warning.",
+    preview: true,
+  });
 
 console.info(`%c HEATING-CONTROL-CARD %c ${VERSION} `, "background:#ff5722;color:#fff", "");

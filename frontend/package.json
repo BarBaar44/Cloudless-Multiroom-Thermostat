@@ -1,11 +1,22 @@
 {
   "name": "heating-control-card-tests",
   "private": true,
-  "description": "Development only: tests for the bundled Heating Control Card (custom_components/cloudless_multiroom_thermostat/www/heating-control-card.js). The card itself has no dependencies.",
+  "description": "Development only: tests and checks (ESLint, Prettier, TypeScript check, c8 coverage) for the bundled Heating Control Card (custom_components/cloudless_multiroom_thermostat/www/heating-control-card.js). The card itself has no dependencies.",
   "scripts": {
-    "test": "node tests/heating-control-card.test.js"
+    "test": "node tests/heating-control-card.test.js",
+    "lint": "cd .. && frontend/node_modules/.bin/eslint -c frontend/eslint.config.mjs custom_components/cloudless_multiroom_thermostat/www frontend/tests",
+    "format": "prettier --config .prettierrc.json --write ../custom_components/cloudless_multiroom_thermostat/www/heating-control-card.js tests eslint.config.mjs card-globals.d.ts",
+    "format:check": "prettier --config .prettierrc.json --check ../custom_components/cloudless_multiroom_thermostat/www/heating-control-card.js tests eslint.config.mjs card-globals.d.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "coverage": "c8 --allowExternal --include='**/heating-control-card.js' --exclude='**/tests/**' --check-coverage --lines 94 --branches 80 --functions 92 --reporter=text-summary node tests/heating-control-card.test.js"
   },
   "devDependencies": {
-    "jsdom": "^24.1.0"
+    "@eslint/js": "9.39.5",
+    "c8": "10.1.3",
+    "eslint": "9.39.5",
+    "globals": "17.14.0",
+    "jsdom": "24.1.3",
+    "prettier": "3.10.1",
+    "typescript": "5.9.3"
   }
 }
