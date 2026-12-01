@@ -1,0 +1,31 @@
+# Keeps the test and CI tools current. The integration itself has no Python
+# requirements (manifest.json) and the card no runtime dependencies.
+version: 2
+updates:
+  # Test packages: pytest-homeassistant-custom-component pins the Home Assistant
+  # version the tests run on, so its updates are how CI follows new HA releases.
+  # ruff and mypy are pinned so a new release can't break CI unannounced.
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      lint-and-types:
+        patterns: [ruff, mypy]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      card-dev-tools:
+        patterns: ["*"]
