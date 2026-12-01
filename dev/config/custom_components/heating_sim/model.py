@@ -27,7 +27,8 @@ Rooms, in short:
   to the air whatever the valve does, and the air exchanges heat with the
   walls (`air_wall_rate`), which lose it to outdoors (`loss_rate`). So the air
   coasts past its target after the flame stops, then sinks back to the walls:
-  the overshoot and dip of a real room.
+  the overshoot and dip of a real room. Booster fans (`fan_off_share`) raise
+  the heaters' output while they are warm, like the DBE fan controller.
 """
 
 from __future__ import annotations
@@ -80,6 +81,13 @@ class SimRoom:
     # Heat held by walls and furniture as a multiple of the air's; 0 = the room is one node
     wall_ratio: float = 0.0
     air_wall_rate: float = 0.0  # share of the air/wall gap the air closes per sim hour
+    # Booster fans (like the DBE controller): they start when the radiator reaches fan_on_above and
+    # run until it drops below fan_off_below, so the heat left after the boiler stops is blown out.
+    # Without the fans the radiator gives fan_off_share of its output; 1.0 = no fans.
+    fan_off_share: float = 1.0
+    fan_on_above: float = 25.0
+    fan_off_below: float = 24.0
+    fans_on: bool = False
     radiator: float | None = None  # radiator temperature; None starts at the room temperature
     wall: float | None = None  # wall temperature; None starts at the room temperature
 
@@ -106,7 +114,13 @@ class SimRoom:
         else:
             if self.radiator is None:
                 self.radiator = self.temperature
-            give = max(0.0, self.radiator - self.temperature) / DESIGN_DELTA  # share of rated output
+            if self.fan_off_share < 1.0:
+                if not self.fans_on and self.radiator >= self.fan_on_above:
+                    self.fans_on = True
+                elif self.fans_on and self.radiator < self.fan_off_below:
+                    self.fans_on = False
+            share = 1.0 if self.fans_on else self.fan_off_share
+            give = share * max(0.0, self.radiator - self.temperature) / DESIGN_DELTA  # share of rated output
             capacity = self.radiator_kw * self.radiator_kwh_per_kw
             self.radiator += (fill_kw - self.radiator_kw * give) / capacity * hours
             to_air = self.heat_rate * give
@@ -124,30 +138,33 @@ class SimRoom:
 def calibrated_living_room(temperature: float = 17.8) -> SimRoom:
     """Bb's Living Room, fitted on 2026-12-01 (tests/test_sim_model.py checks it).
 
-    Three fan-assisted Jaga Low-H2O heaters (wall, vertical and a floor
-    convector) on a 40 degC flow limit. They hold little water, so the
-    "radiator" node here is the heater plus the warm air around it, which
-    reaches the room sensor over a few minutes. Fitted on 7 days of recorder
+    Three Jaga Low-H2O heaters (wall, vertical and a floor convector) on a
+    40 degC flow limit, each with booster fans run by the DBE controller
+    (BarBaar44/ESPHome DBE/DBEmainV3.yml): fans start when the supply pipe
+    reaches 25 degC and run until it drops below 24 degC, so the heat left in
+    the heaters after the boiler stops is blown into the room. That run-on is
+    what makes the room coast past its target. Fitted on 7 days of recorder
     history (27 top-ups) and the learning files, with a room sensor that
     reports on a 0.1 degC change.
 
-    Real against this model: top-up burn 16 / 19 min, quiet 40 / 31 min,
-    coast 0.32 / 0.16 degC, peak 3 to 6 / 8 min after the stop, night
-    18.3 to 14.86 / 14.90 degC in 10.9 h at 4.6 degC outside, 3.2 degC warm-up
-    reached at 37 min / 18.14 at 37 min, warm-up overshoot 0.11 / 0.18 degC.
-    Top-ups coast about half as far as the real room.
+    Real against this model: top-up coast 0.32 / 0.32 degC, peak 3 to 6 / 7 min
+    after the stop, burn 16 / 18 min, quiet 40 / 28 min, heaters back at
+    about 24 / 25 degC 40 min after a stop, night 18.3 to 14.86 / 14.87 degC
+    in 10.9 h at 4.6 degC outside, 3.2 degC warm-up reached at 37 min / 18.03
+    at 37 min, warm-up overshoot 0.11 / 0.26 degC.
     """
     return SimRoom(
         "Living Room",
         "living_room",
         temperature,
-        heat_rate=15.3,
-        loss_rate=0.032,
+        heat_rate=15.2,
+        loss_rate=0.034,
         radiator_kw=4.5,
-        radiator_kwh_per_kw=0.017,
-        fill_rate=3.8,
-        wall_ratio=6.2,
-        air_wall_rate=3.8,
+        radiator_kwh_per_kw=0.024,
+        fill_rate=4.0,
+        wall_ratio=5.8,
+        air_wall_rate=3.7,
+        fan_off_share=0.3,
     )
 
 
