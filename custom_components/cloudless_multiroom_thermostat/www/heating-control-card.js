@@ -919,7 +919,7 @@ class HeatingControlCard extends HTMLElement {
               : calling.length
                 ? roomsText(calling, "calls for heat", "call for heat")
                 : waiting.length
-                  ? "Heating off"
+                  ? "Not heating" // on, but nothing drives the boiler now; off is only for off (2.0.8)
                   : "All rooms at target";
       const note = !chOff && !calling.length && waiting.length ? roomsText(waiting, "waiting", "waiting") : "";
       e.sub.textContent = [activity.charAt(0).toUpperCase() + activity.slice(1), note].filter(Boolean).join(" · ");
