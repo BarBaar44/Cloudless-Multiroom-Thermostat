@@ -53,9 +53,7 @@ class _SystemSensor(SensorEntity):
 
     async def async_added_to_hass(self) -> None:
         self.async_on_remove(
-            async_dispatcher_connect(
-                self.hass, signal_update(self._controller.entry.entry_id), self._refresh
-            )
+            async_dispatcher_connect(self.hass, signal_update(self._controller.entry.entry_id), self._refresh)
         )
 
     @callback
@@ -218,7 +216,7 @@ class ExperimentalSensor(SensorEntity):
         self._attr_device_info = system_device_info(controller)
 
     async def async_added_to_hass(self) -> None:
-        from .experimental.runner import signal_experimental  # noqa: PLC0415
+        from .experimental.runner import signal_experimental
 
         self.async_on_remove(
             async_dispatcher_connect(

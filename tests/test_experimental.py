@@ -2,18 +2,17 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
 import json
 import os
+from datetime import timedelta
 from unittest.mock import PropertyMock, patch
 
-from freezegun.api import FrozenDateTimeFactory
 import pytest
-
+from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigEntryState, ConfigSubentryData
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import entity_registry as er
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
@@ -22,12 +21,22 @@ from pytest_homeassistant_custom_component.common import (
 )
 
 from custom_components.cloudless_multiroom_thermostat.const import DOCS_EXPERIMENTAL_URL, DOMAIN
-from custom_components.cloudless_multiroom_thermostat.experimental import gas_core, night_core, tuner_core
+from custom_components.cloudless_multiroom_thermostat.experimental import gas_core, night_core, store, tuner_core
 from custom_components.cloudless_multiroom_thermostat.experimental import runner as runner_mod
-from custom_components.cloudless_multiroom_thermostat.experimental import store
 
 from .test_hold import _top_up
 from .test_integration import HALLWAY, LIVING, OFFICE, SYSTEM, _states
+
+
+def _read_json(path):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _read_jsonl(path):
+    with open(path, encoding="utf-8") as f:
+        return [json.loads(line) for line in f]
+
 
 EXP = {
     "experimental": True,
@@ -111,8 +120,14 @@ async def _minute(hass: HomeAssistant, runner, temp: float, flame: bool = True) 
 async def _start_episode(hass: HomeAssistant, entry, minutes: int):
     runner = entry.runtime_data.experimental
     await hass.services.async_call(
-        "climate", "set_temperature",
-        {"entity_id": "climate.living", "hvac_mode": "heat", "temperature": hass.states.get("climate.living").attributes["temperature"]}, blocking=True
+        "climate",
+        "set_temperature",
+        {
+            "entity_id": "climate.living",
+            "hvac_mode": "heat",
+            "temperature": hass.states.get("climate.living").attributes["temperature"],
+        },
+        blocking=True,
     )
     for minute in range(minutes):
         await _minute(hass, runner, 18.0 + 0.01 * minute)
@@ -130,14 +145,19 @@ async def test_off_by_default_no_sensors(hass: HomeAssistant) -> None:
 async def test_options_enable_experimental(hass: HomeAssistant) -> None:
     entry = await _setup(hass, {})
     result = await hass.config_entries.options.async_init(entry.entry_id)
-    assert result["type"] is FlowResultType.MENU and "experimental" not in result["menu_options"]
+    assert result["type"] is FlowResultType.MENU
+    assert "experimental" not in result["menu_options"]
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "features"})
-    assert DOCS_EXPERIMENTAL_URL == result["description_placeholders"]["docs_url"]
-    features = {"feature_presence": False, "feature_windows": False, "feature_guest_mode": False, "feature_sun_assist": False}
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {**features, "experimental": True}
-    )
-    assert result["type"] is FlowResultType.FORM and result["step_id"] == "experimental"
+    assert result["description_placeholders"]["docs_url"] == DOCS_EXPERIMENTAL_URL
+    features = {
+        "feature_presence": False,
+        "feature_windows": False,
+        "feature_guest_mode": False,
+        "feature_sun_assist": False,
+    }
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {**features, "experimental": True})
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "experimental"
     fields = {str(k): v for k, v in result["data_schema"].schema.items()}
     labels = [o["label"] for o in fields["exp_room"].config["options"]]
     assert labels == ["Living", "Office"]
@@ -154,7 +174,8 @@ async def test_options_enable_experimental(hass: HomeAssistant) -> None:
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
-    assert entry.options["exp_gas"] == "sensor.gas" and entry.options["exp_flame"] is None
+    assert entry.options["exp_gas"] == "sensor.gas"
+    assert entry.options["exp_flame"] is None
     assert entry.options["exp_dhw_rate"] is None  # empty: measured automatically
     assert entry.runtime_data.experimental is not None
     for name in ("gas_per_degree_day", "night_prediction", "last_warm_up_overshoot", "pid_advice"):
@@ -164,21 +185,26 @@ async def test_options_enable_experimental(hass: HomeAssistant) -> None:
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert "experimental" in result["menu_options"]
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "features"})
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {**features, "experimental": False}
-    )
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {**features, "experimental": False})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
     assert entry.runtime_data.experimental is None
-    assert entry.options["exp_gas"] == "sensor.gas" and entry.options["exp_comfort_weekday"] == "07:00:00"
+    assert entry.options["exp_gas"] == "sensor.gas"
+    assert entry.options["exp_comfort_weekday"] == "07:00:00"
 
 
 async def test_warm_up_episode_recorded(hass: HomeAssistant) -> None:
     entry = await _setup(hass, {**EXP, "exp_room": None})
     runner = entry.runtime_data.experimental
     await hass.services.async_call(
-        "climate", "set_temperature",
-        {"entity_id": "climate.living", "hvac_mode": "heat", "temperature": hass.states.get("climate.living").attributes["temperature"]}, blocking=True
+        "climate",
+        "set_temperature",
+        {
+            "entity_id": "climate.living",
+            "hvac_mode": "heat",
+            "temperature": hass.states.get("climate.living").attributes["temperature"],
+        },
+        blocking=True,
     )
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=3))
     await hass.async_block_till_done()
@@ -192,31 +218,39 @@ async def test_warm_up_episode_recorded(hass: HomeAssistant) -> None:
     assert entry.runtime_data.winner.name == "Off", "the winner turns Off once the room reaches target"
     assert runner._episode is None, "the watch ends at the first reheat after reaching target"
 
-    records = [json.loads(line) for line in open(runner.f_episodes, encoding="utf-8")]
+    records = _read_jsonl(runner.f_episodes)
     assert len(records) == 1
     record = records[0]
-    assert record["area"] == "Living" and record["room_class"] == "living"
+    assert record["area"] == "Living"
+    assert record["room_class"] == "living"
     assert record["room_id"] == _living_id(entry)
-    assert record["rise_min"] is not None and record["flame_starts"] >= 1
+    assert record["rise_min"] is not None
+    assert record["flame_starts"] >= 1
     # The episode follows the room, not the winner that turned Off at target
-    assert record["overshoot"] is not None and record["overshoot"] > 0
+    assert record["overshoot"] is not None
+    assert record["overshoot"] > 0
     for reason in ("other_room", "target_changed", "target_not_reached"):
         assert reason not in record["invalid_reasons"]
-    assert record["schema"] == tuner_core.SCHEMA == 3 and record["watch_end"] == "reheat"
+    assert record["schema"] == tuner_core.SCHEMA == 3
+    assert record["watch_end"] == "reheat"
     assert record["kind"] == "warm_up"  # 18.0 to a target of 19.0
     assert 0 < record["watch_min"] < tuner_core.POST_REACH_MIN
     await hass.async_block_till_done()
     state = hass.states.get("sensor.heating_last_warm_up_overshoot")
-    assert state.attributes["room"] == "Living" and state.attributes["experimental"] is True
+    assert state.attributes["room"] == "Living"
+    assert state.attributes["experimental"] is True
     assert hass.states.get("sensor.heating_pid_advice").state != "unknown"
 
     # The minute samples are kept next to the summary (#135)
     kept = store.read_samples(runner.dir, record["start"])
-    assert kept["start"] == record["start"] and kept["room_id"] == record["room_id"]
-    assert kept["kind"] == "warm_up" and kept["params"] == record["params"]
+    assert kept["start"] == record["start"]
+    assert kept["room_id"] == record["room_id"]
+    assert kept["kind"] == "warm_up"
+    assert kept["params"] == record["params"]
     assert len(kept["samples"]) > 40
     first = kept["samples"][0]
-    assert first["room"] is not None and "flame" in first
+    assert first["room"] is not None
+    assert "flame" in first
     assert set(first["rooms"]) == set(entry.runtime_data.rooms), "every room's temperature and target"
 
 
@@ -249,7 +283,7 @@ async def test_episode_saved_while_running(hass: HomeAssistant) -> None:
     """Saved every few samples, so even a crash loses at most a few minutes."""
     entry = await _setup(hass, {**EXP, "exp_room": None})
     runner = await _start_episode(hass, entry, 10)
-    saved = json.load(open(runner.f_episode_state, encoding="utf-8"))
+    saved = _read_json(runner.f_episode_state)
     assert len(saved["episode"]["samples"]) == 10
     assert saved["episode"]["room_id"] == _living_id(entry)
 
@@ -268,8 +302,14 @@ async def test_episode_survives_restart(hass: HomeAssistant, freezer: FrozenDate
     assert len(resumed._episode["samples"]) == 14
     assert resumed._episode["room_id"] == _living_id(entry)
     await hass.services.async_call(
-        "climate", "set_temperature",
-        {"entity_id": "climate.living", "hvac_mode": "heat", "temperature": hass.states.get("climate.living").attributes["temperature"]}, blocking=True
+        "climate",
+        "set_temperature",
+        {
+            "entity_id": "climate.living",
+            "hvac_mode": "heat",
+            "temperature": hass.states.get("climate.living").attributes["temperature"],
+        },
+        blocking=True,
     )
     await _minute(hass, resumed, 18.2)
     assert len(resumed._episode["samples"]) == 15
@@ -284,7 +324,7 @@ async def test_episode_dropped_after_long_gap(hass: HomeAssistant, freezer: Froz
     await hass.async_block_till_done()
 
     assert entry.runtime_data.experimental._episode is None
-    assert json.load(open(runner.f_episode_state, encoding="utf-8")) == {}
+    assert _read_json(runner.f_episode_state) == {}
 
 
 async def test_night_recorded(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
@@ -292,8 +332,14 @@ async def test_night_recorded(hass: HomeAssistant, freezer: FrozenDateTimeFactor
     entry = await _setup(hass, EXP)
     runner = entry.runtime_data.experimental
     await hass.services.async_call(
-        "climate", "set_temperature",
-        {"entity_id": "climate.living", "hvac_mode": "heat", "temperature": hass.states.get("climate.living").attributes["temperature"]}, blocking=True
+        "climate",
+        "set_temperature",
+        {
+            "entity_id": "climate.living",
+            "hvac_mode": "heat",
+            "temperature": hass.states.get("climate.living").attributes["temperature"],
+        },
+        blocking=True,
     )
     await hass.async_block_till_done()
     runner._heating_on = True
@@ -305,7 +351,7 @@ async def test_night_recorded(hass: HomeAssistant, freezer: FrozenDateTimeFactor
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
     assert runner._night is not None, "heating off in the evening starts a night"
-    saved = json.load(open(runner.f_night_state, encoding="utf-8"))
+    saved = _read_json(runner.f_night_state)
     assert saved["night"]["samples"]
 
     temp = 19.0
@@ -318,28 +364,39 @@ async def test_night_recorded(hass: HomeAssistant, freezer: FrozenDateTimeFactor
     assert runner._night is not None
 
     await hass.services.async_call(
-        "climate", "set_temperature",
-        {"entity_id": "climate.living", "hvac_mode": "heat", "temperature": hass.states.get("climate.living").attributes["temperature"]}, blocking=True
+        "climate",
+        "set_temperature",
+        {
+            "entity_id": "climate.living",
+            "hvac_mode": "heat",
+            "temperature": hass.states.get("climate.living").attributes["temperature"],
+        },
+        blocking=True,
     )
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
     assert runner._night is None
-    nights = [json.loads(line) for line in open(runner.f_nights, encoding="utf-8")]
-    assert len(nights) == 1 and nights[0]["end_reason"] == "heating_on"
+    nights = _read_jsonl(runner.f_nights)
+    assert len(nights) == 1
+    assert nights[0]["end_reason"] == "heating_on"
     assert nights[0]["room_id"] == _living_id(entry)
 
 
-async def test_night_starts_while_a_non_driving_room_heats(
-    hass: HomeAssistant, freezer: FrozenDateTimeFactory
-) -> None:
+async def test_night_starts_while_a_non_driving_room_heats(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
     """A room with "Drives the heat source" off (a hallway on eco all night) doesn't block the night."""
     freezer.move_to(dt_util.as_utc(dt_util.now().replace(hour=19, minute=0, second=0, microsecond=0)))
     entry = await _setup(hass, EXP, extra_rooms=(HALLWAY,))
     runner = entry.runtime_data.experimental
     for entity_id in ("climate.living", "climate.hallway"):
         await hass.services.async_call(
-            "climate", "set_temperature",
-        {"entity_id": entity_id, "hvac_mode": "heat", "temperature": hass.states.get(entity_id).attributes["temperature"]}, blocking=True
+            "climate",
+            "set_temperature",
+            {
+                "entity_id": entity_id,
+                "hvac_mode": "heat",
+                "temperature": hass.states.get(entity_id).attributes["temperature"],
+            },
+            blocking=True,
         )
     await hass.async_block_till_done()
     assert runner._any_heating()
@@ -366,8 +423,10 @@ async def test_gas_split_from_recorder_data(hass: HomeAssistant) -> None:
     stats = {
         "sensor.gas": [
             # recorder rows start as UTC timestamps
-            {"start": (day0 + timedelta(hours=h)).timestamp(),
-             "change": 0.2 if 6 <= h < 9 else 0.05 if h == 20 else 0.0}
+            {
+                "start": (day0 + timedelta(hours=h)).timestamp(),
+                "change": 0.2 if 6 <= h < 9 else 0.05 if h == 20 else 0.0,
+            }
             for h in range(24)
         ]
     }
@@ -378,10 +437,23 @@ async def test_gas_split_from_recorder_data(hass: HomeAssistant) -> None:
             self.state = state
 
     history = {
-        "binary_sensor.ch_active": [St(day0, "off"), St(day0 + timedelta(hours=6), "on"), St(day0 + timedelta(hours=9), "off")],
-        "binary_sensor.dhw": [St(day0, "off"), St(day0 + timedelta(hours=20), "on"), St(day0 + timedelta(hours=20, minutes=10), "off")],
-        "binary_sensor.flame": [St(day0, "off"), St(day0 + timedelta(hours=6), "on"), St(day0 + timedelta(hours=9), "off"),
-                                St(day0 + timedelta(hours=20), "on"), St(day0 + timedelta(hours=20, minutes=10), "off")],
+        "binary_sensor.ch_active": [
+            St(day0, "off"),
+            St(day0 + timedelta(hours=6), "on"),
+            St(day0 + timedelta(hours=9), "off"),
+        ],
+        "binary_sensor.dhw": [
+            St(day0, "off"),
+            St(day0 + timedelta(hours=20), "on"),
+            St(day0 + timedelta(hours=20, minutes=10), "off"),
+        ],
+        "binary_sensor.flame": [
+            St(day0, "off"),
+            St(day0 + timedelta(hours=6), "on"),
+            St(day0 + timedelta(hours=9), "off"),
+            St(day0 + timedelta(hours=20), "on"),
+            St(day0 + timedelta(hours=20, minutes=10), "off"),
+        ],
         "zone.home": [St(day0, "2")],
     }
 
@@ -391,8 +463,9 @@ async def test_gas_split_from_recorder_data(hass: HomeAssistant) -> None:
     async def fake_history(ids, start, end):
         return history
 
-    with patch.object(runner, "_async_statistics", side_effect=fake_stats), patch.object(
-        runner, "_async_history", side_effect=fake_history
+    with (
+        patch.object(runner, "_async_statistics", side_effect=fake_stats),
+        patch.object(runner, "_async_history", side_effect=fake_history),
     ):
         await runner._async_store_gas_splits(now)
 
@@ -401,10 +474,13 @@ async def test_gas_split_from_recorder_data(hass: HomeAssistant) -> None:
     assert day["away"] is False
     assert day["heating_gas"] == pytest.approx(0.6, abs=0.001)
     assert day["dhw_gas"] == pytest.approx(0.05, abs=0.001)
-    assert day["ch_min"] == 180 and day["flame_min"] == 190
-    assert day["dhw_rate"] == pytest.approx(0.019) and day["dhw_rate_source"] == "default"
+    assert day["ch_min"] == 180
+    assert day["flame_min"] == 190
+    assert day["dhw_rate"] == pytest.approx(0.019)
+    assert day["dhw_rate_source"] == "default"
     # the 10-minute shower at 20:00 sits between quiet hours, so it is a rate sample
-    assert day["rate_min"] == pytest.approx(10) and day["rate_gas"] == pytest.approx(0.05, abs=0.001)
+    assert day["rate_min"] == pytest.approx(10)
+    assert day["rate_gas"] == pytest.approx(0.05, abs=0.001)
 
 
 async def test_report_notification(hass: HomeAssistant) -> None:
@@ -433,16 +509,26 @@ async def test_report_shows_the_hold_profile(hass: HomeAssistant) -> None:
     for day in range(10, 16):
         samples = _top_up(coast=0.3)
         start = f"2026-11-{day}T11:00:00+01:00"
-        record = {"start": start, "room_id": room_id, "target": 18.0, "start_temp": 17.85, "outdoor_avg": 5.0,
-                  "params": {"kp": 1.9, "ki": 0.0075, "kd": 0.0}, "valid": True, "schema": 3}
+        record = {
+            "start": start,
+            "room_id": room_id,
+            "target": 18.0,
+            "start_temp": 17.85,
+            "outdoor_avg": 5.0,
+            "params": {"kp": 1.9, "ki": 0.0075, "kd": 0.0},
+            "valid": True,
+            "schema": 3,
+        }
         store.append_episode(runner.f_episodes, record)
         store.write_samples(runner.dir, start, {"start": start, "kind": "top_up", "samples": samples})
     with patch.object(runner_mod.persistent_notification, "async_create"):
         await hass.services.async_call(DOMAIN, "experimental_report", {}, blocking=True)
     records = store.read_episodes(runner.f_hold)
-    assert len(records) == 6 and records[-1]["prediction"]["error"] == 0.0
+    assert len(records) == 6
+    assert records[-1]["prediction"]["error"] == 0.0
     attrs = hass.states.get("sensor.heating_learning_features_report").attributes
-    assert "Coast after top-ups" in attrs["text"] and "Living, 6 top-ups" in attrs["text"]
+    assert "Coast after top-ups" in attrs["text"]
+    assert "Living, 6 top-ups" in attrs["text"]
     assert attrs["hold"][0]["blocks"]["10_13"]["median"] == 0.3
 
 
@@ -454,9 +540,21 @@ async def test_report_shows_the_learned_heating_curve(hass: HomeAssistant) -> No
     for day in (17, 18):
         for hour in range(10, 15):
             start = f"2026-11-{day}T{hour}:00:00+01:00"
-            record = {"start": start, "room_id": room_id, "target": 18.0, "start_temp": 17.85, "outdoor_avg": 5.0,
-                      "max_ch": 40.0, "flame_on_min": 6, "dhw_min": 0, "water_peak": 38.0, "low_load": False,
-                      "params": {"kp": 1.9, "ki": 0.0075, "kd": 0.0}, "valid": True, "schema": 3}
+            record = {
+                "start": start,
+                "room_id": room_id,
+                "target": 18.0,
+                "start_temp": 17.85,
+                "outdoor_avg": 5.0,
+                "max_ch": 40.0,
+                "flame_on_min": 6,
+                "dhw_min": 0,
+                "water_peak": 38.0,
+                "low_load": False,
+                "params": {"kp": 1.9, "ki": 0.0075, "kd": 0.0},
+                "valid": True,
+                "schema": 3,
+            }
             store.append_episode(runner.f_episodes, record)
     writes = async_mock_service(hass, "number", "set_value")
     with patch.object(runner_mod.persistent_notification, "async_create"):
@@ -464,7 +562,8 @@ async def test_report_shows_the_learned_heating_curve(hass: HomeAssistant) -> No
     assert writes == []
     records = store.read_episodes(runner.f_curve)
     holds = [r for r in records if "hold_flow" in r]
-    assert len(holds) == 8 and holds[0]["hold_flow"] == 20.0  # 18 + 0.1 x (38 - 18)
+    assert len(holds) == 8
+    assert holds[0]["hold_flow"] == 20.0
     assert holds[-1]["prediction"]["error"] == 0.0
     attrs = hass.states.get("sensor.heating_learning_features_report").attributes
     assert "Heating curve (learned, never applied): Living" in attrs["text"]
@@ -481,9 +580,13 @@ async def test_evening_prediction_uses_forecast(hass: HomeAssistant) -> None:
     async def get_forecasts(call):
         asked.append(call.data)
         start = dt_util.utcnow()
-        return {"weather.home": {"forecast": [
-            {"datetime": (start + timedelta(hours=h)).isoformat(), "temperature": 5.0} for h in range(24)
-        ]}}
+        return {
+            "weather.home": {
+                "forecast": [
+                    {"datetime": (start + timedelta(hours=h)).isoformat(), "temperature": 5.0} for h in range(24)
+                ]
+            }
+        }
 
     hass.services.async_register("weather", "get_forecasts", get_forecasts, supports_response=SupportsResponse.ONLY)
     created = []
@@ -492,11 +595,13 @@ async def test_evening_prediction_uses_forecast(hass: HomeAssistant) -> None:
     ):
         await runner._async_scheduled_report()
     await hass.async_block_till_done()
-    assert asked and asked[0]["type"] == "hourly"
+    assert asked
+    assert asked[0]["type"] == "hourly"
     state = hass.states.get("sensor.heating_night_prediction")
     assert state.state == "learning"  # no nights recorded yet
-    assert state.attributes["room"] == "Living" and state.attributes["outdoor_min"] == 5.0
-    saved = json.load(open(runner.f_night_state, encoding="utf-8"))
+    assert state.attributes["room"] == "Living"
+    assert state.attributes["outdoor_min"] == 5.0
+    saved = _read_json(runner.f_night_state)
     assert saved["prediction"]["morning_target"] == 19.0  # the room's warm temperature
     assert "Tonight" in created[0]
 
@@ -514,9 +619,13 @@ async def _forecast_retry_setup(hass: HomeAssistant, fail_times: int, extra: dic
         if len(asked) <= fail_times:
             raise ServiceValidationError("no entity")
         start = dt_util.utcnow()
-        return {"weather.home": {"forecast": [
-            {"datetime": (start + timedelta(hours=h)).isoformat(), "temperature": 5.0} for h in range(24)
-        ]}}
+        return {
+            "weather.home": {
+                "forecast": [
+                    {"datetime": (start + timedelta(hours=h)).isoformat(), "temperature": 5.0} for h in range(24)
+                ]
+            }
+        }
 
     hass.services.async_register("weather", "get_forecasts", get_forecasts, supports_response=SupportsResponse.ONLY)
     return entry.runtime_data.experimental, asked
@@ -531,11 +640,13 @@ async def test_forecast_retry_replaces_report_when_it_works(hass: HomeAssistant)
         return lambda: None
 
     with (
-        patch.object(runner_mod.persistent_notification, "async_create", side_effect=lambda h, m, **kw: created.append(m)),
+        patch.object(
+            runner_mod.persistent_notification, "async_create", side_effect=lambda h, m, **kw: created.append(m)
+        ),
         patch.object(runner_mod, "async_call_later", side_effect=call_later),
     ):
         await runner._async_scheduled_report()
-        saved = json.load(open(runner.f_night_state, encoding="utf-8"))
+        saved = _read_json(runner.f_night_state)
         assert saved["prediction"]["outdoor_min"] is None
         first = saved["prediction"]
         assert first["room_now"] is not None
@@ -545,9 +656,10 @@ async def test_forecast_retry_replaces_report_when_it_works(hass: HomeAssistant)
             hass.states.async_set(sensor, "12.0", {"device_class": "temperature"})
         await hass.async_block_till_done()
         await retries[0][1](dt_util.utcnow())
-    assert len(asked) == 2 and len(retries) == 1  # worked: no further retry
+    assert len(asked) == 2
+    assert len(retries) == 1
     assert len(created) == 2  # the report is replaced
-    saved = json.load(open(runner.f_night_state, encoding="utf-8"))
+    saved = _read_json(runner.f_night_state)
     assert saved["prediction"]["outdoor_min"] == 5.0
     # The retry predicts as of the first attempt: the evening drop runs from 21:00
     assert saved["prediction"]["made"] == first["made"]
@@ -563,13 +675,16 @@ async def test_forecast_retry_stops_after_two_repeats(hass: HomeAssistant) -> No
         return lambda: None
 
     with (
-        patch.object(runner_mod.persistent_notification, "async_create", side_effect=lambda h, m, **kw: created.append(m)),
+        patch.object(
+            runner_mod.persistent_notification, "async_create", side_effect=lambda h, m, **kw: created.append(m)
+        ),
         patch.object(runner_mod, "async_call_later", side_effect=call_later),
     ):
         await runner._async_scheduled_report()
         await retries[0](dt_util.utcnow())
         await retries[1](dt_util.utcnow())
-    assert len(asked) == 3 and len(retries) == 2  # 21:00 plus two repeats, then it gives up
+    assert len(asked) == 3
+    assert len(retries) == 2
     assert len(created) == 1  # a failed retry doesn't post the report again
 
 
@@ -597,7 +712,9 @@ async def test_forecast_retry_keeps_boiler_line(hass: HomeAssistant) -> None:
         return lambda: None
 
     with (
-        patch.object(runner_mod.persistent_notification, "async_create", side_effect=lambda h, m, **kw: created.append(m)),
+        patch.object(
+            runner_mod.persistent_notification, "async_create", side_effect=lambda h, m, **kw: created.append(m)
+        ),
         patch.object(runner_mod, "async_call_later", side_effect=call_later),
     ):
         await runner._async_scheduled_report()
@@ -616,13 +733,16 @@ async def test_manual_report_keeps_boiler_line_for_evening(hass: HomeAssistant) 
     store.write_state(runner.f_state, {"boiler": {"max_ch": 47.5}})
     created = []
     line = "Boiler settings changed since the last report: max flow 47.5 -> 40 degC"
-    with patch.object(runner_mod.persistent_notification, "async_create", side_effect=lambda h, m, **kw: created.append(m)):
+    with patch.object(
+        runner_mod.persistent_notification, "async_create", side_effect=lambda h, m, **kw: created.append(m)
+    ):
         await runner.async_report()
         assert store.read_state(runner.f_state)["boiler"] == {"max_ch": 47.5}
         await runner._async_scheduled_report()
         assert store.read_state(runner.f_state)["boiler"] == {"max_ch": 40.0}
         await runner.async_report()
-    assert line in created[0] and line in created[1]
+    assert line in created[0]
+    assert line in created[1]
     assert line not in created[2]
 
 
@@ -632,9 +752,11 @@ def test_split_day_uses_dhw_rate() -> None:
 
     hours = [{"gas": 1.0, "ch": 60, "dhw": 10, "flame": 60}]
     default = gas_core.split_day(hours)
-    assert default["dhw_gas"] == pytest.approx(0.19) and default["dhw_rate"] == 0.019
+    assert default["dhw_gas"] == pytest.approx(0.19)
+    assert default["dhw_rate"] == 0.019
     custom = gas_core.split_day(hours, 0.025)
-    assert custom["dhw_gas"] == pytest.approx(0.25) and custom["heating_gas"] == pytest.approx(0.75)
+    assert custom["dhw_gas"] == pytest.approx(0.25)
+    assert custom["heating_gas"] == pytest.approx(0.75)
     assert custom["dhw_rate"] == 0.025
     # never more hot water than the hour burned
     assert gas_core.split_day(hours, 0.5)["dhw_gas"] == pytest.approx(1.0)
@@ -678,7 +800,8 @@ async def test_dhw_rate_setting_over_measured_over_default(hass: HomeAssistant) 
     hass.config_entries.async_update_entry(entry, options={**entry.options, "exp_dhw_rate": 0.02})
     await hass.async_block_till_done()
     runner = entry.runtime_data.experimental
-    assert runner._dhw_rate(stored)["source"] == "setting" and runner._dhw_rate(stored)["rate"] == 0.02
+    assert runner._dhw_rate(stored)["source"] == "setting"
+    assert runner._dhw_rate(stored)["rate"] == 0.02
 
 
 def _samples(area: str = "Living", minutes: int = 40) -> list[dict]:
@@ -702,18 +825,21 @@ def _samples(area: str = "Living", minutes: int = 40) -> list[dict]:
 def test_flow_against_the_limit() -> None:
     """#104: requested and real flow are recorded against the flow limit."""
     samples = [
-        {**s, "max_ch": 40.0, "flow_req": 40.0, "water": 49.0 if i < 5 else 41.0}
-        for i, s in enumerate(_samples())
+        {**s, "max_ch": 40.0, "flow_req": 40.0, "water": 49.0 if i < 5 else 41.0} for i, s in enumerate(_samples())
     ]
     samples[10]["dhw"] = True  # a hot water minute counts for neither
     samples[10]["water"] = 60.0
     samples[10]["flow_req"] = 60.0
     rec = tuner_core.analyse(samples, {}, "cooled_down", room_id="a", followed_room_id="a")
-    assert rec["flow_above_limit_min"] == 5 and rec["req_above_limit_min"] == 0
-    assert rec["flow_req_max"] == 40.0 and rec["flow_req_avg"] == 40.0 and rec["water_peak"] == 49.0
+    assert rec["flow_above_limit_min"] == 5
+    assert rec["req_above_limit_min"] == 0
+    assert rec["flow_req_max"] == 40.0
+    assert rec["flow_req_avg"] == 40.0
+    assert rec["water_peak"] == 49.0
     # Without the sensors nothing is claimed
     bare = tuner_core.analyse(_samples(), {}, "cooled_down", room_id="a", followed_room_id="a")
-    assert bare["flow_above_limit_min"] is None and bare["req_above_limit_min"] is None
+    assert bare["flow_above_limit_min"] is None
+    assert bare["req_above_limit_min"] is None
     assert bare["flow_req_max"] is None
 
 
@@ -733,19 +859,30 @@ def test_condensing_share() -> None:
 def test_cost() -> None:
     """#109: gas times the price of its hour; 06:00 switches to the new price."""
     prices = (1.20, 1.40)
-    assert gas_core.price_at(prices, 5) == 1.20 and gas_core.price_at(prices, 6) == 1.40
+    assert gas_core.price_at(prices, 5) == 1.20
+    assert gas_core.price_at(prices, 6) == 1.40
     assert gas_core.price_at(None, 7) is None
     hours = [{"hour": h, "gas": g} for h, g in ((4, 0.5), (5, 0.0), (6, 1.0), (7, None))]
     assert gas_core.day_cost(hours, prices) == round(0.5 * 1.20 + 1.0 * 1.40, 2)
     assert gas_core.day_cost(hours, None) is None
     assert gas_core.day_cost([{"hour": 3, "gas": 0.0}], None) == 0.0
-    line = tuner_core.summary_line({**tuner_core.analyse(_samples(), {}, "cooled_down", room_id="a",
-                                                         followed_room_id="a"), "valid": True,
-                                    "gas_used": 0.8, "cost": 1.12})
+    line = tuner_core.summary_line(
+        {
+            **tuner_core.analyse(_samples(), {}, "cooled_down", room_id="a", followed_room_id="a"),
+            "valid": True,
+            "gas_used": 0.8,
+            "cost": 1.12,
+        }
+    )
     assert line.endswith(", gas 0.8 m3 cost 1.12")
-    s = gas_core.summary(gas_core.build_days(
-        {"2026-11-01": 3.0}, {"2026-11-01": 8.0}, "2026-11-02",
-        {"2026-11-01": {"dhw_gas": 1.0, "heating_gas": 2.0, "cost": 4.05}}))
+    s = gas_core.summary(
+        gas_core.build_days(
+            {"2026-11-01": 3.0},
+            {"2026-11-01": 8.0},
+            "2026-11-02",
+            {"2026-11-01": {"dhw_gas": 1.0, "heating_gas": 2.0, "cost": 4.05}},
+        )
+    )
     assert s["last"]["cost"] == 4.05
 
 
@@ -767,15 +904,19 @@ def test_low_load_detected_and_kept_out_of_oscillating() -> None:
     """#103: short-cycling with burns ending above the request is low load, not a PID problem."""
     rec = tuner_core.analyse(_cycling(), {}, "cooled_down", room_id="a", followed_room_id="a")
     assert rec["flame_starts_per_hour"] > tuner_core.FLAME_STARTS_PER_HOUR
-    assert rec["burn_avg_min"] == 3.0 and rec["off_avg_min"] == 5.0 and rec["off_min_min"] == 5
-    assert rec["low_load"] is True and rec["burns_end_hot"] > 0
+    assert rec["burn_avg_min"] == 3.0
+    assert rec["off_avg_min"] == 5.0
+    assert rec["off_min_min"] == 5
+    assert rec["low_load"] is True
+    assert rec["burns_end_hot"] > 0
     calm = {**rec, "overshoot": 0.1, "undershoot": 0.1, "rise_min": 30}
     assert tuner_core.verdict(calm) is None
     assert tuner_core.verdict({**calm, "overshoot": 0.6}) == "overshoot"  # still counts for overshoot
     assert "low load: " in tuner_core.summary_line({**rec, "valid": True})
     # Burns that end at the request: the PID stopped them, so it stays oscillating
     pid = tuner_core.analyse(_cycling(water_end=40.0), {}, "cooled_down", room_id="a", followed_room_id="a")
-    assert pid["low_load"] is False and tuner_core.verdict({**pid, "overshoot": 0.1}) == "oscillating"
+    assert pid["low_load"] is False
+    assert tuner_core.verdict({**pid, "overshoot": 0.1}) == "oscillating"
     # Without flow data nothing is claimed and the verdict is as before
     bare = tuner_core.analyse(_samples(), {}, "cooled_down", room_id="a", followed_room_id="a")
     assert bare["low_load"] is None
@@ -785,8 +926,10 @@ def test_low_load_detected_and_kept_out_of_oscillating() -> None:
 
 
 def test_burns_skip_hot_water_and_cut_burns() -> None:
-    samples = [{**s, "flame": i in (0, 1, 5, 6, 10, 11, 12, 20, 21), "dhw": i in (10, 11, 12)}
-               for i, s in enumerate(_samples(minutes=22))]
+    samples = [
+        {**s, "flame": i in (0, 1, 5, 6, 10, 11, 12, 20, 21), "dhw": i in (10, 11, 12)}
+        for i, s in enumerate(_samples(minutes=22))
+    ]
     burns, offs = tuner_core._burns(samples)
     # 0-1 runs at the first sample, 10-12 is hot water, 20-21 runs at the end
     assert [n for n, _ in burns] == [2]
@@ -797,7 +940,9 @@ def test_min_power() -> None:
     low = {"low_load": True, "dhw_min": 0, "gas_used": 0.4, "flame_on_min": 40}
     assert tuner_core.min_power([low])["source"] == "measuring"
     mp = tuner_core.min_power([low, low])
-    assert mp["source"] == "measured" and mp["minutes"] == 80 and mp["kw"] == round(0.01 * 60 * 9.77, 1)
+    assert mp["source"] == "measured"
+    assert mp["minutes"] == 80
+    assert mp["kw"] == round(0.01 * 60 * 9.77, 1)
     # Hot water or normal-load warm-ups don't count; a setting wins
     assert tuner_core.min_power([low, {**low, "dhw_min": 2}, {**low, "low_load": False}])["minutes"] == 40
     assert tuner_core.min_power([low, low], 6.1) == {"source": "setting", "kw": 6.1, "minutes": None}
@@ -816,14 +961,24 @@ def test_boiler_identity_and_reported_min_power() -> None:
     assert tuner_core.min_power([low, low], None, None)["source"] == "measured"
     assert "(reported by the boiler)" in tuner_core.min_power_line({"source": "boiler", "kw": 6.0, "minutes": None})
     assert tuner_core.boiler_identity_line({"member_id": 4.0, "max_capacity": 24.0, "min_modulation": 25.0}) == (
-        "Boiler: OpenTherm member ID 4, maximum capacity 24 kW, minimum modulation 25%")
+        "Boiler: OpenTherm member ID 4, maximum capacity 24 kW, minimum modulation 25%"
+    )
     assert tuner_core.boiler_identity_line({"member_id": None, "max_capacity": None, "min_modulation": None}) is None
 
 
 def test_curve_line() -> None:
     assert tuner_core.curve_line([]) is None
-    up = {"schema": 3, "target": 20.0, "start_temp": 18.0, "invalid_reasons": [], "max_ch": 40.0,
-          "outdoor_band": "0_8", "flow_above_limit_min": 0, "req_above_limit_min": 0, "water_peak": 41.0}
+    up = {
+        "schema": 3,
+        "target": 20.0,
+        "start_temp": 18.0,
+        "invalid_reasons": [],
+        "max_ch": 40.0,
+        "outdoor_band": "0_8",
+        "flow_above_limit_min": 0,
+        "req_above_limit_min": 0,
+        "water_peak": 41.0,
+    }
     episodes = [
         {**up, "max_ch": 47.5},  # another limit: not counted
         up,
@@ -843,11 +998,13 @@ def test_curve_line() -> None:
 def test_episode_room_matched_by_id() -> None:
     """other_room follows the room id of the "Room to follow" option, not a room name."""
     followed = tuner_core.analyse(_samples(), {}, "cooled_down", room_id="a", followed_room_id="a")
-    assert followed["room_id"] == "a" and followed["room_class"] == "living"
+    assert followed["room_id"] == "a"
+    assert followed["room_class"] == "living"
     assert "other_room" not in followed["invalid_reasons"]
 
     other = tuner_core.analyse(_samples("Bedroom"), {}, "cooled_down", room_id="b", followed_room_id="a")
-    assert other["room_id"] == "b" and other["room_class"] == "other"
+    assert other["room_id"] == "b"
+    assert other["room_class"] == "other"
     assert "other_room" in other["invalid_reasons"]
 
     # No leading room recorded: never counts
@@ -879,7 +1036,8 @@ def test_warmup_rate_matches_room_id_and_legacy_name() -> None:
         _warmup(5, None, "Bedroom"),
     ]
     rate, n, _ = night_core.warmup_rate(episodes, room_id="a", room_name="Living Room")
-    assert n == 3 and rate == pytest.approx(0.05)
+    assert n == 3
+    assert rate == pytest.approx(0.05)
 
 
 def test_episode_water_peak_skips_hot_water_and_stores_flow_limit() -> None:
@@ -889,23 +1047,32 @@ def test_episode_water_peak_skips_hot_water_and_stores_flow_limit() -> None:
     samples[5].update(dhw=True, water=64.0)  # a short hot-water draw
     e = tuner_core.analyse(samples, {}, "cooled_down", room_id="a", followed_room_id="a")
     assert e["valid"]
-    assert e["water_peak"] == 50.0 and e["max_ch"] == 40.0
+    assert e["water_peak"] == 50.0
+    assert e["max_ch"] == 40.0
     assert tuner_core.summary_line(e).endswith(", flow limit 40")
 
     samples[20]["max_ch"] = 47.5  # limit changed on the boiler during the warm-up
     e = tuner_core.analyse(samples, {}, "cooled_down", room_id="a", followed_room_id="a")
-    assert "max_ch_changed" in e["invalid_reasons"] and e["max_ch"] == 40.0
+    assert "max_ch_changed" in e["invalid_reasons"]
+    assert e["max_ch"] == 40.0
 
     # Without the field nothing changes
     e = tuner_core.analyse(_samples(), {}, "cooled_down", room_id="a", followed_room_id="a")
-    assert e["max_ch"] is None and e["valid"]
+    assert e["max_ch"] is None
+    assert e["valid"]
     assert "flow limit" not in tuner_core.summary_line(e)
 
 
 def _judged(max_ch: float | None) -> dict:
     return {
-        "valid": True, "room_class": "living", "outdoor_band": "0_8", "overshoot": 0.8,
-        "flame_starts_per_hour": 1.0, "undershoot": 0.0, "rise_min": 30, "max_ch": max_ch,
+        "valid": True,
+        "room_class": "living",
+        "outdoor_band": "0_8",
+        "overshoot": 0.8,
+        "flame_starts_per_hour": 1.0,
+        "undershoot": 0.0,
+        "rise_min": 30,
+        "max_ch": max_ch,
     }
 
 
@@ -913,7 +1080,8 @@ def test_recommend_keeps_flow_limits_apart() -> None:
     params = {"kp": 0.7, "ki": 0.003, "kd": 0.0}
     assert tuner_core.recommend([_judged(47.5), _judged(40.0)], params) is None
     rec = tuner_core.recommend([_judged(47.5), _judged(40.0), _judged(40.0)], params)
-    assert rec["verdict"] == "overshoot" and rec["param"] == "ki"
+    assert rec["verdict"] == "overshoot"
+    assert rec["param"] == "ki"
     # Older records without the field still group with each other
     assert tuner_core.recommend([_judged(None), _judged(None)], params)["param"] == "ki"
 
@@ -943,8 +1111,7 @@ async def test_gas_split_stores_boiler_settings(hass: HomeAssistant) -> None:
     day0 = dt_util.start_of_local_day(now) - timedelta(days=1)
     stats = {
         "sensor.gas": [
-            {"start": (day0 + timedelta(hours=h)).timestamp(), "change": 0.2 if 6 <= h < 9 else 0.0}
-            for h in range(24)
+            {"start": (day0 + timedelta(hours=h)).timestamp(), "change": 0.2 if 6 <= h < 9 else 0.0} for h in range(24)
         ]
     }
 
@@ -954,9 +1121,17 @@ async def test_gas_split_stores_boiler_settings(hass: HomeAssistant) -> None:
             self.state = state
 
     history = {
-        "binary_sensor.ch_active": [St(day0, "off"), St(day0 + timedelta(hours=6), "on"), St(day0 + timedelta(hours=9), "off")],
+        "binary_sensor.ch_active": [
+            St(day0, "off"),
+            St(day0 + timedelta(hours=6), "on"),
+            St(day0 + timedelta(hours=9), "off"),
+        ],
         "binary_sensor.dhw": [St(day0, "off")],
-        "binary_sensor.flame": [St(day0, "off"), St(day0 + timedelta(hours=6), "on"), St(day0 + timedelta(hours=9), "off")],
+        "binary_sensor.flame": [
+            St(day0, "off"),
+            St(day0 + timedelta(hours=6), "on"),
+            St(day0 + timedelta(hours=9), "off"),
+        ],
         "zone.home": [St(day0, "2")],
         # changed on the boiler at 13:00; the setpoint sensor dropped out in the evening
         "sensor.max_ch": [St(day0, "47.5"), St(day0 + timedelta(hours=13), "40")],
@@ -971,14 +1146,17 @@ async def test_gas_split_stores_boiler_settings(hass: HomeAssistant) -> None:
         asked.extend(ids)
         return history
 
-    with patch.object(runner, "_async_statistics", side_effect=fake_stats), patch.object(
-        runner, "_async_history", side_effect=fake_history
+    with (
+        patch.object(runner, "_async_statistics", side_effect=fake_stats),
+        patch.object(runner, "_async_history", side_effect=fake_history),
     ):
         await runner._async_store_gas_splits(now)
 
-    assert "sensor.max_ch" in asked and "sensor.dhw_set" in asked
+    assert "sensor.max_ch" in asked
+    assert "sensor.dhw_set" in asked
     day = (await runner._async_read_gas_days())[day0.date().isoformat()]
-    assert day["max_ch"] == 40.0 and day["dhw_setpoint"] == 65.0
+    assert day["max_ch"] == 40.0
+    assert day["dhw_setpoint"] == 65.0
 
 
 async def test_gas_split_without_boiler_settings(hass: HomeAssistant) -> None:
@@ -999,12 +1177,14 @@ async def test_gas_split_without_boiler_settings(hass: HomeAssistant) -> None:
     async def fake_history(ids, start, end):
         return {eid: [St(day0, "off")] for eid in ids}
 
-    with patch.object(runner, "_async_statistics", side_effect=fake_stats), patch.object(
-        runner, "_async_history", side_effect=fake_history
+    with (
+        patch.object(runner, "_async_statistics", side_effect=fake_stats),
+        patch.object(runner, "_async_history", side_effect=fake_history),
     ):
         await runner._async_store_gas_splits(now)
     day = (await runner._async_read_gas_days())[day0.date().isoformat()]
-    assert "max_ch" not in day and "dhw_setpoint" not in day
+    assert "max_ch" not in day
+    assert "dhw_setpoint" not in day
 
 
 async def test_report_shows_boiler_setting_change(hass: HomeAssistant) -> None:
@@ -1046,14 +1226,17 @@ async def test_gas_window_starts_at_midnight_and_warns_once(hass: HomeAssistant,
     async def fake_stats(ids, start, end, period, types):
         starts.append((period, start))
         if period == "hour":  # gas used, but no burner history at all
-            return {"sensor.gas": [{"start": (day0 + timedelta(hours=h)).timestamp(), "change": 0.1} for h in range(24)]}
+            return {
+                "sensor.gas": [{"start": (day0 + timedelta(hours=h)).timestamp(), "change": 0.1} for h in range(24)]
+            }
         return {}
 
     async def fake_history(ids, start, end):
         return {}
 
-    with patch.object(runner, "_async_statistics", side_effect=fake_stats), patch.object(
-        runner, "_async_history", side_effect=fake_history
+    with (
+        patch.object(runner, "_async_statistics", side_effect=fake_stats),
+        patch.object(runner, "_async_history", side_effect=fake_history),
     ):
         await runner._async_gas_summary()
         await runner._async_gas_summary()
@@ -1067,13 +1250,25 @@ def test_report_lines_show_a_dash_for_missing_values() -> None:
     e = tuner_core.analyse(_samples(), {}, "cooled_down", room_id="a", followed_room_id="a")
     e = {**e, "outdoor_avg": None, "water_peak": None, "return_avg": None}
     line = tuner_core.summary_line(e)
-    assert "None" not in line and "outside - degC" in line and "return avg -" in line
+    assert "None" not in line
+    assert "outside - degC" in line
+    assert "return avg -" in line
     night = {
-        "start": "2026-11-04T20:00:00+01:00", "end": "2026-11-05T06:30:00+01:00", "room_start": None,
-        "room_end": 18.25, "outdoor_avg": None, "people_evening": None, "hold_min": None,
-        "evening_drop": None, "valid": False, "invalid_reasons": ["too_short"], "prediction_error": None,
+        "start": "2026-11-04T20:00:00+01:00",
+        "end": "2026-11-05T06:30:00+01:00",
+        "room_start": None,
+        "room_end": 18.25,
+        "outdoor_avg": None,
+        "people_evening": None,
+        "hold_min": None,
+        "evening_drop": None,
+        "valid": False,
+        "invalid_reasons": ["too_short"],
+        "prediction_error": None,
     }
     assert night_core.night_line(night).startswith("- Night 20:00-06:30: - -> 18.2 degC (outside avg -,")
+
+
 def test_read_episodes_reads_the_whole_history(tmp_path) -> None:
     from custom_components.cloudless_multiroom_thermostat.experimental import store
 
@@ -1082,12 +1277,17 @@ def test_read_episodes_reads_the_whole_history(tmp_path) -> None:
         store.append_episode(path, {"n": i})
     assert [e["n"] for e in store.read_episodes(path)] == list(range(450))
     assert [e["n"] for e in store.read_episodes(path, 3)] == [447, 448, 449]
+
+
 def _led_by(room_id: str, followed_then: str) -> dict:
     other = room_id != followed_then
     return {
-        **_judged(None), "room_id": room_id, "area": room_id.title(),
+        **_judged(None),
+        "room_id": room_id,
+        "area": room_id.title(),
         "room_class": "other" if other else "living",
-        "valid": not other, "invalid_reasons": ["other_room"] if other else [],
+        "valid": not other,
+        "invalid_reasons": ["other_room"] if other else [],
     }
 
 
@@ -1114,7 +1314,9 @@ def test_advice_per_room() -> None:
     out = tuner_core.per_room(history, params, rooms)
     # a and c have one warm-up each: not enough, left out
     assert [r["room_id"] for r in out] == ["b"]
-    assert out[0]["room"] == "B" and out[0]["warm_ups"] == 2 and out[0]["rec"]["param"] == "ki"
+    assert out[0]["room"] == "B"
+    assert out[0]["warm_ups"] == 2
+    assert out[0]["rec"]["param"] == "ki"
     # A room with enough warm-ups that agree on nothing still shows up, without advice
     calm = {**_led_by("a", "a"), "overshoot": 0.1}
     out = tuner_core.per_room([*history, calm], params, rooms)
@@ -1124,14 +1326,20 @@ def test_advice_per_room() -> None:
 def test_for_room_keeps_nights_without_a_room() -> None:
     nights = [{"room_id": "a"}, {"room_id": "b"}, {}]
     assert night_core.for_room(nights, "a") == [{"room_id": "a"}, {}]
+
+
 def _night_samples(start: str, hours: float, room0: float = 20.0) -> list[dict]:
     """10-minute night samples from start, cooling 0.05 degC per sample, 5 degC outside."""
     t0 = dt_util.parse_datetime(start)
     return [
         {
             "t": (t0 + timedelta(minutes=10 * i)).isoformat(timespec="seconds"),
-            "room": round(room0 - 0.05 * i, 2), "outdoor": 5.0, "wind": None,
-            "garden_open": False, "sun_up": False, "people": 2.0,
+            "room": round(room0 - 0.05 * i, 2),
+            "outdoor": 5.0,
+            "wind": None,
+            "garden_open": False,
+            "sun_up": False,
+            "people": 2.0,
         }
         for i in range(int(hours * 6) + 1)
     ]
@@ -1148,14 +1356,18 @@ def test_cooling_per_room() -> None:
         }
     rooms = night_core.room_nights(samples)
     followed = night_core.analyse(samples, "heating_on")
-    assert rooms["a"]["k"] == followed["k"] and rooms["a"]["valid"]
-    assert rooms["b"]["valid"] and rooms["b"]["tau_h"] < rooms["a"]["tau_h"]
-    assert not rooms["c"]["valid"] and "window" in rooms["c"]["invalid_reasons"]
+    assert rooms["a"]["k"] == followed["k"]
+    assert rooms["a"]["valid"]
+    assert rooms["b"]["valid"]
+    assert rooms["b"]["tau_h"] < rooms["a"]["tau_h"]
+    assert not rooms["c"]["valid"]
+    assert "window" in rooms["c"]["invalid_reasons"]
     # Older nights without rooms are skipped; MIN_NIGHTS valid nights are needed
     nights = [{"rooms": rooms}, {"valid": True}, {"rooms": rooms}]
     per_room = night_core.cooling_per_room(nights, [("a", "A"), ("b", "B"), ("c", "C"), ("d", "D")])
     assert [r["room_id"] for r in per_room] == ["a", "b"]
-    assert per_room[0]["nights"] == 2 and per_room[0]["tau_h"] == rooms["a"]["tau_h"]
+    assert per_room[0]["nights"] == 2
+    assert per_room[0]["tau_h"] == rooms["a"]["tau_h"]
     assert night_core.cooling_line(per_room).startswith("- Cooling per room")
     assert night_core.cooling_line([]) is None
 
@@ -1173,7 +1385,8 @@ def test_evening_drop_only_when_off_by_21() -> None:
     # 21:00 is sample 6 (19.70), 01:00 sample 30 (18.50)
     assert early["evening_drop"] == -1.2
     late = night_core.analyse(_night_samples("2026-11-04T21:54:00+01:00", 9), "heating_on")
-    assert late["valid"] and late["evening_drop"] is None
+    assert late["valid"]
+    assert late["evening_drop"] is None
 
 
 def test_model_learns_k_from_nights_without_an_evening_drop() -> None:
@@ -1181,21 +1394,31 @@ def test_model_learns_k_from_nights_without_an_evening_drop() -> None:
     assert night_core.model([night, night]) == (None, None, 0)
     with_drop = {"valid": True, "k": 0.03, "evening_drop": -1.0}
     k, drop, n = night_core.model([night, night, with_drop, with_drop])
-    assert k == 0.025 and drop == -1.0 and n == 2
+    assert k == 0.025
+    assert drop == -1.0
+    assert n == 2
+
+
 def test_recommend_never_moves_against_the_verdict() -> None:
     overshoot = [_judged(None), _judged(None)]
     # Ki below the known range: clamping would have raised it on overshoot
     rec = tuner_core.recommend(overshoot, {"kp": 0.7, "ki": 0.0002, "kd": 0.0})
-    assert rec["outside_range"] and rec["new"] == rec["old"] == 0.0002
+    assert rec["outside_range"]
+    assert rec["new"] == rec["old"] == 0.0002
     slow = [{**e, "overshoot": 0.1, "rise_min": 90} for e in overshoot]
     # Kp on another scale: clamping would have cut it to 1.5 on a slow warm-up
     rec = tuner_core.recommend(slow, {"kp": 12.0, "ki": 0.003, "kd": 0.0})
-    assert rec["param"] == "kp" and rec["outside_range"] and rec["new"] == 12.0
+    assert rec["param"] == "kp"
+    assert rec["outside_range"]
+    assert rec["new"] == 12.0
     # Inside the range the 10% step and the limits are unchanged
     rec = tuner_core.recommend(overshoot, {"kp": 0.7, "ki": 0.003, "kd": 0.0})
-    assert rec["new"] == 0.0027 and not rec["at_limit"] and "outside_range" not in rec
+    assert rec["new"] == 0.0027
+    assert not rec["at_limit"]
+    assert "outside_range" not in rec
     rec = tuner_core.recommend(overshoot, {"kp": 0.7, "ki": 0.0005, "kd": 0.0})
-    assert rec["at_limit"] and rec["new"] == 0.0005
+    assert rec["at_limit"]
+    assert rec["new"] == 0.0005
 
 
 def test_limits_follow_the_flow_limit() -> None:
@@ -1206,11 +1429,16 @@ def test_limits_follow_the_flow_limit() -> None:
     # 1.75 at a 40 degC limit is 0.7 at 100: inside the range, so advice
     overshoot = [_judged(40.0), _judged(40.0)]
     rec = tuner_core.recommend(overshoot, {"kp": 1.75, "ki": 0.0075, "kd": 0.0})
-    assert rec["param"] == "ki" and rec["new"] == 0.00675 and "outside_range" not in rec
+    assert rec["param"] == "ki"
+    assert rec["new"] == 0.00675
+    assert "outside_range" not in rec
     # Without a recorded limit the 0 to 100 limits apply, so 1.75 is outside
     slow = [{**e, "max_ch": None, "overshoot": 0.1, "rise_min": 90} for e in overshoot]
     rec = tuner_core.recommend(slow, {"kp": 1.75, "ki": 0.0075, "kd": 0.0})
-    assert rec["outside_range"] and rec["high"] == 1.5
+    assert rec["outside_range"]
+    assert rec["high"] == 1.5
+
+
 async def test_stored_values_shown_after_reload(hass: HomeAssistant) -> None:
     from custom_components.cloudless_multiroom_thermostat.experimental import store
 
@@ -1219,41 +1447,73 @@ async def test_stored_values_shown_after_reload(hass: HomeAssistant) -> None:
     office = next(sid for sid, sub in entry.subentries.items() if sub.title == "Office")
     for start in ("2026-11-03T17:00:00+01:00", "2026-11-03T21:00:00+01:00"):
         # Overshooting Office warm-ups while Living is followed (#101)
-        store.append_episode(runner.f_episodes, {
-            **_judged(None), "start": start, "room_id": office, "area": "Office", "room_class": "other",
-            "valid": False, "invalid_reasons": ["other_room"], "kind": "warm_up",
-        })
-    store.append_episode(runner.f_episodes, {
-        "start": "2026-11-04T06:30:00+01:00", "area": "Living", "overshoot": 0.3,
-        "rise_min": 34, "undershoot": 0.1, "flame_starts": 3, "condensing_pct": 80,
-    })
+        store.append_episode(
+            runner.f_episodes,
+            {
+                **_judged(None),
+                "start": start,
+                "room_id": office,
+                "area": "Office",
+                "room_class": "other",
+                "valid": False,
+                "invalid_reasons": ["other_room"],
+                "kind": "warm_up",
+            },
+        )
+    store.append_episode(
+        runner.f_episodes,
+        {
+            "start": "2026-11-04T06:30:00+01:00",
+            "area": "Living",
+            "overshoot": 0.3,
+            "rise_min": 34,
+            "undershoot": 0.1,
+            "flame_starts": 3,
+            "condensing_pct": 80,
+        },
+    )
     store.write_state(
         runner.f_state,
         {"recommendation": {"param": "ki", "old": 0.003, "new": 0.0027, "why": "overshoot", "at_limit": False}},
     )
     store.write_state(
         runner.f_night_state,
-        {"prediction": {
-            "suggested_start": "2026-11-05T06:41:00+01:00", "comfort_at": "2026-11-05T07:30:00+01:00",
-            "room_at_comfort": 17.1, "warmup_min": 49, "tau_h": 40.0, "evening_drop": -0.8, "outdoor_min": 3.0,
-            "nights_used": 7, "warmups_used": 4, "gas_before6": None, "gas_after6": None,
-        }},
+        {
+            "prediction": {
+                "suggested_start": "2026-11-05T06:41:00+01:00",
+                "comfort_at": "2026-11-05T07:30:00+01:00",
+                "room_at_comfort": 17.1,
+                "warmup_min": 49,
+                "tau_h": 40.0,
+                "evening_drop": -0.8,
+                "outdoor_min": 3.0,
+                "nights_used": 7,
+                "warmups_used": 4,
+                "gas_before6": None,
+                "gas_after6": None,
+            }
+        },
     )
     await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     assert hass.states.get("sensor.heating_last_warm_up_overshoot").state == "0.3"
     assert hass.states.get("sensor.heating_pid_advice").state == "ki 0.003 -> 0.0027 (overshoot)"
     night = hass.states.get("sensor.heating_night_prediction")
-    assert night.state == "06:41" and night.attributes["warmup_min"] == 49
+    assert night.state == "06:41"
+    assert night.attributes["warmup_min"] == 49
     per_room = hass.states.get("sensor.heating_pid_advice").attributes["per_room"]
     assert per_room == [
         {"room": "Office", "followed": False, "warm_ups": 2, "advice": "ki 0.003 -> 0.0027 (overshoot above 0.4 degC)"}
     ]
     # Attribute numbers promoted to their own sensors for long-term statistics (#106)
     for name, value in (
-        ("last_warm_up_rise_time", "34"), ("last_warm_up_undershoot", "0.1"), ("last_warm_up_flame_starts", "3"),
+        ("last_warm_up_rise_time", "34"),
+        ("last_warm_up_undershoot", "0.1"),
+        ("last_warm_up_flame_starts", "3"),
         ("last_warm_up_condensing_share", "80"),
-        ("predicted_warm_up_time", "49"), ("night_cooling_time_constant", "40.0"), ("evening_drop", "-0.8"),
+        ("predicted_warm_up_time", "49"),
+        ("night_cooling_time_constant", "40.0"),
+        ("evening_drop", "-0.8"),
     ):
         state = hass.states.get(f"sensor.heating_{name}")
         assert state.state == value, name
@@ -1261,6 +1521,8 @@ async def test_stored_values_shown_after_reload(hass: HomeAssistant) -> None:
     assert hass.states.get("sensor.heating_last_warm_up_rise_time").attributes["unit_of_measurement"] == "min"
     for name in ("gas_per_degree_day_28_days", "hot_water_gas_rate", "base_gas_use_per_day"):
         assert hass.states.get(f"sensor.heating_{name}") is not None, name
+
+
 async def test_unreadable_learning_file_does_not_block_heating(hass: HomeAssistant) -> None:
     entry = await _setup(hass, {})
     folder = os.path.join(hass.config.config_dir, DOMAIN, entry.entry_id)
@@ -1290,8 +1552,14 @@ async def test_learning_start_failure_keeps_heating(hass: HomeAssistant) -> None
         entry = await _setup(hass, EXP)
     assert entry.state is ConfigEntryState.LOADED
     await hass.services.async_call(
-        "climate", "set_temperature",
-        {"entity_id": "climate.living", "hvac_mode": "heat", "temperature": hass.states.get("climate.living").attributes["temperature"]}, blocking=True
+        "climate",
+        "set_temperature",
+        {
+            "entity_id": "climate.living",
+            "hvac_mode": "heat",
+            "temperature": hass.states.get("climate.living").attributes["temperature"],
+        },
+        blocking=True,
     )
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=3))
     await hass.async_block_till_done()
@@ -1301,8 +1569,15 @@ async def test_learning_start_failure_keeps_heating(hass: HomeAssistant) -> None
 def test_recommend_keeps_schemas_apart() -> None:
     def ep(schema):
         return {
-            "valid": True, "room_class": "living", "outdoor_band": "0_8", "max_ch": 40.0,
-            "overshoot": 0.8, "flame_starts_per_hour": 1, "undershoot": 0.0, "rise_min": 15, "schema": schema,
+            "valid": True,
+            "room_class": "living",
+            "outdoor_band": "0_8",
+            "max_ch": 40.0,
+            "overshoot": 0.8,
+            "flame_starts_per_hour": 1,
+            "undershoot": 0.0,
+            "rise_min": 15,
+            "schema": schema,
         }
 
     params = {"kp": 1.0, "ki": 0.005, "kd": 100.0}
@@ -1315,7 +1590,9 @@ def _watched(after: list[tuple[float, bool]], **change) -> list[dict]:
     """A 20-minute rise to target 20.0, then one sample per (room, flame) pair; change applies from the first."""
     samples = _samples(minutes=21)  # the last sample reaches 20.0, at minute 20
     for i, (room, flame) in enumerate(after):
-        samples.append({**samples[-1], "t": f"2026-11-01T08:{i % 60:02d}:00+01:00", "room": room, "flame": flame, **change})
+        samples.append(
+            {**samples[-1], "t": f"2026-11-01T08:{i % 60:02d}:00+01:00", "room": room, "flame": flame, **change}
+        )
     return samples
 
 
@@ -1336,33 +1613,44 @@ def test_late_peak_of_the_warm_up_itself_is_kept() -> None:
     """One burner cycle, the room keeps rising for an hour: that overshoot is the warm-up's."""
     after = [(20.0 + 0.01 * i, False) for i in range(60)] + [(20.5, False)] * 40
     e = tuner_core.analyse(_watched(after), {}, "cooled_down", room_id="a", followed_room_id="a")
-    assert e["overshoot"] == 0.59 and e["watch_end"] == "cap"
+    assert e["overshoot"] == 0.59
+    assert e["watch_end"] == "cap"
 
 
 def test_heat_after_a_reheat_is_left_out() -> None:
     after = [(20.1, False)] * 10 + [(20.1 + 0.05 * i, True) for i in range(30)]
     e = tuner_core.analyse(_watched(after), {}, "cooled_down", room_id="a", followed_room_id="a")
-    assert e["watch_end"] == "reheat" and e["overshoot"] == pytest.approx(0.1, abs=0.01)
+    assert e["watch_end"] == "reheat"
+    assert e["overshoot"] == pytest.approx(0.1, abs=0.01)
 
 
 def test_target_change_after_a_long_enough_watch_keeps_the_warm_up() -> None:
     after = [(20.1, False)] * 30
     samples = _watched(after) + [{**s, "target": 16.0} for s in _watched([(19.0, False)] * 10)[-10:]]
     e = tuner_core.analyse(samples, {}, "cooled_down", room_id="a", followed_room_id="a")
-    assert e["valid"] and e["watch_end"] == "target_changed" and e["watch_min"] == 31
+    assert e["valid"]
+    assert e["watch_end"] == "target_changed"
+    assert e["watch_min"] == 31
     assert e["undershoot"] == 0.0, "the drop after leaving is not a dip of the warm-up"
     # Changed after 10 minutes: too short a watch to judge
     samples = _watched([(20.1, False)] * 10) + [{**s, "target": 16.0} for s in _watched([(19.0, False)] * 10)[-10:]]
     e = tuner_core.analyse(samples, {}, "cooled_down", room_id="a", followed_room_id="a")
-    assert not e["valid"] and "target_changed" in e["invalid_reasons"]
+    assert not e["valid"]
+    assert "target_changed" in e["invalid_reasons"]
 
 
 async def test_heating_stopped_after_a_long_enough_watch_keeps_the_warm_up(hass: HomeAssistant) -> None:
     entry = await _setup(hass, {**EXP, "exp_room": None})
     runner = entry.runtime_data.experimental
     await hass.services.async_call(
-        "climate", "set_temperature",
-        {"entity_id": "climate.living", "hvac_mode": "heat", "temperature": hass.states.get("climate.living").attributes["temperature"]}, blocking=True
+        "climate",
+        "set_temperature",
+        {
+            "entity_id": "climate.living",
+            "hvac_mode": "heat",
+            "temperature": hass.states.get("climate.living").attributes["temperature"],
+        },
+        blocking=True,
     )
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=3))
     await hass.async_block_till_done()
@@ -1376,7 +1664,7 @@ async def test_heating_stopped_after_a_long_enough_watch_keeps_the_warm_up(hass:
     )
     await _minute(hass, runner, temp)
     assert runner._episode is None
-    record = json.loads(open(runner.f_episodes, encoding="utf-8").readlines()[-1])
+    record = _read_jsonl(runner.f_episodes)[-1]
     assert record["valid"], record["invalid_reasons"]
     # Switching the room off changes its target first, which ends the watch the same way
     assert record["watch_end"] in ("heating_stopped", "target_changed")
@@ -1398,9 +1686,18 @@ async def test_auto_apply_writes_rounded_advice_and_reports_it(hass: HomeAssista
     params = {"kp": 1.75, "ki": 0.0075, "kd": 0.0}
     history = [
         {
-            "start": f"2026-11-0{d}T06:30:00+01:00", "valid": True, "room_class": "living", "outdoor_band": "0_8",
-            "overshoot": 0.8, "flame_starts_per_hour": 1.0, "undershoot": 0.0, "rise_min": 30, "max_ch": 40.0,
-            "schema": 2, "params": params, "area": "Living",
+            "start": f"2026-11-0{d}T06:30:00+01:00",
+            "valid": True,
+            "room_class": "living",
+            "outdoor_band": "0_8",
+            "overshoot": 0.8,
+            "flame_starts_per_hour": 1.0,
+            "undershoot": 0.0,
+            "rise_min": 30,
+            "max_ch": 40.0,
+            "schema": 2,
+            "params": params,
+            "area": "Living",
         }
         for d in (1, 2)
     ]
@@ -1418,7 +1715,8 @@ async def test_auto_apply_writes_rounded_advice_and_reports_it(hass: HomeAssista
     notes = hass.data["persistent_notification"]
     message = next(iter(notes.values()))["message"]
     assert "Advice (applied automatically): ki 0.0075 -> 0.0068" in message
-    assert "Automatic PID changes:" in message and "Checking ki 0.0075 -> 0.0068" in message
+    assert "Automatic PID changes:" in message
+    assert "Checking ki 0.0075 -> 0.0068" in message
 
 
 async def test_auto_apply_failed_write_keeps_state(hass: HomeAssistant) -> None:
@@ -1427,16 +1725,25 @@ async def test_auto_apply_failed_write_keeps_state(hass: HomeAssistant) -> None:
     params = {"kp": 0.7, "ki": 0.003, "kd": 0.0}
     history = [
         {
-            "start": f"2026-11-0{d}T06:30:00+01:00", "valid": True, "room_class": "living", "outdoor_band": "0_8",
-            "overshoot": 0.8, "flame_starts_per_hour": 1.0, "undershoot": 0.0, "rise_min": 30, "max_ch": None,
-            "schema": 2, "params": params,
+            "start": f"2026-11-0{d}T06:30:00+01:00",
+            "valid": True,
+            "room_class": "living",
+            "outdoor_band": "0_8",
+            "overshoot": 0.8,
+            "flame_starts_per_hour": 1.0,
+            "undershoot": 0.0,
+            "rise_min": 30,
+            "max_ch": None,
+            "schema": 2,
+            "params": params,
         }
         for d in (1, 2)
     ]
     state = {}
     # No number.set_value service registered: the write fails
     await runner._async_autotune(history, params, tuner_core.recommend(history, params), state)
-    assert state["auto"].get("pending") is None and state["auto"]["log"][-1]["action"] == "failed"
+    assert state["auto"].get("pending") is None
+    assert state["auto"]["log"][-1]["action"] == "failed"
 
 
 async def test_auto_apply_off_by_default(hass: HomeAssistant) -> None:
@@ -1456,8 +1763,17 @@ def test_top_ups_are_kept_out_of_the_advice() -> None:
     # Two overshooting top-ups ask for nothing; two warm-ups do
     assert tuner_core.recommend([ep(17.85), ep(17.9)], params) is None
     assert tuner_core.recommend([ep(17.0), ep(17.85), ep(17.2)], params)["param"] == "ki"
-    line = tuner_core.summary_line({**ep(17.85), "start": "2026-11-07T12:19:00+01:00", "area": "Living",
-                                    "water_peak": None, "return_avg": None, "flame_starts": 1, "outdoor_avg": 6.0})
+    line = tuner_core.summary_line(
+        {
+            **ep(17.85),
+            "start": "2026-11-07T12:19:00+01:00",
+            "area": "Living",
+            "water_peak": None,
+            "return_avg": None,
+            "flame_starts": 1,
+            "outdoor_avg": 6.0,
+        }
+    )
     assert line.endswith("top-up (not used for advice)")
 
 
@@ -1560,9 +1876,7 @@ async def test_report_sensor_and_events_only(hass: HomeAssistant) -> None:
     state = hass.states.get("sensor.heating_learning_features_report")
     assert state.attributes["device_class"] == "timestamp"
     assert "Learning progress:" in state.attributes["text"]
-    assert state.attributes["events"] == [
-        "- Boiler settings changed since the last report: max flow 47.5 -> 40 degC"
-    ]
+    assert state.attributes["events"] == ["- Boiler settings changed since the last report: max flow 47.5 -> 40 degC"]
     assert len(state.attributes["progress"]) == 3
 
 
@@ -1570,23 +1884,29 @@ async def test_summary_notification(hass: HomeAssistant) -> None:
     entry = await _setup(hass, {**EXP, "exp_gas": None, "exp_notify": "summary"})
     runner = entry.runtime_data.experimental
     created = []
-    with patch.object(runner_mod.persistent_notification, "async_create", side_effect=lambda h, m, **kw: created.append(m)):
+    with patch.object(
+        runner_mod.persistent_notification, "async_create", side_effect=lambda h, m, **kw: created.append(m)
+    ):
         await runner._async_scheduled_report()
     assert len(created) == 1
     summary = created[0].split("\n\n")[0].splitlines()
     assert 2 <= len(summary) <= 3
-    assert summary[0] == "Warm-ups today: 0" and summary[1].startswith("PID:")
+    assert summary[0] == "Warm-ups today: 0"
+    assert summary[1].startswith("PID:")
 
 
 async def test_notify_off_but_manual_report_posts(hass: HomeAssistant) -> None:
     entry = await _setup(hass, {**EXP, "exp_gas": None, "exp_notify": "off"})
     runner = entry.runtime_data.experimental
     created = []
-    with patch.object(runner_mod.persistent_notification, "async_create", side_effect=lambda h, m, **kw: created.append(m)):
+    with patch.object(
+        runner_mod.persistent_notification, "async_create", side_effect=lambda h, m, **kw: created.append(m)
+    ):
         await runner._async_scheduled_report()
         assert created == []
         await hass.services.async_call(DOMAIN, "experimental_report", {}, blocking=True)
-    assert len(created) == 1 and "Learning progress:" in created[0]
+    assert len(created) == 1
+    assert "Learning progress:" in created[0]
 
 
 async def test_report_sensor_restored_after_reload(hass: HomeAssistant) -> None:
@@ -1625,5 +1945,6 @@ def test_moved_aside_since(tmp_path) -> None:
     before = time.time() - 1
     assert store.read_state(str(path)) == {}
     names = store.moved_aside_since(str(tmp_path), before)
-    assert len(names) == 1 and names[0].startswith("state.json.corrupt-")
+    assert len(names) == 1
+    assert names[0].startswith("state.json.corrupt-")
     assert store.moved_aside_since(str(tmp_path), time.time() + 5) == []

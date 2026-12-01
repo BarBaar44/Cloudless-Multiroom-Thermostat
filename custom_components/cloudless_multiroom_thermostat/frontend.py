@@ -28,7 +28,7 @@ WWW = Path(__file__).parent / "www"
 def _lovelace(hass: HomeAssistant):
     """Return the Lovelace data, or None when dashboards are not loaded."""
     try:
-        from homeassistant.components.lovelace.const import LOVELACE_DATA  # noqa: PLC0415
+        from homeassistant.components.lovelace.const import LOVELACE_DATA
     except ImportError:
         return None
     return hass.data.get(LOVELACE_DATA)
@@ -36,7 +36,7 @@ def _lovelace(hass: HomeAssistant):
 
 async def _async_resources(hass: HomeAssistant):
     """Return the storage-mode resource collection, loaded, or None."""
-    from homeassistant.components.lovelace.const import MODE_STORAGE  # noqa: PLC0415
+    from homeassistant.components.lovelace.const import MODE_STORAGE
 
     data = _lovelace(hass)
     if data is None:
@@ -58,14 +58,14 @@ async def async_setup_frontend(hass: HomeAssistant) -> None:
     """Serve the card and make sure the dashboards load it. Never raises."""
     try:
         await _async_setup_frontend(hass)
-    except Exception:  # noqa: BLE001  # the card must never block the heating
+    except Exception:  # the card must never block the heating
         _LOGGER.exception("Could not set up the Heating Control Card; the heating itself is not affected")
 
 
 async def _async_setup_frontend(hass: HomeAssistant) -> None:
     if getattr(hass, "http", None) is None:
         return
-    from homeassistant.components.http import StaticPathConfig  # noqa: PLC0415
+    from homeassistant.components.http import StaticPathConfig
 
     await hass.http.async_register_static_paths([StaticPathConfig(URL_BASE, str(WWW), cache_headers=True)])
     version = (await async_get_integration(hass, DOMAIN)).version
@@ -77,8 +77,7 @@ async def _async_setup_frontend(hass: HomeAssistant) -> None:
     resources = await _async_resources(hass)
     if resources is None:
         _LOGGER.info(
-            "Dashboards use YAML mode: add the Heating Control Card yourself as a resource, "
-            "url %s, type module",
+            "Dashboards use YAML mode: add the Heating Control Card yourself as a resource, url %s, type module",
             url,
         )
         return
@@ -112,5 +111,5 @@ async def async_remove_frontend(hass: HomeAssistant) -> None:
         for item in list(resources.async_items()):
             if item.get("url", "").split("?", 1)[0] == CARD_URL:
                 await resources.async_delete_item(item["id"])
-    except Exception:  # noqa: BLE001
+    except Exception:
         _LOGGER.exception("Could not remove the Heating Control Card resource")

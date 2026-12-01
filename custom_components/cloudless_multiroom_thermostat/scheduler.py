@@ -44,13 +44,13 @@ from .const import (
     CONF_MANUAL_HOURS,
     CONF_MAX_TEMP,
     CONF_MIN_TEMP,
+    CONF_NO_SCHEDULE_TEMP,
     CONF_STEP,
     DEFAULT_MANUAL_HOURS,
-    DEFAULT_STEP,
-    CONF_NO_SCHEDULE_TEMP,
     DEFAULT_MAX_TEMP,
     DEFAULT_MIN_TEMP,
     DEFAULT_NO_SCHEDULE_TEMP,
+    DEFAULT_STEP,
     DOMAIN,
     SCHEDULE_ACTIVE,
     SCHEDULE_BLOCKED,
@@ -100,7 +100,7 @@ class Scheduler:
         self.hass = hass
         self.controller = controller
         self._timer: CALLBACK_TYPE | None = None
-        from .sun import SunAssist  # noqa: PLC0415
+        from .sun import SunAssist
 
         self.sun = SunAssist(hass, self)
 
@@ -240,7 +240,9 @@ class Scheduler:
                 else dt_util.as_local(dt_util.parse_datetime(override["until"])).isoformat(),
                 "keep_when_away": bool(override.get("keep_away")),
             },
-            "sun_assist": self.sun.attributes(room) if self.state(room) == SCHEDULE_ACTIVE and override is None else None,
+            "sun_assist": self.sun.attributes(room)
+            if self.state(room) == SCHEDULE_ACTIVE and override is None
+            else None,
             "next_change": None
             if change is None
             else {"at": dt_util.as_local(change[0]).isoformat(), "preset": change[1]},
@@ -270,7 +272,8 @@ class Scheduler:
             return None
         back = found["restore"]
         return {
-            "until": None if found.get("until") is None
+            "until": None
+            if found.get("until") is None
             else dt_util.as_local(dt_util.parse_datetime(found["until"])).isoformat(),
             "restore": {"on": back["hvac_on"], "target": back["target"], "preset": back["preset"]},
         }
@@ -334,13 +337,15 @@ class Scheduler:
             self.store.async_delay_save()
             self.controller.check_home()
         expired = [
-            rid for rid, o in data["overrides"].items()
+            rid
+            for rid, o in data["overrides"].items()
             if o.get("until") is not None and dt_util.parse_datetime(o["until"]) <= now
         ]
         for rid in expired:
             del data["overrides"][rid]
         ended = [
-            rid for rid, m in data["manual"].items()
+            rid
+            for rid, m in data["manual"].items()
             if m.get("until") is not None and dt_util.parse_datetime(m["until"]) <= now
         ]
         for rid in ended:
@@ -387,7 +392,11 @@ class Scheduler:
         no_schedule, blocked = issue_ids(entry.entry_id)
         if self.store is not None and self.store.blocked is not None:
             ir.async_create_issue(
-                self.hass, DOMAIN, blocked, is_fixable=False, severity=ir.IssueSeverity.ERROR,
+                self.hass,
+                DOMAIN,
+                blocked,
+                is_fixable=False,
+                severity=ir.IssueSeverity.ERROR,
                 translation_key="schedules_blocked",
                 translation_placeholders={"system": entry.title, "reason": self.store.blocked},
             )
@@ -396,7 +405,11 @@ class Scheduler:
         missing = sorted(r.name for r in self.controller.rooms.values() if self.state(r) == SCHEDULE_NONE)
         if missing:
             ir.async_create_issue(
-                self.hass, DOMAIN, no_schedule, is_fixable=False, severity=ir.IssueSeverity.WARNING,
+                self.hass,
+                DOMAIN,
+                no_schedule,
+                is_fixable=False,
+                severity=ir.IssueSeverity.WARNING,
                 translation_key="rooms_without_schedule",
                 translation_placeholders={
                     "system": entry.title,
@@ -443,9 +456,7 @@ class Scheduler:
         if on == room.hvac_on:
             return
         start = self.room_now_target(room) if on else None
-        await self.async_manual_change(
-            room, hvac_on=on, target=start, preset=None if start is not None else ...
-        )
+        await self.async_manual_change(room, hvac_on=on, target=start, preset=None if start is not None else ...)
 
     async def async_manual_change(
         self,
@@ -453,7 +464,7 @@ class Scheduler:
         *,
         hvac_on: bool | None = None,
         target: float | None = None,
-        preset: str | None | type[Ellipsis] = ...,
+        preset: str | type[Ellipsis] | None = ...,
         until: str | timedelta | None = None,
     ) -> None:
         """A change by hand on a room with scheduling off (2.0.6).
@@ -645,8 +656,11 @@ class Scheduler:
             ids = set(preset_ids(new))
             removed = set(preset_ids(data)) - ids
             in_use = sorted(
-                {self.controller.rooms[rid].name for rid, room in data["rooms"].items()
-                 if rid in self.controller.rooms and room.get("week") and presets_in_week(room["week"]) & removed}
+                {
+                    self.controller.rooms[rid].name
+                    for rid, room in data["rooms"].items()
+                    if rid in self.controller.rooms and room.get("week") and presets_in_week(room["week"]) & removed
+                }
             )
             if in_use:
                 raise _refuse("preset_in_use", rooms=", ".join(in_use))
@@ -676,8 +690,11 @@ class Scheduler:
                 high = float(room.config.get(CONF_MAX_TEMP, DEFAULT_MAX_TEMP))
                 if not low <= value <= high:
                     raise _refuse(
-                        "temperature_out_of_range", room=room.name, temperature=f"{value:g}",
-                        low=f"{low:g}", high=f"{high:g}",
+                        "temperature_out_of_range",
+                        room=room.name,
+                        temperature=f"{value:g}",
+                        low=f"{low:g}",
+                        high=f"{high:g}",
                     )
                 row[pid] = value
         data.clear()
@@ -687,9 +704,7 @@ class Scheduler:
         await self.store.async_save()
         self.apply()
 
-    async def async_set_schedule(
-        self, room: Room, week: list[Any] | None, scheduling: str = SCHEDULING_ON
-    ) -> None:
+    async def async_set_schedule(self, room: Room, week: list[Any] | None, scheduling: str = SCHEDULING_ON) -> None:
         data = self.data
         if data is None:
             raise _refuse("schedules_blocked", room=room.name)

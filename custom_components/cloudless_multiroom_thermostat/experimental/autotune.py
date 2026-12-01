@@ -34,21 +34,21 @@ without a verdict after CHECK_MAX_DAYS is reverted too: nothing advised it.
 Advice always comes first and ends a probe sequence that has not started.
 """
 
-from datetime import datetime, timedelta
 import math
+from datetime import datetime, timedelta
 
 from . import tuner_core
 
 EPISODES_AFTER = 2  # valid warm-ups on the new values before a change is judged
 CHECK_MAX_DAYS = 14  # a check without a verdict by then ends, and the change stays
-LOG_KEEP = 50       # entries kept in the change log
+LOG_KEEP = 50  # entries kept in the change log
 
-PROBE_STREAK = 5        # warm-ups in a row on target, without advice, before a probe
-PROBE_EPISODES = 5      # warm-ups on the probed value before it is judged
+PROBE_STREAK = 5  # warm-ups in a row on target, without advice, before a probe
+PROBE_EPISODES = 5  # warm-ups on the probed value before it is judged
 PROBE_BASELINE_MIN = 3  # warm-ups on the current values in the probe's group to compare with
 PROBE_PARAM = "kp"
 PROBE_METRICS = ("overshoot", "rise_min")
-OPTIMUM_KEEP = 20       # confirmed optima kept
+OPTIMUM_KEEP = 20  # confirmed optima kept
 
 # What must get smaller for a change to stay, per verdict
 METRICS = {
@@ -99,7 +99,8 @@ def usable(rec):
 
 def _after(history, pending, room_id, room_name):
     return [
-        e for e in history
+        e
+        for e in history
         if e.get("start", "") > pending["at"]
         and tuner_core.for_advice(e, room_id, room_name)
         and same_params(e.get("params"), pending["params_after"])
@@ -143,9 +144,16 @@ def decide(history, params, rec, state, now, *, room_id=None, room_name=None, pr
     if pending:
         if not same_params(params, pending["params_after"]):
             state["pending"] = None
-            state["log"].append(_entry(
-                "dropped", now, pending["param"], pending["old"], pending["new"], "values changed outside the integration"
-            ))
+            state["log"].append(
+                _entry(
+                    "dropped",
+                    now,
+                    pending["param"],
+                    pending["old"],
+                    pending["new"],
+                    "values changed outside the integration",
+                )
+            )
             return done(None)
         if pending.get("probe"):
             return done(_judge_probe(state, pending, history, now, room_id, room_name))
@@ -154,21 +162,36 @@ def decide(history, params, rec, state, now, *, room_id=None, room_name=None, pr
             if datetime.fromisoformat(now) - datetime.fromisoformat(pending["at"]) < timedelta(days=CHECK_MAX_DAYS):
                 return done(None)
             state["pending"] = None
-            state["log"].append(_entry(
-                "inconclusive", now, pending["param"], pending["old"], pending["new"],
-                f"{len(after)} of {EPISODES_AFTER} warm-ups in {CHECK_MAX_DAYS} days, change kept",
-            ))
+            state["log"].append(
+                _entry(
+                    "inconclusive",
+                    now,
+                    pending["param"],
+                    pending["old"],
+                    pending["new"],
+                    f"{len(after)} of {EPISODES_AFTER} warm-ups in {CHECK_MAX_DAYS} days, change kept",
+                )
+            )
             return done(None)
         state["pending"] = None
         if improved(pending["verdict"], pending["before"], means(after, pending["verdict"])):
-            state["log"].append(_entry("kept", now, pending["param"], pending["old"], pending["new"], "better after the change"))
+            state["log"].append(
+                _entry("kept", now, pending["param"], pending["old"], pending["new"], "better after the change")
+            )
         else:
             state["reverted"].append({"param": pending["param"], "old": pending["old"], "new": pending["new"]})
-            state["log"].append(_entry("reverted", now, pending["param"], pending["new"], pending["old"], "not better after the change"))
-            return done({
-                "action": "revert", "param": pending["param"], "value": pending["old"],
-                "old": pending["new"], "why": "not better after the change",
-            })
+            state["log"].append(
+                _entry("reverted", now, pending["param"], pending["new"], pending["old"], "not better after the change")
+            )
+            return done(
+                {
+                    "action": "revert",
+                    "param": pending["param"],
+                    "value": pending["old"],
+                    "old": pending["new"],
+                    "why": "not better after the change",
+                }
+            )
 
     if not usable(rec):
         if probe:
@@ -182,15 +205,23 @@ def decide(history, params, rec, state, now, *, room_id=None, room_name=None, pr
             return done(None)  # tried before and made it worse
     group = [e for e in history if tuner_core.for_advice(e, room_id, room_name)]
     group = [
-        e for e in group
-        if e["outdoor_band"] == rec["band"] and e.get("max_ch") == rec["max_ch"]
+        e
+        for e in group
+        if e["outdoor_band"] == rec["band"]
+        and e.get("max_ch") == rec["max_ch"]
         and tuner_core.schema_of(e) == rec["schema"]
-    ][-tuner_core.CONSISTENT_EPISODES:]
+    ][-tuner_core.CONSISTENT_EPISODES :]
     state["pending"] = {
-        "param": rec["param"], "old": rec["old"], "new": rec["new"], "verdict": rec["verdict"],
+        "param": rec["param"],
+        "old": rec["old"],
+        "new": rec["new"],
+        "verdict": rec["verdict"],
         "params_after": {**params, rec["param"]: rec["new"]},
-        "band": rec["band"], "max_ch": rec["max_ch"], "schema": rec["schema"],
-        "before": means(group, rec["verdict"]), "at": now,
+        "band": rec["band"],
+        "max_ch": rec["max_ch"],
+        "schema": rec["schema"],
+        "before": means(group, rec["verdict"]),
+        "at": now,
     }
     state["log"].append(_entry("applied", now, rec["param"], rec["old"], rec["new"], rec["why"]))
     return done({"action": "apply", "param": rec["param"], "value": rec["new"], "old": rec["old"], "why": rec["why"]})
@@ -218,8 +249,7 @@ def _group(e):
 
 def _confirmed(state, params, group):
     return any(
-        same_params(o["params"], params) and (o["band"], o["max_ch"], o["schema"]) == group
-        for o in state["optimum"]
+        same_params(o["params"], params) and (o["band"], o["max_ch"], o["schema"]) == group for o in state["optimum"]
     )
 
 
@@ -247,9 +277,17 @@ def _start_probe(state, params, direction, group, before, now, round_value):
         return None
     why = f"probe {direction}: {PROBE_STREAK} warm-ups on target without advice"
     state["pending"] = {
-        "probe": direction, "param": PROBE_PARAM, "old": old, "new": step["new"], "verdict": None,
+        "probe": direction,
+        "param": PROBE_PARAM,
+        "old": old,
+        "new": step["new"],
+        "verdict": None,
         "params_after": {**params, PROBE_PARAM: step["new"]},
-        "band": group[0], "max_ch": group[1], "schema": group[2], "before": before, "at": now,
+        "band": group[0],
+        "max_ch": group[1],
+        "schema": group[2],
+        "before": before,
+        "at": now,
     }
     state["log"].append(_entry("probe", now, PROBE_PARAM, old, step["new"], why))
     return {"action": "probe", "param": PROBE_PARAM, "value": step["new"], "old": old, "why": why}
@@ -257,10 +295,13 @@ def _start_probe(state, params, direction, group, before, now, round_value):
 
 def _optimum(state, params, group, now, why):
     state["optimum"] = [
-        o for o in state["optimum"]
+        o
+        for o in state["optimum"]
         if not (same_params(o["params"], params) and (o["band"], o["max_ch"], o["schema"]) == group)
     ]
-    state["optimum"].append({"params": dict(params), "band": group[0], "max_ch": group[1], "schema": group[2], "at": now})
+    state["optimum"].append(
+        {"params": dict(params), "band": group[0], "max_ch": group[1], "schema": group[2], "at": now}
+    )
     state["optimum"] = state["optimum"][-OPTIMUM_KEEP:]
     state["log"].append(_entry("optimum", now, PROBE_PARAM, params[PROBE_PARAM], params[PROBE_PARAM], why))
 
@@ -284,16 +325,15 @@ def _maybe_probe(state, history, params, now, room_id, room_name, round_value):
     if _confirmed(state, params, group):
         return None
     baseline = [
-        e for e in history
-        if tuner_core.for_advice(e, room_id, room_name) and _group(e) == group
-        and same_params(e.get("params"), params)
+        e
+        for e in history
+        if tuner_core.for_advice(e, room_id, room_name) and _group(e) == group and same_params(e.get("params"), params)
     ][-PROBE_EPISODES:]
     if len(baseline) < PROBE_BASELINE_MIN:
         return None
     before = _probe_means(baseline)
-    return (
-        _start_probe(state, params, "up", group, before, now, round_value)
-        or _start_probe(state, params, "down", group, before, now, round_value)
+    return _start_probe(state, params, "up", group, before, now, round_value) or _start_probe(
+        state, params, "down", group, before, now, round_value
     )
 
 
@@ -307,12 +347,18 @@ def _judge_probe(state, pending, history, now, room_id, room_name):
         why = f"probe {pending['probe']}: {len(after)} of {PROBE_EPISODES} warm-ups in {CHECK_MAX_DAYS} days, old value back"
         state["pending"] = None
         state["log"].append(_entry("reverted", now, pending["param"], pending["new"], pending["old"], why))
-        return {"action": "revert", "param": pending["param"], "value": pending["old"], "old": pending["new"], "why": why}
+        return {
+            "action": "revert",
+            "param": pending["param"],
+            "value": pending["old"],
+            "old": pending["new"],
+            "why": why,
+        }
     state["pending"] = None
     if not missed and probe_better(pending["before"], _probe_means(after)):
-        state["log"].append(_entry(
-            "kept", now, pending["param"], pending["old"], pending["new"], f"probe {pending['probe']}: better"
-        ))
+        state["log"].append(
+            _entry("kept", now, pending["param"], pending["old"], pending["new"], f"probe {pending['probe']}: better")
+        )
         return None
     why = f"probe {pending['probe']}: " + (f"a warm-up gave {missed}" if missed else "not better")
     state["log"].append(_entry("reverted", now, pending["param"], pending["new"], pending["old"], why))
@@ -320,8 +366,12 @@ def _judge_probe(state, pending, history, now, room_id, room_name):
     group = (pending["band"], pending["max_ch"], pending["schema"])
     if pending["probe"] == "up":
         state["probe_next"] = {
-            "direction": "down", "params": params, "band": group[0], "max_ch": group[1],
-            "schema": group[2], "before": pending["before"],
+            "direction": "down",
+            "params": params,
+            "band": group[0],
+            "max_ch": group[1],
+            "schema": group[2],
+            "before": pending["before"],
         }
     else:
         _optimum(state, params, group, now, "no better value up or down")
@@ -349,8 +399,14 @@ def status_line(state, history, room_id=None, room_name=None):
     what = "Probing ({})".format(pending["probe"]) if pending.get("probe") else "Checking"
     needed = PROBE_EPISODES if pending.get("probe") else EPISODES_AFTER
     return "- {} {} {} -> {} (since {}): {} of {} warm-ups in band {}".format(
-        what, pending["param"], pending["old"], pending["new"], pending["at"][:16].replace("T", " "),
-        min(n, needed), needed, pending["band"],
+        what,
+        pending["param"],
+        pending["old"],
+        pending["new"],
+        pending["at"][:16].replace("T", " "),
+        min(n, needed),
+        needed,
+        pending["band"],
     )
 
 
@@ -359,8 +415,7 @@ def log_lines(state, day):
     return [
         "- {} optimum: {} {} confirmed ({})".format(e["at"][11:16], e["param"], e["old"], e["why"])
         if e["action"] == "optimum"
-        else "- {} {}: {} {} -> {} ({})".format(
-            e["at"][11:16], e["action"], e["param"], e["old"], e["new"], e["why"]
-        )
-        for e in (state or {}).get("log", []) if e["at"][:10] == day
+        else "- {} {}: {} {} -> {} ({})".format(e["at"][11:16], e["action"], e["param"], e["old"], e["new"], e["why"])
+        for e in (state or {}).get("log", [])
+        if e["at"][:10] == day
     ]

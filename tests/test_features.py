@@ -17,9 +17,9 @@ OFF = {"feature_presence": False, "feature_windows": False, "feature_guest_mode"
 async def _features(hass: HomeAssistant, entry, **changes):
     result = await hass.config_entries.options.async_init(entry.entry_id)
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "features"})
-    current = {k: v["suggested_value"] for k, v in (
-        (str(key), key.description) for key in result["data_schema"].schema
-    )}
+    current = {
+        k: v["suggested_value"] for k, v in ((str(key), key.description) for key in result["data_schema"].schema)
+    }
     result = await hass.config_entries.options.async_configure(result["flow_id"], {**current, **changes})
     await hass.async_block_till_done()
     return result
@@ -70,7 +70,8 @@ async def test_switching_presence_on_asks_for_the_entity(hass: HomeAssistant, se
     hass.config_entries.async_update_entry(entry, data={**entry.data, "presence_entity": None})
     await hass.async_block_till_done()
     result = await _features(hass, entry, feature_presence=True)
-    assert result["type"] is FlowResultType.FORM and result["step_id"] == "presence"
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "presence"
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"presence_entity": "input_boolean.somebody_home", "away_mode": "eco"}
     )
@@ -95,26 +96,40 @@ async def test_settings_keep_the_feature_settings(hass: HomeAssistant, setup) ->
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "settings"})
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
-        {"heat_source_entity": "climate.boiler", "off_temperature": 9, "skip_unchanged_writes": True,
-         "external_temp_heartbeat": 60},
+        {
+            "heat_source_entity": "climate.boiler",
+            "off_temperature": 9,
+            "skip_unchanged_writes": True,
+            "external_temp_heartbeat": 60,
+        },
     )
     await hass.async_block_till_done()
-    assert entry.options["feature_guest_mode"] is True and entry.options["off_temperature"] == 9
+    assert entry.options["feature_guest_mode"] is True
+    assert entry.options["off_temperature"] == 9
 
 
 async def test_sun_assist_on_opens_its_page(hass: HomeAssistant, setup) -> None:  # noqa: F811
     entry, _ = setup
     hass.states.async_set("weather.home", "sunny")
     result = await _features(hass, entry, feature_sun_assist=True)
-    assert result["type"] is FlowResultType.FORM and result["step_id"] == "sun_assist"
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "sun_assist"
     living = next(s.subentry_id for s in entry.subentries.values() if s.title == "Living")
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
-        {"sun_forecast": "weather.home", "sun_conditions": ["sunny"], "sun_rooms": [living],
-         "sun_hold_temperature": 15, "sun_window_start": "05:00:00", "sun_window_end": "12:00:00",
-         "sun_dark_below": 1000, "sun_check_delay": 180},
+        {
+            "sun_forecast": "weather.home",
+            "sun_conditions": ["sunny"],
+            "sun_rooms": [living],
+            "sun_hold_temperature": 15,
+            "sun_window_start": "05:00:00",
+            "sun_window_end": "12:00:00",
+            "sun_dark_below": 1000,
+            "sun_check_delay": 180,
+        },
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert entry.options["sun_rooms"] == [living] and entry.options["sun_lux_sensor"] is None
+    assert entry.options["sun_rooms"] == [living]
+    assert entry.options["sun_lux_sensor"] is None
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert "sun_assist" in result["menu_options"]

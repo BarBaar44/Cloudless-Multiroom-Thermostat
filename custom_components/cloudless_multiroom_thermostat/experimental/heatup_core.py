@@ -22,12 +22,12 @@ import math
 from . import tuner_core
 
 SCHEMA = 1
-MAX_DEAD_MIN = 40          # dead times tried, 0 to this many minutes
-MIN_SAMPLES = 20           # minutes of usable data for a fit
-MIN_RISE = 0.3             # degC the room must rise for a fit
-AFTER_REACH_MIN = 20       # minutes kept after the room reaches its target
-MIN_FITS = 5               # fitted warm-ups per room and band before it predicts
-MODEL_FITS = 7             # median over this many recent fits
+MAX_DEAD_MIN = 40  # dead times tried, 0 to this many minutes
+MIN_SAMPLES = 20  # minutes of usable data for a fit
+MIN_RISE = 0.3  # degC the room must rise for a fit
+AFTER_REACH_MIN = 20  # minutes kept after the room reaches its target
+MIN_FITS = 5  # fitted warm-ups per room and band before it predicts
+MODEL_FITS = 7  # median over this many recent fits
 TAU_RANGE = (5.0, 1440.0)  # minutes; a fit outside is not physical here
 
 
@@ -98,7 +98,7 @@ def fit(samples):
     if max(u) <= 0:
         return {"reason": "no_flow"}
     best = None
-    for dead in range(0, min(MAX_DEAD_MIN, len(y) - MIN_SAMPLES) + 1):
+    for dead in range(min(MAX_DEAD_MIN, len(y) - MIN_SAMPLES) + 1):
         r = _fit_dead(y, u, dead)
         if r is None:
             continue
@@ -115,8 +115,11 @@ def fit(samples):
         return {"reason": "no_fit"}
     dead, tau, gain, sse, n = best
     return {
-        "dead_min": dead, "tau_min": round(tau, 1), "gain": round(gain, 4),
-        "minutes": len(y), "rmse": round(math.sqrt(sse / n), 3),
+        "dead_min": dead,
+        "tau_min": round(tau, 1),
+        "gain": round(gain, 4),
+        "minutes": len(y),
+        "rmse": round(math.sqrt(sse / n), 3),
     }
 
 
@@ -148,8 +151,10 @@ def predict(model, samples):
     sim = simulate(model, u)
     reach, actual = _reach(sim, rise), _reach(y, rise)
     return {
-        "reach_min": reach, "peak": round(max(sim), 2),
-        "actual_reach_min": actual, "actual_peak": round(max(y), 2),
+        "reach_min": reach,
+        "peak": round(max(sim), 2),
+        "actual_reach_min": actual,
+        "actual_peak": round(max(y), 2),
         "error_min": reach - actual if reach is not None and actual is not None else None,
     }
 
@@ -162,8 +167,11 @@ def _median(values):
 
 def room_model(records, room_id, band):
     """Median of the room's last MODEL_FITS fits in this outdoor band, after MIN_FITS; else None."""
-    fits = [r["fit"] for r in records
-            if r.get("room_id") == room_id and r.get("band") == band and "tau_min" in (r.get("fit") or {})]
+    fits = [
+        r["fit"]
+        for r in records
+        if r.get("room_id") == room_id and r.get("band") == band and "tau_min" in (r.get("fit") or {})
+    ]
     fits = fits[-MODEL_FITS:]
     if len(fits) < MIN_FITS:
         return None
@@ -199,9 +207,16 @@ def summary(records, rooms):
             fits = [r for r in mine if r.get("band") == band and "tau_min" in (r.get("fit") or {})]
             if not fits:
                 continue
-            errors = [r["prediction"]["error_min"] for r in mine if r.get("band") == band
-                      and (r.get("prediction") or {}).get("error_min") is not None]
-            bands[band] = {"fits": len(fits), "model": room_model(records, room_id, band), "errors": errors[-MODEL_FITS:]}
+            errors = [
+                r["prediction"]["error_min"]
+                for r in mine
+                if r.get("band") == band and (r.get("prediction") or {}).get("error_min") is not None
+            ]
+            bands[band] = {
+                "fits": len(fits),
+                "model": room_model(records, room_id, band),
+                "errors": errors[-MODEL_FITS:],
+            }
         if bands:
             out.append({"room_id": room_id, "room": name, "bands": bands})
     return out

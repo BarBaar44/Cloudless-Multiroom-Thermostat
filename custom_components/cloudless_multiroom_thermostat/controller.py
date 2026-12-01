@@ -106,9 +106,9 @@ from .features import FEATURE_PRESENCE, FEATURE_WINDOWS, feature_on
 from .logic import (
     RoomDemand,
     Winner,
+    remote_option,
     round_to_step,
     select_winner,
-    remote_option,
     switch_should_run,
     trv_target,
 )
@@ -121,7 +121,7 @@ _BAD_STATES = (None, STATE_UNAVAILABLE, STATE_UNKNOWN, "")
 def _float(value: Any) -> float | None:
     try:
         return float(value)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
 
 
@@ -182,7 +182,7 @@ class HeatingController:
         self._was_home = True  # effective, guest mode included: away starts when it turns False
         self.experimental: Any = None  # ExperimentalRunner when enabled in options
         self.schedules: Any = None  # ScheduleStore, loaded in async_setup_entry (#112)
-        from .scheduler import Scheduler  # noqa: PLC0415 - imports Room from here
+        from .scheduler import Scheduler
 
         self.scheduler = Scheduler(hass, self)
         self.system_device_id: str | None = None  # set in async_setup_entry
@@ -271,9 +271,7 @@ class HeatingController:
 
     def area_label(self, room: Room) -> str:
         """Area the user put the room's device in, else the room name (legacy sensor, card)."""
-        device = dr.async_get(self.hass).async_get_device_by_identifier(
-            (DOMAIN, room.room_id), self.entry.entry_id
-        )
+        device = dr.async_get(self.hass).async_get_device_by_identifier((DOMAIN, room.room_id), self.entry.entry_id)
         if device is not None and device.area_id:
             area = ar.async_get(self.hass).async_get_area(device.area_id)
             if area:
@@ -323,7 +321,7 @@ class HeatingController:
         *,
         hvac_on: bool | None = None,
         target: float | None = None,
-        preset: str | None | type[Ellipsis] = ...,
+        preset: str | type[Ellipsis] | None = ...,
         manual_pause: bool | None = None,
     ) -> None:
         room = self.rooms[room_id]
@@ -355,17 +353,13 @@ class HeatingController:
             sensor = cfg[CONF_TEMP_SENSOR]
             self._read_temperature(room)
             self._unsubs.append(
-                async_track_state_change_event(
-                    self.hass, [sensor], self._make_temp_listener(room.room_id)
-                )
+                async_track_state_change_event(self.hass, [sensor], self._make_temp_listener(room.room_id))
             )
             windows = (cfg.get(CONF_WINDOWS) or []) if self.feature(FEATURE_WINDOWS) else []
             if windows:
                 room.window_open = self._windows_open(room)
                 self._unsubs.append(
-                    async_track_state_change_event(
-                        self.hass, windows, self._make_window_listener(room.room_id)
-                    )
+                    async_track_state_change_event(self.hass, windows, self._make_window_listener(room.room_id))
                 )
             for trv in cfg.get(CONF_TRVS) or []:
                 watched[trv] = self._on_device_change
@@ -384,15 +378,11 @@ class HeatingController:
                 watched.setdefault(self.settings[key], self._on_device_change)
 
         for entity_id, listener in watched.items():
-            self._unsubs.append(
-                async_track_state_change_event(self.hass, [entity_id], listener)
-            )
+            self._unsubs.append(async_track_state_change_event(self.hass, [entity_id], listener))
 
         minutes = int(self.settings.get(CONF_HEARTBEAT_MIN, DEFAULT_HEARTBEAT_MIN))
         self._unsubs.append(
-            async_track_time_interval(
-                self.hass, self._async_heartbeat, timedelta(minutes=max(minutes, 5))
-            )
+            async_track_time_interval(self.hass, self._async_heartbeat, timedelta(minutes=max(minutes, 5)))
         )
         self._unsubs.append(async_at_started(self.hass, self._async_on_started))
         self.scheduler.async_start()
@@ -529,16 +519,14 @@ class HeatingController:
         sent = self._sent.get(entity_id)
         return sent is not None and sent[0] == value and time.monotonic() - sent[1] < WRITE_GRACE_S
 
-    async def _call(
-        self, domain: str, service: str, data: dict[str, Any], key: str | None = None
-    ) -> None:
+    async def _call(self, domain: str, service: str, data: dict[str, Any], key: str | None = None) -> None:
         """Issue a write; key tracks it in flight apart from other writes to the entity."""
         entity_id = data[ATTR_ENTITY_ID]
         value = data.get(ATTR_TEMPERATURE, data.get("value", data.get("option", service)))
         self._sent[key or entity_id] = (value, time.monotonic())
         try:
             await self.hass.services.async_call(domain, service, data, blocking=False)
-        except Exception as err:  # noqa: BLE001 - a broken device must not stop the loop
+        except Exception as err:
             _LOGGER.warning("Writing %s to %s failed: %s", value, entity_id, err)
 
     def _push_external(self, room: Room, *, force: bool) -> None:
@@ -559,9 +547,7 @@ class HeatingController:
                 value = min(value, high)
             if not force and _float(state.state) == value:
                 continue
-            self.hass.async_create_task(
-                self._call("number", "set_value", {ATTR_ENTITY_ID: entity_id, "value": value})
-            )
+            self.hass.async_create_task(self._call("number", "set_value", {ATTR_ENTITY_ID: entity_id, "value": value}))
 
     def external_sensor_ignored(self, room: Room) -> list[tuple[str, str]]:
         """TRV sensor selects not on their remote option while the room sensor works.
@@ -642,9 +628,7 @@ class HeatingController:
         await self._sync_heat_source(demands, force)
         self._notify()
 
-    async def _sync_trv(
-        self, entity_id: str, target: float, is_winner: bool, buffer: float, force: bool
-    ) -> None:
+    async def _sync_trv(self, entity_id: str, target: float, is_winner: bool, buffer: float, force: bool) -> None:
         state = self.hass.states.get(entity_id)
         if state is None or state.state == STATE_UNAVAILABLE:
             return

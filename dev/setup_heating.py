@@ -96,7 +96,7 @@ def wait_for(url: str, seconds: int) -> None:
             with _OPENER.open(url.rstrip("/") + "/api/onboarding", timeout=5) as resp:
                 if resp.status == 200:
                     return
-        except (urllib.error.URLError, OSError):
+        except urllib.error.URLError, OSError:
             pass
         if time.monotonic() > deadline:
             sys.exit(f"Home Assistant at {url} did not come up within {seconds} s")
@@ -112,7 +112,13 @@ def onboard(api: Api, username: str, password: str) -> None:
     user = api.call(
         "POST",
         "/api/onboarding/users",
-        {"client_id": client_id, "name": username.title(), "username": username, "password": password, "language": "en"},
+        {
+            "client_id": client_id,
+            "name": username.title(),
+            "username": username,
+            "password": password,
+            "language": "en",
+        },
     )
     token = api.call(
         "POST",
@@ -126,7 +132,11 @@ def onboard(api: Api, username: str, password: str) -> None:
     if "analytics" in pending:
         api.call("POST", "/api/onboarding/analytics", {})
     if "integration" in pending:
-        api.call("POST", "/api/onboarding/integration", {"client_id": client_id, "redirect_uri": client_id + "?auth_callback=1"})
+        api.call(
+            "POST",
+            "/api/onboarding/integration",
+            {"client_id": client_id, "redirect_uri": client_id + "?auth_callback=1"},
+        )
     print(f"Onboarding done, owner '{username}' created")
 
 
@@ -140,11 +150,13 @@ def room_steps(room: dict, windows: bool = True) -> list[dict]:
         "external_temperature_inputs": [f"number.sim_{key}_trv_{i}_external_temperature" for i in range(1, count + 1)],
     }
     if windows:
-        sensors.update({
-            "window_sensors": [room["window"]] if room["window"] else [],
-            "window_open_delay": 30,
-            "window_close_delay": 15,
-        })
+        sensors.update(
+            {
+                "window_sensors": [room["window"]] if room["window"] else [],
+                "window_open_delay": 30,
+                "window_close_delay": 15,
+            }
+        )
     return [
         {
             "name": room["name"],
@@ -201,8 +213,11 @@ def create_heating(api: Api, source: str) -> str:
 
 
 FEATURES_OFF = {
-    "feature_presence": False, "feature_windows": False, "feature_sun_assist": False,
-    "feature_guest_mode": False, "experimental": False,
+    "feature_presence": False,
+    "feature_windows": False,
+    "feature_sun_assist": False,
+    "feature_guest_mode": False,
+    "experimental": False,
 }
 
 
@@ -217,25 +232,40 @@ def enable_features(api: Api, entry_id: str) -> None:
     """Features page: presence and away, windows, sun assist, guest mode; then their pages."""
     flow = "/api/config/config_entries/options/flow"
     fid, _ = options(api, entry_id, "features")
-    step = api.step(flow, fid, {
-        **FEATURES_OFF, "feature_presence": True, "feature_windows": True,
-        "feature_sun_assist": True, "feature_guest_mode": True,
-    })
+    step = api.step(
+        flow,
+        fid,
+        {
+            **FEATURES_OFF,
+            "feature_presence": True,
+            "feature_windows": True,
+            "feature_sun_assist": True,
+            "feature_guest_mode": True,
+        },
+    )
     step = api.step(flow, fid, {"presence_entity": "input_boolean.sim_somebody_home", "away_mode": "off"})
-    rooms = {o["label"]: o["value"] for f in step["data_schema"] if f["name"] == "sun_rooms"
-             for o in f["selector"]["select"]["options"]}
-    done = api.step(flow, fid, {
-        "sun_forecast": "weather.sim_weather",
-        "sun_conditions": ["sunny", "partlycloudy"],
-        "sun_mild_above": 12,
-        "sun_rooms": [rooms[n] for n in ("Office",) if n in rooms],
-        "sun_hold_temperature": 15,
-        "sun_window_start": "05:00:00",
-        "sun_window_end": "12:00:00",
-        "sun_cold_below": 16,
-        "sun_dark_below": 1000,
-        "sun_check_delay": 60,
-    })
+    rooms = {
+        o["label"]: o["value"]
+        for f in step["data_schema"]
+        if f["name"] == "sun_rooms"
+        for o in f["selector"]["select"]["options"]
+    }
+    done = api.step(
+        flow,
+        fid,
+        {
+            "sun_forecast": "weather.sim_weather",
+            "sun_conditions": ["sunny", "partlycloudy"],
+            "sun_mild_above": 12,
+            "sun_rooms": [rooms[n] for n in ("Office",) if n in rooms],
+            "sun_hold_temperature": 15,
+            "sun_window_start": "05:00:00",
+            "sun_window_end": "12:00:00",
+            "sun_cold_below": 16,
+            "sun_dark_below": 1000,
+            "sun_check_delay": 60,
+        },
+    )
     if done.get("type") != "create_entry":
         sys.exit(f"Features did not finish: {done}")
     print("  features on: presence and away, windows, sun assist (Office), guest mode")
@@ -252,20 +282,29 @@ def add_schedules(api: Api) -> None:
     # Every room add reloads the heating system: wait until all rooms are back
     for _ in range(60):
         states = {s["entity_id"]: s for s in api.call("GET", "/api/states")}
-        climates = {s["attributes"].get("friendly_name"): eid for eid, s in states.items()
-                    if eid.startswith("climate.") and "schedule_state" in s["attributes"]
-                    and s["state"] != "unavailable"}
+        climates = {
+            s["attributes"].get("friendly_name"): eid
+            for eid, s in states.items()
+            if eid.startswith("climate.") and "schedule_state" in s["attributes"] and s["state"] != "unavailable"
+        }
         if len(climates) == len(ROOMS):
             break
         time.sleep(1)
     else:
         sys.exit(f"Only {len(climates)} of {len(ROOMS)} rooms came up: {sorted(climates)}")
     temps = {eid: {"sleep": None if name == "Office" else 16.0} for name, eid in climates.items()}
-    api.call("POST", f"/api/services/{DOMAIN}/set_presets", {
-        "presets": [{"id": "eco", "name": "Eco"}, {"id": "warm", "name": "Warm"},
-                    {"id": "sleep", "name": "Sleep", "color": "#9b8bd6"}],
-        "temperatures": temps,
-    })
+    api.call(
+        "POST",
+        f"/api/services/{DOMAIN}/set_presets",
+        {
+            "presets": [
+                {"id": "eco", "name": "Eco"},
+                {"id": "warm", "name": "Warm"},
+                {"id": "sleep", "name": "Sleep", "color": "#9b8bd6"},
+            ],
+            "temperatures": temps,
+        },
+    )
     for name, eid in climates.items():
         days = [OFFICE] * 5 + [[("00:00", "eco")]] * 2 if name == "Office" else [WEEKDAY] * 5 + [WEEKEND] * 2
         week = [[{"time": t, "preset": p} for t, p in day] for day in days]
@@ -314,8 +353,13 @@ def enable_learning(api: Api, entry_id: str, source: str, auto_apply: bool, noti
     current = {f["name"]: f.get("description", {}).get("suggested_value") for f in features["data_schema"]}
     step = api.step(flow, fid, {**FEATURES_OFF, **{k: bool(v) for k, v in current.items()}, "experimental": True})
     start = {"flow_id": fid}
-    living = next(o["value"] for f in step["data_schema"] if f["name"] == "exp_room"
-                  for o in f["selector"]["select"]["options"] if o["label"] == "Living Room")
+    living = next(
+        o["value"]
+        for f in step["data_schema"]
+        if f["name"] == "exp_room"
+        for o in f["selector"]["select"]["options"]
+        if o["label"] == "Living Room"
+    )
     done = api.step(
         flow,
         start["flow_id"],
@@ -342,16 +386,22 @@ def main() -> None:
     parser.add_argument("--wait", type=int, default=0, help="Seconds to wait for HA to come up")
     parser.add_argument("--source", choices=["climate", "switch"], default="climate")
     parser.add_argument(
-        "--learning", "--experimental", dest="learning", action="store_true",
+        "--learning",
+        "--experimental",
+        dest="learning",
+        action="store_true",
         help="Switch on the learning features with every field pointed at the sim",
     )
     parser.add_argument("--auto-apply", action="store_true", help="With --learning: apply PID advice automatically")
     parser.add_argument(
-        "--notify", choices=["off", "events", "summary", "full"], default="events",
+        "--notify",
+        choices=["off", "events", "summary", "full"],
+        default="events",
         help="With --learning: evening notification (default events)",
     )
     parser.add_argument(
-        "--speed", type=float,
+        "--speed",
+        type=float,
         help="Sim seconds per real second, 1 to 600 (default: 1 with --learning, else unchanged)",
     )
     args = parser.parse_args()

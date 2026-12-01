@@ -6,6 +6,33 @@ markers = ["v2_schedules: real v2 schedule behaviour (no scheduling off for room
 
 [tool.ruff]
 target-version = "py314"
+line-length = 120
 
 [tool.ruff.lint]
-select = ["F", "E9", "B", "UP"]
+select = ["F", "E", "W", "B", "UP", "I", "SIM", "C4", "PIE", "PT", "ASYNC", "RUF"]
+# The formatter sets the line length; long strings and comments it can't wrap are fine.
+# RUF012: Home Assistant entities set _attr_* lists as class attributes by design.
+ignore = ["E501", "RUF012"]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests read and write small fixture files in async tests; blocking there is harmless.
+"tests/**" = ["ASYNC"]
+
+[tool.coverage.run]
+source = ["custom_components/cloudless_multiroom_thermostat"]
+
+[tool.coverage.report]
+# Measured 93 % on 2026-12-01 (#222). Raise it as coverage grows, never lower it.
+fail_under = 92
+show_missing = true
+skip_covered = true
+
+[tool.mypy]
+python_version = "3.14"
+# Lenient start (#222): checks what is annotated, ignores untyped third party code.
+# Tighten per module once it is clean.
+ignore_missing_imports = true
+follow_imports = "silent"
+warn_unused_ignores = true
+warn_redundant_casts = true
+files = ["custom_components/cloudless_multiroom_thermostat"]

@@ -223,9 +223,7 @@ def validate_data(data: Any) -> dict[str, Any]:
     for room_id, row in temps.items():
         if not isinstance(row, Mapping):
             raise ScheduleError(f"Preset temperatures of room {room_id} must be an object")
-        clean["temperatures"][room_id] = {
-            pid: (None if row.get(pid) is None else float(row[pid])) for pid in ids
-        }
+        clean["temperatures"][room_id] = {pid: (None if row.get(pid) is None else float(row[pid])) for pid in ids}
     rooms = data.get("rooms", {})
     if not isinstance(rooms, Mapping):
         raise ScheduleError("Room schedules must be an object per room")
@@ -262,7 +260,8 @@ def validate_data(data: Any) -> dict[str, Any]:
                 **({"retries": int(rec["retries"]), "retry_at": rec.get("retry_at")} if "retries" in rec else {}),
             }
             for rid, rec in sun.items()
-            if isinstance(rec, Mapping) and isinstance(rec.get("point"), str)
+            if isinstance(rec, Mapping)
+            and isinstance(rec.get("point"), str)
             and rec.get("status") in ("pending", "holding", "started")
         }
     manual = data.get("manual", {})
@@ -280,7 +279,7 @@ def validate_data(data: Any) -> dict[str, Any]:
                         "preset": None if back.get("preset") is None else str(back["preset"]),
                     },
                 }
-            except (KeyError, TypeError, ValueError):
+            except KeyError, TypeError, ValueError:
                 continue
     return clean
 
@@ -340,7 +339,7 @@ def local_instant(day: date, minutes: int, tz: tzinfo) -> datetime:
             high = mid
         else:
             low = mid
-    for step in range(0, 61):  # land on the whole minute of the jump
+    for step in range(61):  # land on the whole minute of the jump
         cand = (low + timedelta(minutes=step)).replace(second=0, microsecond=0)
         if cand.astimezone(tz).replace(tzinfo=None) >= wall:
             return cand
@@ -370,9 +369,7 @@ def current_occurrence(
     return past[-1]  # a week has at least one point, and last week is in the list
 
 
-def current_point(
-    week: list[list[Mapping[str, Any]]], now: datetime, tz: tzinfo
-) -> Mapping[str, Any]:
+def current_point(week: list[list[Mapping[str, Any]]], now: datetime, tz: tzinfo) -> Mapping[str, Any]:
     """The switch point in force now (the last one at or before now, also over midnight)."""
     return current_occurrence(week, now, tz)[1]
 

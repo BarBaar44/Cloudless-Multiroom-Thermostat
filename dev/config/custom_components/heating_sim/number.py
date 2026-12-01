@@ -8,9 +8,9 @@ water setpoint (see the README: some boilers lock out when it is written).
 
 from __future__ import annotations
 
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
-import time
 
 from homeassistant.components.number import NumberEntity, NumberMode, RestoreNumber
 from homeassistant.const import EntityCategory, UnitOfTemperature
@@ -41,8 +41,14 @@ def _set_attr(target: str, attr: str) -> Callable[[HeatingSim, float], None]:
 
 PARAMS = [
     Param(
-        "max_flow", "Sim central heating max flow temperature", 25, 80, 0.5,
-        lambda s: s.flow_limit, _set_attr("sim", "flow_limit"), UnitOfTemperature.CELSIUS,
+        "max_flow",
+        "Sim central heating max flow temperature",
+        25,
+        80,
+        0.5,
+        lambda s: s.flow_limit,
+        _set_attr("sim", "flow_limit"),
+        UnitOfTemperature.CELSIUS,
     ),
     Param("kp", "Sim central heating Kp", 0, 6, 0.01, lambda s: s.pid.kp, _set_attr("pid", "kp")),
     Param("ki", "Sim central heating Ki", 0, 0.05, 0.0001, lambda s: s.pid.ki, _set_attr("pid", "ki")),

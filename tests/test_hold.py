@@ -5,8 +5,9 @@ from __future__ import annotations
 from custom_components.cloudless_multiroom_thermostat.experimental import hold_core
 
 
-def _top_up(*, hour: int = 11, burn: int = 7, coast: float = 0.3, after: int = 30, target: float = 18.0,
-            dip: float = 0.15) -> list[dict]:
+def _top_up(
+    *, hour: int = 11, burn: int = 7, coast: float = 0.3, after: int = 30, target: float = 18.0, dip: float = 0.15
+) -> list[dict]:
     """A warm room that dips, gets one burn back to target, then coasts up and cools again."""
     samples = []
     room = target - dip
@@ -20,8 +21,18 @@ def _top_up(*, hour: int = 11, burn: int = 7, coast: float = 0.3, after: int = 3
             room = target + coast * (i - burn) / 10  # the coast, from target as the flame stops
         else:
             room -= 0.01
-        samples.append({"t": t, "room": round(room, 2), "target": target, "flame": flame, "dhw": False,
-                        "garden_paused": False, "flow_req": 40.0 if flame else 0.0, "water": 42.0})
+        samples.append(
+            {
+                "t": t,
+                "room": round(room, 2),
+                "target": target,
+                "flame": flame,
+                "dhw": False,
+                "garden_paused": False,
+                "flow_req": 40.0 if flame else 0.0,
+                "water": 42.0,
+            }
+        )
     return samples
 
 
@@ -32,7 +43,8 @@ def test_measure_finds_the_coast() -> None:
     assert m["dip"] == 0.13  # lowest room sample of the burn
     assert m["burn_min"] == 7
     assert m["flow_req_max"] == 40.0
-    assert m["hour"] == 11 and m["block"] == "10_13"
+    assert m["hour"] == 11
+    assert m["block"] == "10_13"
 
 
 def test_measure_refuses_what_it_cannot_judge() -> None:
@@ -81,8 +93,10 @@ def test_each_top_up_is_predicted_from_the_earlier_ones() -> None:
 
 
 def test_the_block_stands_in_until_the_band_has_enough() -> None:
-    records = [hold_core.record(_ep(f"2026-11-1{i}T11:00:00+01:00", outdoor=5.0), {"samples": _top_up(coast=0.3)}, [])
-               for i in range(5)]
+    records = [
+        hold_core.record(_ep(f"2026-11-1{i}T11:00:00+01:00", outdoor=5.0), {"samples": _top_up(coast=0.3)}, [])
+        for i in range(5)
+    ]
     rec = hold_core.record(_ep("2026-11-20T11:00:00+01:00", outdoor=10.0), {"samples": _top_up(coast=0.5)}, records)
     assert rec["band"] == "8_15"
     assert rec["prediction"]["source"] == "block"
@@ -102,7 +116,9 @@ def test_summary_and_report_line() -> None:
     records: list[dict] = []
     for i in range(6):
         records.append(hold_core.record(_ep(f"2026-11-1{i}T11:00:00+01:00"), {"samples": _top_up(coast=0.3)}, records))
-    records.append(hold_core.record(_ep("2026-11-17T16:00:00+01:00"), {"samples": _top_up(hour=16, coast=0.8)}, records))
+    records.append(
+        hold_core.record(_ep("2026-11-17T16:00:00+01:00"), {"samples": _top_up(hour=16, coast=0.8)}, records)
+    )
     per_room = hold_core.summary(records, [("r1", "Living Room"), ("r2", "Bedroom")])
     assert len(per_room) == 1
     room = per_room[0]

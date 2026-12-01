@@ -9,8 +9,17 @@ import pytest
 from custom_components.cloudless_multiroom_thermostat.experimental import heatup_core
 
 
-def _warm_up(dead: float, tau: float, gain: float, *, flow: float = 58.0, minutes: int = 150,
-             room0: float = 18.0, target: float = 20.5, resolution: float = 0.01) -> list[dict]:
+def _warm_up(
+    dead: float,
+    tau: float,
+    gain: float,
+    *,
+    flow: float = 58.0,
+    minutes: int = 150,
+    room0: float = 18.0,
+    target: float = 20.5,
+    resolution: float = 0.01,
+) -> list[dict]:
     """A first order plus dead time room heated by a constant requested flow."""
     a = math.exp(-1 / tau)
     b = gain * (1 - a)
@@ -18,8 +27,15 @@ def _warm_up(dead: float, tau: float, gain: float, *, flow: float = 58.0, minute
     for k in range(minutes - 1):
         y.append(a * y[-1] + b * ((flow - room0) if k >= dead else 0.0))
     return [
-        {"t": f"m{i}", "room": round((room0 + v) / resolution) * resolution, "target": target,
-         "flow_req": flow, "water": None, "dhw": False, "garden_paused": False}
+        {
+            "t": f"m{i}",
+            "room": round((room0 + v) / resolution) * resolution,
+            "target": target,
+            "flow_req": flow,
+            "water": None,
+            "dhw": False,
+            "garden_paused": False,
+        }
         for i, v in enumerate(y)
     ]
 
@@ -55,7 +71,8 @@ def test_hot_water_and_window_cut_the_input() -> None:
     samples = _warm_up(5, 60, 0.05)
     samples[10]["dhw"] = True  # hot water: no heat to the radiators
     _, u, _ = heatup_core._series(samples)
-    assert u[10] == 0.0 and u[11] > 0
+    assert u[10] == 0.0
+    assert u[11] > 0
 
 
 def test_records_predict_from_earlier_warm_ups_per_band() -> None:
@@ -66,7 +83,8 @@ def test_records_predict_from_earlier_warm_ups_per_band() -> None:
         assert rec["prediction"] is None  # no model yet
         records.append(rec)
     rec = heatup_core.record({**episode, "start": "next"}, {"samples": _warm_up(10, 90, 0.09)}, records)
-    assert rec["prediction"]["error_min"] is not None and abs(rec["prediction"]["error_min"]) <= 2
+    assert rec["prediction"]["error_min"] is not None
+    assert abs(rec["prediction"]["error_min"]) <= 2
     # Another band has no model yet
     cold = heatup_core.record({**episode, "outdoor_avg": -3.0}, {"samples": _warm_up(10, 90, 0.09)}, records)
     assert cold["prediction"] is None

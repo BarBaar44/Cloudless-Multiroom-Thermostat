@@ -16,28 +16,30 @@ reaching the target ends (see watch_end).
 # Schema 3: top-ups (kind) are kept out of the advice, and with thermostat.yaml
 # max_ch is the flow limit the thermostat really asks for (before, a recorded
 # 40 could have been a 50 degC limit).
+import itertools
+
 SCHEMA = 3
 
-POST_REACH_MIN = 90        # longest watch after the room first reaches target
-MIN_WATCH_MIN = 20         # a watch cut short before this is not judged
-MAX_RISE_MIN = 240         # give up on reaching target after this long
-MIN_EPISODE_MIN = 30       # shorter episodes are not judged
-DHW_MAX_MIN = 10           # more hot-water time than this disturbs the episode
-MIN_RISE = 0.5             # degC below target at the start for a warm-up; less is a top-up
+POST_REACH_MIN = 90  # longest watch after the room first reaches target
+MIN_WATCH_MIN = 20  # a watch cut short before this is not judged
+MAX_RISE_MIN = 240  # give up on reaching target after this long
+MIN_EPISODE_MIN = 30  # shorter episodes are not judged
+DHW_MAX_MIN = 10  # more hot-water time than this disturbs the episode
+MIN_RISE = 0.5  # degC below target at the start for a warm-up; less is a top-up
 
-OVERSHOOT_LIMIT = 0.4      # degC above target
-SLOW_RISE_MIN = 60         # minutes to reach target counted as slow
-UNDERSHOOT_LIMIT = 0.4     # degC below target after the first reach
+OVERSHOOT_LIMIT = 0.4  # degC above target
+SLOW_RISE_MIN = 60  # minutes to reach target counted as slow
+UNDERSHOOT_LIMIT = 0.4  # degC below target after the first reach
 FLAME_STARTS_PER_HOUR = 6  # more than this is short-cycling
-CONSISTENT_EPISODES = 2    # this many valid episodes in a row must agree
-STEP = 0.10                # 10 % parameter step
-CONDENSING_RETURN = 55.0   # degC: below this return temperature a condensing boiler condenses (#105)
-FLOW_MARGIN = 2.0          # degC the real flow may run above the flow limit before it counts (#104)
+CONSISTENT_EPISODES = 2  # this many valid episodes in a row must agree
+STEP = 0.10  # 10 % parameter step
+CONDENSING_RETURN = 55.0  # degC: below this return temperature a condensing boiler condenses (#105)
+FLOW_MARGIN = 2.0  # degC the real flow may run above the flow limit before it counts (#104)
 LOW_LOAD_END_MARGIN = 1.0  # degC above the requested flow at the end of a burn: the boiler stopped on its own (#103)
-MIN_POWER_MINUTES = 60     # burner minutes in low-load warm-ups before the minimum power is measured
+MIN_POWER_MINUTES = 60  # burner minutes in low-load warm-ups before the minimum power is measured
 MIN_POWER_RANGE = (1.0, 40.0)  # kW; a measured minimum outside this is ignored
-GAS_KWH_PER_M3 = 9.77      # gross calorific value of Dutch natural gas (35.17 MJ/m3)
-REQUEST_MARGIN = 0.5       # degC: a requested flow above the limit by more than this is a firmware fault
+GAS_KWH_PER_M3 = 9.77  # gross calorific value of Dutch natural gas (35.17 MJ/m3)
+REQUEST_MARGIN = 0.5  # degC: a requested flow above the limit by more than this is a firmware fault
 
 # Only episodes led by the followed room (the "Room to follow" option, matched
 # by room id) are used for tuning. Other rooms' episodes are still recorded
@@ -60,6 +62,7 @@ def limits(name, max_ch=None):
         return low, high
     factor = LIMITS_RANGE / max_ch
     return round(low * factor, 6), round(high * factor, 6)
+
 
 OUTDOOR_BANDS = ((0.0, "below_0"), (8.0, "0_8"), (15.0, "8_15"))
 
@@ -174,9 +177,7 @@ def analyse(samples, params, start_reason, extra_reasons=(), *, room_id, followe
     target = first["target"]
     reasons = list(extra_reasons)
 
-    reach_idx = next(
-        (i for i, s in enumerate(samples) if s["room"] is not None and s["room"] >= target), None
-    )
+    reach_idx = next((i for i, s in enumerate(samples) if s["room"] is not None and s["room"] >= target), None)
     watch_min = watch_reason = None
     if reach_idx is not None:
         end, watch_reason = watch_end(samples, reach_idx)
@@ -193,9 +194,7 @@ def analyse(samples, params, start_reason, extra_reasons=(), *, room_id, followe
     peak_idx = rooms_after.index(peak) if rooms_after else None
     trough = min(rooms_after[peak_idx:]) if rooms_after else None
 
-    flame_starts = len(
-        [1 for a, b in zip(samples, samples[1:], strict=False) if b["flame"] and not a["flame"]]
-    )
+    flame_starts = len([1 for a, b in itertools.pairwise(samples) if b["flame"] and not a["flame"]])
     hours = max(len(samples) / 60.0, 1 / 60.0)
     outdoors = [s["outdoor"] for s in samples if s["outdoor"] is not None]
     outdoor_avg = round(sum(outdoors) / len(outdoors), 1) if outdoors else None
@@ -203,8 +202,7 @@ def analyse(samples, params, start_reason, extra_reasons=(), *, room_id, followe
     gas = [s.get("gas") for s in samples if s.get("gas") is not None]
     # Return water while the burner runs for heating (not hot water): below
     # ~55 degC the condensing boiler recovers extra heat, the lower the better
-    returns = [s.get("ret") for s in samples
-               if s["flame"] and not s["dhw"] and s.get("ret") is not None]
+    returns = [s.get("ret") for s in samples if s["flame"] and not s["dhw"] and s.get("ret") is not None]
     # Flow water for heating only: during a hot-water draw a combi boiler runs
     # its water much hotter (60+ degC), which says nothing about the warm-up
     waters = [s["water"] for s in samples if not s["dhw"] and s["water"] is not None]
@@ -232,11 +230,11 @@ def analyse(samples, params, start_reason, extra_reasons=(), *, room_id, followe
         reasons.append("other_room")
     # "Off" is not another room: the winner turns Off as soon as the leading
     # room reaches its target, which every successful warm-up does
-    if any([s["area"] not in (first["area"], "Off") for s in samples]):
+    if any(s["area"] not in (first["area"], "Off") for s in samples):
         reasons.append("winner_changed")
-    if any([s["target"] != target for s in samples]):
+    if any(s["target"] != target for s in samples):
         reasons.append("target_changed")
-    if any([s["garden_paused"] for s in samples]):
+    if any(s["garden_paused"] for s in samples):
         reasons.append("garden_doors")
     if len([1 for s in samples if s["dhw"]]) > DHW_MAX_MIN:
         reasons.append("hot_water")
@@ -287,7 +285,8 @@ def analyse(samples, params, start_reason, extra_reasons=(), *, room_id, followe
         # Share of burning minutes (not hot water) with the return below
         # CONDENSING_RETURN, in %: lets a lower flow be judged on gas (#105)
         "condensing_pct": round(100 * len([r for r in returns if r < CONDENSING_RETURN]) / len(returns))
-        if returns else None,
+        if returns
+        else None,
         "return_max": max(returns) if returns else None,
         "people_avg": _avg([s.get("people") for s in samples]),
         "integral_min": min(integrals, default=None),
@@ -298,7 +297,8 @@ def analyse(samples, params, start_reason, extra_reasons=(), *, room_id, followe
     }
     record["kind"] = episode_kind(record)
     record["low_load"] = (
-        None if burns_end_hot is None
+        None
+        if burns_end_hot is None
         else record["flame_starts_per_hour"] > FLAME_STARTS_PER_HOUR and 2 * burns_end_hot >= len(ends)
     )
     return record
@@ -381,7 +381,8 @@ def recommend(episodes, params, *, room_id=None, room_name=None):
         return None
     last = valid[-1]
     group = [
-        e for e in valid
+        e
+        for e in valid
         if e["outdoor_band"] == last["outdoor_band"]
         and e.get("max_ch") == last.get("max_ch")
         and schema_of(e) == schema_of(last)
@@ -399,10 +400,17 @@ def recommend(episodes, params, *, room_id=None, room_name=None):
     low, high = limits(name, last.get("max_ch"))
     old = params[name]
     rec = {
-        "verdict": v, "param": name, "old": old, "new": old, "why": why, "at_limit": False,
+        "verdict": v,
+        "param": name,
+        "old": old,
+        "new": old,
+        "why": why,
+        "at_limit": False,
         # What the advice was based on, for autotune: the group and the PID
         # values its episodes ran on
-        "band": last["outdoor_band"], "max_ch": last.get("max_ch"), "schema": schema_of(last),
+        "band": last["outdoor_band"],
+        "max_ch": last.get("max_ch"),
+        "schema": schema_of(last),
         "group_params": [e.get("params") for e in group],
     }
     if not low <= old <= high:
@@ -427,10 +435,14 @@ def per_room(episodes, params, rooms):
         n = sum(1 for e in episodes if for_advice(e, room_id, name))
         if n < CONSISTENT_EPISODES:
             continue
-        out.append({
-            "room_id": room_id, "room": name, "warm_ups": n,
-            "rec": recommend(episodes, params, room_id=room_id, room_name=name),
-        })
+        out.append(
+            {
+                "room_id": room_id,
+                "room": name,
+                "warm_ups": n,
+                "rec": recommend(episodes, params, room_id=room_id, room_name=name),
+            }
+        )
     return out
 
 
@@ -445,8 +457,10 @@ def curve_line(episodes):
     flow limit is the latest warm-up's. None without a warm-up with a limit.
     """
     ups = [
-        e for e in episodes
-        if episode_kind(e) == "warm_up" and e.get("max_ch") is not None
+        e
+        for e in episodes
+        if episode_kind(e) == "warm_up"
+        and e.get("max_ch") is not None
         and all(r == "other_room" for r in e.get("invalid_reasons") or [])
     ]
     if not ups:
@@ -466,7 +480,9 @@ def curve_line(episodes):
             line += f" (highest {peak:g} °C)"
     req = [e for e in ups if e.get("req_above_limit_min") is not None]
     if req:
-        line += f"; requested flow above the limit in {len([1 for e in req if e['req_above_limit_min'] > 0])} of {len(req)}"
+        line += (
+            f"; requested flow above the limit in {len([1 for e in req if e['req_above_limit_min'] > 0])} of {len(req)}"
+        )
     return line
 
 
@@ -483,8 +499,15 @@ def summary_line(e):
     line = (
         "- {} {} -> {:.1f} degC (outside {} degC): target after {} min, "
         "overshoot {:+.1f}, dip {:.1f}, {} flame starts, water max {}, return avg {}, condensing {}".format(
-            start, e["area"], e["target"], _or_dash(e["outdoor_avg"]), e["rise_min"],
-            e["overshoot"], e["undershoot"], e["flame_starts"], _or_dash(e.get("water_peak")),
+            start,
+            e["area"],
+            e["target"],
+            _or_dash(e["outdoor_avg"]),
+            e["rise_min"],
+            e["overshoot"],
+            e["undershoot"],
+            e["flame_starts"],
+            _or_dash(e.get("water_peak")),
             _or_dash(e.get("return_avg")),
             "-" if e.get("condensing_pct") is None else f"{e['condensing_pct']}%",
         )
@@ -497,7 +520,8 @@ def summary_line(e):
         line += ", top-up (not used for advice)"
     if e.get("low_load"):
         line += ", low load: {} starts/h, burns {} min, off {} min (not a PID problem)".format(
-            e["flame_starts_per_hour"], _or_dash(e.get("burn_avg_min")), _or_dash(e.get("off_avg_min")))
+            e["flame_starts_per_hour"], _or_dash(e.get("burn_avg_min")), _or_dash(e.get("off_avg_min"))
+        )
     return line
 
 
@@ -534,7 +558,8 @@ def min_power(episodes, setting_kw=None, boiler_kw=None):
     if boiler_kw:
         return {"source": "boiler", "kw": boiler_kw, "minutes": None}
     low = [
-        e for e in episodes
+        e
+        for e in episodes
         if e.get("low_load") and not e.get("dhw_min") and e.get("gas_used") and e.get("flame_on_min")
     ]
     minutes = sum(e["flame_on_min"] for e in low)

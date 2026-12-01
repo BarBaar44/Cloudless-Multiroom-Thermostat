@@ -7,9 +7,9 @@ from typing import Any
 import voluptuous as vol
 from homeassistant.config_entries import (
     ConfigEntry,
-    ConfigSubentryData,
     ConfigFlow,
     ConfigFlowResult,
+    ConfigSubentryData,
     ConfigSubentryFlow,
     OptionsFlow,
     SubentryFlowResult,
@@ -18,6 +18,97 @@ from homeassistant.const import CONF_NAME
 from homeassistant.core import callback
 from homeassistant.helpers import selector
 
+from .const import (
+    AWAY_MODES,
+    CONF_AWAY_MODE,
+    CONF_BUFFER,
+    CONF_CH_SWITCH,
+    CONF_DRIVES_SOURCE,
+    CONF_ECO_TEMP,
+    CONF_EXP_AUTO_APPLY,
+    CONF_EXP_CH_ACTIVE,
+    CONF_EXP_COMFORT_WEEKDAY,
+    CONF_EXP_COMFORT_WEEKEND,
+    CONF_EXP_DHW,
+    CONF_EXP_DHW_RATE,
+    CONF_EXP_DHW_SETPOINT,
+    CONF_EXP_FLAME,
+    CONF_EXP_FLOW_REQUEST,
+    CONF_EXP_GAS,
+    CONF_EXP_GAS_AFTER6,
+    CONF_EXP_GAS_BEFORE6,
+    CONF_EXP_INTEGRAL,
+    CONF_EXP_KD,
+    CONF_EXP_KI,
+    CONF_EXP_KP,
+    CONF_EXP_MAX_CAPACITY,
+    CONF_EXP_MAX_CH,
+    CONF_EXP_MEMBER_ID,
+    CONF_EXP_MIN_MODULATION,
+    CONF_EXP_MIN_POWER,
+    CONF_EXP_NOTIFY,
+    CONF_EXP_OUTDOOR,
+    CONF_EXP_PEOPLE,
+    CONF_EXP_RETURN,
+    CONF_EXP_ROOM,
+    CONF_EXP_WATER,
+    CONF_EXP_WEATHER,
+    CONF_EXT_SELECT,
+    CONF_EXT_TEMP,
+    CONF_HEARTBEAT_MIN,
+    CONF_HEAT_SOURCE_ENTITY,
+    CONF_HEAT_SOURCE_TYPE,
+    CONF_HYSTERESIS,
+    CONF_INITIAL_SCHEDULE,
+    CONF_MANUAL_HOURS,
+    CONF_MAX_TEMP,
+    CONF_MIN_TEMP,
+    CONF_NO_SCHEDULE_TEMP,
+    CONF_OFF_TEMP,
+    CONF_PRESENCE,
+    CONF_ROOM_NAME,
+    CONF_SKIP_UNCHANGED,
+    CONF_STEP,
+    CONF_TEMP_SENSOR,
+    CONF_TRVS,
+    CONF_WARM_TEMP,
+    CONF_WINDOW_CLOSE_DELAY,
+    CONF_WINDOW_OPEN_DELAY,
+    CONF_WINDOWS,
+    DEFAULT_AWAY_MODE,
+    DEFAULT_BUFFER,
+    DEFAULT_COMFORT_WEEKDAY,
+    DEFAULT_COMFORT_WEEKEND,
+    DEFAULT_DRIVES_SOURCE,
+    DEFAULT_ECO_TEMP,
+    DEFAULT_HEARTBEAT_MIN,
+    DEFAULT_HYSTERESIS,
+    DEFAULT_INITIAL_SCHEDULE,
+    DEFAULT_MANUAL_HOURS,
+    DEFAULT_MAX_TEMP,
+    DEFAULT_MIN_TEMP,
+    DEFAULT_NO_SCHEDULE_TEMP,
+    DEFAULT_NOTIFY,
+    DEFAULT_OFF_TEMP,
+    DEFAULT_SKIP_UNCHANGED,
+    DEFAULT_STEP,
+    DEFAULT_WARM_TEMP,
+    DEFAULT_WEEK_CHOICE,
+    DEFAULT_WINDOW_CLOSE_DELAY,
+    DEFAULT_WINDOW_OPEN_DELAY,
+    DOCS_EXPERIMENTAL_URL,
+    DOMAIN,
+    EXP_ENTITY_KEYS,
+    HEAT_SOURCE_CLIMATE,
+    HEAT_SOURCE_OTGW,
+    HEAT_SOURCE_SWITCH,
+    HEAT_SOURCE_TYPES,
+    NOTIFY_MODES,
+    PRESET_ECO,
+    PRESET_WARM,
+    SCHEDULING_OFF_CHOICE,
+    SUBENTRY_ROOM,
+)
 from .features import (
     FEATURE_LEARNING,
     FEATURE_PRESENCE,
@@ -48,97 +139,6 @@ from .sun import (
     DEFAULT_SUN_WINDOW_START,
     SUN_CONDITIONS,
 )
-from .const import (
-    CONF_INITIAL_SCHEDULE,
-    CONF_MANUAL_HOURS,
-    DEFAULT_MANUAL_HOURS,
-    CONF_NO_SCHEDULE_TEMP,
-    DEFAULT_INITIAL_SCHEDULE,
-    DEFAULT_WEEK_CHOICE,
-    DEFAULT_NO_SCHEDULE_TEMP,
-    SCHEDULING_OFF_CHOICE,
-    PRESET_ECO,
-    PRESET_WARM,
-    AWAY_MODES,
-    CONF_AWAY_MODE,
-    CONF_BUFFER,
-    CONF_DRIVES_SOURCE,
-    CONF_CH_SWITCH,
-    CONF_ECO_TEMP,
-    CONF_EXP_CH_ACTIVE,
-    CONF_EXP_COMFORT_WEEKDAY,
-    CONF_EXP_COMFORT_WEEKEND,
-    CONF_EXP_DHW,
-    CONF_EXP_DHW_RATE,
-    CONF_EXP_FLAME,
-    CONF_EXP_GAS,
-    CONF_EXP_GAS_AFTER6,
-    CONF_EXP_GAS_BEFORE6,
-    CONF_EXP_AUTO_APPLY,
-    CONF_EXP_NOTIFY,
-    CONF_EXP_INTEGRAL,
-    CONF_EXP_KD,
-    CONF_EXP_KI,
-    CONF_EXP_KP,
-    CONF_EXP_OUTDOOR,
-    CONF_EXP_PEOPLE,
-    CONF_EXP_FLOW_REQUEST,
-    CONF_EXP_MAX_CAPACITY,
-    CONF_EXP_MEMBER_ID,
-    CONF_EXP_MIN_MODULATION,
-    CONF_EXP_MIN_POWER,
-    CONF_EXP_RETURN,
-    CONF_EXP_MAX_CH,
-    CONF_EXP_DHW_SETPOINT,
-    CONF_EXP_ROOM,
-    CONF_EXP_WATER,
-    CONF_EXP_WEATHER,
-    CONF_EXT_SELECT,
-    CONF_EXT_TEMP,
-    CONF_HEARTBEAT_MIN,
-    CONF_HEAT_SOURCE_ENTITY,
-    CONF_HEAT_SOURCE_TYPE,
-    CONF_HYSTERESIS,
-    CONF_MAX_TEMP,
-    CONF_MIN_TEMP,
-    CONF_OFF_TEMP,
-    CONF_PRESENCE,
-    CONF_ROOM_NAME,
-    CONF_SKIP_UNCHANGED,
-    CONF_STEP,
-    CONF_TEMP_SENSOR,
-    CONF_TRVS,
-    CONF_WARM_TEMP,
-    CONF_WINDOW_CLOSE_DELAY,
-    CONF_WINDOW_OPEN_DELAY,
-    CONF_WINDOWS,
-    DEFAULT_AWAY_MODE,
-    DEFAULT_BUFFER,
-    DEFAULT_DRIVES_SOURCE,
-    DEFAULT_COMFORT_WEEKDAY,
-    DEFAULT_COMFORT_WEEKEND,
-    DEFAULT_ECO_TEMP,
-    DEFAULT_HEARTBEAT_MIN,
-    DEFAULT_HYSTERESIS,
-    DEFAULT_MAX_TEMP,
-    DEFAULT_MIN_TEMP,
-    DEFAULT_NOTIFY,
-    DEFAULT_OFF_TEMP,
-    DEFAULT_SKIP_UNCHANGED,
-    DEFAULT_STEP,
-    DEFAULT_WARM_TEMP,
-    DEFAULT_WINDOW_CLOSE_DELAY,
-    DEFAULT_WINDOW_OPEN_DELAY,
-    DOCS_EXPERIMENTAL_URL,
-    DOMAIN,
-    EXP_ENTITY_KEYS,
-    NOTIFY_MODES,
-    HEAT_SOURCE_CLIMATE,
-    HEAT_SOURCE_OTGW,
-    HEAT_SOURCE_SWITCH,
-    HEAT_SOURCE_TYPES,
-    SUBENTRY_ROOM,
-)
 
 DEFAULT_TITLE = "Heating"
 
@@ -164,9 +164,7 @@ def _seconds() -> selector.NumberSelector:
 
 
 def _entities(domain: str | list[str], multiple: bool = False, **kwargs: Any) -> selector.EntitySelector:
-    return selector.EntitySelector(
-        selector.EntitySelectorConfig(domain=domain, multiple=multiple, **kwargs)
-    )
+    return selector.EntitySelector(selector.EntitySelectorConfig(domain=domain, multiple=multiple, **kwargs))
 
 
 def heat_source_schema(source_type: str) -> vol.Schema:
@@ -179,9 +177,7 @@ def heat_source_schema(source_type: str) -> vol.Schema:
             }
         )
     source = (
-        _entities("climate", integration="opentherm_gw")
-        if source_type == HEAT_SOURCE_OTGW
-        else _entities("climate")
+        _entities("climate", integration="opentherm_gw") if source_type == HEAT_SOURCE_OTGW else _entities("climate")
     )
     return vol.Schema(
         {
@@ -246,9 +242,7 @@ class CloudlessMultiroomThermostatFlow(ConfigFlow, domain=DOMAIN):
                 {
                     vol.Required(CONF_NAME, default=DEFAULT_TITLE): selector.TextSelector(),
                     vol.Required(CONF_HEAT_SOURCE_TYPE, default=HEAT_SOURCE_CLIMATE): selector.SelectSelector(
-                        selector.SelectSelectorConfig(
-                            options=HEAT_SOURCE_TYPES, translation_key=CONF_HEAT_SOURCE_TYPE
-                        )
+                        selector.SelectSelectorConfig(options=HEAT_SOURCE_TYPES, translation_key=CONF_HEAT_SOURCE_TYPE)
                     ),
                 }
             ),
@@ -318,7 +312,8 @@ def initial_schedule_schema() -> vol.Schema:
         {
             vol.Required(CONF_INITIAL_SCHEDULE, default=DEFAULT_INITIAL_SCHEDULE): selector.SelectSelector(
                 selector.SelectSelectorConfig(
-                    options=options, translation_key=CONF_INITIAL_SCHEDULE,
+                    options=options,
+                    translation_key=CONF_INITIAL_SCHEDULE,
                     mode=selector.SelectSelectorMode.LIST,
                 )
             )
@@ -347,7 +342,10 @@ def experimental_schema(rooms: dict[str, str]) -> vol.Schema:
             vol.Optional(CONF_EXP_CH_ACTIVE): _entities("binary_sensor"),
             vol.Optional(CONF_EXP_DHW_RATE): selector.NumberSelector(
                 selector.NumberSelectorConfig(
-                    min=0.001, max=0.1, step=0.001, mode=selector.NumberSelectorMode.BOX,
+                    min=0.001,
+                    max=0.1,
+                    step=0.001,
+                    mode=selector.NumberSelectorMode.BOX,
                     unit_of_measurement="m³/min",
                 )
             ),
@@ -360,7 +358,11 @@ def experimental_schema(rooms: dict[str, str]) -> vol.Schema:
             vol.Optional(CONF_EXP_MIN_MODULATION): _entities("sensor"),
             vol.Optional(CONF_EXP_MIN_POWER): selector.NumberSelector(
                 selector.NumberSelectorConfig(
-                    min=1, max=40, step=0.1, mode=selector.NumberSelectorMode.BOX, unit_of_measurement="kW",
+                    min=1,
+                    max=40,
+                    step=0.1,
+                    mode=selector.NumberSelectorMode.BOX,
+                    unit_of_measurement="kW",
                 )
             ),
             vol.Optional(CONF_EXP_DHW_SETPOINT): _entities("sensor"),
@@ -371,7 +373,8 @@ def experimental_schema(rooms: dict[str, str]) -> vol.Schema:
             vol.Required(CONF_EXP_AUTO_APPLY, default=False): selector.BooleanSelector(),
             vol.Required(CONF_EXP_NOTIFY, default=DEFAULT_NOTIFY): selector.SelectSelector(
                 selector.SelectSelectorConfig(
-                    options=NOTIFY_MODES, translation_key=CONF_EXP_NOTIFY,
+                    options=NOTIFY_MODES,
+                    translation_key=CONF_EXP_NOTIFY,
                     mode=selector.SelectSelectorMode.DROPDOWN,
                 )
             ),
@@ -415,9 +418,7 @@ class SettingsOptionsFlow(OptionsFlow):
 
     async def async_step_settings(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         current = self._current
-        schema = vol.Schema(
-            {**heat_source_schema(current[CONF_HEAT_SOURCE_TYPE]).schema, **SETTINGS_SCHEMA.schema}
-        )
+        schema = vol.Schema({**heat_source_schema(current[CONF_HEAT_SOURCE_TYPE]).schema, **SETTINGS_SCHEMA.schema})
         if user_input is not None:
             changes = dict(user_input)
             if any(str(key) == CONF_CH_SWITCH for key in schema.schema):
@@ -558,6 +559,7 @@ ROOM_SCHEMA = vol.Schema(
     }
 )
 
+
 # Step 2: sensors and valves; window fields only with the Windows feature on (#120)
 def sensors_schema(windows: bool) -> vol.Schema:
     fields: dict[Any, Any] = {
@@ -569,9 +571,7 @@ def sensors_schema(windows: bool) -> vol.Schema:
     if windows:
         fields.update(
             {
-                vol.Optional(CONF_WINDOWS, default=[]): _entities(
-                    ["binary_sensor", "input_boolean"], multiple=True
-                ),
+                vol.Optional(CONF_WINDOWS, default=[]): _entities(["binary_sensor", "input_boolean"], multiple=True),
                 vol.Required(CONF_WINDOW_OPEN_DELAY, default=DEFAULT_WINDOW_OPEN_DELAY): _seconds(),
                 vol.Required(CONF_WINDOW_CLOSE_DELAY, default=DEFAULT_WINDOW_CLOSE_DELAY): _seconds(),
             }
@@ -625,9 +625,7 @@ class RoomSubentryFlow(ConfigSubentryFlow):
     def _name_taken(self, name: str) -> bool:
         own_id = self._get_reconfigure_subentry().subentry_id if self._editing else None
         return any(
-            sub.subentry_type == SUBENTRY_ROOM
-            and sub.subentry_id != own_id
-            and sub.title.casefold() == name.casefold()
+            sub.subentry_type == SUBENTRY_ROOM and sub.subentry_id != own_id and sub.title.casefold() == name.casefold()
             for sub in self._get_entry().subentries.values()
         )
 

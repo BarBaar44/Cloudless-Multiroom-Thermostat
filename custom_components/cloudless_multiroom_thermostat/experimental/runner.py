@@ -20,8 +20,8 @@ See docs/experimental.md for what each part does and how mature it is.
 
 from __future__ import annotations
 
-import logging
 import asyncio
+import logging
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from datetime import time as dt_time
@@ -46,8 +46,6 @@ from homeassistant.helpers.start import async_at_started
 from homeassistant.util import dt as dt_util
 
 from ..const import (
-    CONF_HEAT_SOURCE_TYPE,
-    HEAT_SOURCE_CLIMATE,
     CONF_EXP_AUTO_APPLY,
     CONF_EXP_CH_ACTIVE,
     CONF_EXP_COMFORT_WEEKDAY,
@@ -56,6 +54,7 @@ from ..const import (
     CONF_EXP_DHW_RATE,
     CONF_EXP_DHW_SETPOINT,
     CONF_EXP_FLAME,
+    CONF_EXP_FLOW_REQUEST,
     CONF_EXP_GAS,
     CONF_EXP_GAS_AFTER6,
     CONF_EXP_GAS_BEFORE6,
@@ -63,19 +62,19 @@ from ..const import (
     CONF_EXP_KD,
     CONF_EXP_KI,
     CONF_EXP_KP,
-    CONF_EXP_MAX_CH,
-    CONF_EXP_NOTIFY,
-    CONF_EXP_OUTDOOR,
-    CONF_EXP_PEOPLE,
-    CONF_EXP_FLOW_REQUEST,
     CONF_EXP_MAX_CAPACITY,
+    CONF_EXP_MAX_CH,
     CONF_EXP_MEMBER_ID,
     CONF_EXP_MIN_MODULATION,
     CONF_EXP_MIN_POWER,
+    CONF_EXP_NOTIFY,
+    CONF_EXP_OUTDOOR,
+    CONF_EXP_PEOPLE,
     CONF_EXP_RETURN,
     CONF_EXP_ROOM,
     CONF_EXP_WATER,
     CONF_EXP_WEATHER,
+    CONF_HEAT_SOURCE_TYPE,
     DEFAULT_COMFORT_WEEKDAY,
     DEFAULT_COMFORT_WEEKEND,
     DEFAULT_DHW_RATE,
@@ -83,6 +82,7 @@ from ..const import (
     DOCS_EXPERIMENTAL_URL,
     DOMAIN,
     EXP_SUMMARY_HOUR,
+    HEAT_SOURCE_CLIMATE,
     NOTIFY_EVENTS,
     NOTIFY_FULL,
     NOTIFY_SUMMARY,
@@ -140,7 +140,7 @@ def _day_start(date: str) -> datetime:
 def _num(value: Any) -> float | None:
     try:
         return float(value)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
 
 
@@ -313,7 +313,7 @@ class ExperimentalRunner:
         }
         try:
             await self._io(store.write_samples, self.dir, record["start"], data)
-        except Exception:  # noqa: BLE001 - samples are extra; the episode is already recorded
+        except Exception:
             _LOGGER.warning("Could not keep the samples of the episode started %s", record["start"], exc_info=True)
 
     def _update_heatup(self) -> list[dict[str, Any]]:
@@ -336,7 +336,7 @@ class ExperimentalRunner:
         """Never blocks the rest: the heat-up model is extra."""
         try:
             return await self._io(self._update_heatup)
-        except Exception:  # noqa: BLE001 - observe only; the episode is already recorded
+        except Exception:
             _LOGGER.warning("Could not update the heat-up model", exc_info=True)
             return []
 
@@ -360,7 +360,7 @@ class ExperimentalRunner:
         """Never blocks the rest: the hold profile is extra."""
         try:
             return await self._io(self._update_hold)
-        except Exception:  # noqa: BLE001 - observe only; the episode is already recorded
+        except Exception:
             _LOGGER.warning("Could not update the hold profile", exc_info=True)
             return []
 
@@ -385,7 +385,7 @@ class ExperimentalRunner:
         """Never blocks the rest: the heating curve is extra."""
         try:
             return await self._io(self._update_curve)
-        except Exception:  # noqa: BLE001 - observe only; the episode is already recorded
+        except Exception:
             _LOGGER.warning("Could not update the heating curve", exc_info=True)
             return []
 
@@ -397,13 +397,16 @@ class ExperimentalRunner:
             await self.hass.services.async_call(
                 entity_id.split(".", 1)[0], "set_value", {"entity_id": entity_id, "value": value}, blocking=True
             )
-        except Exception:  # noqa: BLE001 - a failed write must never stop the learning features
+        except Exception:
             _LOGGER.warning("Could not set %s to %s", entity_id, value, exc_info=True)
             return False
         return True
 
     async def _async_autotune(
-        self, history: list[dict[str, Any]], params: dict[str, float | None], rec: dict[str, Any] | None,
+        self,
+        history: list[dict[str, Any]],
+        params: dict[str, float | None],
+        rec: dict[str, Any] | None,
         tuner_state: dict[str, Any],
     ) -> None:
         """Apply, probe, keep or revert a PID change after a finished warm-up (autotune.decide)."""
@@ -411,19 +414,39 @@ class ExperimentalRunner:
         before = tuner_state.get("auto") or {}
         now = dt_util.now().isoformat(timespec="seconds")
         action, after = autotune.decide(
-            history, params, rec, before, now,
-            room_id=room.room_id if room else None, room_name=room.name if room else None,
-            probe=True, round_value=self._round_to_step,
+            history,
+            params,
+            rec,
+            before,
+            now,
+            room_id=room.room_id if room else None,
+            room_name=room.name if room else None,
+            probe=True,
+            round_value=self._round_to_step,
         )
         if action and not await self._async_write_param(action["param"], action["value"]):
             # Keep the old state, so the same step is tried after the next warm-up
-            log = list(before.get("log", [])) + [{
-                "at": now, "action": "failed", "param": action["param"], "old": action["old"],
-                "new": action["value"], "why": f"could not write the value ({action['action']})",
-            }]
-            after = {**before, "log": log[-autotune.LOG_KEEP:]}
+            log = [
+                *list(before.get("log", [])),
+                {
+                    "at": now,
+                    "action": "failed",
+                    "param": action["param"],
+                    "old": action["old"],
+                    "new": action["value"],
+                    "why": f"could not write the value ({action['action']})",
+                },
+            ]
+            after = {**before, "log": log[-autotune.LOG_KEEP :]}
         elif action:
-            _LOGGER.info("PID %s: %s %s -> %s (%s)", action["action"], action["param"], action["old"], action["value"], action["why"])
+            _LOGGER.info(
+                "PID %s: %s %s -> %s (%s)",
+                action["action"],
+                action["param"],
+                action["old"],
+                action["value"],
+                action["why"],
+            )
         tuner_state["auto"] = after
 
     def _sample(self, room_id: str | None = None) -> dict[str, Any]:
@@ -457,9 +480,7 @@ class ExperimentalRunner:
             "garden_paused": bool(room and self.ctl.pause_reason(room) == PAUSE_WINDOW),
             "gas": self._float(CONF_EXP_GAS),
             # Every room, for a model of rooms that heat along (#135); not used by analyse()
-            "rooms": {
-                rid: [r.current, self.ctl.effective_target(r)] for rid, r in self.ctl.rooms.items()
-            },
+            "rooms": {rid: [r.current, self.ctl.effective_target(r)] for rid, r in self.ctl.rooms.items()},
         }
 
     def _night_sample(self) -> dict[str, Any]:
@@ -476,32 +497,22 @@ class ExperimentalRunner:
             "sun_up": sun is not None and sun.state == "above_horizon",
             "people": self._float(CONF_EXP_PEOPLE),
             # Every room, for cooling per room (#102)
-            "rooms": {
-                rid: {"t": r.current, "open": r.window_open} for rid, r in self.ctl.rooms.items()
-            },
+            "rooms": {rid: {"t": r.current, "open": r.window_open} for rid, r in self.ctl.rooms.items()},
         }
 
     # ------------------------------------------------------------ lifecycle
     async def async_start(self) -> None:
         await self._async_resume_episode()
         await self._async_publish_stored()
+        self._unsubs.append(async_track_time_interval(self.hass, self._async_tick, timedelta(seconds=60)))
         self._unsubs.append(
-            async_track_time_interval(self.hass, self._async_tick, timedelta(seconds=60))
+            async_track_time_interval(self.hass, self._async_night_sample, timedelta(minutes=night_core.SAMPLE_MIN))
         )
         self._unsubs.append(
-            async_track_time_interval(
-                self.hass, self._async_night_sample, timedelta(minutes=night_core.SAMPLE_MIN)
-            )
+            async_track_time_change(self.hass, self._async_scheduled_report, hour=EXP_SUMMARY_HOUR, minute=0, second=0)
         )
         self._unsubs.append(
-            async_track_time_change(
-                self.hass, self._async_scheduled_report, hour=EXP_SUMMARY_HOUR, minute=0, second=0
-            )
-        )
-        self._unsubs.append(
-            async_dispatcher_connect(
-                self.hass, signal_update(self.ctl.entry.entry_id), self._on_controller_update
-            )
+            async_dispatcher_connect(self.hass, signal_update(self.ctl.entry.entry_id), self._on_controller_update)
         )
         self._unsubs.append(async_at_started(self.hass, self._async_on_started))
         if self._pid_entities():
@@ -589,9 +600,7 @@ class ExperimentalRunner:
                 if episode["reached"] is None or n - episode["reached"] < tuner_core.MIN_WATCH_MIN
                 else []
             )
-        elif watch_ended:
-            await self._async_finish([])
-        elif episode["reached"] is None and n >= tuner_core.MAX_RISE_MIN:
+        elif watch_ended or (episode["reached"] is None and n >= tuner_core.MAX_RISE_MIN):
             await self._async_finish([])
         elif n % EPISODE_SAVE_MIN == 0:
             await self._async_save_episode()
@@ -616,9 +625,7 @@ class ExperimentalRunner:
         last = episode["samples"][-1]
         gap = int((dt_util.now() - dt_util.parse_datetime(last["t"])).total_seconds() // 60)
         if gap > EPISODE_MAX_GAP_MIN:
-            _LOGGER.info(
-                "Dropped episode started %s: %d minutes without samples", episode["samples"][0]["t"], gap
-            )
+            _LOGGER.info("Dropped episode started %s: %d minutes without samples", episode["samples"][0]["t"], gap)
             await self._io(store.write_state, self.f_episode_state, {})
             return
         episode["samples"].extend([dict(last) for _ in range(max(gap - 1, 0))])
@@ -673,7 +680,10 @@ class ExperimentalRunner:
         self._publish_episode(record, rec, tuner_state.get("auto"))
         _LOGGER.info(
             "Episode %s valid=%s overshoot=%s rec=%s",
-            record["start"], record["valid"], record["overshoot"], rec,
+            record["start"],
+            record["valid"],
+            record["overshoot"],
+            rec,
         )
 
     def _rec_text(
@@ -858,15 +868,16 @@ class ExperimentalRunner:
         # Only compare with the prediction made for this night
         if prediction and not (samples[0]["t"][:10] <= prediction["made"] <= samples[-1]["t"]):
             prediction = None
-        record = night_core.analyse(
-            samples, end_reason, prediction, n.get("gas_start"), self._float(CONF_EXP_GAS)
-        )
+        record = night_core.analyse(samples, end_reason, prediction, n.get("gas_start"), self._float(CONF_EXP_GAS))
         record["room_id"] = n.get("room_id")
         record["rooms"] = night_core.room_nights(samples)
         await self._io(store.append_episode, self.f_nights, record)
         _LOGGER.info(
             "Night %s valid=%s tau_h=%s error=%s",
-            record["start"], record["valid"], record["tau_h"], record["prediction_error"],
+            record["start"],
+            record["valid"],
+            record["tau_h"],
+            record["prediction_error"],
         )
 
     def _comfort_at(self, now: datetime) -> datetime:
@@ -899,7 +910,7 @@ class ExperimentalRunner:
                     return_response=True,
                 )
                 forecast = [(f["datetime"], f.get("temperature")) for f in response[weather]["forecast"]]
-            except Exception as err:  # noqa: BLE001 - no forecast only means no prediction
+            except Exception as err:
                 _LOGGER.warning("No hourly forecast from %s: %s", weather, err)
             self._forecast_missing = not forecast
         prediction = night_core.predict(
@@ -968,8 +979,8 @@ class ExperimentalRunner:
     async def _async_statistics(
         self, ids: set[str], start: datetime, end: datetime | None, period: str, types: set[str]
     ) -> dict[str, list[dict[str, Any]]]:
-        from homeassistant.components.recorder import get_instance  # noqa: PLC0415
-        from homeassistant.components.recorder.statistics import (  # noqa: PLC0415
+        from homeassistant.components.recorder import get_instance
+        from homeassistant.components.recorder.statistics import (
             statistics_during_period,
         )
 
@@ -978,7 +989,7 @@ class ExperimentalRunner:
         )
 
     async def _async_history(self, ids: list[str], start: datetime, end: datetime) -> dict[str, list[Any]]:
-        from homeassistant.components.recorder import get_instance, history  # noqa: PLC0415
+        from homeassistant.components.recorder import get_instance, history
 
         return await get_instance(self.hass).async_add_executor_job(
             lambda: history.get_significant_states(
@@ -1007,7 +1018,7 @@ class ExperimentalRunner:
         when = _day_start(date) - timedelta(days=1) + timedelta(hours=EXP_SUMMARY_HOUR)
         try:
             states = await self._async_history(ids, when - timedelta(hours=1), when + timedelta(minutes=1))
-        except Exception as err:  # noqa: BLE001 - no cost only means less detail
+        except Exception as err:
             _LOGGER.debug("No gas prices for %s: %s", date, err)
             return None
         values = tuple(_value_at(states.get(eid, []), when) for eid in ids)
@@ -1030,7 +1041,10 @@ class ExperimentalRunner:
         # Boiler settings stored with each day: the value in effect at its end
         settings = {
             key: eid
-            for key, eid in (("dhw_setpoint", self._entity(CONF_EXP_DHW_SETPOINT)), ("max_ch", self._entity(CONF_EXP_MAX_CH)))
+            for key, eid in (
+                ("dhw_setpoint", self._entity(CONF_EXP_DHW_SETPOINT)),
+                ("max_ch", self._entity(CONF_EXP_MAX_CH)),
+            )
             if eid
         }
         stored = await self._async_read_gas_days()
@@ -1044,7 +1058,9 @@ class ExperimentalRunner:
         stats = await self._async_statistics({gas_id}, start, midnight, "hour", {"change"})
         ids = [ch, dhw, flame] + ([people_id] if people_id else []) + list(settings.values())
         states = await self._async_history(ids, start, midnight)
-        changes = {eid: [(st.last_changed, st.state == STATE_ON) for st in states.get(eid, [])] for eid in (ch, dhw, flame)}
+        changes = {
+            eid: [(st.last_changed, st.state == STATE_ON) for st in states.get(eid, [])] for eid in (ch, dhw, flame)
+        }
         people = [(st.last_changed, _num(st.state)) for st in states.get(people_id, [])] if people_id else []
 
         for date in unflagged:
@@ -1101,7 +1117,7 @@ class ExperimentalRunner:
         now = dt_util.now()
         try:
             await self._async_store_gas_splits(now)
-        except Exception as err:  # noqa: BLE001 - the summary works without splits
+        except Exception as err:
             _LOGGER.warning("Gas split failed: %s", err)
         try:
             # From local midnight: a start mid-day makes the first daily row a partial day
@@ -1112,7 +1128,7 @@ class ExperimentalRunner:
                 "day",
                 {"change", "mean"},
             )
-        except Exception as err:  # noqa: BLE001
+        except Exception as err:
             _LOGGER.warning("No statistics for gas per degree-day: %s", err)
             return None
         gas = {_stat_date(r["start"]): r.get("change") for r in stats.get(gas_id, [])}
@@ -1219,9 +1235,11 @@ class ExperimentalRunner:
         )
         hold_line = hold_core.summary_line(hold)
         followed = self.room
-        curve = curve_core.summary(
-            await self._async_update_curve(), episodes, followed.room_id, followed.name
-        ) if followed else None
+        curve = (
+            curve_core.summary(await self._async_update_curve(), episodes, followed.room_id, followed.name)
+            if followed
+            else None
+        )
         curve_learned_line = curve_core.summary_line(curve)
         cooling = night_core.cooling_line(self._cooling_per_room(nights))
         if cooling:
@@ -1267,13 +1285,18 @@ class ExperimentalRunner:
             "min_modulation": self._float(CONF_EXP_MIN_MODULATION),
         }
         min_power = tuner_core.min_power(
-            episodes, _num(self._s.get(CONF_EXP_MIN_POWER)),
+            episodes,
+            _num(self._s.get(CONF_EXP_MIN_POWER)),
             tuner_core.boiler_min_power(identity["max_capacity"], identity["min_modulation"]),
         )
         identity_line = tuner_core.boiler_identity_line(identity)
         low_load = [e for e in episodes if e.get("low_load")]
         status = progress.statuses(
-            gas, nights, episodes, room.room_id if room else None, room.name if room else None,
+            gas,
+            nights,
+            episodes,
+            room.room_id if room else None,
+            room.name if room else None,
             optimum=autotune.optimum_bands(tuner_state.get("auto")),
         )
         progress_lines = progress.lines_from(status)
@@ -1328,15 +1351,16 @@ class ExperimentalRunner:
             "heating_curve": curve_line,
             "min_power": min_power,
             "heatup": [
-                {"room": r["room"], "bands": {
-                    b: {"fits": v["fits"], "model": v["model"], "errors": v["errors"]} for b, v in r["bands"].items()
-                }}
+                {
+                    "room": r["room"],
+                    "bands": {
+                        b: {"fits": v["fits"], "model": v["model"], "errors": v["errors"]}
+                        for b, v in r["bands"].items()
+                    },
+                }
                 for r in heatup
             ],
-            "hold": [
-                {"room": r["room"], "top_ups": r["top_ups"], "blocks": r["blocks"]}
-                for r in hold
-            ],
+            "hold": [{"room": r["room"], "top_ups": r["top_ups"], "blocks": r["blocks"]} for r in hold],
             "curve": {"room": curve["room"], "limit": curve["limit"], "bands": curve["bands"]} if curve else None,
             "boiler_identity": identity,
             "progress": progress_lines,

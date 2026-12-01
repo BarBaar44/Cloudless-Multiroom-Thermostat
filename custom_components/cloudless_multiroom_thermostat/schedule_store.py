@@ -123,6 +123,4 @@ class ScheduleStore:
     def _block(self, reason: str) -> None:
         self.blocked = reason
         self.data = None
-        _LOGGER.error(
-            "%s. Scheduling is stopped and the file is left as it is: %s", reason, self._file.path
-        )
+        _LOGGER.error("%s. Scheduling is stopped and the file is left as it is: %s", reason, self._file.path)

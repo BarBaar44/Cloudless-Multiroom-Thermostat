@@ -130,9 +130,7 @@ class SunAssist:
             rec = {"point": key, "status": STARTED if late else PENDING, "check_at": None}
             state[room.room_id] = rec
             self.scheduler.store.async_delay_save()
-        retry_due = (
-            rec["status"] == STARTED and rec.get("retry_at") and dt_util.parse_datetime(rec["retry_at"]) <= now
-        )
+        retry_due = rec["status"] == STARTED and rec.get("retry_at") and dt_util.parse_datetime(rec["retry_at"]) <= now
         if (rec["status"] == PENDING or retry_due) and room.room_id not in self._tasks:
             self._tasks.add(room.room_id)
             self.hass.async_create_task(self._async_decide(room, instant), eager_start=False)
@@ -145,7 +143,7 @@ class SunAssist:
     async def _async_decide(self, room: Room, instant: datetime) -> None:
         try:
             sunny = await self._async_sunny(instant)
-        except Exception:  # noqa: BLE001 - a forecast problem must never stop the heating
+        except Exception:
             _LOGGER.debug("Sun assist: forecast failed", exc_info=True)
             sunny = None
         finally:
@@ -164,7 +162,9 @@ class SunAssist:
             rec.update(status=STARTED, retries=left, retry_at=(now + RETRY_AFTER).isoformat() if left > 0 else None)
             _LOGGER.warning(
                 "Sun assist: forecast of %s couldn't be read; %s warms up as scheduled%s",
-                self._settings.get(CONF_SUN_FORECAST), room.name, ", trying again in an hour" if left > 0 else "",
+                self._settings.get(CONF_SUN_FORECAST),
+                room.name,
+                ", trying again in an hour" if left > 0 else "",
             )
         else:
             rec.update(status=STARTED, retry_at=None)
@@ -175,10 +175,13 @@ class SunAssist:
     async def _async_forecast(self, entity_id: str, kind: str) -> list[dict[str, Any]]:
         try:
             response = await self.hass.services.async_call(
-                "weather", "get_forecasts", {"entity_id": entity_id, "type": kind},
-                blocking=True, return_response=True,
+                "weather",
+                "get_forecasts",
+                {"entity_id": entity_id, "type": kind},
+                blocking=True,
+                return_response=True,
             )
-        except Exception:  # noqa: BLE001 - not every weather entity offers every type
+        except Exception:
             return []
         return list((response or {}).get(entity_id, {}).get("forecast") or [])
 
@@ -191,9 +194,9 @@ class SunAssist:
         hourly = await self._async_forecast(entity_id, "hourly")
         daily = await self._async_forecast(entity_id, "daily")
         hours = [
-            f for f in hourly
-            if (at := dt_util.parse_datetime(str(f.get("datetime"))))
-            and instant - timedelta(hours=1) < at <= until
+            f
+            for f in hourly
+            if (at := dt_util.parse_datetime(str(f.get("datetime")))) and instant - timedelta(hours=1) < at <= until
         ]
         if hours:
             sunny = sum(f.get("condition") in conditions for f in hours) >= SUNNY_SHARE * len(hours)
@@ -209,7 +212,8 @@ class SunAssist:
         else:
             today = dt_util.as_local(instant).date()
             temps = [
-                float(f["temperature"]) for f in hourly
+                float(f["temperature"])
+                for f in hourly
                 if f.get("temperature") is not None
                 and (at := dt_util.parse_datetime(str(f.get("datetime"))))
                 and dt_util.as_local(at).date() == today

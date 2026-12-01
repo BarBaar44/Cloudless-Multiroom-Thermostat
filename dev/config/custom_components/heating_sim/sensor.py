@@ -22,21 +22,66 @@ async def async_setup_platform(hass, config, async_add_entities, discovery_info=
         + [
             SimValue(sim, "outdoor_temperature", "Sim outdoor temperature", lambda s: s.outdoor, *temp),
             # Like OpenTherm t_boiler and t_ret
-            SimValue(sim, "water_temperature", "Sim boiler water temperature", lambda s: round(s.boiler.water, 1), *temp),
-            SimValue(sim, "return_temperature", "Sim boiler return water temperature", lambda s: round(s.boiler.ret, 1), *temp),
+            SimValue(
+                sim, "water_temperature", "Sim boiler water temperature", lambda s: round(s.boiler.water, 1), *temp
+            ),
+            SimValue(
+                sim,
+                "return_temperature",
+                "Sim boiler return water temperature",
+                lambda s: round(s.boiler.ret, 1),
+                *temp,
+            ),
             # What the thermostat asks of the boiler (t_set): PID output x flow limit
             SimValue(sim, "flow_request", "Sim boiler flow request", lambda s: s.request, *temp),
             # Read only on purpose, like OpenTherm t_dhw_set
             SimValue(sim, "hot_water_setpoint", "Sim boiler hot water setpoint", lambda s: s.hot_water_setpoint, *temp),
-            SimValue(sim, "modulation", "Sim boiler relative modulation", lambda s: s.boiler.modulation, None, PERCENTAGE),
-            SimValue(sim, "burner_power", "Sim boiler burner power", lambda s: round(s.boiler.burner_kw, 2), SensorDeviceClass.POWER, UnitOfPower.KILO_WATT),
+            SimValue(
+                sim, "modulation", "Sim boiler relative modulation", lambda s: s.boiler.modulation, None, PERCENTAGE
+            ),
+            SimValue(
+                sim,
+                "burner_power",
+                "Sim boiler burner power",
+                lambda s: round(s.boiler.burner_kw, 2),
+                SensorDeviceClass.POWER,
+                UnitOfPower.KILO_WATT,
+            ),
             # ESPHome reports the PID terms x100
-            SimValue(sim, "pid_result", "Sim central heating PID result", lambda s: round(s.pid.output * 100, 2), None, PERCENTAGE),
-            SimValue(sim, "pid_integral", "Sim central heating PID integral", lambda s: round(s.pid.integral * 100, 2), None, PERCENTAGE),
+            SimValue(
+                sim,
+                "pid_result",
+                "Sim central heating PID result",
+                lambda s: round(s.pid.output * 100, 2),
+                None,
+                PERCENTAGE,
+            ),
+            SimValue(
+                sim,
+                "pid_integral",
+                "Sim central heating PID integral",
+                lambda s: round(s.pid.integral * 100, 2),
+                None,
+                PERCENTAGE,
+            ),
             BurnerStarts(sim),
             GasMeter(sim),
-            SimValue(sim, "gas_price_before_6", "Sim gas price tomorrow before 6", lambda s: s.conf["gas_price_before_6"], None, "EUR/m³"),
-            SimValue(sim, "gas_price_after_6", "Sim gas price tomorrow after 6", lambda s: s.conf["gas_price_after_6"], None, "EUR/m³"),
+            SimValue(
+                sim,
+                "gas_price_before_6",
+                "Sim gas price tomorrow before 6",
+                lambda s: s.conf["gas_price_before_6"],
+                None,
+                "EUR/m³",
+            ),
+            SimValue(
+                sim,
+                "gas_price_after_6",
+                "Sim gas price tomorrow after 6",
+                lambda s: s.conf["gas_price_after_6"],
+                None,
+                "EUR/m³",
+            ),
         ]
     )
 
