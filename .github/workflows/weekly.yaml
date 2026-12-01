@@ -1,0 +1,28 @@
+name: Weekly sim
+
+# Tests marked slow (pyproject.toml): weeks of simulated time on the house
+# model of dev/, such as Apply PID advice automatically settling
+# (tests/test_sim_autotune.py). Too slow for every PR, so weekly and on demand.
+
+on:
+  schedule:
+    - cron: "41 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  slow:
+    name: Slow sim tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: requirements_test.txt
+      - run: pip install -r requirements_test.txt
+      - run: python -m pytest -q -m slow
