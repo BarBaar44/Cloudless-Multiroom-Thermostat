@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable, Coroutine
 from typing import Any
 
 import probatio as vol
@@ -88,7 +89,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         schema=vol.Schema({vol.Optional("config_entry_id"): vol.All(cv.ensure_list, [cv.string])}),
     )
 
-    def _suspend(suspended: bool):
+    def _suspend(suspended: bool) -> Callable[[ServiceCall], Coroutine[Any, Any, None]]:
         async def _handler(call: ServiceCall) -> None:
             entry_ids = call.data.get("config_entry_id")
             for entry in hass.config_entries.async_loaded_entries(DOMAIN):

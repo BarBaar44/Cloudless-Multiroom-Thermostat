@@ -7,6 +7,8 @@ proven") and returns lines for the evening report. Keep the numbers
 here and in the docs in step.
 """
 
+from typing import Any
+
 from . import gas_core, night_core, tuner_core
 
 # Gas per degree-day
@@ -60,7 +62,7 @@ def night_bands(nights):
     occurred but isn't confirmed: optimum start must not act in it yet.
     """
     judged = [n for n in nights if n.get("valid") and n.get("prediction_error") is not None][-NIGHTS:]
-    bands = {}
+    bands: dict[str, list[Any]] = {}
     for n in judged:
         band = tuner_core.outdoor_band(n.get("outdoor_avg"))
         if band != "unknown":
@@ -311,7 +313,7 @@ def bands_seen(episodes, room_id=None, room_name=None):
     confirming again.
     """
     recent = [e for e in episodes if tuner_core.for_advice(e, room_id, room_name)][-PID_RECENT:]
-    counts = {}
+    counts: dict[str, int] = {}
     for e in recent:
         if e.get("outdoor_band") not in (None, "unknown"):
             counts[e["outdoor_band"]] = counts.get(e["outdoor_band"], 0) + 1

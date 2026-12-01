@@ -22,20 +22,39 @@ ignore = ["E501", "RUF012"]
 source = ["custom_components/cloudless_multiroom_thermostat"]
 
 [tool.coverage.report]
-# Measured 93 % on 2026-12-01 (#222). Raise it as coverage grows, never lower it.
-fail_under = 92
+# Measured 94.8 % on 2026-12-01 (#224; 92.7 % at #222). Raise it as coverage grows, never lower it.
+fail_under = 94
 show_missing = true
 skip_covered = true
 
 [tool.mypy]
 python_version = "3.14"
-# Lenient start (#222): checks what is annotated, ignores untyped third party code.
-# Tighten per module once it is clean.
+# Untyped third party code is ignored (#222).
 ignore_missing_imports = true
 follow_imports = "silent"
 warn_unused_ignores = true
 warn_redundant_casts = true
+# Every function has full annotations and every body is checked (#224) ...
+check_untyped_defs = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
 files = ["custom_components/cloudless_multiroom_thermostat"]
+
+[[tool.mypy.overrides]]
+# ... except the analysis modules ported from the pyscript tuner, which still have
+# plain signatures (their bodies are checked). Remove a module here once it is annotated.
+module = [
+    "cloudless_multiroom_thermostat.experimental.autotune",
+    "cloudless_multiroom_thermostat.experimental.curve_core",
+    "cloudless_multiroom_thermostat.experimental.gas_core",
+    "cloudless_multiroom_thermostat.experimental.heatup_core",
+    "cloudless_multiroom_thermostat.experimental.hold_core",
+    "cloudless_multiroom_thermostat.experimental.night_core",
+    "cloudless_multiroom_thermostat.experimental.progress",
+    "cloudless_multiroom_thermostat.experimental.tuner_core",
+]
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
 
 [[tool.mypy.overrides]]
 # The runner mixins annotate self as ExperimentalRunner so their bodies are checked
@@ -46,3 +65,14 @@ module = [
     "cloudless_multiroom_thermostat.experimental.runner_report",
 ]
 disable_error_code = ["misc"]
+
+[tool.mutmut]
+# Mutation testing on the pure logic (#224): `mutmut run`, then `mutmut results`.
+# Runs weekly and on demand in CI (.github/workflows/mutation.yaml), not on every PR.
+source_paths = ["custom_components"]
+only_mutate = [
+    "custom_components/cloudless_multiroom_thermostat/logic.py",
+    "custom_components/cloudless_multiroom_thermostat/schedule.py",
+]
+pytest_add_cli_args_test_selection = ["tests/test_logic.py", "tests/test_schedule.py"]
+pytest_add_cli_args = ["-p", "no:cacheprovider", "-q"]

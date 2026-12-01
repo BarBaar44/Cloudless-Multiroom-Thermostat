@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
+from typing import Any
 
 from homeassistant.core import HomeAssistant
 from homeassistant.loader import async_get_integration
@@ -25,7 +26,7 @@ CARD_URL = f"{URL_BASE}/{CARD_FILE}"
 WWW = Path(__file__).parent / "www"
 
 
-def _lovelace(hass: HomeAssistant):
+def _lovelace(hass: HomeAssistant) -> Any:
     """Return the Lovelace data, or None when dashboards are not loaded."""
     try:
         from homeassistant.components.lovelace.const import LOVELACE_DATA
@@ -34,7 +35,7 @@ def _lovelace(hass: HomeAssistant):
     return hass.data.get(LOVELACE_DATA)
 
 
-async def _async_resources(hass: HomeAssistant):
+async def _async_resources(hass: HomeAssistant) -> Any:
     """Return the storage-mode resource collection, loaded, or None."""
     from homeassistant.components.lovelace.const import MODE_STORAGE
 

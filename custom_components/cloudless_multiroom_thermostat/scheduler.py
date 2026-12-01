@@ -32,7 +32,7 @@ from __future__ import annotations
 import copy
 import logging
 import math
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, tzinfo
 from types import EllipsisType
 from typing import TYPE_CHECKING, Any
 
@@ -81,6 +81,7 @@ from .util import parse_dt
 
 if TYPE_CHECKING:
     from .controller import HeatingController, Room
+    from .schedule_store import ScheduleStore
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -109,8 +110,16 @@ class Scheduler:
 
     # ------------------------------------------------------------- reading
     @property
-    def store(self):
+    def store(self) -> ScheduleStore | None:
         return self.controller.schedules
+
+    @property
+    def loaded_store(self) -> ScheduleStore:
+        """The schedule store, for code that only runs once it is set up."""
+        store = self.store
+        if store is None:
+            raise RuntimeError("Schedule store is not set up")
+        return store
 
     @property
     def data(self) -> dict[str, Any] | None:
@@ -130,8 +139,8 @@ class Scheduler:
         return float(self.controller.settings.get(CONF_NO_SCHEDULE_TEMP, DEFAULT_NO_SCHEDULE_TEMP))
 
     @property
-    def tz(self):
-        return dt_util.get_time_zone(self.hass.config.time_zone)
+    def tz(self) -> tzinfo:
+        return dt_util.get_time_zone(self.hass.config.time_zone) or dt_util.get_default_time_zone()
 
     def state(self, room: Room) -> str:
         data = self.data
@@ -203,7 +212,7 @@ class Scheduler:
         if on and until is not None and until <= dt_util.utcnow():
             raise _refuse("guest_end_in_past")
         data["guest"] = {"until": None if until is None else dt_util.as_utc(until).isoformat()} if on else None
-        await self.store.async_save()
+        await self.loaded_store.async_save()
         self.controller.check_home()
         self.apply()
 
@@ -349,7 +358,7 @@ class Scheduler:
         guest = data.get("guest")
         if guest is not None and guest.get("until") and parse_dt(guest["until"]) <= now:
             data["guest"] = None
-            self.store.async_delay_save()
+            self.loaded_store.async_delay_save()
             self.controller.check_home()
         expired = [
             rid for rid, o in data["overrides"].items() if o.get("until") is not None and parse_dt(o["until"]) <= now
@@ -367,7 +376,7 @@ class Scheduler:
             room.target = self.preset_temp(room, room.preset) if room.preset else float(back["target"])
             _LOGGER.debug("%s: change by hand ended, back to %s", room.name, back)
         if expired or ended:
-            self.store.async_delay_save()
+            self.loaded_store.async_delay_save()
 
     def _arm(self, now: datetime) -> None:
         if self._timer is not None:
@@ -511,13 +520,13 @@ class Scheduler:
                 ends = dt_util.utcnow() + timedelta(hours=hours)
         if same:
             if data["manual"].pop(room.room_id, None) is not None:
-                await self.store.async_save()
+                await self.loaded_store.async_save()
         else:
             data["manual"][room.room_id] = {
                 "until": None if ends is None else ends.isoformat(),
                 "restore": restore,
             }
-            await self.store.async_save()
+            await self.loaded_store.async_save()
         self._arm(dt_util.utcnow())
         self.controller.request_recompute()  # the card shows the end time
 
@@ -526,7 +535,7 @@ class Scheduler:
         data = self.data
         if data is not None and data["manual"]:
             data["manual"].clear()
-            await self.store.async_save()
+            await self.loaded_store.async_save()
             self._arm(dt_util.utcnow())
 
     async def async_end_manual(self, room: Room) -> None:
@@ -574,7 +583,7 @@ class Scheduler:
             "until": None if ends is None else ends.isoformat(),
             "keep_away": keep_away,
         }
-        await self.store.async_save()
+        await self.loaded_store.async_save()
         self.apply()
 
     async def async_set_override(
@@ -622,7 +631,7 @@ class Scheduler:
         for rid in dropped:
             del data["overrides"][rid]
         if dropped:
-            self.store.async_delay_save()
+            self.loaded_store.async_delay_save()
             self.apply()
 
     async def async_resume(self, room: Room) -> None:
@@ -631,7 +640,7 @@ class Scheduler:
             await self.async_end_manual(room)
             return
         if self.data is not None and self.data["overrides"].pop(room.room_id, None) is not None:
-            await self.store.async_save()
+            await self.loaded_store.async_save()
         self.apply()
 
     async def async_set_presets(
@@ -710,8 +719,8 @@ class Scheduler:
         data.clear()
         data.update(new)
         for room_id, room in self.controller.rooms.items():
-            room.preset_temps = self.store.temperatures(room_id)  # the rows were replaced
-        await self.store.async_save()
+            room.preset_temps = self.loaded_store.temperatures(room_id)  # the rows were replaced
+        await self.loaded_store.async_save()
         self.apply()
 
     async def async_set_schedule(self, room: Room, week: list[Any] | None, scheduling: str = SCHEDULING_ON) -> None:
@@ -731,7 +740,7 @@ class Scheduler:
         data["rooms"][room.room_id] = {"scheduling": scheduling, "week": week}
         data["overrides"].pop(room.room_id, None)
         data["manual"].pop(room.room_id, None)
-        await self.store.async_save()
+        await self.loaded_store.async_save()
         self.apply()
 
     async def async_suspend(self, suspended: bool) -> None:
@@ -741,5 +750,5 @@ class Scheduler:
         if data["suspended"] != suspended or data["unsuspended"]:
             data["suspended"] = suspended
             data["unsuspended"] = []
-            await self.store.async_save()
+            await self.loaded_store.async_save()
         self.apply()
