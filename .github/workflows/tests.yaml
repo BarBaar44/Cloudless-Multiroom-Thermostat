@@ -53,4 +53,8 @@ jobs:
           node-version: "22"
       - run: node --check ../custom_components/cloudless_multiroom_thermostat/www/heating-control-card.js
       - run: npm install --no-audit --no-fund
-      - run: npm test
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      # The tests, with a coverage floor (frontend/package.json, script coverage)
+      - run: npm run coverage
