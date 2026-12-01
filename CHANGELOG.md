@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 2.0.7
+
+Switching a room on asks for a little heat, the change by hand line fits on a phone, and stricter checks under the hood.
 
 - **Switching a room on asks for a little heat.** With scheduling off, a room switched on now starts one step above the room temperature (17.3° with a 0.5 step: 17.5°) instead of at it, so the heat button does something on its own. Press + for more.
 - **Card: the line of a change by hand fits on a phone.** It now reads *Until 21:23, then Off* (the hand icon and the target already say the rest); it was cut off.
