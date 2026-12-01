@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from datetime import UTC, date, datetime, timedelta
+from zoneinfo import ZoneInfo
+
 import pytest
 
 from custom_components.cloudless_multiroom_thermostat.schedule import (
@@ -10,10 +13,16 @@ from custom_components.cloudless_multiroom_thermostat.schedule import (
     PRESET_OFF,
     ScheduleError,
     builtin_presets,
+    current_occurrence,
+    current_point,
     default_week,
     empty_data,
+    local_instant,
+    next_change,
+    occurrences,
     one_block_week,
     preset_temperature,
+    slug,
     sync_rooms,
     unused_presets,
     validate_data,
@@ -218,3 +227,205 @@ def test_broken_data_is_refused(breakage) -> None:
     breakage(data)
     with pytest.raises(ScheduleError):
         validate_data(data)
+
+
+def test_round_trip_keeps_every_part() -> None:
+    data = _data()
+    data["rooms"]["living"] = {"scheduling": "on", "week": one_block_week("warm")}
+    data["overrides"]["living"] = {"target": 21.0, "until": "2026-12-01T22:00:00+00:00", "keep_away": True}
+    data["suspended"] = True
+    data["unsuspended"] = ["living"]
+    data["guest"] = {"until": "2026-12-02T08:00:00+00:00"}
+    data["sun"] = {
+        "living": {"point": "07:00", "status": "holding", "check_at": "2026-12-01T09:00:00+00:00"},
+        "office": {"point": "08:00", "status": "started", "check_at": None, "retries": 1, "retry_at": "x"},
+    }
+    data["manual"] = {
+        "office": {"until": "2026-12-01T20:00:00+00:00", "restore": {"hvac_on": False, "target": 17.0, "preset": None}},
+        "living": {"until": None, "restore": {"hvac_on": True, "target": 19.0, "preset": "warm"}},
+    }
+    clean = validate_data(data)
+    assert clean == data
+    assert clean["overrides"] is not data["overrides"]  # a copy, not the stored object
+
+
+def test_missing_parts_get_their_defaults() -> None:
+    clean = validate_data({"presets": builtin_presets()})
+    assert clean == empty_data()
+    assert clean["suspended"] is False
+    assert clean["guest"] is None
+
+
+def test_temperatures_become_floats() -> None:
+    data = _data()
+    data["temperatures"]["office"]["eco"] = 15
+    data["temperatures"]["office"]["warm"] = "19.5"
+    clean = validate_data(data)
+    assert clean["temperatures"]["office"]["eco"] == 15.0
+    assert isinstance(clean["temperatures"]["office"]["eco"], float)
+    assert clean["temperatures"]["office"]["warm"] == 19.5
+
+
+def test_rooms_taken_out_of_the_suspend_are_dropped_without_a_suspend() -> None:
+    data = _data()
+    data["unsuspended"] = ["living"]
+    assert validate_data(data)["unsuspended"] == []
+    data["suspended"] = 1
+    data["unsuspended"] = [7]
+    clean = validate_data(data)
+    assert clean["suspended"] is True
+    assert clean["unsuspended"] == ["7"]
+
+
+def test_odd_sun_and_manual_records_are_dropped_not_refused() -> None:
+    data = _data()
+    data["sun"] = {
+        "a": "nonsense",
+        "b": {"point": 7, "status": "holding"},
+        "c": {"point": "07:00", "status": "done"},
+        "d": {"point": "07:00", "status": "pending"},
+    }
+    data["manual"] = {
+        "a": "nonsense",
+        "b": {"until": 5, "restore": {"hvac_on": True, "target": 19.0}},
+        "c": {"until": None, "restore": {"hvac_on": True}},
+        "d": {"until": None, "restore": {"hvac_on": True, "target": "warm"}},
+        "e": {"until": None},
+        "f": {"until": None, "restore": {"hvac_on": 1, "target": "18", "preset": 3}},
+    }
+    clean = validate_data(data)
+    assert clean["sun"] == {"d": {"point": "07:00", "status": "pending", "check_at": None}}
+    assert clean["manual"] == {"f": {"until": None, "restore": {"hvac_on": True, "target": 18.0, "preset": "3"}}}
+    data["sun"] = data["manual"] = "nonsense"
+    clean = validate_data(data)
+    assert clean["sun"] == {}
+    assert clean["manual"] == {}
+
+
+@pytest.mark.parametrize(
+    ("breakage", "message"),
+    [
+        (lambda d: d.update(presets=None), None),
+        (lambda d: d.update(temperatures=[]), "Preset temperatures must be an object per room"),
+        (lambda d: d["temperatures"].update(office=[]), "Preset temperatures of room office must be an object"),
+        (lambda d: d.update(rooms=[]), "Room schedules must be an object per room"),
+        (lambda d: d["rooms"].update(living="on"), "Room living: scheduling must be on or off"),
+        (lambda d: d.update(overrides=[]), "Overrides must be an object per room"),
+        (lambda d: d.update(unsuspended="living"), "Rooms taken out of the suspend must be a list"),
+        (lambda d: d.update(guest="yes"), "Guest mode must be an object with an optional end time"),
+        (lambda d: d.update(guest={"until": 5}), "Guest mode must be an object with an optional end time"),
+    ],
+)
+def test_broken_parts_are_refused_with_a_reason(breakage, message) -> None:
+    data = _data()
+    breakage(data)
+    with pytest.raises(ScheduleError) as err:
+        validate_data(data)
+    if message:
+        assert str(err.value) == message
+
+
+def test_data_that_is_not_an_object_is_refused() -> None:
+    with pytest.raises(ScheduleError, match="Stored schedule data is not an object"):
+        validate_data(["presets"])
+
+
+def test_empty_data_has_every_part() -> None:
+    assert empty_data() == {
+        "presets": builtin_presets(),
+        "temperatures": {},
+        "rooms": {},
+        "overrides": {},
+        "suspended": False,
+        "unsuspended": [],
+        "guest": None,
+        "sun": {},
+        "manual": {},
+    }
+
+
+# ----------------------------------------------------- evaluation (#224)
+# Pure tests of the switch point evaluation, daylight saving days included.
+
+AMS = ZoneInfo("Europe/Amsterdam")
+
+
+def _every_day(*day: dict) -> list[list[dict]]:
+    return [list(day) for _ in range(7)]
+
+
+def test_local_instant_on_a_normal_day() -> None:
+    assert local_instant(date(2026, 12, 1), 7 * 60, AMS) == datetime(2026, 12, 1, 6, 0, tzinfo=UTC)
+    assert local_instant(date(2026, 7, 1), 7 * 60 + 15, AMS) == datetime(2026, 7, 1, 5, 15, tzinfo=UTC)
+
+
+def test_local_instant_in_the_skipped_hour_fires_at_the_jump() -> None:
+    # 2026-03-29: clocks go from 02:00 to 03:00 (01:00 UTC)
+    jump = datetime(2026, 3, 29, 1, 0, tzinfo=UTC)
+    assert local_instant(date(2026, 3, 29), 2 * 60, AMS) == jump
+    assert local_instant(date(2026, 3, 29), 2 * 60 + 30, AMS) == jump
+    assert local_instant(date(2026, 3, 29), 3 * 60, AMS) == jump
+    assert local_instant(date(2026, 3, 29), 3 * 60 + 15, AMS) == jump + timedelta(minutes=15)
+    assert local_instant(date(2026, 3, 29), 60 + 45, AMS) == datetime(2026, 3, 29, 0, 45, tzinfo=UTC)
+
+
+def test_local_instant_in_the_repeated_hour_is_the_first() -> None:
+    # 2026-10-25: 03:00 summer time becomes 02:00 winter time, 02:30 happens twice
+    assert local_instant(date(2026, 10, 25), 2 * 60 + 30, AMS) == datetime(2026, 10, 25, 0, 30, tzinfo=UTC)
+    assert local_instant(date(2026, 10, 25), 3 * 60, AMS) == datetime(2026, 10, 25, 2, 0, tzinfo=UTC)
+
+
+def test_occurrences_cover_three_weeks_in_order() -> None:
+    week = _every_day(_pt("00:00", "eco"), _pt("07:00", "warm"), _pt("22:00", "eco"))
+    now = datetime(2026, 12, 2, 12, 0, tzinfo=UTC)  # a Wednesday
+    items = occurrences(week, now, AMS)
+    assert len(items) == 3 * 7 * 3
+    instants = [i for i, _ in items]
+    assert instants == sorted(instants)
+    # Monday of last week, 00:00 local
+    assert instants[0] == datetime(2026, 11, 22, 23, 0, tzinfo=UTC)
+    assert instants[-1] == datetime(2026, 12, 13, 21, 0, tzinfo=UTC)
+
+
+def test_current_point_holds_over_midnight() -> None:
+    week = [[_pt("07:00", "warm"), _pt("22:00", "eco")] for _ in range(7)]
+    early = datetime(2026, 12, 2, 4, 0, tzinfo=UTC)  # 05:00 local, before the first point today
+    instant, point = current_occurrence(week, early, AMS)
+    assert point["preset"] == "eco"
+    assert instant == datetime(2026, 12, 1, 21, 0, tzinfo=UTC)  # yesterday 22:00 local
+    at_seven = datetime(2026, 12, 2, 6, 0, tzinfo=UTC)
+    assert current_point(week, at_seven, AMS)["preset"] == "warm"  # a point at now counts
+
+
+def test_next_change_skips_points_to_the_same_preset() -> None:
+    week = _every_day(_pt("00:00", "eco"), _pt("06:00", "eco"), _pt("07:00", "warm"), _pt("22:00", "eco"))
+    now = datetime(2026, 12, 2, 3, 0, tzinfo=UTC)  # 04:00 local, on eco
+    instant, point = next_change(week, now, AMS)
+    assert point["preset"] == "warm"
+    assert instant == datetime(2026, 12, 2, 6, 0, tzinfo=UTC)
+
+
+def test_next_change_is_after_now_not_at_now() -> None:
+    week = _every_day(_pt("00:00", "eco"), _pt("07:00", "warm"), _pt("22:00", "eco"))
+    at_seven = datetime(2026, 12, 2, 6, 0, tzinfo=UTC)
+    instant, point = next_change(week, at_seven, AMS)
+    assert point["preset"] == "eco"
+    assert instant == datetime(2026, 12, 2, 21, 0, tzinfo=UTC)
+
+
+def test_next_change_of_one_block_is_the_next_midnight() -> None:
+    now = datetime(2026, 12, 2, 12, 0, tzinfo=UTC)
+    instant, point = next_change(one_block_week("eco"), now, AMS)
+    assert point["preset"] == "eco"
+    assert instant == datetime(2026, 12, 2, 23, 0, tzinfo=UTC)
+
+
+def test_slug() -> None:
+    assert slug("Sleep", set()) == "sleep"
+    assert slug("Late night!", set()) == "late_night"
+    assert slug("Sleep", {"sleep"}) == "sleep_2"
+    assert slug("Sleep", {"sleep", "sleep_2"}) == "sleep_3"
+    assert slug("Off", set()) == "off_2"
+    assert slug("!!!", set()) == "preset"
+    assert slug("A" * 40, set()) == "a" * 28
+    assert slug("  Café  au lait ", set()) == "caf_au_lait"
