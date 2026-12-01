@@ -51,7 +51,7 @@ def select_winner(rooms: list[RoomDemand], off_temp: float, fallback_current: fl
 
     if best is None:
         return Winner(None, "Off", off_temp, fallback_current, 0.0)
-    if best_delta <= 0:
+    if best_delta <= 0 or best.target is None:  # target is never None here (skipped above)
         return Winner(None, "Off", off_temp, best.current, best_delta)
     return Winner(best.room_id, best.name, best.target, best.current, best_delta)
 

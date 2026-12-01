@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from homeassistant.core import callback
 from homeassistant.util import dt as dt_util
@@ -18,6 +18,7 @@ from ..const import (
     DEFAULT_COMFORT_WEEKDAY,
     DEFAULT_COMFORT_WEEKEND,
 )
+from ..util import parse_dt
 from . import night_core, store
 from .runner_common import _LOGGER, MIN_NIGHT_HOURS, _parse_time
 
@@ -26,7 +27,10 @@ if TYPE_CHECKING:
 
 
 class NightMixin:
-    """Experimental runner: night cooldown recording and the morning prediction. (mixin of ExperimentalRunner)."""
+    """Night cooldown recording and the morning prediction (mixin of ExperimentalRunner)."""
+
+    _forecast_missing: bool
+    _heating_on: bool | None
 
     # --------------------------------------------------------------- nights
     @callback
@@ -94,9 +98,7 @@ class NightMixin:
         prediction = (await self._async_update_night_state(night=None)).get("prediction")
 
         samples = n["samples"]
-        hours = (
-            dt_util.parse_datetime(samples[-1]["t"]) - dt_util.parse_datetime(samples[0]["t"])
-        ).total_seconds() / 3600
+        hours = (parse_dt(samples[-1]["t"]) - parse_dt(samples[0]["t"])).total_seconds() / 3600
         if hours < MIN_NIGHT_HOURS:
             _LOGGER.info("Heating pause of %.1f h from %s is not a night", hours, samples[0]["t"])
             return
@@ -146,7 +148,8 @@ class NightMixin:
                     blocking=True,
                     return_response=True,
                 )
-                forecast = [(f["datetime"], f.get("temperature")) for f in response[weather]["forecast"]]
+                forecasts = cast(dict[str, Any], response)
+                forecast = [(f["datetime"], f.get("temperature")) for f in forecasts[weather]["forecast"]]
             except Exception as err:
                 _LOGGER.warning("No hourly forecast from %s: %s", weather, err)
             self._forecast_missing = not forecast

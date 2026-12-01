@@ -12,6 +12,7 @@ from homeassistant.util import dt as dt_util
 from ..const import (
     DOMAIN,
 )
+from ..util import parse_dt
 
 if TYPE_CHECKING:
     pass
@@ -46,7 +47,7 @@ def _stat_dt(start: Any) -> datetime:
     if isinstance(start, (int, float)):
         return dt_util.utc_from_timestamp(start)
     if isinstance(start, str):
-        return dt_util.parse_datetime(start)
+        return parse_dt(start)
     return start
 
 
@@ -56,7 +57,7 @@ def _stat_date(start: Any) -> str:
 
 
 def _day_start(date: str) -> datetime:
-    return dt_util.start_of_local_day(dt_util.parse_datetime(date + "T12:00:00"))
+    return dt_util.start_of_local_day(parse_dt(date + "T12:00:00"))
 
 
 def _num(value: Any) -> float | None:

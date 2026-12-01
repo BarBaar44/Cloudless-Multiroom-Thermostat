@@ -20,13 +20,14 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime, time, timedelta
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any, Final, cast
 
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.util import dt as dt_util
 
 from .features import FEATURE_SUN
+from .util import parse_dt
 
 if TYPE_CHECKING:
     from .controller import Room
@@ -98,7 +99,7 @@ class SunAssist:
         return timedelta(minutes=int(self._settings.get(CONF_SUN_CHECK_DELAY) or DEFAULT_SUN_CHECK_DELAY))
 
     def _state(self) -> dict[str, Any]:
-        return self.scheduler.data.setdefault("sun", {})
+        return self.scheduler.loaded.setdefault("sun", {})
 
     def _in_window(self, instant: datetime) -> bool:
         local = dt_util.as_local(instant).time()
@@ -130,11 +131,11 @@ class SunAssist:
             rec = {"point": key, "status": STARTED if late else PENDING, "check_at": None}
             state[room.room_id] = rec
             self.scheduler.store.async_delay_save()
-        retry_due = rec["status"] == STARTED and rec.get("retry_at") and dt_util.parse_datetime(rec["retry_at"]) <= now
+        retry_due = rec["status"] == STARTED and rec.get("retry_at") and parse_dt(rec["retry_at"]) <= now
         if (rec["status"] == PENDING or retry_due) and room.room_id not in self._tasks:
             self._tasks.add(room.room_id)
             self.hass.async_create_task(self._async_decide(room, instant), eager_start=False)
-        if rec["status"] == HOLDING and rec.get("check_at") and dt_util.parse_datetime(rec["check_at"]) <= now:
+        if rec["status"] == HOLDING and rec.get("check_at") and parse_dt(rec["check_at"]) <= now:
             rec["check_at"] = None  # one check only
             rec["status"] = STARTED if self._still_cold(room) or self._dark() else HOLDING
             self.scheduler.store.async_delay_save()
@@ -183,7 +184,8 @@ class SunAssist:
             )
         except Exception:
             return []
-        return list((response or {}).get(entity_id, {}).get("forecast") or [])
+        forecasts = cast(dict[str, Any], response or {})
+        return list(forecasts.get(entity_id, {}).get("forecast") or [])
 
     async def _async_sunny(self, instant: datetime) -> bool | None:
         """Sunny (and mild, when set) for this switch point; None when the forecast can't be read."""
@@ -249,7 +251,7 @@ class SunAssist:
         return {
             "status": rec["status"],
             "hold": self.hold_temp,
-            "check_at": None if check is None else dt_util.as_local(dt_util.parse_datetime(check)).isoformat(),
+            "check_at": None if check is None else dt_util.as_local(parse_dt(check)).isoformat(),
         }
 
     def moments(self) -> list[datetime]:
@@ -257,7 +259,7 @@ class SunAssist:
         out = []
         for rec in ((self.scheduler.data or {}).get("sun") or {}).values():
             if rec.get("status") == HOLDING and rec.get("check_at"):
-                out.append(dt_util.parse_datetime(rec["check_at"]))
+                out.append(parse_dt(rec["check_at"]))
             if rec.get("status") == STARTED and rec.get("retry_at"):
-                out.append(dt_util.parse_datetime(rec["retry_at"]))
+                out.append(parse_dt(rec["retry_at"]))
         return out

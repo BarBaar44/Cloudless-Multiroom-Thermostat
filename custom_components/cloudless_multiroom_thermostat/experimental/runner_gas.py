@@ -31,7 +31,7 @@ if TYPE_CHECKING:
 
 
 class GasMixin:
-    """Experimental runner: gas split and gas per degree-day. (mixin of ExperimentalRunner)."""
+    """Gas split and gas per degree-day (mixin of ExperimentalRunner)."""
 
     # ---------------------------------------------------- gas per degree-day
     async def _async_read_gas_days(self: ExperimentalRunner) -> dict[str, dict[str, Any]]:
@@ -52,8 +52,8 @@ class GasMixin:
         return {"rate": DEFAULT_DHW_RATE, "source": "default", "minutes": minutes}
 
     async def _async_statistics(
-        self, ids: set[str], start: datetime, end: datetime | None, period: str, types: set[str]
-    ) -> dict[str, list[dict[str, Any]]]:
+        self: ExperimentalRunner, ids: set[str], start: datetime, end: datetime | None, period: str, types: set[str]
+    ) -> dict[str, list[Any]]:
         from homeassistant.components.recorder import get_instance
         from homeassistant.components.recorder.statistics import (
             statistics_during_period,
@@ -89,17 +89,19 @@ class GasMixin:
         before, when the night prediction reads them too. None unless both
         are set and known.
         """
-        ids = [self._entity(CONF_EXP_GAS_BEFORE6), self._entity(CONF_EXP_GAS_AFTER6)]
-        if not all(ids):
+        before6, after6 = self._entity(CONF_EXP_GAS_BEFORE6), self._entity(CONF_EXP_GAS_AFTER6)
+        if not before6 or not after6:
             return None
+        ids = [before6, after6]
         when = _day_start(date) - timedelta(days=1) + timedelta(hours=EXP_SUMMARY_HOUR)
         try:
             states = await self._async_history(ids, when - timedelta(hours=1), when + timedelta(minutes=1))
         except Exception as err:
             _LOGGER.debug("No gas prices for %s: %s", date, err)
             return None
-        values = tuple(_value_at(states.get(eid, []), when) for eid in ids)
-        return values if all(v is not None for v in values) else None
+        low = _value_at(states.get(before6, []), when)
+        high = _value_at(states.get(after6, []), when)
+        return None if low is None or high is None else (low, high)
 
     def _away(self: ExperimentalRunner, people: list[tuple[datetime, float | None]], date: str) -> bool:
         """True if nobody was home the whole of `date`."""

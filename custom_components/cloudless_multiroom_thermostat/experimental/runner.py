@@ -33,6 +33,7 @@ from homeassistant.helpers.dispatcher import (
     async_dispatcher_send,
 )
 from homeassistant.helpers.event import (
+    EventStateChangedData,
     async_track_state_change_event,
     async_track_time_change,
     async_track_time_interval,
@@ -65,6 +66,7 @@ from ..const import (
     WINNER_OFF,
     signal_update,
 )
+from ..util import parse_dt
 from . import autotune, curve_core, gas_core, heatup_core, hold_core, night_core, store, tuner_core
 from .runner_common import _LOGGER, EPISODE_MAX_GAP_MIN, EPISODE_SAVE_MIN, _num, signal_experimental
 
@@ -203,7 +205,7 @@ class ExperimentalRunner(NightMixin, GasMixin, ReportMixin):
         When rounding lands on the old value, one step in the advised
         direction; outside the limits that is the limit.
         """
-        if not autotune.usable(rec):
+        if rec is None or not autotune.usable(rec):
             return rec
         state = self.hass.states.get(self._entity(self._param_key(rec["param"])) or "")
         step = _num(state.attributes.get("step")) if state else None
@@ -544,7 +546,7 @@ class ExperimentalRunner(NightMixin, GasMixin, ReportMixin):
         if not episode:
             return
         last = episode["samples"][-1]
-        gap = int((dt_util.now() - dt_util.parse_datetime(last["t"])).total_seconds() // 60)
+        gap = int((dt_util.now() - parse_dt(last["t"])).total_seconds() // 60)
         if gap > EPISODE_MAX_GAP_MIN:
             _LOGGER.info("Dropped episode started %s: %d minutes without samples", episode["samples"][0]["t"], gap)
             await self._io(store.write_state, self.f_episode_state, {})
@@ -684,7 +686,7 @@ class ExperimentalRunner(NightMixin, GasMixin, ReportMixin):
         )
 
     @callback
-    def _on_pid_number_change(self, _event: Event) -> None:
+    def _on_pid_number_change(self, _event: Event[EventStateChangedData]) -> None:
         self.hass.async_create_task(self._async_publish_stored_advice(), f"{DOMAIN} PID advice")
 
     async def _async_publish_stored_advice(self) -> None:

@@ -107,8 +107,9 @@ class ScheduleStore:
 
     def async_delay_save(self) -> None:
         """Save soon, for changes made from a callback."""
-        if self.blocked is None and self.data is not None:
-            self._file.async_delay_save(lambda: self.data, 1)
+        data = self.data
+        if self.blocked is None and data is not None:
+            self._file.async_delay_save(lambda: data, 1)
 
     def temperatures(self, room_id: str) -> dict[str, float | None] | None:
         """The room's preset temperatures, None while the file can't be used."""

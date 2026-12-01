@@ -7,6 +7,7 @@ from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.components import persistent_notification
+from homeassistant.core import CALLBACK_TYPE
 from homeassistant.helpers.event import (
     async_call_later,
 )
@@ -35,7 +36,9 @@ if TYPE_CHECKING:
 
 
 class ReportMixin:
-    """Experimental runner: the 21:00 report and the forecast retry. (mixin of ExperimentalRunner)."""
+    """The 21:00 report and the forecast retry (mixin of ExperimentalRunner)."""
+
+    _forecast_retry_unsub: CALLBACK_TYPE | None
 
     # --------------------------------------------------------------- report
     async def _async_scheduled_report(self: ExperimentalRunner, _now: Any = None) -> None:

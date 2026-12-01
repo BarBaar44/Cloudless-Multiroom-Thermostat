@@ -164,7 +164,9 @@ def _seconds() -> selector.NumberSelector:
 
 
 def _entities(domain: str | list[str], multiple: bool = False, **kwargs: Any) -> selector.EntitySelector:
-    return selector.EntitySelector(selector.EntitySelectorConfig(domain=domain, multiple=multiple, **kwargs))
+    config = selector.EntitySelectorConfig(domain=domain, multiple=multiple)
+    config.update(kwargs)  # type: ignore[typeddict-item]
+    return selector.EntitySelector(config)
 
 
 def heat_source_schema(source_type: str) -> vol.Schema:

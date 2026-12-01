@@ -14,13 +14,15 @@ MANUFACTURER = "Cloudless Multiroom Thermostat"
 
 def room_device_info(controller: HeatingController, room: Room) -> DeviceInfo:
     """One device per room; the user puts it in an area from the device page."""
-    return DeviceInfo(
+    info = DeviceInfo(
         identifiers={(DOMAIN, room.room_id)},
         name=room.name,
         manufacturer=MANUFACTURER,
         model="Room",
-        via_device_id=controller.system_device_id,
     )
+    if controller.system_device_id is not None:
+        info["via_device_id"] = controller.system_device_id
+    return info
 
 
 def system_device_info(controller: HeatingController) -> DeviceInfo:

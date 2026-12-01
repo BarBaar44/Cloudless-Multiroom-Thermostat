@@ -246,18 +246,21 @@ async def _async_load_schedules(hass: HomeAssistant, entry: CMTConfigEntry, cont
     )
     if store.blocked is not None:
         return
+    data = store.data
+    if data is None:
+        return
     handed_over = (CONF_ECO_TEMP, CONF_WARM_TEMP, CONF_INITIAL_SCHEDULE)
     schedules_added = False
     for room_id, room in controller.rooms.items():
         room.preset_temps = store.temperatures(room_id)
         choice = room.config.get(CONF_INITIAL_SCHEDULE)
-        if choice and room_id not in store.data["rooms"]:
+        if choice and room_id not in data["rooms"]:
             if choice == SCHEDULING_OFF_CHOICE:
-                store.data["rooms"][room_id] = {"scheduling": SCHEDULING_OFF, "week": None}
+                data["rooms"][room_id] = {"scheduling": SCHEDULING_OFF, "week": None}
             elif choice == DEFAULT_WEEK_CHOICE:
-                store.data["rooms"][room_id] = {"scheduling": SCHEDULING_ON, "week": default_week()}
-            elif choice in store.data["temperatures"].get(room_id, {}):
-                store.data["rooms"][room_id] = {"scheduling": SCHEDULING_ON, "week": one_block_week(choice)}
+                data["rooms"][room_id] = {"scheduling": SCHEDULING_ON, "week": default_week()}
+            elif choice in data["temperatures"].get(room_id, {}):
+                data["rooms"][room_id] = {"scheduling": SCHEDULING_ON, "week": one_block_week(choice)}
             schedules_added = True
         if any(key in room.config for key in handed_over):
             room.config = {k: v for k, v in room.config.items() if k not in handed_over}

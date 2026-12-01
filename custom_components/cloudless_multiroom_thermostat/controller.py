@@ -8,6 +8,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import timedelta
+from types import EllipsisType
 from typing import Any
 
 from homeassistant.components.climate import (
@@ -148,8 +149,9 @@ class Room:
         return self.config[CONF_ROOM_NAME]
 
     def _preset_temp(self, preset: str, key: str, default: float) -> float:
-        if self.preset_temps is not None and self.preset_temps.get(preset) is not None:
-            return float(self.preset_temps[preset])
+        value = None if self.preset_temps is None else self.preset_temps.get(preset)
+        if value is not None:
+            return float(value)
         return float(self.config.get(key, default))
 
     @property
@@ -321,7 +323,7 @@ class HeatingController:
         *,
         hvac_on: bool | None = None,
         target: float | None = None,
-        preset: str | type[Ellipsis] | None = ...,
+        preset: str | EllipsisType | None = ...,
         manual_pause: bool | None = None,
     ) -> None:
         room = self.rooms[room_id]
@@ -330,7 +332,7 @@ class HeatingController:
         if target is not None:
             room.target = target
         if preset is not ...:
-            room.preset = preset  # type: ignore[assignment]
+            room.preset = preset
         if manual_pause is not None:
             room.manual_pause = manual_pause
         self.request_recompute()
