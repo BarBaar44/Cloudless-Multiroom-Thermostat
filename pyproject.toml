@@ -22,8 +22,8 @@ ignore = ["E501", "RUF012"]
 source = ["custom_components/cloudless_multiroom_thermostat"]
 
 [tool.coverage.report]
-# Measured 93 % on 2026-12-01 (#222). Raise it as coverage grows, never lower it.
-fail_under = 92
+# Measured 94.8 % on 2026-12-01 (#224; 92.7 % at #222). Raise it as coverage grows, never lower it.
+fail_under = 94
 show_missing = true
 skip_covered = true
 
