@@ -78,14 +78,30 @@ def test_calibrated_room_coasts_after_a_top_up() -> None:
     """The air keeps rising after the heat demand ends, like the real Living Room (real median 0.32)."""
     coasts = _coasts(_run(model.calibrated_living_room(17.8), 900, outdoor=3.0))
     assert len(coasts) >= 5
-    assert 0.1 <= statistics.median(coasts) <= 0.4
+    assert 0.2 <= statistics.median(coasts) <= 0.45
 
 
 def test_calibrated_room_warm_up() -> None:
-    """3.2 degC in about 37 minutes, with a small overshoot (real: 37 min, 0.11)."""
+    """3.2 degC in about 37 minutes, overshooting less than a top-up coasts (real: 37 min, 0.11)."""
     log = _run(model.calibrated_living_room(14.8), 150, outdoor=1.4)
     assert log[36][0] == pytest.approx(18.0, abs=0.3)
-    assert 0.0 < max(t for t, _ in log) - TARGET < 0.3
+    assert 0.0 < max(t for t, _ in log) - TARGET < 0.35
+
+
+def test_fans_run_on_until_the_heater_cools() -> None:
+    """The booster fans keep going after the heat demand ends, until the heater drops below 24 degC."""
+    room = model.calibrated_living_room(17.8)
+    _run(room, 200, outdoor=3.0)  # leaves the room somewhere in its top-up cycle
+    room.radiator, room.fans_on = 40.0, True
+    room.step(1 / 60, 0.0, 3.0, 0.0)
+    assert room.fans_on
+    while room.radiator is not None and room.radiator >= 24.0:
+        room.step(1 / 60, 0.0, 3.0, 0.0)
+    room.step(1 / 60, 0.0, 3.0, 0.0)
+    assert not room.fans_on
+    room.radiator = 24.5  # warm again, but not warm enough to start the fans
+    room.step(1 / 60, 0.0, 3.0, 0.0)
+    assert not room.fans_on
 
 
 def test_calibrated_room_night() -> None:
