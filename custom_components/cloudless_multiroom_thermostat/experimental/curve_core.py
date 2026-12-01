@@ -26,6 +26,8 @@ below what warm-ups at the current limit already use in full. Applying it is
 #75 (v2.2.0). Nothing here changes the heating or writes the flow limit.
 """
 
+from __future__ import annotations
+
 import math
 from datetime import datetime
 from typing import Any
@@ -44,31 +46,31 @@ LIMIT_RANGE = (25.0, 80.0)  # the flow limit number in thermostat.yaml
 LIMIT_STEP = 0.5
 
 
-def _minutes(a, b):
+def _minutes(a: str, b: str) -> float:
     """Minutes from ISO time a to ISO time b."""
     return (datetime.fromisoformat(b) - datetime.fromisoformat(a)).total_seconds() / 60
 
 
-def _median(values):
+def _median(values: list[Any]) -> float:
     values = sorted(values)
     mid = len(values) // 2
     return values[mid] if len(values) % 2 else (values[mid - 1] + values[mid]) / 2
 
 
-def _quartile(values):
+def _quartile(values: list[Any]) -> float:
     """Upper quartile (nearest rank)."""
     values = sorted(values)
     return values[max(math.ceil(0.75 * len(values)) - 1, 0)]
 
 
-def _burn_min(episode, hold):
+def _burn_min(episode: dict[str, Any], hold: dict[str, Any] | None) -> float:
     """Heating burner minutes of a top-up: the episode's flame minutes without hot water, else the hold burn."""
     if episode.get("flame_on_min") is not None:
         return max(episode["flame_on_min"] - (episode.get("dhw_min") or 0), 0)
     return (hold or {}).get("measure", {}).get("burn_min")
 
 
-def _water(episode, hold):
+def _water(episode: dict[str, Any], hold: dict[str, Any] | None) -> float | None:
     """The water temperature the burns reached: at flame off, else the episode peak, else the limit."""
     for value in (
         (hold or {}).get("measure", {}).get("water_at_off"),
@@ -80,7 +82,7 @@ def _water(episode, hold):
     return None
 
 
-def interval(first, second, hold=None):
+def interval(first: dict[str, Any], second: dict[str, Any], hold: dict[str, Any] | None = None) -> dict[str, Any]:
     """
     The hold interval from top-up `first` to the next episode of the same
     room, `second`. hold is first's hold record (#163), if any.
@@ -113,7 +115,7 @@ def interval(first, second, hold=None):
     }
 
 
-def model(records, room_id, band):
+def model(records: list[dict[str, Any]], room_id: str | None, band: str) -> dict[str, Any] | None:
     """
     The predicted hold flow for this room and band: the median of the last
     MODEL_N after MIN_N. Returns {hold_flow, n} or None.
@@ -125,7 +127,9 @@ def model(records, room_id, band):
     return {"hold_flow": round(_median([r["hold_flow"] for r in rows]), 1), "n": len(rows)}
 
 
-def record(first, second, hold, records):
+def record(
+    first: dict[str, Any], second: dict[str, Any], hold: dict[str, Any] | None, records: list[dict[str, Any]]
+) -> dict[str, Any]:
     """
     The curve record for one hold interval: predicted from the earlier
     records of the room and band, then measured.
@@ -148,7 +152,7 @@ def record(first, second, hold, records):
     return {**rec, **m, "prediction": pred}
 
 
-def pairs(episodes):
+def pairs(episodes: list[dict[str, Any]]) -> list[tuple[dict[str, Any], dict[str, Any]]]:
     """
     (first, second) for every top-up and the next episode of the same room,
     in start order. The last episode of a room has no pair yet.
@@ -166,13 +170,13 @@ def pairs(episodes):
     return out
 
 
-def _round_limit(value):
+def _round_limit(value: float) -> float:
     """Up to the flow limit number's step, inside its range."""
     value = math.ceil(value / LIMIT_STEP) * LIMIT_STEP
     return min(max(value, LIMIT_RANGE[0]), LIMIT_RANGE[1])
 
 
-def warm_ups(episodes, room_id):
+def warm_ups(episodes: list[dict[str, Any]], room_id: str | None) -> list[dict[str, Any]]:
     """Valid warm-ups of the room at the latest flow limit and schema, with a requested flow."""
     ups = [
         e
@@ -189,7 +193,9 @@ def warm_ups(episodes, room_id):
     return [e for e in ups if e["max_ch"] == last["max_ch"] and tuner_core.schema_of(e) == tuner_core.schema_of(last)]
 
 
-def summary(records, episodes, room_id, name):
+def summary(
+    records: list[dict[str, Any]], episodes: list[dict[str, Any]], room_id: str | None, name: str
+) -> dict[str, Any] | None:
     """
     Per outdoor band for the room followed: the hold flows, the prediction
     errors, the warm-ups at the current limit and the suggested limit.
@@ -233,7 +239,7 @@ def summary(records, episodes, room_id, name):
     return {"room_id": room_id, "room": name, "limit": limit, "holds": len(holds), "bands": bands}
 
 
-def summary_line(s):
+def summary_line(s: dict[str, Any] | None) -> str | None:
     """Evening report line: hold flow and suggested limit per outdoor band."""
     if not s or not s["bands"]:
         return None

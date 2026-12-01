@@ -7,6 +7,8 @@ proven") and returns lines for the evening report. Keep the numbers
 here and in the docs in step.
 """
 
+from __future__ import annotations
+
 from typing import Any
 
 from . import gas_core, night_core, tuner_core
@@ -32,7 +34,7 @@ PID_STEADY_OVERSHOOT = 0.1  # degC more average overshoot than the baseline, at 
 PID_STEADY_RISE = 0.1  # fraction longer average warm-up than the baseline, at most
 
 
-def gas_progress(summary):
+def gas_progress(summary: dict[str, Any] | None) -> dict[str, Any]:
     """Days of gas and outdoor statistics against a full year."""
     if summary is None:
         return {"done": False, "text": "Gas per degree-day: not set up"}
@@ -54,7 +56,7 @@ def gas_progress(summary):
     return {"done": days >= GAS_DAYS and rate_ok, "text": text}
 
 
-def night_bands(nights):
+def night_bands(nights: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     """
     Per outdoor band over the last NIGHTS valid nights with a prediction:
     {band: {nights, mean, worst, ok}}. ok: the band has NIGHT_BAND_MIN
@@ -79,7 +81,7 @@ def night_bands(nights):
     return out
 
 
-def night_progress(nights):
+def night_progress(nights: list[dict[str, Any]]) -> dict[str, Any]:
     """
     Proven after NIGHTS predicted nights, when the errors hold in every
     outdoor band that occurs (NIGHT_BAND_MIN of them), with at least one.
@@ -116,12 +118,12 @@ def night_progress(nights):
     return {"done": done, "text": text, "bands": bands}
 
 
-def _mean(values):
+def _mean(values: list[Any]) -> float | None:
     values = [v for v in values if v is not None]
     return sum(values) / len(values) if values else None
 
 
-def _better(before, after):
+def _better(before: list[dict[str, Any]], after: list[dict[str, Any]]) -> bool:
     """Less overshoot or a faster warm-up on average."""
     for key in ("overshoot", "rise_min"):
         b, a = _mean([e.get(key) for e in before]), _mean([e.get(key) for e in after])
@@ -130,7 +132,7 @@ def _better(before, after):
     return False
 
 
-def _steady(baseline, after):
+def _steady(baseline: list[dict[str, Any]], after: list[dict[str, Any]]) -> bool:
     """Not worse than the baseline: overshoot and warm-up time within a small margin."""
     compared = False
     for key, worse in (
@@ -146,7 +148,7 @@ def _steady(baseline, after):
     return compared
 
 
-def output_scale(record):
+def output_scale(record: dict[str, Any]) -> float:
     """
     What the PID output (0 to 1) is multiplied by to give the flow request, in degC.
 
@@ -161,7 +163,7 @@ def output_scale(record):
     return 100.0
 
 
-def effective_gains(record):
+def effective_gains(record: dict[str, Any]) -> dict[str, float | None]:
     """
     Kp, Ki and Kd times the output scale: degC of flow request per degC of error.
 
@@ -173,7 +175,7 @@ def effective_gains(record):
     return {k: round(v * scale, 6) for k, v in sorted(record["params"].items())}
 
 
-def _why_nothing_before(earlier, cap, schema):
+def _why_nothing_before(earlier: list[dict[str, Any]], cap: float | None, schema: int) -> str | None:
     """Why no warm-up of a band before a change can be compared with the ones after it."""
     if not earlier:
         return "no warm-ups in this band before it"
@@ -187,7 +189,9 @@ def _why_nothing_before(earlier, cap, schema):
     return " and ".join(reasons) + " changed with it"
 
 
-def pid_changes(episodes, room_id=None, room_name=None):
+def pid_changes(
+    episodes: list[dict[str, Any]], room_id: str | None = None, room_name: str | None = None
+) -> dict[str, dict[str, Any]]:
     """
     PID values changed (by hand or by autotune) between valid warm-ups of the followed room
     (judged against the room followed now: tuner_core.for_advice).
@@ -231,7 +235,7 @@ def pid_changes(episodes, room_id=None, room_name=None):
             first = next(e for e in run if e["outdoor_band"] == band)
             cap, schema = first.get("max_ch"), tuner_core.schema_of(first)
 
-            def comparable(e, band=band, cap=cap, schema=schema):
+            def comparable(e: dict[str, Any], band: str = band, cap: Any = cap, schema: int = schema) -> bool:
                 return e["outdoor_band"] == band and e.get("max_ch") == cap and tuner_core.schema_of(e) == schema
 
             before = [e for e in followed[:i] if comparable(e)][-PID_COMPARE_BEFORE:]
@@ -250,7 +254,7 @@ def pid_changes(episodes, room_id=None, room_name=None):
     return by_band
 
 
-def _what_changed(change):
+def _what_changed(change: dict[str, Any]) -> str:
     """Kp 0.7 -> 1.75, Ki 0.003 -> 0.0075: the values that changed."""
     old, new = change.get("old") or {}, change.get("new") or {}
     parts = [
@@ -261,17 +265,17 @@ def _what_changed(change):
     return ", ".join(parts)
 
 
-def _change_label(change):
+def _change_label(change: dict[str, Any]) -> str:
     label = "the change of {}".format(change.get("date") or "unknown date")
     what = _what_changed(change)
     return f"{label} ({what})" if what else label
 
 
-def _more(n):
+def _more(n: int) -> str:
     return "{} more warm-up{} needed".format(n, "" if n == 1 else "s")
 
 
-def _band_progress(band, change):
+def _band_progress(band: str, change: dict[str, Any]) -> tuple[bool, str]:
     """(confirmed, text) for one band's last change."""
     before, after = change["before"], change["after"]
     if before:
@@ -305,7 +309,7 @@ def _band_progress(band, change):
     return n >= PID_EPISODES_AFTER and steady, text
 
 
-def bands_seen(episodes, room_id=None, room_name=None):
+def bands_seen(episodes: list[dict[str, Any]], room_id: str | None = None, room_name: str | None = None) -> list[str]:
     """
     Outdoor bands with at least PID_BAND_MIN of the last PID_RECENT warm-ups of
     the followed room: the weather the house actually gets. A band that doesn't
@@ -320,7 +324,12 @@ def bands_seen(episodes, room_id=None, room_name=None):
     return sorted(band for band, n in counts.items() if n >= PID_BAND_MIN)
 
 
-def pid_progress(episodes, room_id=None, room_name=None, optimum=None):
+def pid_progress(
+    episodes: list[dict[str, Any]],
+    room_id: str | None = None,
+    room_name: str | None = None,
+    optimum: dict[str, str] | None = None,
+) -> dict[str, Any]:
     """
     Confirmed in every outdoor band that occurs (bands_seen), by a change that
     helped or by probing (optimum: {band: date} from autotune.optimum_bands):
@@ -368,7 +377,14 @@ def pid_progress(episodes, room_id=None, room_name=None, optimum=None):
 FEATURES = (("gas", "Gas per degree-day"), ("night", "Night model"), ("pid", "PID advice"))
 
 
-def statuses(gas_summary, nights, episodes, room_id=None, room_name=None, optimum=None):
+def statuses(
+    gas_summary: dict[str, Any] | None,
+    nights: list[dict[str, Any]],
+    episodes: list[dict[str, Any]],
+    room_id: str | None = None,
+    room_name: str | None = None,
+    optimum: dict[str, str] | None = None,
+) -> dict[str, Any]:
     """{feature key: progress} for each feature; nights and episodes of the followed room.
 
     optimum: {band: date} of the PID values confirmed by probing (autotune.optimum_bands).
@@ -381,20 +397,27 @@ def statuses(gas_summary, nights, episodes, room_id=None, room_name=None, optimu
     }
 
 
-def lines_from(status):
+def lines_from(status: dict[str, Any]) -> list[str]:
     """Report lines, one per feature, from statuses()."""
     return ["- " + status[key]["text"] + ("; proven" if status[key]["done"] else "") for key, _name in FEATURES]
 
 
-def maturity_events(before, status):
+def maturity_events(before: dict[str, Any] | None, status: dict[str, Any]) -> list[str]:
     """Lines for features that became proven, or need more data again, since before ({key: done})."""
     events = []
+    before = before or {}
     for key, name in FEATURES:
-        if key in (before or {}) and before[key] != status[key]["done"]:
+        if key in before and before[key] != status[key]["done"]:
             events.append(f"- {name}: " + ("proven" if status[key]["done"] else "needs more data again"))
     return events
 
 
-def report_lines(gas_summary, nights, episodes, room_id=None, room_name=None):
+def report_lines(
+    gas_summary: dict[str, Any] | None,
+    nights: list[dict[str, Any]],
+    episodes: list[dict[str, Any]],
+    room_id: str | None = None,
+    room_name: str | None = None,
+) -> list[str]:
     """Lines for the evening report, one per feature; nights and episodes of the followed room."""
     return lines_from(statuses(gas_summary, nights, episodes, room_id, room_name))

@@ -173,7 +173,7 @@ class ReportMixin:
         )
         identity_line = tuner_core.boiler_identity_line(identity)
         low_load = [e for e in episodes if e.get("low_load")]
-        status = progress.statuses(
+        maturity = progress.statuses(
             gas,
             nights,
             episodes,
@@ -181,7 +181,7 @@ class ReportMixin:
             room.name if room else None,
             optimum=autotune.optimum_bands(tuner_state.get("auto")),
         )
-        progress_lines = progress.lines_from(status)
+        progress_lines = progress.lines_from(maturity)
 
         message = "\n".join(lines) + "\n\n" + "\n".join(pid_lines)
         if auto_lines:
@@ -213,7 +213,7 @@ class ReportMixin:
             events = [*changes_today]
             if boiler_line:
                 events.append(f"- {boiler_line}")
-            events += progress.maturity_events(saved.get("done"), status)
+            events += progress.maturity_events(saved.get("done"), maturity)
             since = saved.get("events_at")
             since_ts = datetime.fromisoformat(since).timestamp() if since else (now - timedelta(days=1)).timestamp()
             events += [
@@ -252,7 +252,7 @@ class ReportMixin:
         record = {**saved, "at": now.isoformat(), "attrs": attrs, "events": events}
         if predict:
             record["events_at"] = now.isoformat()
-            record["done"] = {key: st["done"] for key, st in status.items()}
+            record["done"] = {key: st["done"] for key, st in maturity.items()}
         await self._io(store.write_state, self.f_report, record)
         self._set("report", now, attrs)
 
