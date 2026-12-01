@@ -111,6 +111,7 @@ The step from "switch on at" to "be warm at". Built on the per room cooling and 
 - **Exercise the valves** ([#217](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/217)): an option, off by default, that fully opens each TRV for a couple of minutes about once a week, one room at a time, at a moment the integration picks when nothing is heating. Keeps valves from sticking with limescale; the boiler never fires for it. Many TRVs can do this themselves, and the docs explain how.
 - **Why this temperature** ([#219](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/219)): a sensor per room that says which rule set its target (schedule, override, away, window, sun assist, frost guard) and what was added on top, shown as one line in the card.
 - **TRV commands checked** ([#220](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/220)): late or double reports from sleepy TRVs and values limited by the TRV itself are no longer resent over and over; a failed command is resent once, then reported; turning the knob on a TRV counts as a manual change on the room.
+- **In Dutch** ([#236](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/236)): the integration's setup, options, entities, services and messages in Dutch, with a test that keeps every English text matched.
 
 ### v2.2: a controller per room, cooler water, a safe boiler
 
