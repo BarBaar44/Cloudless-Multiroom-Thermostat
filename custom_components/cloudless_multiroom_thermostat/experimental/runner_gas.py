@@ -103,7 +103,7 @@ class GasMixin:
         high = _value_at(states.get(after6, []), when)
         return None if low is None or high is None else (low, high)
 
-    def _away(self: ExperimentalRunner, people: list[tuple[datetime, float | None]], date: str) -> bool:
+    def _away(self: ExperimentalRunner, people: list[tuple[datetime, Any]], date: str) -> bool:
         """True if nobody was home the whole of `date`."""
         if not self._entity(CONF_EXP_PEOPLE):
             return False

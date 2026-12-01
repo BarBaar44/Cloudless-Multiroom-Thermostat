@@ -9,6 +9,8 @@ works towards a target, from the moment demand appears until the watch after
 reaching the target ends (see watch_end).
 """
 
+from __future__ import annotations
+
 # Schema 2: the watch after reaching target ends at the first reheat (or an
 # earlier disturbance) instead of always running 90 minutes, so overshoot, dip
 # and flame starts are measured differently. Records of different schemas are
@@ -17,6 +19,8 @@ reaching the target ends (see watch_end).
 # max_ch is the flow limit the thermostat really asks for (before, a recorded
 # 40 could have been a 50 degC limit).
 import itertools
+from collections.abc import Iterable
+from typing import Any
 
 SCHEMA = 3
 
@@ -55,7 +59,7 @@ LIMITS = {"kp": (0.3, 1.5), "ki": (0.0005, 0.01), "kd": (0.0, 2000.0)}
 LIMITS_RANGE = 100.0
 
 
-def limits(name, max_ch=None):
+def limits(name: str, max_ch: float | None = None) -> tuple[float, float]:
     """(low, high) for a parameter at flow limit max_ch (None: LIMITS_RANGE)."""
     low, high = LIMITS[name]
     if not max_ch or max_ch <= 0:
@@ -67,7 +71,7 @@ def limits(name, max_ch=None):
 OUTDOOR_BANDS = ((0.0, "below_0"), (8.0, "0_8"), (15.0, "8_15"))
 
 
-def outdoor_band(temp):
+def outdoor_band(temp: float | None) -> str:
     if temp is None:
         return "unknown"
     for upper, name in OUTDOOR_BANDS:
@@ -76,11 +80,11 @@ def outdoor_band(temp):
     return "above_15"
 
 
-def schema_of(record):
+def schema_of(record: dict[str, Any]) -> int:
     return record.get("schema", 1)
 
 
-def watch_end(samples, reach_idx):
+def watch_end(samples: list[dict[str, Any]], reach_idx: int) -> tuple[int | None, str | None]:
     """
     Where the watch after the room first reached target ends, and why:
     (index of the first sample left out, reason), or (None, None) while it
@@ -115,12 +119,12 @@ def watch_end(samples, reach_idx):
     return None, None
 
 
-def room_class(room_id, followed_room_id):
+def room_class(room_id: str | None, followed_room_id: str | None) -> str:
     """Stored with each record for older readers; advice and progress use is_room."""
     return "living" if room_id is not None and room_id == followed_room_id else "other"
 
 
-def is_room(record, room_id, room_name):
+def is_room(record: dict[str, Any], room_id: str | None, room_name: str | None) -> bool:
     """True for a record of the room with room_id (the room followed now).
 
     Newer records carry room_id, which survives a rename. Older ones (and the
@@ -136,7 +140,7 @@ def is_room(record, room_id, room_name):
     return record.get("room_class") == "living"
 
 
-def episode_kind(record):
+def episode_kind(record: dict[str, Any]) -> str:
     """warm_up, or top_up when the room started less than MIN_RISE below target.
 
     A top-up is the burner reheating a room that sits just below target. On a
@@ -151,12 +155,12 @@ def episode_kind(record):
     return "warm_up" if round(target - start, 2) >= MIN_RISE else "top_up"
 
 
-def for_advice(record, room_id=None, room_name=None):
+def for_advice(record: dict[str, Any], room_id: str | None = None, room_name: str | None = None) -> bool:
     """A valid warm-up (not a top-up) of the room followed now: what the PID advice learns from."""
     return judged_valid(record, room_id, room_name) and episode_kind(record) == "warm_up"
 
 
-def judged_valid(record, room_id=None, room_name=None):
+def judged_valid(record: dict[str, Any], room_id: str | None = None, room_name: str | None = None) -> bool:
     """A valid episode of the room followed now.
 
     "other_room" is left out: it is stamped when the episode is recorded, so
@@ -167,7 +171,15 @@ def judged_valid(record, room_id=None, room_name=None):
     return ok and is_room(record, room_id, room_name)
 
 
-def analyse(samples, params, start_reason, extra_reasons=(), *, room_id, followed_room_id):
+def analyse(
+    samples: list[dict[str, Any]],
+    params: dict[str, Any],
+    start_reason: str,
+    extra_reasons: Iterable[str] = (),
+    *,
+    room_id: str | None,
+    followed_room_id: str | None,
+) -> dict[str, Any]:
     """Turn one episode's samples into a record for episodes.jsonl.
 
     room_id is the room that led the episode, followed_room_id the room the
@@ -199,28 +211,28 @@ def analyse(samples, params, start_reason, extra_reasons=(), *, room_id, followe
     outdoors = [s["outdoor"] for s in samples if s["outdoor"] is not None]
     outdoor_avg = round(sum(outdoors) / len(outdoors), 1) if outdoors else None
     integrals = [s["integral"] for s in samples if s["integral"] is not None]
-    gas = [s.get("gas") for s in samples if s.get("gas") is not None]
+    gas = [s["gas"] for s in samples if s.get("gas") is not None]
     # Return water while the burner runs for heating (not hot water): below
     # ~55 degC the condensing boiler recovers extra heat, the lower the better
-    returns = [s.get("ret") for s in samples if s["flame"] and not s["dhw"] and s.get("ret") is not None]
+    returns = [s["ret"] for s in samples if s["flame"] and not s["dhw"] and s.get("ret") is not None]
     # Flow water for heating only: during a hot-water draw a combi boiler runs
     # its water much hotter (60+ degC), which says nothing about the warm-up
     waters = [s["water"] for s in samples if not s["dhw"] and s["water"] is not None]
     # The boiler's own flow limit (maximum CH setpoint): it caps what the PID
     # can ask for, so warm-ups with a different limit are not comparable
-    caps = [s.get("max_ch") for s in samples if s.get("max_ch") is not None]
+    caps = [s["max_ch"] for s in samples if s.get("max_ch") is not None]
     # Heating curve data (#104): requested and real flow while the burner
     # heats (not hot water), against the flow limit of that minute
     burning = [s for s in samples if s["flame"] and not s["dhw"]]
-    requests = [s.get("flow_req") for s in samples if not s["dhw"] and s.get("flow_req") is not None]
+    requests = [s["flow_req"] for s in samples if not s["dhw"] and s.get("flow_req") is not None]
     burn_waters = [s["water"] for s in burning if s["water"] is not None]
-    burn_requests = [s.get("flow_req") for s in burning if s.get("flow_req") is not None]
+    burn_requests = [s["flow_req"] for s in burning if s.get("flow_req") is not None]
 
     burns, offs = _burns(samples)
     ends = [hot for _, hot in burns if hot is not None]
     burns_end_hot = len([1 for hot in ends if hot]) if ends else None
 
-    def _above(key, margin):
+    def _above(key: str, margin: float) -> int | None:
         hits = [s for s in samples if not s["dhw"] and s.get(key) is not None and s.get("max_ch") is not None]
         return len([1 for s in hits if s[key] > s["max_ch"] + margin]) if hits else None
 
@@ -304,7 +316,7 @@ def analyse(samples, params, start_reason, extra_reasons=(), *, room_id, followe
     return record
 
 
-def _burns(samples):
+def _burns(samples: list[dict[str, Any]]) -> tuple[list[tuple[int, Any]], list[int]]:
     """
     Burns for heating as (minutes, ended_hot), and the off periods between
     two burns in minutes. A burn with a hot water minute is left out, and so
@@ -340,12 +352,12 @@ def _burns(samples):
     return burns, offs
 
 
-def _avg(values):
+def _avg(values: list[Any]) -> float | None:
     values = [v for v in values if v is not None]
     return round(sum(values) / len(values), 1) if values else None
 
 
-def verdict(episode):
+def verdict(episode: dict[str, Any]) -> str | None:
     """What a single valid episode (see judged_valid) asks for, or None when it is within limits."""
     if episode["overshoot"] is not None and episode["overshoot"] > OVERSHOOT_LIMIT:
         return "overshoot"
@@ -368,7 +380,9 @@ ACTIONS = {
 }
 
 
-def recommend(episodes, params, *, room_id=None, room_name=None):
+def recommend(
+    episodes: list[dict[str, Any]], params: dict[str, Any], *, room_id: str | None = None, room_name: str | None = None
+) -> dict[str, Any] | None:
     """
     Look at the most recent valid episodes of the followed room (room_id,
     room_name) in the latest one's group (outdoor band + boiler flow limit +
@@ -423,7 +437,9 @@ def recommend(episodes, params, *, room_id=None, room_name=None):
     return {**rec, "new": new}
 
 
-def per_room(episodes, params, rooms):
+def per_room(
+    episodes: list[dict[str, Any]], params: dict[str, Any], rooms: list[tuple[str, str]]
+) -> list[dict[str, Any]]:
     """
     PID advice for every room with at least CONSISTENT_EPISODES valid warm-ups
     (#101, observe only). rooms is a list of (room_id, name). Each room is
@@ -449,7 +465,7 @@ def per_room(episodes, params, rooms):
 BAND_NAMES = {"below_0": "below 0", "0_8": "0 to 8", "8_15": "8 to 15", "above_15": "above 15"}
 
 
-def curve_line(episodes):
+def curve_line(episodes: list[dict[str, Any]]) -> str | None:
     """
     Heating curve data (#104, observe only): how many warm-ups there are at
     the current flow limit per outdoor band, and whether the flow stayed at
@@ -486,12 +502,12 @@ def curve_line(episodes):
     return line
 
 
-def _or_dash(value):
+def _or_dash(value: Any) -> str:
     """A value for a report line, "-" when it is missing (sensor not set or no data)."""
     return "-" if value is None else value
 
 
-def summary_line(e):
+def summary_line(e: dict[str, Any]) -> str:
     """One human-readable line for the daily notification."""
     start = e["start"][11:16]
     if not e["valid"]:
@@ -525,7 +541,7 @@ def summary_line(e):
     return line
 
 
-def boiler_min_power(max_capacity, min_modulation):
+def boiler_min_power(max_capacity: float | None, min_modulation: float | None) -> float | None:
     """Minimum power the boiler reports (OpenTherm ID 15): capacity times minimum modulation (#107)."""
     if not max_capacity or min_modulation is None or not 0 < min_modulation <= 100:
         return None
@@ -533,7 +549,7 @@ def boiler_min_power(max_capacity, min_modulation):
     return round(kw, 1) if MIN_POWER_RANGE[0] <= kw <= MIN_POWER_RANGE[1] else None
 
 
-def boiler_identity_line(boiler):
+def boiler_identity_line(boiler: dict[str, Any]) -> str | None:
     """Evening report line with what the boiler says about itself (#107); None when it says nothing."""
     parts = []
     if boiler.get("member_id") is not None:
@@ -545,7 +561,9 @@ def boiler_identity_line(boiler):
     return "Boiler: " + ", ".join(parts) if parts else None
 
 
-def min_power(episodes, setting_kw=None, boiler_kw=None):
+def min_power(
+    episodes: list[dict[str, Any]], setting_kw: float | None = None, boiler_kw: float | None = None
+) -> dict[str, Any]:
     """
     The boiler's smallest burner power (#103): the setting when set, then
     what the boiler reports (#107), otherwise measured from low-load
@@ -571,7 +589,7 @@ def min_power(episodes, setting_kw=None, boiler_kw=None):
     return {"source": "measured", "kw": round(kw, 1), "minutes": minutes}
 
 
-def min_power_line(mp):
+def min_power_line(mp: dict[str, Any]) -> str:
     """Boiler minimum power for the evening report."""
     if mp["source"] == "setting":
         return f"Boiler minimum power: {mp['kw']:g} kW (setting)"
@@ -585,7 +603,7 @@ def min_power_line(mp):
 BOILER_SETTINGS = (("max_ch", "max flow"), ("dhw_setpoint", "hot water"))
 
 
-def boiler_change_line(before, now):
+def boiler_change_line(before: dict[str, Any], now: dict[str, Any]) -> str | None:
     """A report line when a boiler setting changed since the last report, else None.
 
     before and now map "max_ch" / "dhw_setpoint" to a value or None. A setting

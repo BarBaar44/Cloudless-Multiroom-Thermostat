@@ -34,8 +34,12 @@ without a verdict after CHECK_MAX_DAYS is reverted too: nothing advised it.
 Advice always comes first and ends a probe sequence that has not started.
 """
 
+from __future__ import annotations
+
 import math
+from collections.abc import Callable, Mapping
 from datetime import datetime, timedelta
+from typing import Any, TypeGuard
 
 from . import tuner_core
 
@@ -58,29 +62,29 @@ METRICS = {
 }
 
 
-def same(a, b):
+def same(a: Any, b: Any) -> bool:
     """Two PID values equal within float noise (ESPHome numbers are float32)."""
     if a is None or b is None:
         return a is b
     return math.isclose(a, b, rel_tol=1e-4, abs_tol=1e-9)
 
 
-def same_params(a, b):
+def same_params(a: Mapping[str, Any] | None, b: Mapping[str, Any] | None) -> bool:
     if not a or not b:
         return False
     return all(same(a.get(k), b.get(k)) for k in ("kp", "ki", "kd"))
 
 
-def _mean(values):
+def _mean(values: list[Any]) -> float | None:
     values = [v for v in values if v is not None]
     return sum(values) / len(values) if values else None
 
 
-def means(episodes, verdict):
+def means(episodes: list[dict[str, Any]], verdict: str) -> dict[str, float | None]:
     return {key: _mean([e.get(key) for e in episodes]) for key in METRICS[verdict]}
 
 
-def improved(verdict, before, after):
+def improved(verdict: str, before: dict[str, float | None], after: dict[str, float | None]) -> bool:
     """True when one of the verdict's metrics went down and none went up."""
     down = up = False
     for key in METRICS[verdict]:
@@ -92,12 +96,16 @@ def improved(verdict, before, after):
     return down and not up
 
 
-def usable(rec):
+def usable(rec: dict[str, Any] | None) -> TypeGuard[dict[str, Any]]:
     """Advice that actually moves a value."""
-    return bool(rec) and not rec.get("outside_range") and not rec.get("at_limit") and not same(rec["old"], rec["new"])
+    if not rec:
+        return False
+    return not rec.get("outside_range") and not rec.get("at_limit") and not same(rec["old"], rec["new"])
 
 
-def _after(history, pending, room_id, room_name):
+def _after(
+    history: list[dict[str, Any]], pending: dict[str, Any], room_id: str | None, room_name: str | None
+) -> list[dict[str, Any]]:
     return [
         e
         for e in history
@@ -110,11 +118,22 @@ def _after(history, pending, room_id, room_name):
     ]
 
 
-def _entry(kind, at, param, old, new, why):
+def _entry(kind: str, at: str, param: str, old: float, new: float, why: str) -> dict[str, Any]:
     return {"at": at, "action": kind, "param": param, "old": old, "new": new, "why": why}
 
 
-def decide(history, params, rec, state, now, *, room_id=None, room_name=None, probe=False, round_value=None):
+def decide(
+    history: list[dict[str, Any]],
+    params: dict[str, Any],
+    rec: dict[str, Any] | None,
+    state: dict[str, Any],
+    now: str,
+    *,
+    room_id: str | None = None,
+    room_name: str | None = None,
+    probe: bool = False,
+    round_value: Callable[[dict[str, Any] | None], dict[str, Any] | None] | None = None,
+) -> tuple[dict[str, Any] | None, dict[str, Any]]:
     """
     What to do after a finished warm-up.
 
@@ -136,7 +155,7 @@ def decide(history, params, rec, state, now, *, room_id=None, room_name=None, pr
         "optimum": list(state.get("optimum", [])),
     }
 
-    def done(action):
+    def done(action: dict[str, Any] | None) -> tuple[dict[str, Any] | None, dict[str, Any]]:
         state["log"] = state["log"][-LOG_KEEP:]
         return action, state
 
@@ -227,11 +246,11 @@ def decide(history, params, rec, state, now, *, room_id=None, room_name=None, pr
     return done({"action": "apply", "param": rec["param"], "value": rec["new"], "old": rec["old"], "why": rec["why"]})
 
 
-def _probe_means(episodes):
+def _probe_means(episodes: list[dict[str, Any]]) -> dict[str, float | None]:
     return {key: _mean([e.get(key) for e in episodes]) for key in PROBE_METRICS}
 
 
-def probe_better(before, after):
+def probe_better(before: dict[str, float | None], after: dict[str, float | None]) -> bool:
     """Less overshoot or a faster warm-up on average, and the other one not worse."""
     down = up = False
     for key in PROBE_METRICS:
@@ -243,17 +262,19 @@ def probe_better(before, after):
     return down and not up
 
 
-def _group(e):
+def _group(e: dict[str, Any]) -> tuple[Any, ...]:
     return e["outdoor_band"], e.get("max_ch"), tuner_core.schema_of(e)
 
 
-def _confirmed(state, params, group):
+def _confirmed(state: dict[str, Any], params: dict[str, Any], group: tuple[Any, ...]) -> bool:
     return any(
         same_params(o["params"], params) and (o["band"], o["max_ch"], o["schema"]) == group for o in state["optimum"]
     )
 
 
-def _streak(history, params, room_id, room_name):
+def _streak(
+    history: list[dict[str, Any]], params: dict[str, Any], room_id: str | None, room_name: str | None
+) -> list[dict[str, Any]] | None:
     """The last PROBE_STREAK warm-ups, when all ran on params and met every target; else None."""
     last = [e for e in history if tuner_core.for_advice(e, room_id, room_name)][-PROBE_STREAK:]
     if len(last) < PROBE_STREAK:
@@ -263,16 +284,23 @@ def _streak(history, params, room_id, room_name):
     return None
 
 
-def _start_probe(state, params, direction, group, before, now, round_value):
+def _start_probe(
+    state: dict[str, Any],
+    params: dict[str, Any],
+    direction: str,
+    group: tuple[Any, ...],
+    before: dict[str, float | None],
+    now: str,
+    round_value: Callable[[dict[str, Any] | None], dict[str, Any] | None] | None,
+) -> dict[str, Any] | None:
     """Pending state and action for a probe step, or None when the step can't move (limit)."""
     old = params[PROBE_PARAM]
     factor = 1 + tuner_core.STEP if direction == "up" else 1 - tuner_core.STEP
-    step = {"param": PROBE_PARAM, "old": old, "new": round(old * factor, 5), "max_ch": group[1]}
+    proposed = {"param": PROBE_PARAM, "old": old, "new": round(old * factor, 5), "max_ch": group[1]}
     low, high = tuner_core.limits(PROBE_PARAM, group[1])
-    if not low <= step["new"] <= high:
+    if not low <= proposed["new"] <= high:
         return None
-    if round_value:
-        step = round_value(step)
+    step = round_value(proposed) if round_value else proposed
     if not usable(step):
         return None
     why = f"probe {direction}: {PROBE_STREAK} warm-ups on target without advice"
@@ -293,7 +321,7 @@ def _start_probe(state, params, direction, group, before, now, round_value):
     return {"action": "probe", "param": PROBE_PARAM, "value": step["new"], "old": old, "why": why}
 
 
-def _optimum(state, params, group, now, why):
+def _optimum(state: dict[str, Any], params: dict[str, Any], group: tuple[Any, ...], now: str, why: str) -> None:
     state["optimum"] = [
         o
         for o in state["optimum"]
@@ -306,7 +334,15 @@ def _optimum(state, params, group, now, why):
     state["log"].append(_entry("optimum", now, PROBE_PARAM, params[PROBE_PARAM], params[PROBE_PARAM], why))
 
 
-def _maybe_probe(state, history, params, now, room_id, room_name, round_value):
+def _maybe_probe(
+    state: dict[str, Any],
+    history: list[dict[str, Any]],
+    params: dict[str, Any],
+    now: str,
+    room_id: str | None,
+    room_name: str | None,
+    round_value: Callable[[dict[str, Any] | None], dict[str, Any] | None] | None,
+) -> dict[str, Any] | None:
     """Start the next probe step when the values get no advice; the action, or None."""
     nxt = state.get("probe_next")
     if nxt:
@@ -337,7 +373,14 @@ def _maybe_probe(state, history, params, now, room_id, room_name, round_value):
     )
 
 
-def _judge_probe(state, pending, history, now, room_id, room_name):
+def _judge_probe(
+    state: dict[str, Any],
+    pending: dict[str, Any],
+    history: list[dict[str, Any]],
+    now: str,
+    room_id: str | None,
+    room_name: str | None,
+) -> dict[str, Any] | None:
     """Keep, revert or wait on a probe step; the revert action or None."""
     after = _after(history, pending, room_id, room_name)
     missed = next((tuner_core.verdict(e) for e in after if tuner_core.verdict(e)), None)
@@ -378,19 +421,21 @@ def _judge_probe(state, pending, history, now, room_id, room_name):
     return {"action": "revert", "param": pending["param"], "value": pending["old"], "old": pending["new"], "why": why}
 
 
-def optimum_bands(state):
+def optimum_bands(state: dict[str, Any]) -> dict[str, str]:
     """{band: date} of the confirmed optima (see _optimum), the latest per band."""
     return {o["band"]: o["at"][:10] for o in (state or {}).get("optimum", [])}
 
 
-def is_reverted(state, rec):
+def is_reverted(state: dict[str, Any] | None, rec: dict[str, Any] | None) -> bool:
     return usable(rec) and any(
         r["param"] == rec["param"] and same(r["old"], rec["old"]) and same(r["new"], rec["new"])
         for r in (state or {}).get("reverted", [])
     )
 
 
-def status_line(state, history, room_id=None, room_name=None):
+def status_line(
+    state: dict[str, Any], history: list[dict[str, Any]], room_id: str | None = None, room_name: str | None = None
+) -> str | None:
     """The check in progress, for the report; None when nothing is pending."""
     pending = (state or {}).get("pending")
     if not pending:
@@ -410,7 +455,7 @@ def status_line(state, history, room_id=None, room_name=None):
     )
 
 
-def log_lines(state, day):
+def log_lines(state: dict[str, Any], day: str) -> list[str]:
     """Changes made, probed, kept, reverted or dropped, and optima confirmed, on day (YYYY-MM-DD)."""
     return [
         "- {} optimum: {} {} confirmed ({})".format(e["at"][11:16], e["param"], e["old"], e["why"])

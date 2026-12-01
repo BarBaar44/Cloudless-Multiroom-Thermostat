@@ -34,6 +34,12 @@ the last 7 and 28 days at home. The day you come back stays in - warming the
 house up again is real gas the trip cost.
 """
 
+from __future__ import annotations
+
+from collections.abc import Mapping
+from datetime import datetime
+from typing import Any
+
 from ..const import DEFAULT_DHW_RATE  # m3 per hot-water minute until measured
 
 BASE_TEMP = 18.0  # degree-day base temperature (degC)
@@ -48,11 +54,11 @@ RATE_RECENT_DAYS = 60  # measured rate: samples from this many latest split days
 RATE_RANGE = (0.005, 0.06)  # m3/min; a measured rate outside this is ignored
 
 
-def degree_days(outdoor_mean):
+def degree_days(outdoor_mean: float) -> float:
     return max(BASE_TEMP - outdoor_mean, 0.0)
 
 
-def on_minutes(changes, start, end):
+def on_minutes(changes: list[tuple[datetime, Any]], start: datetime, end: datetime) -> float:
     """
     Minutes a signal was on between start and end. `changes` is a sorted list
     of (time, is_on); the first entry is the state at or before `start`.
@@ -68,7 +74,7 @@ def on_minutes(changes, start, end):
     return total / 60.0
 
 
-def nobody_home(changes, start, end):
+def nobody_home(changes: list[tuple[datetime, Any]], start: datetime, end: datetime) -> bool:
     """
     True if nobody was home between start and end. `changes` is a sorted list
     of (time, people) from zone.home; the first entry is the state at or before
@@ -89,14 +95,14 @@ def nobody_home(changes, start, end):
 PRICE_SWITCH_HOUR = 6  # dynamic gas prices change at 06:00 (the gas day)
 
 
-def price_at(prices, hour):
+def price_at(prices: tuple[float, float] | None, hour: int) -> float | None:
     """The gas price (before 06:00, after 06:00) that applies at a local hour; None when unknown."""
     if not prices:
         return None
     return prices[0] if hour < PRICE_SWITCH_HOUR else prices[1]
 
 
-def day_cost(hours, prices):
+def day_cost(hours: list[dict[str, Any]], prices: tuple[float, float] | None) -> float | None:
     """
     Cost of one day's gas (#109): each hour's gas times the price of that
     hour. `hours` carry "hour" (local hour of the day) and "gas"; `prices` is
@@ -115,7 +121,7 @@ def day_cost(hours, prices):
     return round(cost, 2)
 
 
-def split_day(hours, dhw_rate=DEFAULT_DHW_RATE):
+def split_day(hours: list[dict[str, Any]], dhw_rate: float = DEFAULT_DHW_RATE) -> dict[str, Any]:
     """
     Split one day's gas into hot water and heating. `hours` is a list of
     {"gas": m3, "ch": min, "dhw": min, "flame": min} per hour: minutes with
@@ -152,7 +158,7 @@ def split_day(hours, dhw_rate=DEFAULT_DHW_RATE):
     }
 
 
-def rate_sample(hours):
+def rate_sample(hours: list[dict[str, Any]]) -> tuple[float, float]:
     """
     Gas and hot-water minutes of the draws in one day that can measure the
     hot water gas rate: (gas m3, minutes).
@@ -164,7 +170,7 @@ def rate_sample(hours):
     Draws under RATE_MIN_DRAW minutes (washing hands) are too noisy and left out.
     """
 
-    def quiet(h):
+    def quiet(h: dict[str, Any]) -> bool:
         return h["ch"] == 0 and h["flame"] == 0 and h["dhw"] == 0
 
     gas = minutes = 0.0
@@ -186,7 +192,7 @@ def rate_sample(hours):
     return gas, minutes
 
 
-def measured_rate(split_by_date):
+def measured_rate(split_by_date: Mapping[str, dict[str, Any]]) -> tuple[float | None, float]:
     """
     Hot water gas rate measured from the stored split days: total draw gas over
     total draw minutes of the latest RATE_RECENT_DAYS days with samples.
@@ -205,7 +211,12 @@ def measured_rate(split_by_date):
     return round(rate, 4), round(minutes)
 
 
-def build_days(gas_by_date, outdoor_by_date, today, split_by_date=None):
+def build_days(
+    gas_by_date: Mapping[str, float | None],
+    outdoor_by_date: Mapping[str, float | None],
+    today: str,
+    split_by_date: Mapping[str, dict[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
     """
     Merge daily gas use and daily mean outdoor temperature (both keyed by
     local ISO date) into a sorted list of complete days before `today`.
@@ -234,13 +245,13 @@ def build_days(gas_by_date, outdoor_by_date, today, split_by_date=None):
     return days
 
 
-def _median(values):
+def _median(values: list[Any]) -> float:
     values = sorted(values)
     mid = len(values) // 2
     return values[mid] if len(values) % 2 else (values[mid - 1] + values[mid]) / 2
 
 
-def base_gas(days):
+def base_gas(days: list[dict[str, Any]]) -> tuple[float | None, int, str]:
     """
     Daily hot-water gas: the median measured split of the latest days, else
     the median gas on no-heating days (summer). Returns (base, days, source)
@@ -255,13 +266,13 @@ def base_gas(days):
     return _median(summer), len(summer), "summer"
 
 
-def _heating_gas(day, base):
+def _heating_gas(day: dict[str, Any], base: float) -> float:
     if "heating_gas" in day:
         return day["heating_gas"]
     return max(day["gas"] - base, 0.0)
 
 
-def _window(days, n, base):
+def _window(days: list[dict[str, Any]], n: int, base: float) -> dict[str, Any]:
     last = days[-n:]
     dd = sum([d["dd"] for d in last])
     gas = sum([d["gas"] for d in last])
@@ -276,7 +287,7 @@ def _window(days, n, base):
     }
 
 
-def summary(days):
+def summary(days: list[dict[str, Any]]) -> dict[str, Any]:
     """
     Rolling 7- and 28-day heating gas per degree-day over the days at home,
     plus the last day (which may be an away day).
@@ -301,7 +312,7 @@ def summary(days):
     return out
 
 
-def summary_line(s):
+def summary_line(s: dict[str, Any]) -> str:
     """One human-readable line for the daily notification."""
     if s["base"] is None:
         return "- Gas per degree-day: no baseline yet ({}/{} days without heating)".format(
@@ -316,7 +327,7 @@ def summary_line(s):
     elif "dhw_gas" in last:
         line += " ({:.2f} hot water, {:.2f} heating)".format(last["dhw_gas"], last["heating_gas"])
 
-    def fmt(w):
+    def fmt(w: dict[str, Any]) -> str:
         if w["per_dd"] is None:
             return "n/a ({} dd)".format(w["dd"])
         return "{:.3f} m3/dd".format(w["per_dd"])
@@ -329,7 +340,7 @@ def summary_line(s):
     return line + rate_line(s.get("rate"))
 
 
-def rate_line(rate):
+def rate_line(rate: dict[str, Any] | None) -> str:
     """Which hot water gas rate the split uses, for the daily notification."""
     if not rate:
         return ""

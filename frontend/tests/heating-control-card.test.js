@@ -6,8 +6,17 @@ const assert = require("assert");
 
 const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only", pretendToBeVisual: true });
 const w = dom.window;
-const CARD = path.join(__dirname, "..", "..", "custom_components", "cloudless_multiroom_thermostat", "www", "heating-control-card.js");
-w.eval(fs.readFileSync(CARD, "utf8"));
+const CARD = path.join(
+  __dirname,
+  "..",
+  "..",
+  "custom_components",
+  "cloudless_multiroom_thermostat",
+  "www",
+  "heating-control-card.js",
+);
+// The source URL lets V8 (and so c8) count coverage on the card file
+w.eval(`${fs.readFileSync(CARD, "utf8")}\n//# sourceURL=${require("url").pathToFileURL(CARD).href}`);
 const Card = w.customElements.get("heating-control-card");
 assert(Card, "registered");
 
@@ -41,8 +50,14 @@ function boiler(mode = "idle", o = {}) {
 /* A room climate. */
 function room(name, cur, tgt, attrs = {}, mode = "heat") {
   return st(mode, {
-    friendly_name: name, current_temperature: cur, temperature: tgt,
-    hvac_modes: ["off", "heat"], min_temp: 5, max_temp: 30, target_temp_step: 0.5, ...attrs,
+    friendly_name: name,
+    current_temperature: cur,
+    temperature: tgt,
+    hvac_modes: ["off", "heat"],
+    min_temp: 5,
+    max_temp: 30,
+    target_temp_step: 0.5,
+    ...attrs,
   });
 }
 
@@ -98,10 +113,14 @@ const OFFICE = "climate.office";
 const LIVING = "climate.living_room";
 
 test("waiting room alone: header Heating off, row Waiting for heat, no demand", () => {
-  const v = read(render(intHass({
-    [HALL]: room("Hallway", 17.5, 19, { role: "waiting", is_winner: false }),
-    [OFFICE]: room("Office", 20.5, 20, { role: "reached", is_winner: false }),
-  })));
+  const v = read(
+    render(
+      intHass({
+        [HALL]: room("Hallway", 17.5, 19, { role: "waiting", is_winner: false }),
+        [OFFICE]: room("Office", 20.5, 20, { role: "reached", is_winner: false }),
+      }),
+    ),
+  );
   assert.strictEqual(v.winner, "Heating off");
   assert.strictEqual(v.sub, "Boiler idle · Hallway waiting");
   assert.strictEqual(v.icon, "mdi:fire-off");
@@ -114,19 +133,30 @@ test("waiting room alone: header Heating off, row Waiting for heat, no demand", 
 });
 
 test("two waiting rooms: count in the sub line", () => {
-  const v = read(render(intHass({
-    [HALL]: room("Hallway", 17.5, 19, { role: "waiting" }),
-    [OFFICE]: room("Office", 18, 20, { role: "waiting" }),
-  })));
+  const v = read(
+    render(
+      intHass({
+        [HALL]: room("Hallway", 17.5, 19, { role: "waiting" }),
+        [OFFICE]: room("Office", 18, 20, { role: "waiting" }),
+      }),
+    ),
+  );
   assert.strictEqual(v.winner, "Heating off");
   assert.strictEqual(v.sub, "Boiler idle · 2 rooms waiting");
 });
 
 test("waiting room heats along once another room wins", () => {
-  const v = read(render(intHass({
-    [HALL]: room("Hallway", 17.5, 19, { role: "passenger" }),
-    [OFFICE]: room("Office", 18, 20, { role: "winner", is_winner: true, effective_target: 20 }),
-  }, "heating")));
+  const v = read(
+    render(
+      intHass(
+        {
+          [HALL]: room("Hallway", 17.5, 19, { role: "passenger" }),
+          [OFFICE]: room("Office", 18, 20, { role: "winner", is_winner: true, effective_target: 20 }),
+        },
+        "heating",
+      ),
+    ),
+  );
   assert.strictEqual(v.winner, "Office");
   assert(v.sub.includes("boiler heating"));
   assert.strictEqual(row(v, "Office").role, "Heating");
@@ -136,28 +166,43 @@ test("waiting room heats along once another room wins", () => {
 });
 
 test("passenger while pumping", () => {
-  const v = read(render(intHass({
-    [HALL]: room("Hallway", 17.5, 19, { role: "passenger" }),
-    [OFFICE]: room("Office", 18, 20, { role: "winner", is_winner: true }),
-  }, "pumping")));
+  const v = read(
+    render(
+      intHass(
+        {
+          [HALL]: room("Hallway", 17.5, 19, { role: "passenger" }),
+          [OFFICE]: room("Office", 18, 20, { role: "winner", is_winner: true }),
+        },
+        "pumping",
+      ),
+    ),
+  );
   assert.strictEqual(row(v, "Office").role, "Pumping");
   assert.strictEqual(row(v, "Hallway").role, "Pumping along");
   assert(!row(v, "Hallway").cls("along"));
 });
 
 test("passenger with no boiler activity (switch heat source) still heats along", () => {
-  const v = read(render(intHass({
-    [HALL]: room("Hallway", 17.5, 19, { role: "passenger" }),
-    [OFFICE]: room("Office", 18, 20, { role: "winner", is_winner: true }),
-  })));
+  const v = read(
+    render(
+      intHass({
+        [HALL]: room("Hallway", 17.5, 19, { role: "passenger" }),
+        [OFFICE]: room("Office", 18, 20, { role: "winner", is_winner: true }),
+      }),
+    ),
+  );
   assert.strictEqual(row(v, "Hallway").role, "Heating along");
 });
 
 test("calls_for_heat without a winner: header names it", () => {
-  const v = read(render(intHass({
-    [HALL]: room("Hallway", 17.5, 19, { role: "waiting" }),
-    [OFFICE]: room("Office", 18, 20, { role: "calls_for_heat" }),
-  })));
+  const v = read(
+    render(
+      intHass({
+        [HALL]: room("Hallway", 17.5, 19, { role: "waiting" }),
+        [OFFICE]: room("Office", 18, 20, { role: "calls_for_heat" }),
+      }),
+    ),
+  );
   assert.strictEqual(v.winner, "Office calls for heat");
   assert.strictEqual(v.sub, "Boiler idle");
   assert.strictEqual(row(v, "Office").role, "Calls for heat");
@@ -166,18 +211,32 @@ test("calls_for_heat without a winner: header names it", () => {
 
 test("role follows the integration, not the card's own target test (eco preset)", () => {
   // Below `temperature`, but at its effective (eco) target: the integration says reached.
-  const v = read(render(intHass({
-    [OFFICE]: room("Office", 18, 20, { role: "reached", effective_target: 17 }),
-  }, "heating")));
+  const v = read(
+    render(
+      intHass(
+        {
+          [OFFICE]: room("Office", 18, 20, { role: "reached", effective_target: 17 }),
+        },
+        "heating",
+      ),
+    ),
+  );
   assert.strictEqual(row(v, "Office").role, "Reached");
   assert.strictEqual(v.winner, "All rooms at target");
 });
 
 test("no role attribute: card works it out", () => {
-  const v = read(render(intHass({
-    [HALL]: room("Hallway", 17.5, 19),
-    [OFFICE]: room("Office", 18, 20, { is_winner: true }),
-  }, "heating")));
+  const v = read(
+    render(
+      intHass(
+        {
+          [HALL]: room("Hallway", 17.5, 19),
+          [OFFICE]: room("Office", 18, 20, { is_winner: true }),
+        },
+        "heating",
+      ),
+    ),
+  );
   assert.strictEqual(row(v, "Office").role, "Heating");
   assert.strictEqual(row(v, "Hallway").role, "Heating along");
   const v2 = read(render(intHass({ [HALL]: room("Hallway", 17.5, 19) })));
@@ -191,39 +250,73 @@ test("unknown role value falls back to the card's own logic", () => {
 });
 
 test("waiting room with the central heating switch off (the integration did that): same as without it", () => {
-  const v = read(render(intHass({ [HALL]: room("Hallway", 17.5, 19, { role: "waiting", drives_heat_source: false }) }, "idle", { ch: false })));
+  const v = read(
+    render(
+      intHass({ [HALL]: room("Hallway", 17.5, 19, { role: "waiting", drives_heat_source: false }) }, "idle", {
+        ch: false,
+      }),
+    ),
+  );
   assert.strictEqual(v.winner, "Heating off");
   assert.strictEqual(v.sub, "Boiler idle · Hallway waiting");
   assert(!v.sched);
 });
 
 test("every room paused for away with the switch off: nobody home, no switch note", () => {
-  const v = read(render(intHass({
-    [HALL]: room("Hallway", 17, 19, { role: "paused", paused_reason: "away" }),
-    [OFFICE]: room("Office", 18, 20, { role: "paused", paused_reason: "away" }),
-  }, "idle", { ch: false })));
+  const v = read(
+    render(
+      intHass(
+        {
+          [HALL]: room("Hallway", 17, 19, { role: "paused", paused_reason: "away" }),
+          [OFFICE]: room("Office", 18, 20, { role: "paused", paused_reason: "away" }),
+        },
+        "idle",
+        { ch: false },
+      ),
+    ),
+  );
   assert.strictEqual(v.winner, "Heating off · nobody home");
   assert(!v.sched);
 });
 
 test("window and manual pause with the switch off: Heating paused, no switch note", () => {
-  const v = read(render(intHass({
-    [HALL]: room("Hallway", 17, 19, { role: "paused", paused_reason: "window" }),
-    [OFFICE]: room("Office", 17, 20, { role: "paused", paused_reason: "manual" }),
-  }, "idle", { ch: false })));
+  const v = read(
+    render(
+      intHass(
+        {
+          [HALL]: room("Hallway", 17, 19, { role: "paused", paused_reason: "window" }),
+          [OFFICE]: room("Office", 17, 20, { role: "paused", paused_reason: "manual" }),
+        },
+        "idle",
+        { ch: false },
+      ),
+    ),
+  );
   assert.strictEqual(v.winner, "Heating paused");
   assert(!v.sched);
 });
 
 test("a heating room that drives, but the switch is off: Heating off with the switch note", () => {
-  const v = read(render(intHass({ [OFFICE]: room("Office", 18, 20, { role: "calls_for_heat", drives_heat_source: true }) }, "idle", { ch: false })));
+  const v = read(
+    render(
+      intHass({ [OFFICE]: room("Office", 18, 20, { role: "calls_for_heat", drives_heat_source: true }) }, "idle", {
+        ch: false,
+      }),
+    ),
+  );
   assert.strictEqual(v.winner, "Heating off");
   assert(v.sched);
   assert.strictEqual(v.schedText, "Central heating switch is off");
 });
 
 test("a room that only heats along and has reached target, switch off: no switch note", () => {
-  const v = read(render(intHass({ [HALL]: room("Hallway", 19.5, 19, { role: "reached", drives_heat_source: false }) }, "idle", { ch: false })));
+  const v = read(
+    render(
+      intHass({ [HALL]: room("Hallway", 19.5, 19, { role: "reached", drives_heat_source: false }) }, "idle", {
+        ch: false,
+      }),
+    ),
+  );
   assert(!v.sched);
 });
 
@@ -235,10 +328,14 @@ test("waiting room during hot water: header Hot water", () => {
 });
 
 test("pauses keep their texts, rows editable; all away", () => {
-  const v = read(render(intHass({
-    [HALL]: room("Hallway", 17, 19, { role: "paused", paused_reason: "window" }),
-    [OFFICE]: room("Office", 17, 20, { role: "paused", paused_reason: "manual" }),
-  })));
+  const v = read(
+    render(
+      intHass({
+        [HALL]: room("Hallway", 17, 19, { role: "paused", paused_reason: "window" }),
+        [OFFICE]: room("Office", 17, 20, { role: "paused", paused_reason: "manual" }),
+      }),
+    ),
+  );
   assert.strictEqual(row(v, "Hallway").role, "Paused · window open");
   assert(!row(v, "Hallway").cls("away"));
   assert.strictEqual(row(v, "Office").role, "Paused");
@@ -255,7 +352,10 @@ test("off room shows Off; only integration climates listed, named after the room
   const h = intHass({ [HALL]: room("Hallway", 17, 19, { role: "off" }, "off") });
   h.states["climate.virtual_thermostat_attic"] = room("Attic", 15, 18);
   const v = read(render(h));
-  assert.deepStrictEqual(v.rows.map((r) => r.name), ["Hallway"]);
+  assert.deepStrictEqual(
+    v.rows.map((r) => r.name),
+    ["Hallway"],
+  );
   assert.strictEqual(v.rows[0].role, "Off");
   assert.strictEqual(v.winner, "Heating off");
 });
@@ -268,7 +368,10 @@ test("thermostats list: header speaks for the whole house, rows stay the listed 
   };
   const c = render(intHass(rooms, "heating", { mod: 30 }), { thermostats: [LIVING] });
   const v = read(c);
-  assert.deepStrictEqual(v.rows.map((r) => r.name), ["Living Room"]);
+  assert.deepStrictEqual(
+    v.rows.map((r) => r.name),
+    ["Living Room"],
+  );
   assert.strictEqual(v.rows[0].role, "Off");
   assert.strictEqual(v.winner, "Master Bedroom");
   assert.strictEqual(v.sub, "16.6° → 21.0° · boiler heating · 30%");
@@ -290,7 +393,11 @@ test("thermostats list: header speaks for the whole house, rows stay the listed 
 /* ---------------- boiler states ---------------- */
 
 const twoRooms = (o = {}) => ({
-  [LIVING]: room("Living Room", 19, 21, { role: o.win ? "winner" : "calls_for_heat", is_winner: !!o.win, effective_target: 21 }),
+  [LIVING]: room("Living Room", 19, 21, {
+    role: o.win ? "winner" : "calls_for_heat",
+    is_winner: !!o.win,
+    effective_target: 21,
+  }),
   [OFFICE]: room("Office", 20.5, 20, { role: "reached" }),
 });
 
@@ -323,23 +430,38 @@ test("hot water + CH, offline, fault, pressure, schedule off", () => {
 
 test("explicit list with a name; old YAML keys are ignored", () => {
   const v = read(render(intHass(twoRooms()), { thermostats: [{ entity: OFFICE, name: "Work" }] }));
-  assert.deepStrictEqual(v.rows.map((r) => r.name), ["Work"]);
+  assert.deepStrictEqual(
+    v.rows.map((r) => r.name),
+    ["Work"],
+  );
   assert(v.cls("single"));
-  const v2 = read(render(intHass(twoRooms()), { climate: "climate.virtual_thermostat_living_room", heating_area: "sensor.delta_temperature" }));
-  assert.deepStrictEqual(v2.rows.map((r) => r.name), ["Living Room", "Office"]);
+  const v2 = read(
+    render(intHass(twoRooms()), {
+      climate: "climate.virtual_thermostat_living_room",
+      heating_area: "sensor.delta_temperature",
+    }),
+  );
+  assert.deepStrictEqual(
+    v2.rows.map((r) => r.name),
+    ["Living Room", "Office"],
+  );
 });
 
 test("setpoint taps send one batched call", async () => {
   const h = intHass(twoRooms());
   const c = render(h, { thermostats: [LIVING] });
   const up = c.shadowRoot.querySelector(".row .up");
-  up.click(); up.click(); up.click();
-  return new Promise((res) => setTimeout(() => {
-    const sets = h.calls.filter(([, s]) => s === "set_temperature");
-    assert.strictEqual(sets.length, 1);
-    assert.strictEqual(sets[0][2].temperature, 22.5);
-    res();
-  }, 900));
+  up.click();
+  up.click();
+  up.click();
+  return new Promise((res) =>
+    setTimeout(() => {
+      const sets = h.calls.filter(([, s]) => s === "set_temperature");
+      assert.strictEqual(sets.length, 1);
+      assert.strictEqual(sets[0][2].temperature, 22.5);
+      res();
+    }, 900),
+  );
 });
 
 /* ---------------- v2 schedules ---------------- */
@@ -352,11 +474,25 @@ const PRESETS = (warm = 19, sleep = null) => [
   { id: "warm", name: "Warm", color: "#ff5722", temperature: warm },
   { id: "sleep", name: "Sleep", color: null, temperature: sleep },
 ];
-const WEEK = Array.from({ length: 7 }, () => [{ time: "07:00", preset: "warm" }, { time: "22:00", preset: "eco" }]);
-const todayAt = (h, m = 0) => { const d = new Date(); d.setHours(h, m, 0, 0); return d.toISOString(); };
+const WEEK = Array.from({ length: 7 }, () => [
+  { time: "07:00", preset: "warm" },
+  { time: "22:00", preset: "eco" },
+]);
+const todayAt = (h, m = 0) => {
+  const d = new Date();
+  d.setHours(h, m, 0, 0);
+  return d.toISOString();
+};
 const sched = (o = {}) => ({
-  schedule_state: "active", schedule: WEEK, schedules_suspended: false, presets: PRESETS(),
-  preset_mode: "warm", next_change: { at: todayAt(22), preset: "eco" }, override: null, sun_assist: null, ...o,
+  schedule_state: "active",
+  schedule: WEEK,
+  schedules_suspended: false,
+  presets: PRESETS(),
+  preset_mode: "warm",
+  next_change: { at: todayAt(22), preset: "eco" },
+  override: null,
+  sun_assist: null,
+  ...o,
 });
 const schedLine = (c, name) => {
   const r = [...c.shadowRoot.querySelectorAll(".row")].find((x) => x.querySelector(".rname").textContent === name);
@@ -371,10 +507,22 @@ test("schedule line: preset now and the next change", () => {
 });
 
 test("schedule line: change by hand, kept when away, and until you change it", () => {
-  const c = render(intHass({
-    [LIVING]: room("Living Room", 20, 21, sched({ override: { target: 21, preset: null, until: todayAt(17), keep_when_away: true } })),
-    [OFFICE]: room("Office", 19, 15, sched({ override: { target: 15, preset: "eco", until: null, keep_when_away: false } })),
-  }));
+  const c = render(
+    intHass({
+      [LIVING]: room(
+        "Living Room",
+        20,
+        21,
+        sched({ override: { target: 21, preset: null, until: todayAt(17), keep_when_away: true } }),
+      ),
+      [OFFICE]: room(
+        "Office",
+        19,
+        15,
+        sched({ override: { target: 15, preset: "eco", until: null, keep_when_away: false } }),
+      ),
+    }),
+  );
   assert.strictEqual(schedLine(c, "Living Room").text, "Manual 21° until 17:00 · stays when away");
   assert(schedLine(c, "Living Room").cls.includes("manual"));
   assert.strictEqual(schedLine(c, "Office").text, "Eco until you change it");
@@ -382,12 +530,24 @@ test("schedule line: change by hand, kept when away, and until you change it", (
 });
 
 test("schedule line: sun assist, scheduling off, suspended, a preset not used", () => {
-  const c = render(intHass({
-    [LIVING]: room("Living Room", 16, 15, sched({ sun_assist: { status: "holding", hold: 15, check_at: todayAt(8) } })),
-    [OFFICE]: room("Office", 19, 19, sched({ schedule_state: "off", schedule: null })),
-    [HALL]: room("Hallway", 17, 15, sched({ schedule_state: "suspended" })),
-    "climate.gijs": room("Gijs", 17, 10, sched({ preset_mode: "sleep", next_change: { at: todayAt(7), preset: "warm" } })),
-  }));
+  const c = render(
+    intHass({
+      [LIVING]: room(
+        "Living Room",
+        16,
+        15,
+        sched({ sun_assist: { status: "holding", hold: 15, check_at: todayAt(8) } }),
+      ),
+      [OFFICE]: room("Office", 19, 19, sched({ schedule_state: "off", schedule: null })),
+      [HALL]: room("Hallway", 17, 15, sched({ schedule_state: "suspended" })),
+      "climate.gijs": room(
+        "Gijs",
+        17,
+        10,
+        sched({ preset_mode: "sleep", next_change: { at: todayAt(7), preset: "warm" } }),
+      ),
+    }),
+  );
   assert.strictEqual(schedLine(c, "Living Room").text, "Sun assist · Warm waits, checks 08:00");
   assert.strictEqual(schedLine(c, "Office").text, "Scheduling off · you control it");
   assert.strictEqual(schedLine(c, "Hallway").text, "Suspended · holds 15°");
@@ -402,7 +562,12 @@ test("v1 rooms (no schedule attributes) show no schedule line or pills", () => {
 
 test("room without a schedule: hatched, locked, two ways out, header count", async () => {
   const h = intHass({
-    [HALL]: room("Hallway", 14.8, 15, sched({ schedule_state: "none", schedule: null, preset_mode: "none", next_change: null })),
+    [HALL]: room(
+      "Hallway",
+      14.8,
+      15,
+      sched({ schedule_state: "none", schedule: null, preset_mode: "none", next_change: null }),
+    ),
     [LIVING]: room("Living Room", 20, 19, sched()),
   });
   const c = render(h);
@@ -422,14 +587,28 @@ test("room without a schedule: hatched, locked, two ways out, header count", asy
   const [, svc, data] = h.calls.pop();
   assert.strictEqual(svc, "set_schedule");
   assert.strictEqual(data.week.length, 7);
-  same(data.week[3], [{ time: "00:00", preset: "eco" }, { time: "07:00", preset: "warm" }, { time: "22:00", preset: "eco" }]);
+  same(data.week[3], [
+    { time: "00:00", preset: "eco" },
+    { time: "07:00", preset: "warm" },
+    { time: "22:00", preset: "eco" },
+  ]);
   assert(!c.shadowRoot.querySelector(".dlg"), "dialog closes");
 });
 
 test("banner lists rooms without a schedule that the card doesn't show (2.0.1)", async () => {
   const h = intHass({
-    [HALL]: room("Hallway", 14.8, 15, sched({ schedule_state: "none", schedule: null, preset_mode: "none", next_change: null })),
-    [OFFICE]: room("Office", 14.8, 15, sched({ schedule_state: "none", schedule: null, preset_mode: "none", next_change: null })),
+    [HALL]: room(
+      "Hallway",
+      14.8,
+      15,
+      sched({ schedule_state: "none", schedule: null, preset_mode: "none", next_change: null }),
+    ),
+    [OFFICE]: room(
+      "Office",
+      14.8,
+      15,
+      sched({ schedule_state: "none", schedule: null, preset_mode: "none", next_change: null }),
+    ),
     [LIVING]: room("Living Room", 20, 19, sched()),
   });
   const c = render(h, { thermostats: [LIVING] });
@@ -467,14 +646,26 @@ const edBar = (c, day) => {
   bar.getBoundingClientRect = () => ({ left: 0, width: 1440, top: 0, height: 38 });
   return bar;
 };
-const ptr = (el, type, x, y = 0) => el.dispatchEvent(new w.MouseEvent(type, { bubbles: true, clientX: x, clientY: y, button: 0 }));
+const ptr = (el, type, x, y = 0) =>
+  el.dispatchEvent(new w.MouseEvent(type, { bubbles: true, clientX: x, clientY: y, button: 0 }));
 // Every lane 1440 px wide and 40 px high, Monday at the top
-const allBars = (c) => [...c.shadowRoot.querySelectorAll(".dlg .bar.ed")].map((b, d) => {
-  b.getBoundingClientRect = () => ({ left: 0, width: 1440, top: d * 40, height: 38 });
-  return b;
-});
-const tapBar = (c, day, x) => { const b = edBar(c, day); ptr(b, "pointerdown", x); ptr(b, "pointerup", x); };
-const dragBar = (c, day, from, to) => { const b = edBar(c, day); ptr(b, "pointerdown", from); ptr(b, "pointermove", (from + to) / 2); ptr(b, "pointermove", to); ptr(b, "pointerup", to); };
+const allBars = (c) =>
+  [...c.shadowRoot.querySelectorAll(".dlg .bar.ed")].map((b, d) => {
+    b.getBoundingClientRect = () => ({ left: 0, width: 1440, top: d * 40, height: 38 });
+    return b;
+  });
+const tapBar = (c, day, x) => {
+  const b = edBar(c, day);
+  ptr(b, "pointerdown", x);
+  ptr(b, "pointerup", x);
+};
+const dragBar = (c, day, from, to) => {
+  const b = edBar(c, day);
+  ptr(b, "pointerdown", from);
+  ptr(b, "pointermove", (from + to) / 2);
+  ptr(b, "pointermove", to);
+  ptr(b, "pointerup", to);
+};
 
 const pickRoom = (c, id) => {
   const sel = c.shadowRoot.querySelector(".dlg .edroom");
@@ -526,18 +717,28 @@ test("editor: dropdown lists rooms with scheduling off or no schedule, also unli
   await new Promise((r) => setTimeout(r, 0));
   const data = lastSchedule(h);
   assert.strictEqual(data.entity_id, OFFICE);
-  same(data.week[2], [{ time: "00:00", preset: "eco" }, { time: "07:00", preset: "warm" }, { time: "22:00", preset: "eco" }]);
+  same(data.week[2], [
+    { time: "00:00", preset: "eco" },
+    { time: "07:00", preset: "warm" },
+    { time: "22:00", preset: "eco" },
+  ]);
 });
 
 test("editor: scheduling off shows no schedule; its last week or the default week on request", async () => {
-  const kept = Array.from({ length: 7 }, () => [{ time: "00:00", preset: "eco" }, { time: "08:00", preset: "warm" }]);
+  const kept = Array.from({ length: 7 }, () => [
+    { time: "00:00", preset: "eco" },
+    { time: "08:00", preset: "warm" },
+  ]);
   const h = intHass({ [LIVING]: room("Living Room", 20, 19, sched({ schedule_state: "off", schedule: kept })) });
   const c = render(h);
   c._editor(LIVING, 0);
   assert(c.shadowRoot.querySelector(".dlg").textContent.includes("Living Room has no schedule"));
   assert(!c.shadowRoot.querySelector(".dlg .bar.ed"));
   c.shadowRoot.querySelector(".dlg .mklast").click();
-  same(c._ed.days[0], [[0, 480, "eco"], [480, 1440, "warm"]]);
+  same(c._ed.days[0], [
+    [0, 480, "eco"],
+    [480, 1440, "warm"],
+  ]);
   assert(c.shadowRoot.querySelector(".dlg").textContent.includes("Save turns it on"));
   c.shadowRoot.querySelector(".dlg .save").click();
   await new Promise((r) => setTimeout(r, 0));
@@ -545,7 +746,11 @@ test("editor: scheduling off shows no schedule; its last week or the default wee
   // Start over from the default week instead
   c._editor(LIVING, 0);
   c.shadowRoot.querySelector(".dlg .mkdef").click();
-  same(c._ed.days[0], [[0, 420, "eco"], [420, 1320, "warm"], [1320, 1440, "eco"]]);
+  same(c._ed.days[0], [
+    [0, 420, "eco"],
+    [420, 1320, "warm"],
+    [1320, 1440, "eco"],
+  ]);
   assert(c._edDirty());
   c._closeDialog();
 });
@@ -590,23 +795,42 @@ test("week grid: drag a switch point, drag a block, tap twice to split (2.0.3)",
   const h = intHass({ [LIVING]: room("Living Room", 20, 19, sched()) });
   const c = render(h);
   c._editor(LIVING, 0);
-  same(c._ed.days[0], [[0, 420, "eco"], [420, 1320, "warm"], [1320, 1440, "eco"]]);
+  same(c._ed.days[0], [
+    [0, 420, "eco"],
+    [420, 1320, "warm"],
+    [1320, 1440, "eco"],
+  ]);
   // Every switch point has a grip, also on days that are not selected
   assert.strictEqual(c.shadowRoot.querySelectorAll(".dlg .bar.ed")[3].querySelectorAll(".g").length, 2);
   // Press near 07:00 (within 16 px) and drag: the switch point moves, snapped
   dragBar(c, 0, 425, 482);
-  same(c._ed.days[0], [[0, 480, "eco"], [480, 1320, "warm"], [1320, 1440, "eco"]]);
+  same(c._ed.days[0], [
+    [0, 480, "eco"],
+    [480, 1320, "warm"],
+    [1320, 1440, "eco"],
+  ]);
   // Press in the middle of Warm and drag: the whole block moves an hour later
   dragBar(c, 0, 900, 960);
-  same(c._ed.days[0], [[0, 540, "eco"], [540, 1380, "warm"], [1380, 1440, "eco"]]);
+  same(c._ed.days[0], [
+    [0, 540, "eco"],
+    [540, 1380, "warm"],
+    [1380, 1440, "eco"],
+  ]);
   // A switch point dragged onto the next one removes the block in between
   dragBar(c, 0, 1380, 1440);
-  same(c._ed.days[0], [[0, 540, "eco"], [540, 1440, "warm"]]);
+  same(c._ed.days[0], [
+    [0, 540, "eco"],
+    [540, 1440, "warm"],
+  ]);
   // Tap selects, a second tap on the same block splits it there
   tapBar(c, 1, 900);
   same(c._ed.sel, [1, 1]);
   tapBar(c, 1, 900);
-  same(c._ed.days[1], [[0, 420, "eco"], [420, 900, "warm"], [900, 1440, "eco"]]); // the Eco half joins the Eco after it
+  same(c._ed.days[1], [
+    [0, 420, "eco"],
+    [420, 900, "warm"],
+    [900, 1440, "eco"],
+  ]); // the Eco half joins the Eco after it
 });
 
 test("week grid: paint by dragging, down over more days (2.0.3)", () => {
@@ -621,13 +845,27 @@ test("week grid: paint by dragging, down over more days (2.0.3)", () => {
   ptr(bars[0], "pointermove", 800, 60);
   ptr(bars[0], "pointermove", 840, 99);
   ptr(bars[0], "pointerup", 840, 99);
-  for (const d of [0, 1, 2]) same(c._ed.days[d], [[0, 420, "eco"], [420, 720, "warm"], [720, 840, "off"], [840, 1320, "warm"], [1320, 1440, "eco"]]);
-  same(c._ed.days[3], [[0, 420, "eco"], [420, 1320, "warm"], [1320, 1440, "eco"]]);
+  for (const d of [0, 1, 2])
+    same(c._ed.days[d], [
+      [0, 420, "eco"],
+      [420, 720, "warm"],
+      [720, 840, "off"],
+      [840, 1320, "warm"],
+      [1320, 1440, "eco"],
+    ]);
+  same(c._ed.days[3], [
+    [0, 420, "eco"],
+    [420, 1320, "warm"],
+    [1320, 1440, "eco"],
+  ]);
   assert.strictEqual(c._ed.tool, null, "one stroke per tap on a preset");
   // Dragging right to left paints too
   c.shadowRoot.querySelector('[data-tool="warm"]').click();
   dragBar(c, 6, 1440, 1320);
-  same(c._ed.days[6], [[0, 420, "eco"], [420, 1440, "warm"]]);
+  same(c._ed.days[6], [
+    [0, 420, "eco"],
+    [420, 1440, "warm"],
+  ]);
 });
 
 test("week grid: drag a preset onto a day drops an hour of it", () => {
@@ -645,8 +883,18 @@ test("week grid: drag a preset onto a day drops an hour of it", () => {
   chip.click(); // the click after a drag is not a tap
   assert.strictEqual(c._ed.tool, null);
   assert(!c.shadowRoot.querySelector(".dlg .pghost"));
-  same(c._ed.days[2], [[0, 420, "eco"], [420, 705, "warm"], [705, 765, "off"], [765, 1320, "warm"], [1320, 1440, "eco"]]);
-  same(c._ed.days[1], [[0, 420, "eco"], [420, 1320, "warm"], [1320, 1440, "eco"]]);
+  same(c._ed.days[2], [
+    [0, 420, "eco"],
+    [420, 705, "warm"],
+    [705, 765, "off"],
+    [765, 1320, "warm"],
+    [1320, 1440, "eco"],
+  ]);
+  same(c._ed.days[1], [
+    [0, 420, "eco"],
+    [420, 1320, "warm"],
+    [1320, 1440, "eco"],
+  ]);
   same(c._ed.sel, [2, 2]);
   // From the side panel, near midnight: clamped to 23:00 to 24:00
   allBars(c);
@@ -654,7 +902,12 @@ test("week grid: drag a preset onto a day drops an hour of it", () => {
   ptr(tile, "pointerdown", 2000, -40);
   ptr(tile, "pointermove", 1440, 259);
   ptr(tile, "pointerup", 1440, 259);
-  same(c._ed.days[6], [[0, 420, "eco"], [420, 1320, "warm"], [1320, 1380, "eco"], [1380, 1440, "warm"]]);
+  same(c._ed.days[6], [
+    [0, 420, "eco"],
+    [420, 1320, "warm"],
+    [1320, 1380, "eco"],
+    [1380, 1440, "warm"],
+  ]);
   // Dropped outside the days: nothing changes
   allBars(c);
   const before = JSON.stringify(c._ed.days);
@@ -679,14 +932,20 @@ test("week grid: drag a day's name onto other days to copy it (2.0.3)", () => {
   c._editor(LIVING, 0);
   c._ed.days[0] = [[0, 1440, "warm"]];
   c._renderWide();
-  [...c.shadowRoot.querySelectorAll(".dlg .lane")].forEach((l, d) => { l.getBoundingClientRect = () => ({ left: 0, width: 1500, top: d * 40, height: 38 }); });
+  [...c.shadowRoot.querySelectorAll(".dlg .lane")].forEach((l, d) => {
+    l.getBoundingClientRect = () => ({ left: 0, width: 1500, top: d * 40, height: 38 });
+  });
   const lab = c.shadowRoot.querySelector('.dlg .dl[data-d="0"]');
   ptr(lab, "pointerdown", 10, 19);
   ptr(lab, "pointermove", 10, 100);
   ptr(lab, "pointermove", 10, 179);
   ptr(lab, "pointerup", 10, 179);
   for (const d of [1, 2, 3, 4]) same(c._ed.days[d], [[0, 1440, "warm"]]);
-  same(c._ed.days[5], [[0, 420, "eco"], [420, 1320, "warm"], [1320, 1440, "eco"]]);
+  same(c._ed.days[5], [
+    [0, 420, "eco"],
+    [420, 1320, "warm"],
+    [1320, 1440, "eco"],
+  ]);
   // A tap on a day's name selects that day
   const sat = c.shadowRoot.querySelector('.dlg .dl[data-d="5"]');
   ptr(sat, "pointerdown", 10, 219);
@@ -709,7 +968,9 @@ test("editor: undo and redo, a whole drag is one step (2.0.3)", () => {
   assert.strictEqual(JSON.stringify(c._ed.days), start, "the drag went back in one step");
   assert(c.shadowRoot.querySelector(".dlg .undo").disabled);
   // Ctrl+Y redoes
-  c.shadowRoot.querySelector(".dlg").dispatchEvent(new w.KeyboardEvent("keydown", { key: "y", ctrlKey: true, bubbles: true }));
+  c.shadowRoot
+    .querySelector(".dlg")
+    .dispatchEvent(new w.KeyboardEvent("keydown", { key: "y", ctrlKey: true, bubbles: true }));
   assert.strictEqual(JSON.stringify(c._ed.days), afterDrag);
   // A new change drops what could be redone
   dragBar(c, 0, 900, 960);
@@ -721,7 +982,12 @@ test("week grid: moving the first block hands its time to the next one", () => {
   const c = render(h);
   c._editor(LIVING, 0);
   dragBar(c, 0, 200, 260);
-  same(c._ed.days[0], [[0, 60, "warm"], [60, 480, "eco"], [480, 1320, "warm"], [1320, 1440, "eco"]]);
+  same(c._ed.days[0], [
+    [0, 60, "warm"],
+    [60, 480, "eco"],
+    [480, 1320, "warm"],
+    [1320, 1440, "eco"],
+  ]);
 });
 
 test("editor: split a whole day block, tool off after one block, drag to midnight (2.0.1)", () => {
@@ -731,8 +997,14 @@ test("editor: split a whole day block, tool off after one block, drag to midnigh
   c._editor(LIVING, 0);
   assert(!c.shadowRoot.querySelector(".trow"), "no steppers that can't move");
   c.shadowRoot.querySelector(".split").click();
-  same(c._ed.days[0], [[0, 720, "warm"], [720, 1440, "eco"]]);
-  assert(c.shadowRoot.querySelectorAll(".dlg .bar.ed")[0].querySelectorAll(".g").length === 1, "a switch point to drag");
+  same(c._ed.days[0], [
+    [0, 720, "warm"],
+    [720, 1440, "eco"],
+  ]);
+  assert(
+    c.shadowRoot.querySelectorAll(".dlg .bar.ed")[0].querySelectorAll(".g").length === 1,
+    "a switch point to drag",
+  );
   c.shadowRoot.querySelector('[data-tool="off"]').click();
   tapBar(c, 1, 0);
   assert.strictEqual(c._ed.tool, null);
@@ -749,11 +1021,16 @@ test("tap the target: Keep this until sends set_override", () => {
   c.shadowRoot.querySelector(".row .rtgt").click();
   const d = c.shadowRoot.querySelector(".dlg");
   assert(d.querySelector('input[value="next_change"]').checked);
-  d.querySelector(".dup").click(); d.querySelector(".dup").click();
+  d.querySelector(".dup").click();
+  d.querySelector(".dup").click();
   d.querySelector('input[value="3"]').checked = true;
   d.querySelector(".keep").checked = true;
   d.querySelector(".set").click();
-  same(h.calls.pop(), [INT, "set_override", { entity_id: LIVING, temperature: 20, keep_when_away: true, duration: { hours: 3 } }]);
+  same(h.calls.pop(), [
+    INT,
+    "set_override",
+    { entity_id: LIVING, temperature: 20, keep_when_away: true, duration: { hours: 3 } },
+  ]);
   c.shadowRoot.querySelector(".row .rtgt").click();
   c.shadowRoot.querySelector('.dlg input[value="permanent"]').checked = true;
   c.shadowRoot.querySelector(".dlg .set").click();
@@ -778,7 +1055,9 @@ test("schedule pill suspends and resumes", () => {
 
 test("guest pill only with the guest switch; dialog starts and stops it", () => {
   const GUEST = "switch.heating_someone_is_home_guest_mode";
-  const h = intHass({ [LIVING]: room("Living Room", 20, 19, sched()) }, "idle", { extra: { [GUEST]: st("off", { until: null }) } });
+  const h = intHass({ [LIVING]: room("Living Room", 20, 19, sched()) }, "idle", {
+    extra: { [GUEST]: st("off", { until: null }) },
+  });
   const c0 = render(h);
   assert.strictEqual(c0._el.gpill.style.display, "none", "not an integration entity yet");
   h.entities[GUEST] = { entity_id: GUEST, platform: INT, translation_key: "guest_mode" };
@@ -796,7 +1075,9 @@ test("guest pill only with the guest switch; dialog starts and stops it", () => 
 });
 
 test("accent and override colours are configurable", () => {
-  const c = render(intHass({ [LIVING]: room("Living Room", 20, 19, sched()) }), { colors: { accent: "#3366ff", override: "teal" } });
+  const c = render(intHass({ [LIVING]: room("Living Room", 20, 19, sched()) }), {
+    colors: { accent: "#3366ff", override: "teal" },
+  });
   assert.strictEqual(c.style.getPropertyValue("--hc-accent"), "#3366ff");
   assert.strictEqual(c.style.getPropertyValue("--hc-override"), "teal");
 });
@@ -806,7 +1087,9 @@ test("a refused call shows its message", async () => {
   h.callService = () => Promise.reject(new Error("Hallway has no schedule: make one or turn scheduling off"));
   const c = render(h);
   let msg = null;
-  c.addEventListener("hass-notification", (ev) => { msg = ev.detail.message; });
+  c.addEventListener("hass-notification", (ev) => {
+    msg = ev.detail.message;
+  });
   await c._call(INT, "set_schedule", { entity_id: HALL, scheduling: "off" });
   assert.strictEqual(msg, "Hallway has no schedule: make one or turn scheduling off");
 });
@@ -844,8 +1127,16 @@ test("wide editor: move a switch point by 15 minutes, change a preset, save", as
   c.shadowRoot.querySelector(".save").click();
   await new Promise((r) => setTimeout(r, 0));
   const data = lastSchedule(h);
-  same(data.week[0], [{ time: "00:00", preset: "eco" }, { time: "07:15", preset: "sleep" }, { time: "22:00", preset: "eco" }]);
-  same(data.week[1], [{ time: "00:00", preset: "eco" }, { time: "07:00", preset: "warm" }, { time: "22:00", preset: "eco" }]);
+  same(data.week[0], [
+    { time: "00:00", preset: "eco" },
+    { time: "07:15", preset: "sleep" },
+    { time: "22:00", preset: "eco" },
+  ]);
+  same(data.week[1], [
+    { time: "00:00", preset: "eco" },
+    { time: "07:00", preset: "warm" },
+    { time: "22:00", preset: "eco" },
+  ]);
   assert(!c.shadowRoot.querySelector(".dlg"), "closes after saving");
 });
 
@@ -871,7 +1162,11 @@ test("more than 12 switch points on a day can't be saved", () => {
   const h = intHass({ [LIVING]: room("Living Room", 20, 19, sched()) });
   const c = render(h);
   c._editor(LIVING, 0);
-  c._ed.days[0] = Array.from({ length: 13 }, (_, i) => [i * 60, i === 12 ? 1440 : (i + 1) * 60, i % 2 ? "warm" : "eco"]);
+  c._ed.days[0] = Array.from({ length: 13 }, (_, i) => [
+    i * 60,
+    i === 12 ? 1440 : (i + 1) * 60,
+    i % 2 ? "warm" : "eco",
+  ]);
   c._renderWide();
   assert(c.shadowRoot.querySelector(".save").disabled);
   assert(c.shadowRoot.querySelector(".warnline").textContent.includes("Mon"));
@@ -899,13 +1194,20 @@ test("phone: one day as a list, also for other days", async () => {
     c.shadowRoot.querySelector(".save").click();
     await new Promise((r) => setTimeout(r, 0));
     const week = lastSchedule(h).week;
-    same(week[5], [{ time: "00:00", preset: "eco" }, { time: "08:15", preset: "sleep" }, { time: "22:00", preset: "eco" }]);
+    same(week[5], [
+      { time: "00:00", preset: "eco" },
+      { time: "08:15", preset: "sleep" },
+      { time: "22:00", preset: "eco" },
+    ]);
     same(week[6], week[5]);
   }
 });
 
 test("copy to rooms warns about presets the other room doesn't use", async () => {
-  const sleepWeek = Array.from({ length: 7 }, () => [{ time: "07:00", preset: "warm" }, { time: "22:00", preset: "sleep" }]);
+  const sleepWeek = Array.from({ length: 7 }, () => [
+    { time: "07:00", preset: "warm" },
+    { time: "22:00", preset: "sleep" },
+  ]);
   const h = intHass({
     [LIVING]: room("Living Room", 20, 19, sched({ schedule: sleepWeek, presets: PRESETS(19, 16) })),
     [OFFICE]: room("Office", 19, 19, sched({ presets: PRESETS(19, null) })),
@@ -932,7 +1234,10 @@ test("the schedule line opens the editor", () => {
 /* ---------------- v2 today and presets ---------------- */
 
 test("today view: every room on one timeline, coming up grouped", () => {
-  const later = Array.from({ length: 7 }, () => [{ time: "00:00", preset: "eco" }, { time: "23:45", preset: "warm" }]);
+  const later = Array.from({ length: 7 }, () => [
+    { time: "00:00", preset: "eco" },
+    { time: "23:45", preset: "warm" },
+  ]);
   const h = intHass({
     [LIVING]: room("Living Room", 20, 15, sched({ schedule: later })),
     [OFFICE]: room("Office", 19, 15, sched({ schedule: later })),
@@ -969,7 +1274,10 @@ test("presets dialog: change a temperature, add a preset, not used, save in one 
   await new Promise((r) => setTimeout(r, 0));
   const [, svc, data] = JSON.parse(JSON.stringify(h.calls.pop()));
   assert.strictEqual(svc, "set_presets");
-  same(data.presets.map((p) => p.id), ["eco", "warm", "sleep", "comfort_plus"]);
+  same(
+    data.presets.map((p) => p.id),
+    ["eco", "warm", "sleep", "comfort_plus"],
+  );
   assert.strictEqual(data.temperatures[LIVING].warm, 19.5);
   assert.strictEqual(data.temperatures[OFFICE].comfort_plus, 15);
   assert.strictEqual(data.temperatures[LIVING].comfort_plus, null);
@@ -1021,7 +1329,16 @@ test("presets dialog: Eco and Warm can't be removed, others can", () => {
 });
 
 // ------------------------------------------------ 2.0.6: changes by hand
-const mineAttrs = (o = {}) => sched({ schedule_state: "off", schedule: null, next_change: null, preset_mode: "none", manual: null, manual_change_hours: 3, ...o });
+const mineAttrs = (o = {}) =>
+  sched({
+    schedule_state: "off",
+    schedule: null,
+    next_change: null,
+    preset_mode: "none",
+    manual: null,
+    manual_change_hours: 3,
+    ...o,
+  });
 
 test("an off room shows its room temperature as target and can be raised (2.0.6)", async () => {
   const BED = "climate.virtual_thermostat_bedroom";
@@ -1076,13 +1393,31 @@ test("scheduling off: tap the target, type a value, keep it for the room's time 
 test("scheduling off: a running change shows when it ends and what comes back (2.0.6)", () => {
   const BED = "climate.virtual_thermostat_bedroom";
   const until = todayAt(23);
-  const h = intHass({ [BED]: room("Bedroom", 17, 19, mineAttrs({ manual: { until, restore: { on: false, target: 15, preset: null } } })) });
+  const h = intHass({
+    [BED]: room("Bedroom", 17, 19, mineAttrs({ manual: { until, restore: { on: false, target: 15, preset: null } } })),
+  });
   const c = render(h);
   assert.strictEqual(schedLine(c, "Bedroom").text, "Until 23:00, then Off");
   assert(schedLine(c, "Bedroom").el.classList.contains("manual"));
   c.shadowRoot.querySelector(".row .rtgt").click();
   c.shadowRoot.querySelector(".dlg .back").click();
   same(h.calls.pop(), [INT, "resume_schedule", { entity_id: BED }]);
+});
+
+test("card settings: entity fields and colors keep their own labels", () => {
+  if (!w.customElements.get("ha-form")) w.customElements.define("ha-form", class extends w.HTMLElement {});
+  const ed = w.document.createElement("heating-control-card-editor");
+  ed.setConfig({});
+  ed.hass = hass({});
+  const label = ed._form.computeLabel;
+  const field = (name) => ed._form.schema.find((s) => s.name === name);
+  const color = (name) =>
+    ed._form.schema.find((s) => s.name === "colors").schema[0].schema.find((s) => s.name === name);
+  assert.strictEqual(label(field("hot_water")), "Hot water active");
+  assert.strictEqual(label(field("fault")), "Boiler fault indication");
+  assert.strictEqual(label(color("hot_water")), "Hot water");
+  assert.strictEqual(label(color("fault")), "Fault");
+  assert.strictEqual(label(color("accent")), "Accent (buttons, selection)");
 });
 
 test("registers once, also when another copy of the card loaded first", () => {

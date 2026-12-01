@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Card settings: the right labels for Hot water active and Boiler fault indication.** The two entity fields showed the labels of their colours (*Hot water*, *Fault*). Found by the new lint of the card.
+- **Under the hood: the card gets the same checks as the integration** (lint, formatter, type check and a coverage floor in CI).
+
 ## 2.0.7
 
 Switching a room on asks for a little heat, the change by hand line fits on a phone, and stricter checks under the hood.

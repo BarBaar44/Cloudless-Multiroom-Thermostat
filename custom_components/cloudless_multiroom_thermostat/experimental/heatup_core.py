@@ -17,7 +17,10 @@ not the PID), then fitted itself. Nothing here changes the heating; gains
 calculated from the model are #135 steps 3 and 4, after v2 with #82.
 """
 
+from __future__ import annotations
+
 import math
+from typing import Any
 
 from . import tuner_core
 
@@ -31,7 +34,7 @@ MODEL_FITS = 7  # median over this many recent fits
 TAU_RANGE = (5.0, 1440.0)  # minutes; a fit outside is not physical here
 
 
-def _series(samples):
+def _series(samples: list[dict[str, Any]]) -> tuple[list[float], list[float], float] | None:
     """
     (y, u, target_rise) from the episode's minute samples, up to
     AFTER_REACH_MIN after the room reaches its target, stopped at a window
@@ -57,7 +60,7 @@ def _series(samples):
     return (y, u, target - room0) if y else None
 
 
-def _fit_dead(y, u, dead):
+def _fit_dead(y: list[float], u: list[float], dead: int) -> tuple[float, float, float] | None:
     """
     Least squares a and b in y[k+1] = a*y[k] + b*u[k-dead]; returns
     (a, b, sse) or None. Before the start no heat went in, so u is 0 there:
@@ -82,7 +85,7 @@ def _fit_dead(y, u, dead):
     return a, b, sse
 
 
-def fit(samples):
+def fit(samples: list[dict[str, Any]]) -> dict[str, Any]:
     """
     Fit dead time, time constant and gain to one warm-up's samples.
     Returns {dead_min, tau_min, gain, minutes, rmse} or {"reason": ...}.
@@ -123,7 +126,7 @@ def fit(samples):
     }
 
 
-def simulate(model, u):
+def simulate(model: dict[str, Any], u: list[float]) -> list[float]:
     """Room rise per minute for input u with the model's dead time, time constant and gain."""
     a = math.exp(-1 / model["tau_min"])
     b = model["gain"] * (1 - a)
@@ -134,11 +137,11 @@ def simulate(model, u):
     return y
 
 
-def _reach(y, rise):
+def _reach(y: list[float], rise: float) -> int | None:
     return next((i for i, v in enumerate(y) if v >= rise), None)
 
 
-def predict(model, samples):
+def predict(model: dict[str, Any] | None, samples: list[dict[str, Any]]) -> dict[str, Any] | None:
     """
     What the model says this warm-up does with its own input: minutes until
     the target is reached and the peak rise, against what happened.
@@ -159,13 +162,13 @@ def predict(model, samples):
     }
 
 
-def _median(values):
+def _median(values: list[Any]) -> float:
     values = sorted(values)
     mid = len(values) // 2
     return values[mid] if len(values) % 2 else (values[mid - 1] + values[mid]) / 2
 
 
-def room_model(records, room_id, band):
+def room_model(records: list[dict[str, Any]], room_id: str | None, band: str) -> dict[str, Any] | None:
     """Median of the room's last MODEL_FITS fits in this outdoor band, after MIN_FITS; else None."""
     fits = [
         r["fit"]
@@ -178,7 +181,7 @@ def room_model(records, room_id, band):
     return {key: _median([f[key] for f in fits]) for key in ("dead_min", "tau_min", "gain")} | {"fits": len(fits)}
 
 
-def record(episode, data, records):
+def record(episode: dict[str, Any], data: dict[str, Any] | None, records: list[dict[str, Any]]) -> dict[str, Any]:
     """
     The heat-up record for one episode: predicted with the model from the
     earlier records, then fitted. data is what store.read_samples returned.
@@ -193,7 +196,7 @@ def record(episode, data, records):
     return rec
 
 
-def summary(records, rooms):
+def summary(records: list[dict[str, Any]], rooms: list[tuple[str, str]]) -> list[dict[str, Any]]:
     """
     Per room with fits: the model per band and the prediction errors.
     rooms is a list of (room_id, name). Returns a list of
@@ -222,7 +225,7 @@ def summary(records, rooms):
     return out
 
 
-def summary_line(per_room):
+def summary_line(per_room: list[dict[str, Any]]) -> str | None:
     """Evening report line: the heat-up model per room and band."""
     if not per_room:
         return None

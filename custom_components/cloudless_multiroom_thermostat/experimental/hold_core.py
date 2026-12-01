@@ -15,6 +15,10 @@ the model has to prove itself before anything acts on it (#164: stopping
 early by the predicted coast, after v2.0). Nothing here changes the heating.
 """
 
+from __future__ import annotations
+
+from typing import Any
+
 from . import tuner_core
 
 SCHEMA = 1
@@ -29,7 +33,7 @@ BLOCKS = (("0_10", 0, 10), ("10_13", 10, 13), ("13_15", 13, 15), ("15_24", 15, 2
 BLOCK_NAMES = {"0_10": "before 10:00", "10_13": "10:00 to 13:00", "13_15": "13:00 to 15:00", "15_24": "after 15:00"}
 
 
-def block_of(hour):
+def block_of(hour: int) -> str | None:
     """The time of day block for an hour (0 to 23)."""
     for name, start, end in BLOCKS:
         if start <= hour < end:
@@ -37,7 +41,7 @@ def block_of(hour):
     return None
 
 
-def _hour(sample):
+def _hour(sample: dict[str, Any]) -> int | None:
     """Local hour from a sample's ISO time (the offset is kept, so [11:13] is local)."""
     try:
         return int(sample["t"][11:13])
@@ -45,7 +49,7 @@ def _hour(sample):
         return None
 
 
-def measure(samples):
+def measure(samples: list[dict[str, Any]]) -> dict[str, Any]:
     """
     The coast of one top-up from its minute samples.
     Returns {coast, at_off, dip, burn_min, flow_req_max, water_at_off, hour}
@@ -88,13 +92,13 @@ def measure(samples):
     }
 
 
-def _median(values):
+def _median(values: list[Any]) -> float:
     values = sorted(values)
     mid = len(values) // 2
     return values[mid] if len(values) % 2 else (values[mid - 1] + values[mid]) / 2
 
 
-def model(records, room_id, block, band):
+def model(records: list[dict[str, Any]], room_id: str | None, block: str, band: str) -> dict[str, Any] | None:
     """
     The predicted coast for this room, block and band: the median of the last
     MODEL_N coasts in that cell after MIN_N, else of the block over all bands
@@ -112,7 +116,7 @@ def model(records, room_id, block, band):
     return None
 
 
-def record(episode, data, records):
+def record(episode: dict[str, Any], data: dict[str, Any] | None, records: list[dict[str, Any]]) -> dict[str, Any]:
     """
     The hold record for one top-up: predicted from the earlier records, then
     measured. data is what store.read_samples returned.
@@ -139,7 +143,7 @@ def record(episode, data, records):
     return rec
 
 
-def summary(records, rooms):
+def summary(records: list[dict[str, Any]], rooms: list[tuple[str, str]]) -> list[dict[str, Any]]:
     """
     Per room with coasts: per block the coasts, the model per band and the
     prediction errors. rooms is a list of (room_id, name). Returns a list of
@@ -171,7 +175,7 @@ def summary(records, rooms):
     return out
 
 
-def summary_line(per_room):
+def summary_line(per_room: list[dict[str, Any]]) -> str | None:
     """Evening report line: the coast after top-ups per room and time of day."""
     if not per_room:
         return None
