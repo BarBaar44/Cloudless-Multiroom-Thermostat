@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Card: a room that only heats along no longer looks like it is heating.** A room with *Drives the heat source* off now gets an orange ring instead of the filled heat button, and *Reached* reads *Reached · heats along only*. It is on, but it never starts the boiler itself.
 - **Card settings: the right labels for Hot water active and Boiler fault indication.** The two entity fields showed the labels of their colours (*Hot water*, *Fault*). Found by the new lint of the card.
 - **Under the hood: the card gets the same checks as the integration** (lint, formatter, type check and a coverage floor in CI).
 
