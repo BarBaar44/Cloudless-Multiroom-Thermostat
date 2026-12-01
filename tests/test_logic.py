@@ -16,7 +16,9 @@ def room(rid, heating=True, target=20.0, current=19.0):
 
 def test_largest_positive_demand_wins():
     w = select_winner([room("a", target=20, current=19), room("b", target=21, current=18)], 10, None)
-    assert w.room_id == "b" and w.target == 21 and w.delta == 3
+    assert w.room_id == "b"
+    assert w.target == 21
+    assert w.delta == 3
 
 
 def test_rooms_not_heating_are_ignored():
@@ -26,22 +28,29 @@ def test_rooms_not_heating_are_ignored():
 
 def test_rule0_overshoot_only_reports_off():
     w = select_winner([room("a", target=18, current=19.5)], 10, None)
-    assert w.room_id is None and w.name == "Off" and w.target == 10
-    assert w.current == 19.5 and w.delta == -1.5
+    assert w.room_id is None
+    assert w.name == "Off"
+    assert w.target == 10
+    assert w.current == 19.5
+    assert w.delta == -1.5
 
 
 def test_room_exactly_at_target_fills_current():
     """After a restart there is no fallback; a room at target still gives the heat source a current."""
     w = select_winner([room("a", target=18, current=18.0)], 10, None)
-    assert w.room_id is None and w.name == "Off" and w.target == 10
-    assert w.current == 18.0 and w.delta == 0
+    assert w.room_id is None
+    assert w.name == "Off"
+    assert w.target == 10
+    assert w.current == 18.0
+    assert w.delta == 0
     w = select_winner([room("a", target=18, current=18.0), room("b", target=18, current=18.4)], 10, None)
     assert w.current == 18.4, "the largest overshoot still wins over a room at target"
 
 
 def test_no_rooms_keeps_fallback_current():
     w = select_winner([], 10, 17.2)
-    assert w.room_id is None and w.current == 17.2
+    assert w.room_id is None
+    assert w.current == 17.2
 
 
 def test_missing_temperature_has_no_demand():

@@ -15,6 +15,7 @@ from .const import signal_update
 from .controller import HeatingController
 from .entity import remove_entity, system_device_info
 from .features import FEATURE_GUEST
+from .util import parse_dt
 
 
 async def async_setup_entry(
@@ -59,7 +60,7 @@ class GuestModeSwitch(SwitchEntity):
     def extra_state_attributes(self) -> dict[str, Any]:
         guest = self._controller.scheduler.guest()
         until = None if guest is None else guest.get("until")
-        return {"until": None if until is None else dt_util.as_local(dt_util.parse_datetime(until)).isoformat()}
+        return {"until": None if until is None else dt_util.as_local(parse_dt(until)).isoformat()}
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         await self._controller.scheduler.async_set_guest(True)

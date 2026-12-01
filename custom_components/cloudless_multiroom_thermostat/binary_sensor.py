@@ -51,9 +51,7 @@ class _RoomBinary(BinarySensorEntity):
 
     async def async_added_to_hass(self) -> None:
         self.async_on_remove(
-            async_dispatcher_connect(
-                self.hass, signal_update(self._controller.entry.entry_id), self._refresh
-            )
+            async_dispatcher_connect(self.hass, signal_update(self._controller.entry.entry_id), self._refresh)
         )
 
     @callback

@@ -29,7 +29,9 @@ def _forecast(hass: HomeAssistant, condition: str, high: float = 14.0) -> list[S
         calls.append(call)
         entity = call.data["entity_id"][0] if isinstance(call.data["entity_id"], list) else call.data["entity_id"]
         if call.data["type"] == "daily":
-            return {entity: {"forecast": [{"datetime": SEVEN.isoformat(), "condition": condition, "temperature": high}]}}
+            return {
+                entity: {"forecast": [{"datetime": SEVEN.isoformat(), "condition": condition, "temperature": high}]}
+            }
         start = SEVEN - timedelta(hours=1)
         return {
             entity: {
@@ -52,7 +54,9 @@ async def sunny_house(hass: HomeAssistant, hass_storage, freezer):
     hass.states.async_set("weather.home", "sunny")
     hass.states.async_set("sensor.lux", "5000", {"device_class": "illuminance"})
     entry = MockConfigEntry(
-        domain=DOMAIN, title="Heating", data=SYSTEM,
+        domain=DOMAIN,
+        title="Heating",
+        data=SYSTEM,
         subentries_data=[
             ConfigSubentryData(data=data, subentry_type="room", title=data["name"], unique_id=None)
             for data in (LIVING, OFFICE, HALLWAY)
@@ -60,11 +64,18 @@ async def sunny_house(hass: HomeAssistant, hass_storage, freezer):
     )
     entry.add_to_hass(hass)
     living = next(s.subentry_id for s in entry.subentries.values() if s.title == "Living")
-    hass.config_entries.async_update_entry(entry, options={
-        "feature_sun_assist": True, "sun_forecast": "weather.home", "sun_rooms": [living],
-        "sun_hold_temperature": 15.0, "sun_lux_sensor": "sensor.lux", "sun_dark_below": 1000,
-        "sun_check_delay": 180,
-    })
+    hass.config_entries.async_update_entry(
+        entry,
+        options={
+            "feature_sun_assist": True,
+            "sun_forecast": "weather.home",
+            "sun_rooms": [living],
+            "sun_hold_temperature": 15.0,
+            "sun_lux_sensor": "sensor.lux",
+            "sun_dark_below": 1000,
+            "sun_check_delay": 180,
+        },
+    )
 
     async def _fake_call(self, domain, service, data, key=None):
         return None
@@ -85,10 +96,12 @@ async def test_sunny_morning_holds_until_the_check(hass: HomeAssistant, sunny_ho
     await _at(hass, freezer, SEVEN)
     await hass.async_block_till_done()
     living = _room(hass, "living")
-    assert living["preset_mode"] == "warm" and living["temperature"] == 15.0
+    assert living["preset_mode"] == "warm"
+    assert living["temperature"] == 15.0
     assert living["sun_assist"] == {"status": "holding", "hold": 15.0, "check_at": "2026-11-23T10:00:00+01:00"}
     assert _room(hass, "office")["temperature"] == 18.0  # doesn't get sun
-    assert calls and calls[0].data["type"] == "hourly"
+    assert calls
+    assert calls[0].data["type"] == "hourly"
     # Bright and the room warm enough at the check: keeps waiting for the sun (one check)
     hass.states.async_set("sensor.living_temp", "17.0", {"device_class": "temperature"})
     await _at(hass, freezer, SEVEN + timedelta(hours=3))
@@ -106,7 +119,8 @@ async def test_still_dark_at_the_check_starts_the_preset(hass: HomeAssistant, su
     hass.states.async_set("sensor.lux", "200")
     await _at(hass, freezer, SEVEN + timedelta(hours=3))
     living = _room(hass, "living")
-    assert living["temperature"] == 19.0 and living["sun_assist"] is None
+    assert living["temperature"] == 19.0
+    assert living["sun_assist"] is None
 
 
 async def test_still_cold_at_the_check_starts_the_preset(hass: HomeAssistant, sunny_house, freezer) -> None:
@@ -196,7 +210,8 @@ async def test_change_by_hand_beats_sun_assist(hass: HomeAssistant, sunny_house,
     )
     await hass.async_block_till_done()
     living = _room(hass, "living")
-    assert living["temperature"] == 21.0 and living["sun_assist"] is None
+    assert living["temperature"] == 21.0
+    assert living["sun_assist"] is None
 
 
 async def test_started_after_the_check_time_warms_up(hass: HomeAssistant, sunny_house, freezer) -> None:

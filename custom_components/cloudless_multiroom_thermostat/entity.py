@@ -14,13 +14,15 @@ MANUFACTURER = "Cloudless Multiroom Thermostat"
 
 def room_device_info(controller: HeatingController, room: Room) -> DeviceInfo:
     """One device per room; the user puts it in an area from the device page."""
-    return DeviceInfo(
+    info = DeviceInfo(
         identifiers={(DOMAIN, room.room_id)},
         name=room.name,
         manufacturer=MANUFACTURER,
         model="Room",
-        via_device_id=controller.system_device_id,
     )
+    if controller.system_device_id is not None:
+        info["via_device_id"] = controller.system_device_id
+    return info
 
 
 def system_device_info(controller: HeatingController) -> DeviceInfo:
@@ -38,4 +40,3 @@ def remove_entity(hass: HomeAssistant, platform: str, unique_id: str) -> None:
     registry = er.async_get(hass)
     if entity_id := registry.async_get_entity_id(platform, DOMAIN, unique_id):
         registry.async_remove(entity_id)
-

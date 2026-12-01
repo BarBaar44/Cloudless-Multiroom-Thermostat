@@ -36,14 +36,13 @@ house up again is real gas the trip cost.
 
 from ..const import DEFAULT_DHW_RATE  # m3 per hot-water minute until measured
 
-
-BASE_TEMP = 18.0       # degree-day base temperature (degC)
-BASE_MAX_DD = 0.5      # days at or below this count as "no heating" for the base
-MIN_BASE_DAYS = 5      # need this many no-heating days for a base estimate
-MIN_WINDOW_DD = 5.0    # a window needs this many degree-days for a value
-MAX_DAY_GAS = 20.0     # m3; larger daily changes are meter glitches
+BASE_TEMP = 18.0  # degree-day base temperature (degC)
+BASE_MAX_DD = 0.5  # days at or below this count as "no heating" for the base
+MIN_BASE_DAYS = 5  # need this many no-heating days for a base estimate
+MIN_WINDOW_DD = 5.0  # a window needs this many degree-days for a value
+MAX_DAY_GAS = 20.0  # m3; larger daily changes are meter glitches
 BASE_RECENT_DAYS = 28  # measured base: median of this many latest split days
-RATE_MIN_DRAW = 3.0    # hot-water minutes a draw needs to count for the measured rate
+RATE_MIN_DRAW = 3.0  # hot-water minutes a draw needs to count for the measured rate
 RATE_MIN_MINUTES = 60  # measured rate needs this many hot-water minutes in total
 RATE_RECENT_DAYS = 60  # measured rate: samples from this many latest split days
 RATE_RANGE = (0.005, 0.06)  # m3/min; a measured rate outside this is ignored
@@ -132,10 +131,7 @@ def split_day(hours, dhw_rate=DEFAULT_DHW_RATE):
     previous_heating = False
     for h in hours:
         gas = max(h["gas"] or 0.0, 0.0)
-        if h["flame"] == 0 and h["ch"] == 0:
-            heating_hour = previous_heating
-        else:
-            heating_hour = h["ch"] > 0
+        heating_hour = previous_heating if h["flame"] == 0 and h["ch"] == 0 else h["ch"] > 0
         if heating_hour:
             part = min(h["dhw"] * dhw_rate, gas)
             dhw += part
@@ -144,11 +140,16 @@ def split_day(hours, dhw_rate=DEFAULT_DHW_RATE):
             dhw += gas
         previous_heating = heating_hour
     rate_gas, rate_min = rate_sample(hours)
-    return {"dhw_gas": round(dhw, 3), "heating_gas": round(heating, 3),
-            "ch_min": round(sum([h["ch"] for h in hours])),
-            "dhw_min": round(sum([h["dhw"] for h in hours])),
-            "flame_min": round(sum([h["flame"] for h in hours])),
-            "dhw_rate": dhw_rate, "rate_gas": round(rate_gas, 3), "rate_min": round(rate_min, 1)}
+    return {
+        "dhw_gas": round(dhw, 3),
+        "heating_gas": round(heating, 3),
+        "ch_min": round(sum([h["ch"] for h in hours])),
+        "dhw_min": round(sum([h["dhw"] for h in hours])),
+        "flame_min": round(sum([h["flame"] for h in hours])),
+        "dhw_rate": dhw_rate,
+        "rate_gas": round(rate_gas, 3),
+        "rate_min": round(rate_min, 1),
+    }
 
 
 def rate_sample(hours):
@@ -162,6 +163,7 @@ def rate_sample(hours):
     an hour late still lands in the quiet hour after it, which is included.
     Draws under RATE_MIN_DRAW minutes (washing hands) are too noisy and left out.
     """
+
     def quiet(h):
         return h["ch"] == 0 and h["flame"] == 0 and h["dhw"] == 0
 
@@ -178,7 +180,7 @@ def rate_sample(hours):
         if j < len(hours) and quiet(hours[j]):
             draw = sum(h["dhw"] for h in hours[i:j])
             if draw >= RATE_MIN_DRAW:
-                gas += sum(max(h["gas"] or 0.0, 0.0) for h in hours[i:j + 1])
+                gas += sum(max(h["gas"] or 0.0, 0.0) for h in hours[i : j + 1])
                 minutes += draw
         i = j + 1
     return gas, minutes
@@ -219,8 +221,7 @@ def build_days(gas_by_date, outdoor_by_date, today, split_by_date=None):
             continue
         if gas < 0 or gas > MAX_DAY_GAS:
             continue
-        day = {"date": date, "gas": round(gas, 3), "outdoor": round(outdoor, 1),
-               "dd": round(degree_days(outdoor), 1)}
+        day = {"date": date, "gas": round(gas, 3), "outdoor": round(outdoor, 1), "dd": round(degree_days(outdoor), 1)}
         split = split_by_date.get(date)
         if split and "dhw_gas" in split:
             day["dhw_gas"] = split["dhw_gas"]
@@ -266,8 +267,13 @@ def _window(days, n, base):
     gas = sum([d["gas"] for d in last])
     heating = sum([_heating_gas(d, base) for d in last])
     value = round(heating / dd, 3) if dd >= MIN_WINDOW_DD else None
-    return {"days": len(last), "dd": round(dd, 1), "gas": round(gas, 2),
-            "heating_gas": round(heating, 2), "per_dd": value}
+    return {
+        "days": len(last),
+        "dd": round(dd, 1),
+        "gas": round(gas, 2),
+        "heating_gas": round(heating, 2),
+        "per_dd": value,
+    }
 
 
 def summary(days):
@@ -277,10 +283,17 @@ def summary(days):
     """
     home = [d for d in days if not d.get("away")]
     base, n_base, source = base_gas(home)
-    out = {"base": round(base, 3) if base is not None else None, "base_days": n_base,
-           "base_source": source, "last": days[-1] if days else None, "w7": None, "w28": None,
-           "away_28": len([d for d in days[-28:] if d.get("away")]),
-           "days": len(days), "first": days[0]["date"] if days else None}
+    out = {
+        "base": round(base, 3) if base is not None else None,
+        "base_days": n_base,
+        "base_source": source,
+        "last": days[-1] if days else None,
+        "w7": None,
+        "w28": None,
+        "away_28": len([d for d in days[-28:] if d.get("away")]),
+        "days": len(days),
+        "first": days[0]["date"] if days else None,
+    }
     if base is None or not home:
         return out
     out["w7"] = _window(home, 7, base)
@@ -292,7 +305,8 @@ def summary_line(s):
     """One human-readable line for the daily notification."""
     if s["base"] is None:
         return "- Gas per degree-day: no baseline yet ({}/{} days without heating)".format(
-            s["base_days"], MIN_BASE_DAYS)
+            s["base_days"], MIN_BASE_DAYS
+        )
     last = s["last"]
     line = "- Gas {}: {:.2f} m3 at {} degree-days".format(last["date"], last["gas"], last["dd"])
     if last.get("cost") is not None:
@@ -308,10 +322,10 @@ def summary_line(s):
         return "{:.3f} m3/dd".format(w["per_dd"])
 
     line += "; heating gas per degree-day 7 days {}, 28 days {} (shower hot water {} {:.2f} m3/day)".format(
-        fmt(s["w7"]), fmt(s["w28"]), s["base_source"], s["base"])
+        fmt(s["w7"]), fmt(s["w28"]), s["base_source"], s["base"]
+    )
     if s["away_28"]:
-        line += "; {} away day{} in the last 28 left out".format(
-            s["away_28"], "" if s["away_28"] == 1 else "s")
+        line += "; {} away day{} in the last 28 left out".format(s["away_28"], "" if s["away_28"] == 1 else "s")
     return line + rate_line(s.get("rate"))
 
 
@@ -324,4 +338,5 @@ def rate_line(rate):
     if rate["source"] == "measured":
         return "; hot water rate {:.4f} m3/min measured over {} min".format(rate["rate"], rate["minutes"])
     return "; hot water rate {:.4f} m3/min default, measuring ({}/{} min)".format(
-        rate["rate"], rate["minutes"], RATE_MIN_MINUTES)
+        rate["rate"], rate["minutes"], RATE_MIN_MINUTES
+    )

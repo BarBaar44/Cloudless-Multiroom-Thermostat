@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Under the hood: stricter code checks** ([#222](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/222)). Every change now has to pass a type check (mypy), the formatter and a wider lint, and keep test coverage at 92 % or more. The learning features code is split into smaller parts. Forms and services validate with probatio, the library Home Assistant itself uses. Nothing changes in how the heating works.
+
 ## 2.0.6
 
 A change by hand on a room with scheduling off ends by itself, and a room's target can always be changed.

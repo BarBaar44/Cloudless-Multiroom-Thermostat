@@ -10,8 +10,8 @@ from custom_components.cloudless_multiroom_thermostat.schedule import (
     PRESET_OFF,
     ScheduleError,
     builtin_presets,
-    empty_data,
     default_week,
+    empty_data,
     one_block_week,
     preset_temperature,
     sync_rooms,
@@ -123,7 +123,10 @@ def test_one_block_week() -> None:
 def test_default_week() -> None:
     week = default_week()
     assert validate_week(week, IDS) == week
-    assert all([(p["time"], p["preset"]) for p in day] == [("00:00", "eco"), ("07:00", "warm"), ("22:00", "eco")] for day in week)
+    assert all(
+        [(p["time"], p["preset"]) for p in day] == [("00:00", "eco"), ("07:00", "warm"), ("22:00", "eco")]
+        for day in week
+    )
 
 
 # ------------------------------------------------------ room temperatures

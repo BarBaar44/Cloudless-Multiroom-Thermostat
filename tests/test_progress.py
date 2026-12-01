@@ -28,9 +28,11 @@ def test_gas_progress() -> None:
     assert "not set up" in progress.gas_progress(None)["text"]
     p = progress.gas_progress({"days": 40, "first": "2026-09-14"})
     assert p["text"].startswith("Gas per degree-day: 40 of 365 days of data (since 2026-09-14)")
-    assert "rate" not in p["text"] and not p["done"]  # no boiler signals: no rate needed
+    assert "rate" not in p["text"]
+    assert not p["done"]
     p = progress.gas_progress({"days": 365, "rate": {"rate": 0.019, "source": "default", "minutes": 20}})
-    assert "still the default (20 of 60 minutes measured)" in p["text"] and not p["done"]
+    assert "still the default (20 of 60 minutes measured)" in p["text"]
+    assert not p["done"]
     p = progress.gas_progress({"days": 365, "rate": {"rate": 0.021, "source": "measured", "minutes": 80}})
     assert p["done"]
 
@@ -58,16 +60,19 @@ def test_night_progress_only_the_bands_that_occur() -> None:
     assert p["done"], "0 to 8 and 8 to 15 hold; below 0 has too few nights to need confirming"
     assert "2 of 2 outdoor bands confirmed" in p["text"]
     assert "below 0 °C: 2 of 5 nights (not confirmed yet)" in p["text"]
-    assert p["bands"]["below_0"]["ok"] is False and p["bands"]["0_8"]["ok"] is True
+    assert p["bands"]["below_0"]["ok"] is False
+    assert p["bands"]["0_8"]["ok"] is True
     # A band that occurs and doesn't hold blocks proven
     bad = nights[:-2] + [_night(28, 0.7, 4.0)] * 2
     p = progress.night_progress(bad)
-    assert not p["done"] and "(a night off by more than 0.6)" in p["text"]
+    assert not p["done"]
+    assert "(a night off by more than 0.6)" in p["text"]
 
 
 def test_pid_progress_needs_change_by_hand() -> None:
     p = progress.pid_progress([_ep(1, P1, 0.6), _ep(2, P1, 0.5)])
-    assert "no outdoor band with 5 of the last 30 warm-ups yet" in p["text"] and "no change applied yet" in p["text"]
+    assert "no outdoor band with 5 of the last 30 warm-ups yet" in p["text"]
+    assert "no change applied yet" in p["text"]
 
 
 def test_pid_progress_change_improves() -> None:
@@ -83,12 +88,16 @@ def test_pid_progress_change_improves() -> None:
 def test_pid_progress_change_not_better() -> None:
     episodes = [_ep(1, P1, 0.3), _ep(2, {**P2, "kp": 0.4}, 0.6)]
     episodes[1]["rise_min"] = 70
-    assert "0_8: 1 of 5 warm-ups after the change, not better so far (4 more warm-ups needed)" in progress.pid_progress(episodes)["text"]
+    assert (
+        "0_8: 1 of 5 warm-ups after the change, not better so far (4 more warm-ups needed)"
+        in progress.pid_progress(episodes)["text"]
+    )
 
 
 def test_report_lines() -> None:
     lines = progress.report_lines(None, [], [])
-    assert len(lines) == 3 and all(line.startswith("- ") for line in lines)
+    assert len(lines) == 3
+    assert all(line.startswith("- ") for line in lines)
 
 
 def test_pid_progress_compares_same_flow_limit() -> None:
@@ -96,10 +105,13 @@ def test_pid_progress_compares_same_flow_limit() -> None:
     before = [{**_ep(1, P1, 0.6), "max_ch": 47.5}, {**_ep(2, P1, 0.5), "max_ch": 47.5}]
     after = [{**_ep(3 + i, P2, 0.2), "max_ch": 40.0} for i in range(5)]
     change = progress.pid_changes(before + after)["0_8"]
-    assert change["before"] == [] and len(change["after"]) == 5
+    assert change["before"] == []
+    assert len(change["after"]) == 5
     text = progress.pid_progress(before + after)["text"]
     assert "0 of 1 outdoor bands confirmed" in text
-    assert "0_8: 0 of 5 warm-ups after a baseline of 5 (5 more warm-ups needed)" in text  # the 5 after the change are the baseline
+    assert (
+        "0_8: 0 of 5 warm-ups after a baseline of 5 (5 more warm-ups needed)" in text
+    )  # the 5 after the change are the baseline
 
     # Same limit on both sides: compared as before
     before = [{**e, "max_ch": 40.0} for e in before]
@@ -110,19 +122,24 @@ def test_pid_progress_compares_same_schema() -> None:
     before = [{**_ep(1, P1, 0.6), "schema": 1}, {**_ep(2, P1, 0.5), "schema": 1}]
     after = [{**_ep(3 + i, P2, 0.2), "schema": 2} for i in range(5)]
     change = progress.pid_changes(before + after)["0_8"]
-    assert change["before"] == [] and len(change["after"]) == 5, "older records have no say"
+    assert change["before"] == [], "older records have no say"
+    assert len(change["after"]) == 5, "older records have no say"
 
     before = [{**e, "schema": 2} for e in before]
     change = progress.pid_changes(before + after)["0_8"]
-    assert len(change["before"]) == 2 and len(change["after"]) == 5
+    assert len(change["before"]) == 2
+    assert len(change["after"]) == 5
+
 
 def _room_ep(day: int, params: dict, overshoot: float, room_id: str, followed_then: str) -> dict:
     """An episode as recorded while followed_then was the room to follow."""
     other = room_id != followed_then
     return {
         **_ep(day, params, overshoot, room_class="other" if other else "living"),
-        "room_id": room_id, "area": room_id.title(),
-        "valid": not other, "invalid_reasons": ["other_room"] if other else [],
+        "room_id": room_id,
+        "area": room_id.title(),
+        "valid": not other,
+        "invalid_reasons": ["other_room"] if other else [],
     }
 
 
@@ -132,7 +149,8 @@ def test_pid_progress_follows_the_room_followed_now() -> None:
     episodes += [_room_ep(d, P2, 0.3, "b", "a") for d in range(6, 11)]
     episodes += [_room_ep(d, P1, 0.6, "a", "a") for d in range(11, 13)]
     by_b = progress.pid_changes(episodes, "b", "B")
-    assert len(by_b["0_8"]["before"]) == 5 and len(by_b["0_8"]["after"]) == 5
+    assert len(by_b["0_8"]["before"]) == 5
+    assert len(by_b["0_8"]["after"]) == 5
     assert "0_8: 5 of 5 warm-ups after the change, better" in progress.pid_progress(episodes, "b", "B")["text"]
     # Room "a" now only has its own episodes, all with the same values
     assert progress.pid_changes(episodes, "a", "A") == {}
@@ -154,7 +172,8 @@ def test_one_change_counts_in_every_band() -> None:
     assert sorted(changes) == ["0_8", "below_0"]
     assert all(len(c["before"]) == 5 and len(c["after"]) == 5 for c in changes.values())
     p = progress.pid_progress(episodes)
-    assert p["done"] and "2 of 2 outdoor bands confirmed" in p["text"]
+    assert p["done"]
+    assert "2 of 2 outdoor bands confirmed" in p["text"]
 
 
 def test_a_later_change_replaces_the_earlier_one_per_band() -> None:
@@ -175,15 +194,22 @@ def _schema_change(after_overshoots: list[float]) -> list[dict]:
 def test_pid_progress_says_nothing_comparable_before() -> None:
     text = progress.pid_progress(_schema_change([0.2, 0.15, 0.1]))["text"]
     assert "0 of 1 outdoor bands confirmed" in text
-    assert "0_8: 3 of 5 warm-ups for a baseline (7 more warm-ups needed; nothing to compare with: the record format changed with it)" in text
+    assert (
+        "0_8: 3 of 5 warm-ups for a baseline (7 more warm-ups needed; nothing to compare with: the record format changed with it)"
+        in text
+    )
 
 
 def test_pid_progress_baseline_then_steady_confirms() -> None:
     episodes = _schema_change([0.2] * 5 + [0.25] * 4)
-    assert "0_8: 4 of 5 warm-ups after a baseline of 5, steady so far (1 more warm-up needed)" in progress.pid_progress(episodes)["text"]
+    assert (
+        "0_8: 4 of 5 warm-ups after a baseline of 5, steady so far (1 more warm-up needed)"
+        in progress.pid_progress(episodes)["text"]
+    )
     episodes = _schema_change([0.2] * 5 + [0.25] * 5)
     text = progress.pid_progress(episodes)["text"]
-    assert "1 of 1 outdoor bands confirmed" in text and "0_8: 5 of 5 warm-ups after a baseline of 5, steady." in text
+    assert "1 of 1 outdoor bands confirmed" in text
+    assert "0_8: 5 of 5 warm-ups after a baseline of 5, steady." in text
 
 
 def test_pid_progress_baseline_not_steady() -> None:
@@ -227,7 +253,8 @@ def test_a_real_change_after_a_rescale_is_seen() -> None:
     episodes += [_rescale(d, 0.2, 3, 40.0, NEW) for d in range(3, 6)]
     episodes += [_rescale(d, 0.1, 3, 40.0, {**NEW, "kp": 1.9}) for d in range(6, 8)]
     change = progress.pid_changes(episodes)["0_8"]
-    assert len(change["before"]) == 3 and len(change["after"]) == 2
+    assert len(change["before"]) == 3
+    assert len(change["after"]) == 2
     assert change["date"] == "2026-11-06"
     assert "for the change of 2026-11-06 (Kp 1.75 → 1.9)" in progress.pid_progress(episodes)["text"]
 
@@ -246,20 +273,25 @@ def test_bands_on_different_changes_name_their_own() -> None:
     episodes += [_rescale(3, 0.2, 3, 40.0, p3, band="8_15")]  # 8_15 last changed on 11-03
     episodes += [_rescale(4, 0.2, 3, 40.0, NEW)]  # back again: 0_8 last changed on 11-04
     text = progress.pid_progress(episodes)["text"]
-    assert "8_15: " in text and ", for the change of 2026-11-03 (Kp 1.75 → 1.9)" in text
+    assert "8_15: " in text
+    assert ", for the change of 2026-11-03 (Kp 1.75 → 1.9)" in text
     assert ", for the change of 2026-11-04 (Kp 1.9 → 1.75)" in text
 
 
 def test_a_band_confirmed_by_probing_counts() -> None:
     episodes = [_ep(d, P1, 0.2) for d in range(1, 6)]
     p = progress.pid_progress(episodes, optimum={"0_8": "2026-11-20"})
-    assert p["text"].startswith("PID advice: 1 of 1 outdoor bands confirmed (0_8 seen in the last 30 warm-ups). 0_8: confirmed by probing on 2026-11-20")
+    assert p["text"].startswith(
+        "PID advice: 1 of 1 outdoor bands confirmed (0_8 seen in the last 30 warm-ups). 0_8: confirmed by probing on 2026-11-20"
+    )
     assert p["done"]
     episodes += [_ep(d, P1, 0.2, band="below_0") for d in range(6, 11)]
     p = progress.pid_progress(episodes, optimum={"0_8": "2026-11-20"})
-    assert "1 of 2 outdoor bands confirmed (0_8, below_0 seen" in p["text"] and not p["done"]
+    assert "1 of 2 outdoor bands confirmed (0_8, below_0 seen" in p["text"]
+    assert not p["done"]
     p = progress.pid_progress(episodes, optimum={"0_8": "2026-11-20", "below_0": "2026-12-03"})
-    assert p["done"] and "2 of 2" in p["text"]
+    assert p["done"]
+    assert "2 of 2" in p["text"]
 
 
 def test_only_bands_that_occur_need_confirming() -> None:

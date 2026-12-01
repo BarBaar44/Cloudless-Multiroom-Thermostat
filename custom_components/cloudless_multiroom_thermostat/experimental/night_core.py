@@ -24,6 +24,7 @@ evening drop at 01:00, then the cooling model with the forecast until the
 comfort time.
 """
 
+import itertools
 import math
 from datetime import datetime, timedelta
 
@@ -31,17 +32,17 @@ from . import tuner_core
 
 SCHEMA = 1
 
-SAMPLE_MIN = 10            # night sample interval
+SAMPLE_MIN = 10  # night sample interval
 NIGHT_START_HOURS = (18, 2)  # a CH switch-off between 18:00 and 02:00 starts a night
-NIGHT_MAX_END_HOUR = 11    # close a night at 11:00 even if heating never came on
-QUIET_FROM_HOUR = 1        # fit k from 01:00 onwards
-EVENING_FROM_HOUR = 21     # evening drop is measured from 21:00 (the summary time) to 01:00
-MIN_QUIET_SAMPLES = 18     # 3 hours of 10-minute samples
-MIN_DELTA = 3.0            # degC indoor-outdoor needed for a meaningful fit
-HOLD_DROP = 0.2            # "evening hold" ends when the room is this far below its peak
-K_NIGHTS = 7               # median k over this many recent valid nights
-MIN_NIGHTS = 2             # predictions start after this many valid nights
-MIN_WARMUPS = 2            # warm-up estimate needs this many morning episodes
+NIGHT_MAX_END_HOUR = 11  # close a night at 11:00 even if heating never came on
+QUIET_FROM_HOUR = 1  # fit k from 01:00 onwards
+EVENING_FROM_HOUR = 21  # evening drop is measured from 21:00 (the summary time) to 01:00
+MIN_QUIET_SAMPLES = 18  # 3 hours of 10-minute samples
+MIN_DELTA = 3.0  # degC indoor-outdoor needed for a meaningful fit
+HOLD_DROP = 0.2  # "evening hold" ends when the room is this far below its peak
+K_NIGHTS = 7  # median k over this many recent valid nights
+MIN_NIGHTS = 2  # predictions start after this many valid nights
+MIN_WARMUPS = 2  # warm-up estimate needs this many morning episodes
 
 # Morning target of predictions stored before they recorded their own (the
 # runner passes the followed room's warm temperature)
@@ -77,10 +78,7 @@ def _morning_date(start_iso):
 
 def _quiet_hours(sample, start_iso):
     """Sample lies in the quiet hours: the night's morning, QUIET_FROM_HOUR..NIGHT_MAX_END_HOUR."""
-    return (
-        sample["t"][:10] == _morning_date(start_iso)
-        and QUIET_FROM_HOUR <= _hour(sample["t"]) < NIGHT_MAX_END_HOUR
-    )
+    return sample["t"][:10] == _morning_date(start_iso) and QUIET_FROM_HOUR <= _hour(sample["t"]) < NIGHT_MAX_END_HOUR
 
 
 def fit_k(samples, start_iso):
@@ -92,9 +90,9 @@ def fit_k(samples, start_iso):
     quiet = [s for s in samples if _quiet(s, start_iso)]
     num = den = 0.0
     deltas = []
-    for a, b in zip(quiet, quiet[1:], strict=False):
+    for a, b in itertools.pairwise(quiet):
         dt_h = (_minutes(b["t"]) - _minutes(a["t"])) / 60.0
-        if dt_h <= 0 or dt_h > 0.5:      # skip gaps (restart, missing data)
+        if dt_h <= 0 or dt_h > 0.5:  # skip gaps (restart, missing data)
             continue
         delta = (a["room"] + b["room"]) / 2 - (a["outdoor"] + b["outdoor"]) / 2
         rate = -(b["room"] - a["room"]) / dt_h
@@ -148,14 +146,17 @@ def analyse(samples, end_reason, prediction=None, gas_start=None, gas_end=None):
     if peak is not None:
         peak_i = next(i for i, s in enumerate(samples) if s["room"] == peak)
         drop_i = next(
-            (i for i, s in enumerate(samples)
-             if i >= peak_i and s["room"] is not None and s["room"] <= peak - HOLD_DROP),
+            (
+                i
+                for i, s in enumerate(samples)
+                if i >= peak_i and s["room"] is not None and s["room"] <= peak - HOLD_DROP
+            ),
             None,
         )
         if drop_i is not None:
-            hold_min = int(round(_minutes(samples[drop_i]["t"]) - _minutes(first["t"])))
+            hold_min = round(_minutes(samples[drop_i]["t"]) - _minutes(first["t"]))
 
-    if any([s["garden_open"] for s in samples]):
+    if any(s["garden_open"] for s in samples):
         reasons.append("garden_doors")
     if n_quiet < MIN_QUIET_SAMPLES:
         reasons.append("too_short")
@@ -173,9 +174,13 @@ def analyse(samples, end_reason, prediction=None, gas_start=None, gas_end=None):
         "room_start": first["room"],
         "room_peak": peak,
         "room_end": last["room"],
-        "drop": round(first["room"] - last["room"], 2) if first["room"] is not None and last["room"] is not None else None,
+        "drop": round(first["room"] - last["room"], 2)
+        if first["room"] is not None and last["room"] is not None
+        else None,
         "hold_min": hold_min,
-        "evening_drop": round(room_quiet - room_evening, 2) if room_evening is not None and room_quiet is not None else None,
+        "evening_drop": round(room_quiet - room_evening, 2)
+        if room_evening is not None and room_quiet is not None
+        else None,
         "outdoor_avg": round(sum(outdoors) / len(outdoors), 1) if outdoors else None,
         "outdoor_min": min(outdoors) if outdoors else None,
         "wind_avg": _avg([s["wind"] for s in samples]),
@@ -215,8 +220,11 @@ def room_nights(samples, start_iso=None):
     out = {}
     for rid in ids:
         view = [
-            {**s, "room": (s.get("rooms") or {}).get(rid, {}).get("t"),
-             "garden_open": bool((s.get("rooms") or {}).get(rid, {}).get("open"))}
+            {
+                **s,
+                "room": (s.get("rooms") or {}).get(rid, {}).get("t"),
+                "garden_open": bool((s.get("rooms") or {}).get(rid, {}).get("open")),
+            }
             for s in samples
         ]
         k, n_quiet, mean_delta = fit_k(view, start_iso)
@@ -252,7 +260,8 @@ def cooling_per_room(nights, rooms):
     out = []
     for room_id, name in rooms:
         ks = [
-            n["rooms"][room_id]["k"] for n in nights
+            n["rooms"][room_id]["k"]
+            for n in nights
             if room_id in (n.get("rooms") or {}) and n["rooms"][room_id]["valid"] and n["rooms"][room_id]["k"]
         ][-K_NIGHTS:]
         if len(ks) < MIN_NIGHTS:
@@ -266,7 +275,8 @@ def cooling_line(per_room):
     if not per_room:
         return None
     return "- Cooling per room (time constant, higher keeps heat longer): " + ", ".join(
-        f"{r['room']} {r['tau_h']:g} h ({r['nights']} nights)" for r in per_room)
+        f"{r['room']} {r['tau_h']:g} h ({r['nights']} nights)" for r in per_room
+    )
 
 
 def _avg(values):
@@ -320,7 +330,7 @@ def simulate(room_now, now_iso, forecast, k, until_iso):
 def _outdoor_at(fc, t):
     if t <= fc[0][0]:
         return fc[0][1]
-    for (t1, v1), (t2, v2) in zip(fc, fc[1:], strict=False):
+    for (t1, v1), (t2, v2) in itertools.pairwise(fc):
         if t1 <= t <= t2:
             return v1 + (v2 - v1) * (t - t1) / (t2 - t1)
     return fc[-1][1]
@@ -337,7 +347,7 @@ def predicted_at(prediction, iso):
     t = _minutes(iso)
     if not pts or t < pts[0][0]:
         return None
-    for (t1, v1), (t2, v2) in zip(pts, pts[1:], strict=False):
+    for (t1, v1), (t2, v2) in itertools.pairwise(pts):
         if t1 <= t <= t2:
             return v1 + (v2 - v1) * (t - t1) / (t2 - t1) if t2 > t1 else v2
     # A little past the last point (heating came on late): hold the last value
@@ -383,8 +393,20 @@ def _warmup_rates(episodes, room_id, room_name):
     return rates[-K_NIGHTS:]
 
 
-def predict(room_now, now_iso, forecast, nights, episodes, comfort_at, gas_before6=None, gas_after6=None,
-            *, room_id, room_name, morning_target=MORNING_TARGET):
+def predict(
+    room_now,
+    now_iso,
+    forecast,
+    nights,
+    episodes,
+    comfort_at,
+    gas_before6=None,
+    gas_after6=None,
+    *,
+    room_id,
+    room_name,
+    morning_target=MORNING_TARGET,
+):
     """
     Evening prediction for the coming night. Returns a dict that is stored
     and compared with reality the next morning.
@@ -417,7 +439,7 @@ def predict(room_now, now_iso, forecast, nights, episodes, comfort_at, gas_befor
         quiet_at += timedelta(days=1)
     quiet_at = quiet_at.replace(hour=QUIET_FROM_HOUR, minute=0, second=0, microsecond=0).isoformat(timespec="seconds")
     if _minutes(now_iso) < _minutes(quiet_at) < _minutes(comfort_at):
-        points = [(now_iso, round(room_now, 2))] + simulate(room_now + evening_drop, quiet_at, forecast, k, comfort_at)
+        points = [(now_iso, round(room_now, 2)), *simulate(room_now + evening_drop, quiet_at, forecast, k, comfort_at)]
     else:
         points = simulate(room_now, now_iso, forecast, k, comfort_at)
     out["points"] = points
@@ -430,7 +452,7 @@ def predict(room_now, now_iso, forecast, nights, episodes, comfort_at, gas_befor
     out["warmup_band"] = band
     if rate:
         deficit = max(morning_target - out["room_at_comfort"], 0.0)
-        out["warmup_min"] = int(round(deficit / rate))
+        out["warmup_min"] = round(deficit / rate)
         out["suggested_start"] = _iso_from(comfort_at, -out["warmup_min"])
     return out
 
@@ -445,10 +467,15 @@ def night_line(n):
     start = n["start"][11:16]
     end = n["end"][11:16]
     base = "- Night {}-{}: {} -> {} degC (outside avg {}, people home in the evening {}), evening hold {} min, evening drop {}".format(
-        start, end, _temp(n["room_start"]), _temp(n["room_end"]), "-" if n["outdoor_avg"] is None else n["outdoor_avg"],
+        start,
+        end,
+        _temp(n["room_start"]),
+        _temp(n["room_end"]),
+        "-" if n["outdoor_avg"] is None else n["outdoor_avg"],
         n["people_evening"] if n.get("people_evening") is not None else "-",
         n["hold_min"] if n["hold_min"] is not None else "-",
-        "{:+.1f}".format(n["evening_drop"]) if n.get("evening_drop") is not None else "-")
+        "{:+.1f}".format(n["evening_drop"]) if n.get("evening_drop") is not None else "-",
+    )
     if n["valid"]:
         base += ", cooling tau {} h".format(n["tau_h"])
     else:
@@ -461,16 +488,19 @@ def night_line(n):
 def prediction_line(p):
     """One human-readable line about tonight's prediction."""
     if p["k"] is None:
-        return "- Tonight: still learning the cooling rate ({}/{} usable nights)".format(
-            p["nights_used"], MIN_NIGHTS)
+        return "- Tonight: still learning the cooling rate ({}/{} usable nights)".format(p["nights_used"], MIN_NIGHTS)
     if p["room_at_comfort"] is None:
         return "- Tonight: no prediction (room temperature or forecast missing)"
     line = "- Tonight: room {:.1f} at {} (outside min {}, tau {} h, evening drop {:+.1f})".format(
-        p["room_at_comfort"], p["comfort_at"][11:16], p["outdoor_min"], p["tau_h"], p["evening_drop"])
+        p["room_at_comfort"], p["comfort_at"][11:16], p["outdoor_min"], p["tau_h"], p["evening_drop"]
+    )
     if p["suggested_start"]:
         line += "; to be {:.0f} degC by then I would start at {} ({} min warm-up, {})".format(
-            p.get("morning_target", MORNING_TARGET), p["suggested_start"][11:16], p["warmup_min"],
-            "outside band " + p["warmup_band"] if p.get("warmup_band") else "all mornings")
+            p.get("morning_target", MORNING_TARGET),
+            p["suggested_start"][11:16],
+            p["warmup_min"],
+            "outside band " + p["warmup_band"] if p.get("warmup_band") else "all mornings",
+        )
     else:
         line += "; warm-up time still learning ({}/{} mornings)".format(p["warmups_used"], MIN_WARMUPS)
     if p["gas_before6"] is not None and p["gas_after6"] is not None:

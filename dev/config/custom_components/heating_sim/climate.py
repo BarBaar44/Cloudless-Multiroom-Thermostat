@@ -14,14 +14,10 @@ from homeassistant.components.climate import (
 from homeassistant.const import ATTR_TEMPERATURE, UnitOfTemperature
 
 from . import DOMAIN, HeatingSim
-from .model import SimTrv
 from .entity import SimEntity
+from .model import SimTrv
 
-FEATURES = (
-    ClimateEntityFeature.TARGET_TEMPERATURE
-    | ClimateEntityFeature.TURN_ON
-    | ClimateEntityFeature.TURN_OFF
-)
+FEATURES = ClimateEntityFeature.TARGET_TEMPERATURE | ClimateEntityFeature.TURN_ON | ClimateEntityFeature.TURN_OFF
 
 
 async def async_setup_platform(hass, config, async_add_entities, discovery_info=None):

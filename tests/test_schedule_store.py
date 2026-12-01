@@ -9,7 +9,6 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
-
 from homeassistant.core import HomeAssistant
 
 from custom_components.cloudless_multiroom_thermostat import schedule_store
@@ -135,7 +134,8 @@ async def test_eco_and_warm_move_from_the_rooms_into_the_file(hass: HomeAssistan
     assert store.data["temperatures"][by_name["Office"]] == {"eco": 15.0, "warm": 18.0}
     assert store.data["rooms"] == {}
     for sub in entry.subentries.values():
-        assert "eco_temperature" not in sub.data and "warm_temperature" not in sub.data
+        assert "eco_temperature" not in sub.data
+        assert "warm_temperature" not in sub.data
         assert "temperature_sensor" in sub.data
     office = entry.runtime_data.rooms[by_name["Office"]]
     assert office.warm_temp == 18.0
@@ -143,11 +143,12 @@ async def test_eco_and_warm_move_from_the_rooms_into_the_file(hass: HomeAssistan
 
 
 async def test_rooms_keep_eco_and_warm_while_the_file_is_blocked(hass: HomeAssistant, hass_storage) -> None:
-    from .test_integration import HALLWAY, LIVING, OFFICE, SYSTEM, _states  # noqa: PLC0415
-    from homeassistant.config_entries import ConfigSubentryData  # noqa: PLC0415
-    from pytest_homeassistant_custom_component.common import MockConfigEntry  # noqa: PLC0415
+    from homeassistant.config_entries import ConfigSubentryData
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-    from custom_components.cloudless_multiroom_thermostat.const import DOMAIN  # noqa: PLC0415
+    from custom_components.cloudless_multiroom_thermostat.const import DOMAIN
+
+    from .test_integration import HALLWAY, LIVING, OFFICE, SYSTEM, _states
 
     _states(hass)
     entry = MockConfigEntry(
@@ -180,9 +181,9 @@ async def _noop() -> None:
 
 
 async def test_edit_room_saves_eco_and_warm_in_the_file_only(hass: HomeAssistant, setup) -> None:  # noqa: F811
-    from homeassistant.data_entry_flow import FlowResultType  # noqa: PLC0415
+    from homeassistant.data_entry_flow import FlowResultType
 
-    from .test_integration import SENSOR_STEP, _room_step  # noqa: PLC0415
+    from .test_integration import SENSOR_STEP, _room_step
 
     entry, _ = setup
     office = next(s for s in entry.subentries.values() if s.title == "Office")

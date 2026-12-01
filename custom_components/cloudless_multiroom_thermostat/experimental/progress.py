@@ -10,24 +10,24 @@ here and in the docs in step.
 from . import gas_core, night_core, tuner_core
 
 # Gas per degree-day
-GAS_DAYS = 365             # a full year of data holds a whole heating season
+GAS_DAYS = 365  # a full year of data holds a whole heating season
 
 # Night cooldown model
-NIGHTS = 30                # predicted nights judged
-NIGHT_BAND_MIN = 5         # nights among them for an outdoor band to need confirming (#139)
-NIGHT_MEAN_ERROR = 0.3     # degC, average absolute error
-NIGHT_MAX_ERROR = 0.6      # degC, worst night
+NIGHTS = 30  # predicted nights judged
+NIGHT_BAND_MIN = 5  # nights among them for an outdoor band to need confirming (#139)
+NIGHT_MEAN_ERROR = 0.3  # degC, average absolute error
+NIGHT_MAX_ERROR = 0.6  # degC, worst night
 
 # Warm-up episodes and PID advice
-PID_RECENT = 30            # warm-ups looked at for the bands that occur
-PID_BAND_MIN = 5           # warm-ups among them for a band to need confirming
-PID_EPISODES_AFTER = 5     # valid episodes in that band after the change
-PID_COMPARE_BEFORE = 5     # episodes before the change to compare with
+PID_RECENT = 30  # warm-ups looked at for the bands that occur
+PID_BAND_MIN = 5  # warm-ups among them for a band to need confirming
+PID_EPISODES_AFTER = 5  # valid episodes in that band after the change
+PID_COMPARE_BEFORE = 5  # episodes before the change to compare with
 # Nothing comparable before a change (schema or flow limit changed with it):
 # the first PID_COMPARE_BEFORE episodes after it are the baseline, and the
 # PID_EPISODES_AFTER that follow must hold steady against it.
 PID_STEADY_OVERSHOOT = 0.1  # degC more average overshoot than the baseline, at most
-PID_STEADY_RISE = 0.1       # fraction longer average warm-up than the baseline, at most
+PID_STEADY_RISE = 0.1  # fraction longer average warm-up than the baseline, at most
 
 
 def gas_progress(summary):
@@ -69,7 +69,9 @@ def night_bands(nights):
     for band, errors in bands.items():
         mean, worst = sum(errors) / len(errors), max(errors)
         out[band] = {
-            "nights": len(errors), "mean": round(mean, 2), "worst": round(worst, 2),
+            "nights": len(errors),
+            "mean": round(mean, 2),
+            "worst": round(worst, 2),
             "ok": len(errors) >= NIGHT_BAND_MIN and mean <= NIGHT_MEAN_ERROR and worst <= NIGHT_MAX_ERROR,
         }
     return out
@@ -93,9 +95,18 @@ def night_progress(nights):
         if v["nights"] < NIGHT_BAND_MIN:
             parts.append(f"{label}: {v['nights']} of {NIGHT_BAND_MIN} nights (not confirmed yet)")
             continue
-        verdict = "holds" if v["ok"] else (
-            f"average error above {NIGHT_MEAN_ERROR}" if v["mean"] > NIGHT_MEAN_ERROR else f"a night off by more than {NIGHT_MAX_ERROR}")
-        parts.append(f"{label}: {v['nights']} nights, average error {v['mean']:.2f}, worst {v['worst']:.1f} ({verdict})")
+        verdict = (
+            "holds"
+            if v["ok"]
+            else (
+                f"average error above {NIGHT_MEAN_ERROR}"
+                if v["mean"] > NIGHT_MEAN_ERROR
+                else f"a night off by more than {NIGHT_MAX_ERROR}"
+            )
+        )
+        parts.append(
+            f"{label}: {v['nights']} nights, average error {v['mean']:.2f}, worst {v['worst']:.1f} ({verdict})"
+        )
     good = len([b for b in seen if bands[b]["ok"]])
     text = f"Night model: {len(judged)} of {NIGHTS} predicted nights, {good} of {len(seen)} outdoor bands confirmed"
     if parts:
@@ -198,9 +209,9 @@ def pid_changes(episodes, room_id=None, room_name=None):
     and dip differently, whatever the PID values are.
     """
     followed = [
-        e for e in episodes
-        if tuner_core.for_advice(e, room_id, room_name)
-        and e.get("params") and None not in e["params"].values()
+        e
+        for e in episodes
+        if tuner_core.for_advice(e, room_id, room_name) and e.get("params") and None not in e["params"].values()
     ]
     gains = [effective_gains(e) for e in followed]
     by_band = {}
@@ -219,17 +230,16 @@ def pid_changes(episodes, room_id=None, room_name=None):
             cap, schema = first.get("max_ch"), tuner_core.schema_of(first)
 
             def comparable(e, band=band, cap=cap, schema=schema):
-                return (
-                    e["outdoor_band"] == band and e.get("max_ch") == cap
-                    and tuner_core.schema_of(e) == schema
-                )
+                return e["outdoor_band"] == band and e.get("max_ch") == cap and tuner_core.schema_of(e) == schema
 
             before = [e for e in followed[:i] if comparable(e)][-PID_COMPARE_BEFORE:]
             after = [e for e in run if comparable(e)]
             change = {
-                "before": before, "after": after,
+                "before": before,
+                "after": after,
                 "date": str(followed[i].get("start", ""))[:10],
-                "old": old, "new": new,
+                "old": old,
+                "new": new,
             }
             if not before:
                 earlier = [e for e in followed[:i] if e["outdoor_band"] == band]
@@ -278,7 +288,10 @@ def _band_progress(band, change):
     baseline, rest = after[:PID_COMPARE_BEFORE], after[PID_COMPARE_BEFORE:]
     if len(baseline) < PID_COMPARE_BEFORE:
         needed = PID_COMPARE_BEFORE - len(baseline) + PID_EPISODES_AFTER
-        return False, f"{band}: {len(baseline)} of {PID_COMPARE_BEFORE} warm-ups for a baseline ({_more(needed)}; nothing to compare with: {why})"
+        return (
+            False,
+            f"{band}: {len(baseline)} of {PID_COMPARE_BEFORE} warm-ups for a baseline ({_more(needed)}; nothing to compare with: {why})",
+        )
     n = len(rest)
     steady = n > 0 and _steady(baseline, rest)
     text = f"{band}: {min(n, PID_EPISODES_AFTER)} of {PID_EPISODES_AFTER} warm-ups after a baseline of {PID_COMPARE_BEFORE}"
@@ -332,7 +345,10 @@ def pid_progress(episodes, room_id=None, room_name=None, optimum=None):
     if seen:
         good = len(confirmed_bands & set(seen))
         text = "PID advice: {} of {} outdoor bands confirmed ({} seen in the last {} warm-ups)".format(
-            good, len(seen), ", ".join(seen), PID_RECENT,
+            good,
+            len(seen),
+            ", ".join(seen),
+            PID_RECENT,
         )
     else:
         good = 0
@@ -365,10 +381,7 @@ def statuses(gas_summary, nights, episodes, room_id=None, room_name=None, optimu
 
 def lines_from(status):
     """Report lines, one per feature, from statuses()."""
-    return [
-        "- " + status[key]["text"] + ("; proven" if status[key]["done"] else "")
-        for key, _name in FEATURES
-    ]
+    return ["- " + status[key]["text"] + ("; proven" if status[key]["done"] else "") for key, _name in FEATURES]
 
 
 def maturity_events(before, status):
