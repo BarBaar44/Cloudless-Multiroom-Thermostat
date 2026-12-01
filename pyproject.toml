@@ -65,3 +65,14 @@ module = [
     "cloudless_multiroom_thermostat.experimental.runner_report",
 ]
 disable_error_code = ["misc"]
+
+[tool.mutmut]
+# Mutation testing on the pure logic (#224): `mutmut run`, then `mutmut results`.
+# Runs weekly and on demand in CI (.github/workflows/mutation.yaml), not on every PR.
+source_paths = ["custom_components"]
+only_mutate = [
+    "custom_components/cloudless_multiroom_thermostat/logic.py",
+    "custom_components/cloudless_multiroom_thermostat/schedule.py",
+]
+pytest_add_cli_args_test_selection = ["tests/test_logic.py", "tests/test_schedule.py"]
+pytest_add_cli_args = ["-p", "no:cacheprovider", "-q"]
