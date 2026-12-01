@@ -6,6 +6,6 @@
     "test": "node tests/heating-control-card.test.js"
   },
   "devDependencies": {
-    "jsdom": "^24.1.0"
+    "jsdom": "^31.0.1"
   }
 }
