@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Any
 
-import voluptuous as vol
+import probatio as vol
 from homeassistant.components.climate import (
     PRESET_NONE,
     ClimateEntity,

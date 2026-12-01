@@ -15,7 +15,7 @@ import time
 from datetime import timedelta
 from typing import Any
 
-import voluptuous as vol
+import probatio as vol
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv
