@@ -28,6 +28,7 @@ below what warm-ups at the current limit already use in full. Applying it is
 
 import math
 from datetime import datetime
+from typing import Any
 
 from . import tuner_core
 
@@ -152,7 +153,7 @@ def pairs(episodes):
     (first, second) for every top-up and the next episode of the same room,
     in start order. The last episode of a room has no pair yet.
     """
-    last = {}
+    last: dict[Any, dict[str, Any]] = {}
     out = []
     for ep in sorted(episodes, key=lambda e: e["start"]):
         room_id = ep.get("room_id")
@@ -205,7 +206,7 @@ def summary(records, episodes, room_id, name):
         band_ups = [e for e in ups if tuner_core.outdoor_band(e.get("outdoor_avg")) == band]
         if not rows and not band_ups:
             continue
-        v = {
+        v: dict[str, Any] = {
             "holds": len(rows),
             "warm_ups": len(band_ups),
             "hold_flow": None,
