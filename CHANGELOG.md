@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Card: *Not heating* instead of *Heating off* while a room waits.** When rooms are on but none needs the boiler right now (a room only heats along and waits for another), the header now says *Not heating*. *Heating off* is kept for when it really is off: every room off, or the central heating switch turned off.
+- **Card: a room that only heats along no longer looks like it is heating.** A room with *Drives the heat source* off now gets an orange ring instead of the filled heat button, and *Reached* reads *Reached · heats along only*. It is on, but it never starts the boiler itself.
 - **Card settings: the right labels for Hot water active and Boiler fault indication.** The two entity fields showed the labels of their colours (*Hot water*, *Fault*). Found by the new lint of the card.
 - **Under the hood: the card gets the same checks as the integration** (lint, formatter, type check and a coverage floor in CI).
 

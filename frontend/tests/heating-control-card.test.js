@@ -320,6 +320,35 @@ test("a room that only heats along and has reached target, switch off: no switch
   assert(!v.sched);
 });
 
+test("a room that only heats along gets a ring, not a filled heat button (2.0.8)", () => {
+  const c = render(
+    intHass({
+      [HALL]: room("Hallway", 19.5, 19, { role: "reached", drives_heat_source: false }),
+      [OFFICE]: room("Office", 18, 20, { role: "waiting", drives_heat_source: false }),
+      [LIVING]: room("Living Room", 20, 19, { role: "reached", drives_heat_source: true }),
+    }),
+  );
+  const v = read(c);
+  assert.strictEqual(row(v, "Hallway").role, "Reached · heats along only");
+  assert(row(v, "Hallway").cls("follows") && row(v, "Hallway").cls("heat"));
+  assert.strictEqual(row(v, "Office").role, "Waiting for heat");
+  assert(row(v, "Office").cls("follows"));
+  assert.strictEqual(row(v, "Living Room").role, "Reached");
+  assert(!row(v, "Living Room").cls("follows"));
+  const hall = [...c.shadowRoot.querySelectorAll(".row")].find(
+    (r) => r.querySelector(".rname").textContent === "Hallway",
+  );
+  assert(hall.querySelector(".mode").title.includes("never starts the boiler"));
+  // Off: no ring, just off
+  const off = read(
+    render(intHass({ [HALL]: room("Hallway", 19.5, 19, { role: "off", drives_heat_source: false }, "off") })),
+  );
+  assert(!row(off, "Hallway").cls("follows"));
+  // One room: the header button mirrors the ring
+  const one = render(intHass({ [HALL]: room("Hallway", 19.5, 19, { role: "reached", drives_heat_source: false }) }));
+  assert(one._el.hmode.classList.contains("follows"));
+});
+
 test("waiting room during hot water: header Hot water", () => {
   const v = read(render(intHass({ [HALL]: room("Hallway", 17.5, 19, { role: "waiting" }) }, "dhw")));
   assert.strictEqual(v.winner, "Hot water");

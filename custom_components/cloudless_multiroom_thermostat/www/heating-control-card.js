@@ -566,6 +566,8 @@ ${Object.values(COLORS)
   .mode { width: 32px; height: 32px; border-radius: 50%; background: var(--hc-soft); color: var(--secondary-text-color); }
   .mode ha-icon { --mdc-icon-size: 18px; }
   .row.heat .mode { background: var(--hc-heat); color: #fff; }
+  /* Heats along only (Drives the heat source off): on, but never fires the boiler, so a ring instead of a filled button (2.0.8). */
+  .row.follows .mode, #hmode.follows { background: transparent; color: var(--hc-heat); box-shadow: inset 0 0 0 2px var(--hc-heat); }
   .row.paused .mode { background: var(--hc-soft); color: var(--hc-heat); opacity: 1; cursor: pointer; }
   .row.unavailable { opacity: .45; }
   /* One room: its Heat/Off sits in the header, the row loses that column. */
@@ -1051,6 +1053,7 @@ class HeatingControlCard extends HTMLElement {
       e.hmode.disabled = f.mode.disabled;
       e.hmode.classList.toggle("heat", f.row.classList.contains("heat"));
       e.hmode.classList.toggle("paused", f.row.classList.contains("paused"));
+      e.hmode.classList.toggle("follows", f.row.classList.contains("follows"));
     }
   }
 
@@ -1224,6 +1227,9 @@ class HeatingControlCard extends HTMLElement {
       role = "Reached";
       roleIcon = "mdi:check";
     }
+    // Heats along only: on, but it never starts the boiler itself (2.0.8)
+    const follows = !unavailable && !isOff && !paused && a.drives_heat_source === false;
+    if (follows && role === "Reached") role = "Reached · heats along only";
 
     f.rtext.textContent = role;
     f.ricon.setAttribute("icon", roleIcon);
@@ -1232,7 +1238,11 @@ class HeatingControlCard extends HTMLElement {
     f.tgt.textContent = `${fmt(target)}°`;
 
     f.micon.setAttribute("icon", isOff ? "mdi:radiator-off" : "mdi:radiator");
-    f.mode.title = isOff ? "Turn heating on" : "Turn heating off";
+    f.mode.title = isOff
+      ? "Turn heating on"
+      : follows
+        ? "Heats along only: never starts the boiler. Tap to turn heating off"
+        : "Turn heating off";
 
     const sched = this._schedLine(a, !isOff);
     f.sched.classList.toggle("show", !!sched);
@@ -1256,6 +1266,7 @@ class HeatingControlCard extends HTMLElement {
     cls.toggle("along", along);
     cls.toggle("waiting", role === "Waiting for heat");
     cls.toggle("heat", !isOff && !unavailable);
+    cls.toggle("follows", follows);
     cls.toggle("off", isOff);
     cls.toggle("paused", paused);
     cls.toggle("away", paused && reason === "away");
