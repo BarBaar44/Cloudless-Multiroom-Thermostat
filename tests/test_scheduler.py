@@ -56,13 +56,14 @@ def test_next_change_skips_points_to_the_same_preset() -> None:
 
 
 def test_one_block_changes_at_midnight() -> None:
-    at, point = next_change(one_block_week("warm"), datetime(2026, 11, 23, 8, 0, tzinfo=AMS), AMS)
+    at, _point = next_change(one_block_week("warm"), datetime(2026, 11, 23, 8, 0, tzinfo=AMS), AMS)
     assert at.astimezone(AMS) == datetime(2026, 11, 24, 0, 0, tzinfo=AMS)
 
 
 def test_point_in_the_skipped_hour_fires_at_the_jump() -> None:
     at = local_instant(date(2026, 3, 29), 2 * 60 + 30, AMS)
-    assert at.astimezone(AMS).hour == 3 and at.astimezone(AMS).minute == 0
+    assert at.astimezone(AMS).hour == 3
+    assert at.astimezone(AMS).minute == 0
 
 
 def test_point_in_the_repeated_hour_fires_once() -> None:
@@ -72,7 +73,7 @@ def test_point_in_the_repeated_hour_fires_once() -> None:
     assert first == datetime(2026, 10, 25, 0, 30, tzinfo=UTC)  # 02:30 summer time
     # At the second 02:30 (winter time) the next change is 05:00, not 02:30 again
     second = datetime(2026, 10, 25, 1, 30, tzinfo=UTC)
-    at, point = next_change(week, second, AMS)
+    _at, point = next_change(week, second, AMS)
     assert point["preset"] == "eco"
 
 
@@ -97,9 +98,7 @@ async def house(hass: HomeAssistant, hass_storage, freezer):
     async def _fake_call(self, domain, service, data, key=None):
         return None
 
-    with patch(
-        "custom_components.cloudless_multiroom_thermostat.controller.HeatingController._call", _fake_call
-    ):
+    with patch("custom_components.cloudless_multiroom_thermostat.controller.HeatingController._call", _fake_call):
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
         yield entry
@@ -157,17 +156,20 @@ async def test_room_follows_its_schedule(hass: HomeAssistant, house, freezer) ->
     await _schedule(hass, "climate.living", week)
     living = _room(hass, "living")
     assert living["schedule_state"] == "active"
-    assert living["preset_mode"] == "warm" and living["temperature"] == 19.0
+    assert living["preset_mode"] == "warm"
+    assert living["temperature"] == 19.0
     assert living["next_change"] == {"at": "2026-11-23T22:00:00+01:00", "preset": "eco"}
     await _at(hass, freezer, datetime(2026, 11, 23, 21, 0, tzinfo=UTC))  # 22:00 local
     living = _room(hass, "living")
-    assert living["preset_mode"] == "eco" and living["temperature"] == 15.0
+    assert living["preset_mode"] == "eco"
+    assert living["temperature"] == 15.0
 
 
 async def test_switch_point_to_off(hass: HomeAssistant, house) -> None:
     await _schedule(hass, "climate.office", one_block_week("off"))
     office = _room(hass, "office")
-    assert office["preset_mode"] == "off" and office["temperature"] == 10.0
+    assert office["preset_mode"] == "off"
+    assert office["temperature"] == 10.0
     assert "off" in office["preset_modes"]
 
 
@@ -185,8 +187,11 @@ async def test_switch_point_to_off_asks_for_no_heat(hass: HomeAssistant, house, 
     assert ctl.is_heating(room)
     await _at(hass, freezer, datetime(2026, 11, 23, 19, 0, tzinfo=UTC))  # 20:00 local
     living = _room(hass, "living")
-    assert living["state"] == "heat" and living["preset_mode"] == "off" and living["temperature"] == 10.0
-    assert living["role"] == "off" and living["hvac_action"] == "off"
+    assert living["state"] == "heat"
+    assert living["preset_mode"] == "off"
+    assert living["temperature"] == 10.0
+    assert living["role"] == "off"
+    assert living["hvac_action"] == "off"
     assert not ctl.is_heating(room)
     # A target by hand during the Off block heats again, until the next switch point
     await _call(hass, "set_temperature", "climate.living", temperature=19)
@@ -209,7 +214,8 @@ async def test_switch_point_to_off_still_protects_against_frost(hass: HomeAssist
     assert not ctl.is_heating(room)
     hass.states.async_set("sensor.living_temp", "9.0", {"device_class": "temperature"})
     await hass.async_block_till_done()
-    assert ctl.is_heating(room) and ctl.effective_target(room) == 10.0
+    assert ctl.is_heating(room)
+    assert ctl.effective_target(room) == 10.0
     assert _room(hass, "living")["role"] != "off"
     hass.states.async_set("sensor.living_temp", "10.0", {"device_class": "temperature"})
     await hass.async_block_till_done()
@@ -233,11 +239,13 @@ async def test_manual_change_lasts_until_the_next_change(hass: HomeAssistant, ho
     await _schedule(hass, "climate.living", _every_day(_pt("07:00", "warm"), _pt("22:00", "eco")))
     await _call(hass, "set_temperature", "climate.living", temperature=21)
     living = _room(hass, "living")
-    assert living["temperature"] == 21.0 and living["preset_mode"] == "none"
+    assert living["temperature"] == 21.0
+    assert living["preset_mode"] == "none"
     assert living["override_until"] == "2026-11-23T22:00:00+01:00"
     await _at(hass, freezer, datetime(2026, 11, 23, 21, 0, tzinfo=UTC))
     living = _room(hass, "living")
-    assert living["temperature"] == 15.0 and living["override_until"] is None
+    assert living["temperature"] == 15.0
+    assert living["override_until"] is None
 
 
 async def test_preset_by_hand_and_back_to_schedule(hass: HomeAssistant, house) -> None:
@@ -283,7 +291,8 @@ async def test_change_by_hand_starts_that_rooms_schedule_while_suspended(hass: H
     await hass.async_block_till_done()
     await _call(hass, "set_temperature", "climate.living", temperature=21)
     living = _room(hass, "living")
-    assert living["schedule_state"] == "active" and living["temperature"] == 21.0
+    assert living["schedule_state"] == "active"
+    assert living["temperature"] == 21.0
     assert living["override_until"] == "2026-11-23T22:00:00+01:00"
     assert _room(hass, "office")["schedule_state"] == "suspended"  # only that room
     await _at(hass, freezer, datetime(2026, 11, 23, 21, 0, tzinfo=UTC))
@@ -301,7 +310,8 @@ async def test_scheduling_off_is_v1(hass: HomeAssistant, house) -> None:
     assert _room(hass, "office")["temperature"] == 18.0
     await _call(hass, "set_temperature", "climate.office", temperature=20)
     office = _room(hass, "office")
-    assert office["temperature"] == 20.0 and office["schedule_state"] == "off"
+    assert office["temperature"] == 20.0
+    assert office["schedule_state"] == "off"
     assert office["override_until"] is None
 
 
@@ -348,7 +358,9 @@ async def test_override_survives_a_restart_until_it_ends(hass: HomeAssistant, ho
 async def test_blocked_file_holds_every_room_at_15(hass: HomeAssistant, hass_storage) -> None:
     _states(hass)
     entry = MockConfigEntry(
-        domain=DOMAIN, title="Heating", data=SYSTEM,
+        domain=DOMAIN,
+        title="Heating",
+        data=SYSTEM,
         subentries_data=[ConfigSubentryData(data=LIVING, subentry_type="room", title="Living", unique_id=None)],
     )
     entry.add_to_hass(hass)
@@ -357,9 +369,7 @@ async def test_blocked_file_holds_every_room_at_15(hass: HomeAssistant, hass_sto
     async def _fake_call(self, domain, service, data, key=None):
         return None
 
-    with patch(
-        "custom_components.cloudless_multiroom_thermostat.controller.HeatingController._call", _fake_call
-    ):
+    with patch("custom_components.cloudless_multiroom_thermostat.controller.HeatingController._call", _fake_call):
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
     assert _room(hass, "living")["schedule_state"] == "blocked"
@@ -378,7 +388,7 @@ async def test_temperature_without_schedule_is_a_setting(hass: HomeAssistant, ho
 
 def test_dst_helpers_cover_the_week_around_now() -> None:
     # Sanity: every point of a week appears three times (last, this and next week)
-    from custom_components.cloudless_multiroom_thermostat.schedule import occurrences  # noqa: PLC0415
+    from custom_components.cloudless_multiroom_thermostat.schedule import occurrences
 
     week = _every_day(_pt("07:00", "warm"))
     assert len(occurrences(week, MONDAY_NOON, AMS)) == 21
@@ -410,7 +420,8 @@ async def test_override_until_back_to_schedule(hass: HomeAssistant, house, freez
     await _override(hass, "climate.living", preset="eco", until="permanent")
     await _at(hass, freezer, datetime(2026, 11, 24, 7, 0, tzinfo=UTC))  # past several changes
     living = _room(hass, "living")
-    assert living["preset_mode"] == "eco" and living["override"]["until"] is None
+    assert living["preset_mode"] == "eco"
+    assert living["override"]["until"] is None
     await _call(hass, "resume_schedule", "climate.living", domain=DOMAIN)
     assert _room(hass, "living")["preset_mode"] == "warm"
 
@@ -437,7 +448,8 @@ async def test_turning_on_starts_at_the_room_temperature(hass: HomeAssistant, ho
     await _schedule(hass, "climate.office", scheduling="off")
     await _call(hass, "set_hvac_mode", "climate.office", hvac_mode="heat")
     office = _room(hass, "office")
-    assert office["state"] == "heat" and office["temperature"] == 17.5  # one step above the room
+    assert office["state"] == "heat"
+    assert office["temperature"] == 17.5  # one step above the room
     assert office["manual"]["until"] == _local(15)  # 3 hours by default
     assert office["manual"]["restore"]["on"] is False
 
@@ -454,7 +466,8 @@ async def test_change_by_hand_goes_back_to_how_it_was(hass: HomeAssistant, house
     assert _room(hass, "office")["state"] == "heat"
     await _at(hass, freezer, datetime(2026, 11, 23, 15, 0, 30, tzinfo=UTC))
     office = _room(hass, "office")
-    assert office["state"] == "off" and office["manual"] is None
+    assert office["state"] == "off"
+    assert office["manual"] is None
 
 
 async def test_change_on_a_heating_room_goes_back_to_its_target(hass: HomeAssistant, house, freezer) -> None:
@@ -465,7 +478,8 @@ async def test_change_on_a_heating_room_goes_back_to_its_target(hass: HomeAssist
     assert _room(hass, "office")["manual"]["restore"] == {"on": True, "target": 18.0, "preset": None}
     await _at(hass, freezer, datetime(2026, 11, 23, 14, 1, tzinfo=UTC))
     office = _room(hass, "office")
-    assert office["state"] == "heat" and office["temperature"] == 18.0
+    assert office["state"] == "heat"
+    assert office["temperature"] == 18.0
 
 
 async def test_turning_on_starts_one_step_above_on_the_step_grid(hass: HomeAssistant, house) -> None:
@@ -494,7 +508,8 @@ async def test_target_above_the_room_turns_a_scheduled_room_on(hass: HomeAssista
     await _call(hass, "set_hvac_mode", "climate.living", hvac_mode="off")
     await _call(hass, "set_temperature", "climate.living", temperature=20)
     living = _room(hass, "living")
-    assert living["state"] == "heat" and living["override"]["target"] == 20.0
+    assert living["state"] == "heat"
+    assert living["override"]["target"] == 20.0
 
 
 async def test_set_override_on_scheduling_off_sets_how_long(hass: HomeAssistant, house) -> None:
@@ -515,7 +530,8 @@ async def test_room_setting_zero_keeps_changes(hass: HomeAssistant, house) -> No
     await _schedule(hass, "climate.office", scheduling="off")
     await _call(hass, "set_temperature", "climate.office", temperature=20)
     office = _room(hass, "office")
-    assert office["state"] == "heat" and office["manual"] is None
+    assert office["state"] == "heat"
+    assert office["manual"] is None
 
 
 async def test_change_by_hand_ends_over_a_restart(hass: HomeAssistant, house, freezer) -> None:
@@ -526,7 +542,8 @@ async def test_change_by_hand_ends_over_a_restart(hass: HomeAssistant, house, fr
     assert await hass.config_entries.async_setup(house.entry_id)
     await hass.async_block_till_done()
     office = _room(hass, "office")
-    assert office["state"] == "off" and office["manual"] is None
+    assert office["state"] == "off"
+    assert office["manual"] is None
 
 
 async def test_all_off_ends_changes_by_hand_without_going_back(hass: HomeAssistant, house, freezer) -> None:
@@ -536,7 +553,8 @@ async def test_all_off_ends_changes_by_hand_without_going_back(hass: HomeAssista
     await hass.services.async_call(DOMAIN, "set_all_off", {}, blocking=True)
     await _at(hass, freezer, datetime(2026, 11, 23, 15, 0, tzinfo=UTC))
     office = _room(hass, "office")
-    assert office["state"] == "off" and office["manual"] is None
+    assert office["state"] == "off"
+    assert office["manual"] is None
 
 
 def _rid(entry, name: str) -> str:
@@ -549,7 +567,8 @@ async def test_overrides_go_when_everyone_leaves(hass: HomeAssistant, house) -> 
     await _override(hass, "climate.living", temperature=21, until="permanent")
     await _presence(hass, False)
     living = _room(hass, "living")
-    assert living["override"] is None and living["temperature"] == 19.0
+    assert living["override"] is None
+    assert living["temperature"] == 19.0
     assert living["paused_reason"] == "away"
     await _presence(hass, True)
     assert _room(hass, "living")["temperature"] == 19.0  # what the schedule says now
@@ -573,27 +592,28 @@ async def test_guest_mode_ignores_presence(hass: HomeAssistant, house) -> None:
     await _call(hass, "turn_on", "switch.heating_someone_is_home_guest_mode", domain="switch")
     await _presence(hass, False)
     living = _room(hass, "living")
-    assert living["paused_reason"] is None and living["effective_target"] == 19.0
+    assert living["paused_reason"] is None
+    assert living["effective_target"] == 19.0
     await _call(hass, "turn_off", "switch.heating_someone_is_home_guest_mode", domain="switch")
     assert _room(hass, "living")["paused_reason"] == "away"
 
 
-async def test_overrides_stay_while_guest_mode_is_on_and_go_when_it_ends(
-    hass: HomeAssistant, house, freezer
-) -> None:
+async def test_overrides_stay_while_guest_mode_is_on_and_go_when_it_ends(hass: HomeAssistant, house, freezer) -> None:
     await _schedule(hass, "climate.living", one_block_week("warm"))
     await _call(hass, "set_hvac_mode", "climate.living", hvac_mode="heat")
     await _override(hass, "climate.living", temperature=21, until="permanent")
     await hass.services.async_call(DOMAIN, "set_guest_mode", {"duration": {"hours": 2}}, blocking=True)
     await hass.async_block_till_done()
     guest = hass.states.get("switch.heating_someone_is_home_guest_mode")
-    assert guest.state == "on" and guest.attributes["until"] == "2026-11-23T14:00:00+01:00"
+    assert guest.state == "on"
+    assert guest.attributes["until"] == "2026-11-23T14:00:00+01:00"
     await _presence(hass, False)
     assert _room(hass, "living")["temperature"] == 21.0  # someone is home: away hasn't started
     await _at(hass, freezer, MONDAY_NOON + timedelta(hours=2))
     assert hass.states.get("switch.heating_someone_is_home_guest_mode").state == "off"
     living = _room(hass, "living")
-    assert living["override"] is None and living["paused_reason"] == "away"
+    assert living["override"] is None
+    assert living["paused_reason"] == "away"
 
 
 async def test_guest_mode_survives_a_restart(hass: HomeAssistant, house) -> None:
@@ -605,9 +625,7 @@ async def test_guest_mode_survives_a_restart(hass: HomeAssistant, house) -> None
 
 async def test_guest_mode_end_in_the_past_is_refused(hass: HomeAssistant, house) -> None:
     with pytest.raises(ServiceValidationError) as err:
-        await hass.services.async_call(
-            DOMAIN, "set_guest_mode", {"until": "2026-11-23T10:00:00+01:00"}, blocking=True
-        )
+        await hass.services.async_call(DOMAIN, "set_guest_mode", {"until": "2026-11-23T10:00:00+01:00"}, blocking=True)
     assert err.value.translation_key == "guest_end_in_past"
 
 
@@ -632,7 +650,8 @@ async def test_add_a_preset_with_temperatures_and_colour(hass: HomeAssistant, ho
     assert _room(hass, "office")["presets"][2]["temperature"] is None  # not used there
     await _schedule(hass, "climate.office", one_block_week("sleep"))
     office = _room(hass, "office")
-    assert office["preset_mode"] == "sleep" and office["temperature"] == 10.0  # not used means Off
+    assert office["preset_mode"] == "sleep"
+    assert office["temperature"] == 10.0
     assert "sleep" in office["preset_modes"]
 
 
@@ -641,9 +660,12 @@ async def test_changing_a_preset_temperature_applies_now(hass: HomeAssistant, ho
     await _presets(hass, temperatures={"climate.living": {"warm": 20.5}})
     assert _room(hass, "living")["temperature"] == 20.5
     # The room form shows the same value: one copy, in the schedule file
-    assert house.runtime_data.rooms[next(
-        r for r, room in house.runtime_data.rooms.items() if room.name == "Living"
-    )].warm_temp == 20.5
+    assert (
+        house.runtime_data.rooms[
+            next(r for r, room in house.runtime_data.rooms.items() if room.name == "Living")
+        ].warm_temp
+        == 20.5
+    )
 
 
 async def test_a_preset_in_use_can_not_be_removed(hass: HomeAssistant, house) -> None:
@@ -681,7 +703,8 @@ async def test_card_gets_the_week_and_the_suspend_flag(hass: HomeAssistant, hous
     week = _every_day(_pt("07:00", "warm"), _pt("22:00", "eco"))
     await _schedule(hass, "climate.living", week)
     living = _room(hass, "living")
-    assert living["schedule"][0] == week[0] and living["schedules_suspended"] is False
+    assert living["schedule"][0] == week[0]
+    assert living["schedules_suspended"] is False
     assert _room(hass, "office")["schedule"] is None
     await hass.services.async_call(DOMAIN, "suspend_schedules", {}, blocking=True)
     await hass.async_block_till_done()
@@ -692,9 +715,16 @@ async def test_new_preset_with_its_own_id_and_temperatures_in_one_call(hass: Hom
     """The card names a new preset's id itself, so its temperatures go in the same call."""
     await _presets(
         hass,
-        presets=[{"id": "eco", "name": "Eco"}, {"id": "warm", "name": "Warm"}, {"id": "comfort_plus", "name": "Comfort Plus"}],
+        presets=[
+            {"id": "eco", "name": "Eco"},
+            {"id": "warm", "name": "Warm"},
+            {"id": "comfort_plus", "name": "Comfort Plus"},
+        ],
         temperatures={"climate.office": {"comfort_plus": 20.5}},
     )
     assert _room(hass, "office")["presets"][2] == {
-        "id": "comfort_plus", "name": "Comfort Plus", "color": None, "temperature": 20.5,
+        "id": "comfort_plus",
+        "name": "Comfort Plus",
+        "color": None,
+        "temperature": 20.5,
     }

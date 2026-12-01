@@ -18,8 +18,10 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.14"
-      - run: pip install ruff shellcheck-py
+      # Same ruff as requirements_test.txt, so a new ruff release can't break CI
+      - run: pip install "$(grep '^ruff==' requirements_test.txt)" shellcheck-py
       - run: ruff check custom_components tests dev
+      - run: ruff format --check custom_components tests dev
       - run: shellcheck dev/vm/*.sh
 
   pytest:
@@ -33,7 +35,10 @@ jobs:
           cache: pip
           cache-dependency-path: requirements_test.txt
       - run: pip install -r requirements_test.txt
-      - run: python -m pytest -q
+      # Coverage floor in pyproject.toml ([tool.coverage.report] fail_under)
+      - run: python -m pytest -q --cov --cov-report=term
+      - name: Mypy
+        run: mypy
 
   card:
     name: Card

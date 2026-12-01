@@ -10,13 +10,12 @@ Test only. Not for a real installation.
 
 from __future__ import annotations
 
-from datetime import timedelta
 import logging
 import time
+from datetime import timedelta
 from typing import Any
 
-import voluptuous as vol
-
+import probatio as vol
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv
@@ -85,9 +84,7 @@ CONFIG_SCHEMA = vol.Schema(
                 # Toggle this to simulate a shower: the burner runs for hot water
                 vol.Optional("hot_water", default=None): vol.Any(None, cv.entity_id),
                 # What the thermostat's PID regulates on, like sensor.virtual_heating_temperature
-                vol.Optional(
-                    "process_value", default="sensor.sim_heating_winning_room_temperature"
-                ): cv.entity_id,
+                vol.Optional("process_value", default="sensor.sim_heating_winning_room_temperature"): cv.entity_id,
                 vol.Optional("boiler", default={}): BOILER_SCHEMA,
                 vol.Optional("gas_price_before_6", default=1.25): vol.Coerce(float),
                 vol.Optional("gas_price_after_6", default=1.31): vol.Coerce(float),

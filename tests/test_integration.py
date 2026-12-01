@@ -8,7 +8,6 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
-
 from homeassistant import config_entries
 from homeassistant.config_entries import ConfigSubentryData
 from homeassistant.core import HomeAssistant
@@ -141,8 +140,10 @@ async def _heat(hass: HomeAssistant, entity_id: str) -> None:
     """Turn a room on at the target it had: turning on alone starts at the room temperature (2.0.6)."""
     target = hass.states.get(entity_id).attributes["temperature"]
     await hass.services.async_call(
-        "climate", "set_temperature",
-        {"entity_id": entity_id, "hvac_mode": "heat", "temperature": target}, blocking=True,
+        "climate",
+        "set_temperature",
+        {"entity_id": entity_id, "hvac_mode": "heat", "temperature": target},
+        blocking=True,
     )
     await _tick(hass)
 
@@ -191,7 +192,7 @@ async def test_winner_gets_buffer_passenger_does_not(hass: HomeAssistant, setup)
 
 async def test_role_uses_the_same_rounding_as_the_winner(hass: HomeAssistant, setup) -> None:
     """0.04 below target rounds to no demand: no winner, and the room doesn't claim to call for heat."""
-    _, calls = setup
+    _, _calls = setup
     hass.states.async_set("sensor.living_temp", "18.96", {"device_class": "temperature"})
     await _heat(hass, "climate.living")  # warm 19 vs 18.96
     assert hass.states.get("sensor.heating_winning_room").state == "Off"
@@ -239,12 +240,14 @@ async def test_window_pauses_and_resumes(hass: HomeAssistant, setup) -> None:
     await _tick(hass, 125)
     assert hass.states.get("binary_sensor.living_window").state == "on"
     paused = hass.states.get("binary_sensor.living_paused")
-    assert paused.state == "on" and paused.attributes["reason"] == "window"
+    assert paused.state == "on"
+    assert paused.attributes["reason"] == "window"
     assert calls.last("climate.trv_living")[1]["temperature"] == 10.0
     assert calls.last("climate.boiler")[1]["temperature"] == 10.0
     # The room keeps its own mode and target
     living = hass.states.get("climate.living")
-    assert living.state == "heat" and living.attributes["temperature"] == 19.0
+    assert living.state == "heat"
+    assert living.attributes["temperature"] == 19.0
 
     hass.states.async_set("climate.trv_living", "heat", {**TRV_ATTRS, "temperature": 10})
     hass.states.async_set("climate.boiler", "heat", {"temperature": 10})
@@ -277,12 +280,14 @@ async def test_presets_and_manual_target(hass: HomeAssistant, setup) -> None:
         "climate", "set_preset_mode", {"entity_id": "climate.living", "preset_mode": "eco"}, blocking=True
     )
     state = hass.states.get("climate.living")
-    assert state.attributes["preset_mode"] == "eco" and state.attributes["temperature"] == 15.0
+    assert state.attributes["preset_mode"] == "eco"
+    assert state.attributes["temperature"] == 15.0
     await hass.services.async_call(
         "climate", "set_temperature", {"entity_id": "climate.living", "temperature": 20.5}, blocking=True
     )
     state = hass.states.get("climate.living")
-    assert state.attributes["preset_mode"] == "none" and state.attributes["temperature"] == 20.5
+    assert state.attributes["preset_mode"] == "none"
+    assert state.attributes["temperature"] == 20.5
 
 
 async def test_pause_resume_and_all_off_services(hass: HomeAssistant, setup) -> None:
@@ -301,7 +306,8 @@ async def test_pause_resume_and_all_off_services(hass: HomeAssistant, setup) -> 
 @pytest.mark.v2_schedules
 async def test_config_flow_creates_entry(hass: HomeAssistant) -> None:
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
-    assert result["type"] is FlowResultType.FORM and result["step_id"] == "user"
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "user"
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {"name": "House", "heat_source_type": "switch"}
     )
@@ -343,7 +349,13 @@ async def test_switch_heat_source_hysteresis(hass: HomeAssistant) -> None:
     entry = MockConfigEntry(
         domain=DOMAIN,
         title="Relay",
-        data={**SYSTEM, "heat_source_type": "switch", "heat_source_entity": "switch.boiler", "hysteresis": 0.3, "ch_switch": None},
+        data={
+            **SYSTEM,
+            "heat_source_type": "switch",
+            "heat_source_entity": "switch.boiler",
+            "hysteresis": 0.3,
+            "ch_switch": None,
+        },
         subentries_data=[ConfigSubentryData(data=LIVING, subentry_type="room", title="Living", unique_id=None)],
     )
     entry.add_to_hass(hass)
@@ -392,7 +404,8 @@ async def test_state_restored_after_reload(hass: HomeAssistant, setup) -> None:
     await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     state = hass.states.get("climate.living")
-    assert state.state == "heat" and state.attributes["temperature"] == 21
+    assert state.state == "heat"
+    assert state.attributes["temperature"] == 21
 
 
 async def test_fresh_external_input_without_value_gets_written(hass: HomeAssistant) -> None:
@@ -417,14 +430,30 @@ async def test_fresh_external_input_without_value_gets_written(hass: HomeAssista
     ):
         assert await hass.config_entries.async_setup(entry.entry_id)
         await _tick(hass)
-        assert calls.last("number.trv_living_ext") == ("set_value", {"entity_id": "number.trv_living_ext", "value": 18.0})
+        assert calls.last("number.trv_living_ext") == (
+            "set_value",
+            {"entity_id": "number.trv_living_ext", "value": 18.0},
+        )
 
 
-ROOM_STEP = {k: v for k, v in OFFICE.items() if k in (
-    "name", "eco_temperature", "warm_temperature", "overshoot_buffer", "min_temp", "max_temp")}
-SENSOR_STEP = {k: v for k, v in OFFICE.items() if k in (
-    "temperature_sensor", "trvs", "external_temperature_inputs", "window_sensors",
-    "window_open_delay", "window_close_delay")}
+ROOM_STEP = {
+    k: v
+    for k, v in OFFICE.items()
+    if k in ("name", "eco_temperature", "warm_temperature", "overshoot_buffer", "min_temp", "max_temp")
+}
+SENSOR_STEP = {
+    k: v
+    for k, v in OFFICE.items()
+    if k
+    in (
+        "temperature_sensor",
+        "trvs",
+        "external_temperature_inputs",
+        "window_sensors",
+        "window_open_delay",
+        "window_close_delay",
+    )
+}
 
 
 def _room_step(name: str, **extra) -> dict:
@@ -438,7 +467,8 @@ async def test_add_room_three_steps(hass: HomeAssistant, setup) -> None:
     result = await flows.async_init((entry.entry_id, "room"), context={"source": config_entries.SOURCE_USER})
     assert result["step_id"] == "user"
     fields = {str(k) for k in result["data_schema"].schema}
-    assert "temperature_sensor" not in fields and not {"area", "create_area"} & fields
+    assert "temperature_sensor" not in fields
+    assert not {"area", "create_area"} & fields
 
     result = await flows.async_configure(result["flow_id"], _room_step("office"))
     assert result["errors"] == {"name": "name_exists"}
@@ -453,7 +483,8 @@ async def test_add_room_three_steps(hass: HomeAssistant, setup) -> None:
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
     sub = next(s for s in entry.subentries.values() if s.title == "Attic")
-    assert sub.data["target_temp_step"] == 0.5 and "area" not in sub.data
+    assert sub.data["target_temp_step"] == 0.5
+    assert "area" not in sub.data
     # Eco and Warm live in the schedule file only (#112)
     assert "warm_temperature" not in sub.data
     assert entry.runtime_data.schedules.data["temperatures"][sub.subentry_id] == {"eco": 15.0, "warm": 18.0}
@@ -466,7 +497,8 @@ async def test_add_room_three_steps(hass: HomeAssistant, setup) -> None:
 
 async def test_edit_room_keeps_device_area_set_in_ha(hass: HomeAssistant, setup) -> None:
     """The user puts the room device in an area from HA; editing the room must not undo it."""
-    from homeassistant.helpers import area_registry as ar, device_registry as dr
+    from homeassistant.helpers import area_registry as ar
+    from homeassistant.helpers import device_registry as dr
 
     entry, _ = setup
     office = next(s for s in entry.subentries.values() if s.title == "Office")
@@ -481,7 +513,8 @@ async def test_edit_room_keeps_device_area_set_in_ha(hass: HomeAssistant, setup)
     result = await flows.async_configure(result["flow_id"], _room_step("Office", warm_temperature=21.0))
     assert result["step_id"] == "sensors"
     result = await flows.async_configure(result["flow_id"], SENSOR_STEP)
-    assert result["type"] is FlowResultType.ABORT and result["reason"] == "reconfigure_successful"
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
     await hass.async_block_till_done()
     assert entry.runtime_data.rooms[office.subentry_id].warm_temp == 21.0  # kept in the schedule file (#112)
     assert devices.async_get_device_by_identifier((DOMAIN, office.subentry_id), entry.entry_id).area_id == study.id
@@ -489,7 +522,8 @@ async def test_edit_room_keeps_device_area_set_in_ha(hass: HomeAssistant, setup)
 
 async def test_rename_room_climate_keeps_entity(hass: HomeAssistant, setup) -> None:
     """Renaming a room climate's entity ID re-adds it under the new ID (the room device links to the system device by id)."""
-    from homeassistant.helpers import device_registry as dr, entity_registry as er
+    from homeassistant.helpers import device_registry as dr
+    from homeassistant.helpers import entity_registry as er
 
     entry, _ = setup
     living = next(s for s in entry.subentries.values() if s.title == "Living")
@@ -505,7 +539,8 @@ async def test_rename_room_climate_keeps_entity(hass: HomeAssistant, setup) -> N
 
 
 async def test_winner_area_comes_from_device_area(hass: HomeAssistant, setup) -> None:
-    from homeassistant.helpers import area_registry as ar, device_registry as dr
+    from homeassistant.helpers import area_registry as ar
+    from homeassistant.helpers import device_registry as dr
 
     entry, _ = setup
     living = next(s for s in entry.subentries.values() if s.title == "Living")
@@ -537,6 +572,8 @@ async def test_trv_without_heat_mode_is_left_alone(hass: HomeAssistant, setup) -
     hass.states.async_set("climate.trv_office", "off", {**TRV_ATTRS, "hvac_modes": ["off", "auto"]})
     await _tick(hass)
     assert not [c for c in calls.items if c[1] == "set_hvac_mode"]
+
+
 async def test_edited_preset_temperature_applies(hass: HomeAssistant, setup) -> None:
     entry, _ = setup
     await _heat(hass, "climate.living")
@@ -553,15 +590,17 @@ async def test_edited_preset_temperature_applies(hass: HomeAssistant, setup) -> 
         await hass.async_block_till_done()
     await _tick(hass)
     living = hass.states.get("climate.living")
-    assert living.attributes["preset_mode"] == "eco" and living.attributes["temperature"] == 16.0
+    assert living.attributes["preset_mode"] == "eco"
+    assert living.attributes["temperature"] == 16.0
     # A manual target stays manual, within the new maximum
     office = hass.states.get("climate.office")
-    assert office.attributes["preset_mode"] == "none" and office.attributes["temperature"] == 20.0
+    assert office.attributes["preset_mode"] == "none"
+    assert office.attributes["temperature"] == 20.0
 
 
 def test_v2_notices_logged_once(caplog) -> None:
     """#111: each v2 notice is logged once per Home Assistant run."""
-    from custom_components.cloudless_multiroom_thermostat import (  # noqa: PLC0415
+    from custom_components.cloudless_multiroom_thermostat import (
         _NOTICES_LOGGED,
         V2_REPORT_NOTICE,
         _log_v2_notice,
@@ -610,7 +649,8 @@ async def test_select_on_local_is_put_on_remote(hass: HomeAssistant) -> None:
     _, calls, patcher = await _setup_with_select(hass, "local_temperature")
     try:
         assert calls.last("select.trv_living_sensor") == (
-            "select_option", {"entity_id": "select.trv_living_sensor", "option": "remote_temperature"}
+            "select_option",
+            {"entity_id": "select.trv_living_sensor", "option": "remote_temperature"},
         )
         assert hass.states.get("climate.living").attributes["external_sensor_ignored"] is True
         # The TRV follows: no more writes, warning gone
@@ -661,7 +701,9 @@ async def test_select_without_clear_remote_option_is_left_alone(hass: HomeAssist
 
     living = {**LIVING, "external_sensor_selects": ["select.trv_living_sensor"]}
     entry = MockConfigEntry(
-        domain=DOMAIN, title="Heating", data=SYSTEM,
+        domain=DOMAIN,
+        title="Heating",
+        data=SYSTEM,
         subentries_data=[ConfigSubentryData(data=living, subentry_type="room", title="Living", unique_id=None)],
     )
     entry.add_to_hass(hass)
@@ -678,7 +720,7 @@ async def test_select_without_clear_remote_option_is_left_alone(hass: HomeAssist
 
 async def test_room_added_during_setup_waits_for_the_next_one(hass: HomeAssistant, setup) -> None:
     """Rooms added in quick succession: a subentry the controller doesn't know yet is skipped, not a crash."""
-    from custom_components.cloudless_multiroom_thermostat import binary_sensor, climate  # noqa: PLC0415
+    from custom_components.cloudless_multiroom_thermostat import binary_sensor, climate
 
     entry, _ = setup
     office = next(s.subentry_id for s in entry.subentries.values() if s.title == "Office")
@@ -690,4 +732,5 @@ async def test_room_added_during_setup_waits_for_the_next_one(hass: HomeAssistan
         await binary_sensor.async_setup_entry(hass, entry, lambda ents, **kw: added.extend(ents))
     finally:
         entry.runtime_data.rooms[office] = room
-    assert added and all(e._room.room_id != office for e in added if hasattr(e, "_room"))
+    assert added
+    assert all(e._room.room_id != office for e in added if hasattr(e, "_room"))

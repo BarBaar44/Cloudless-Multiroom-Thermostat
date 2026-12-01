@@ -28,9 +28,7 @@ class Winner:
     delta: float
 
 
-def select_winner(
-    rooms: list[RoomDemand], off_temp: float, fallback_current: float | None
-) -> Winner:
+def select_winner(rooms: list[RoomDemand], off_temp: float, fallback_current: float | None) -> Winner:
     """Pick the room that drives the heat source.
 
     Rule 1+2: among heating rooms, the largest positive demand (target minus current).
@@ -48,21 +46,17 @@ def select_winner(
             continue
         delta = round(room.target - room.current, 1)
         dev = abs(delta)
-        if delta > 0 and delta > best_delta:
-            best_delta, best_dev, best = delta, dev, room
-        elif best_delta <= 0 and (best is None or dev > best_dev):
+        if (delta > 0 and delta > best_delta) or (best_delta <= 0 and (best is None or dev > best_dev)):
             best_delta, best_dev, best = delta, dev, room
 
     if best is None:
         return Winner(None, "Off", off_temp, fallback_current, 0.0)
-    if best_delta <= 0:
+    if best_delta <= 0 or best.target is None:  # target is never None here (skipped above)
         return Winner(None, "Off", off_temp, best.current, best_delta)
     return Winner(best.room_id, best.name, best.target, best.current, best_delta)
 
 
-def switch_should_run(
-    rooms: list[RoomDemand], currently_on: bool, hysteresis: float
-) -> bool:
+def switch_should_run(rooms: list[RoomDemand], currently_on: bool, hysteresis: float) -> bool:
     """On/off heat source: start at hysteresis below target, stop at target."""
     # Rounded like select_winner and the room role, so a room 0.01 below
     # target doesn't keep a relay boiler running that nobody calls for

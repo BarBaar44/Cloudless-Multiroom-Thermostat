@@ -32,14 +32,14 @@ from datetime import datetime
 from . import tuner_core
 
 SCHEMA = 1
-MIN_GAP_MIN = 10     # minutes between two top-ups; closer is one reheat in two parts
-MAX_GAP_MIN = 180    # longer: the room was not simply holding
-MIN_N = 5            # hold flows per band before it predicts or suggests
-MODEL_N = 9          # prediction: median of this many recent hold flows
-SUGGEST_N = 18       # suggestion: upper quartile of this many recent hold flows
-HEADROOM = 5.0       # degC above the hold flow, for warm-ups (a first guess)
-SATURATED = 0.9      # warm-ups asking this share of the limit on average use it in full
-LIMIT_RANGE = (25.0, 80.0)   # the flow limit number in thermostat.yaml
+MIN_GAP_MIN = 10  # minutes between two top-ups; closer is one reheat in two parts
+MAX_GAP_MIN = 180  # longer: the room was not simply holding
+MIN_N = 5  # hold flows per band before it predicts or suggests
+MODEL_N = 9  # prediction: median of this many recent hold flows
+SUGGEST_N = 18  # suggestion: upper quartile of this many recent hold flows
+HEADROOM = 5.0  # degC above the hold flow, for warm-ups (a first guess)
+SATURATED = 0.9  # warm-ups asking this share of the limit on average use it in full
+LIMIT_RANGE = (25.0, 80.0)  # the flow limit number in thermostat.yaml
 LIMIT_STEP = 0.5
 
 
@@ -69,7 +69,11 @@ def _burn_min(episode, hold):
 
 def _water(episode, hold):
     """The water temperature the burns reached: at flame off, else the episode peak, else the limit."""
-    for value in ((hold or {}).get("measure", {}).get("water_at_off"), episode.get("water_peak"), episode.get("max_ch")):
+    for value in (
+        (hold or {}).get("measure", {}).get("water_at_off"),
+        episode.get("water_peak"),
+        episode.get("max_ch"),
+    ):
         if value is not None:
             return value
     return None
@@ -126,8 +130,14 @@ def record(first, second, hold, records):
     records of the room and band, then measured.
     """
     band = tuner_core.outdoor_band(first.get("outdoor_avg"))
-    rec = {"schema": SCHEMA, "start": first["start"], "room_id": first.get("room_id"), "band": band,
-           "max_ch": first.get("max_ch"), "target": first.get("target")}
+    rec = {
+        "schema": SCHEMA,
+        "start": first["start"],
+        "room_id": first.get("room_id"),
+        "band": band,
+        "max_ch": first.get("max_ch"),
+        "target": first.get("target"),
+    }
     m = interval(first, second, hold)
     if "reason" in m:
         return {**rec, "reason": m["reason"]}
@@ -163,14 +173,19 @@ def _round_limit(value):
 
 def warm_ups(episodes, room_id):
     """Valid warm-ups of the room at the latest flow limit and schema, with a requested flow."""
-    ups = [e for e in episodes
-           if e.get("room_id") == room_id and e.get("valid") and tuner_core.episode_kind(e) == "warm_up"
-           and e.get("max_ch") and e.get("flow_req_avg") is not None]
+    ups = [
+        e
+        for e in episodes
+        if e.get("room_id") == room_id
+        and e.get("valid")
+        and tuner_core.episode_kind(e) == "warm_up"
+        and e.get("max_ch")
+        and e.get("flow_req_avg") is not None
+    ]
     if not ups:
         return []
     last = ups[-1]
-    return [e for e in ups if e["max_ch"] == last["max_ch"]
-            and tuner_core.schema_of(e) == tuner_core.schema_of(last)]
+    return [e for e in ups if e["max_ch"] == last["max_ch"] and tuner_core.schema_of(e) == tuner_core.schema_of(last)]
 
 
 def summary(records, episodes, room_id, name):
@@ -190,11 +205,20 @@ def summary(records, episodes, room_id, name):
         band_ups = [e for e in ups if tuner_core.outdoor_band(e.get("outdoor_avg")) == band]
         if not rows and not band_ups:
             continue
-        v = {"holds": len(rows), "warm_ups": len(band_ups), "hold_flow": None, "errors": [],
-             "use": None, "suggested": None, "why": None}
+        v = {
+            "holds": len(rows),
+            "warm_ups": len(band_ups),
+            "hold_flow": None,
+            "errors": [],
+            "use": None,
+            "suggested": None,
+            "why": None,
+        }
         if rows:
             v["hold_flow"] = round(_median([r["hold_flow"] for r in rows[-MODEL_N:]]), 1)
-            v["errors"] = [r["prediction"]["error"] for r in rows if (r.get("prediction") or {}).get("error") is not None][-MODEL_N:]
+            v["errors"] = [
+                r["prediction"]["error"] for r in rows if (r.get("prediction") or {}).get("error") is not None
+            ][-MODEL_N:]
         if band_ups:
             v["use"] = round(_median([e["flow_req_avg"] / e["max_ch"] for e in band_ups]), 2)
         if len(rows) >= MIN_N:

@@ -8,7 +8,7 @@ pytest_plugins = ["pytest_homeassistant_custom_component"]
 @pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(enable_custom_integrations):
     """Load custom_components/ from the repo."""
-    yield
+    return
 
 
 @pytest.fixture(autouse=True)
@@ -21,7 +21,7 @@ def v1_rooms_have_scheduling_off(request, monkeypatch):
     if request.node.get_closest_marker("v2_schedules"):
         yield
         return
-    from custom_components.cloudless_multiroom_thermostat.schedule_store import (  # noqa: PLC0415
+    from custom_components.cloudless_multiroom_thermostat.schedule_store import (
         ScheduleStore,
     )
 

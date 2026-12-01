@@ -4,6 +4,7 @@
 
 - **Switching a room on asks for a little heat.** With scheduling off, a room switched on now starts one step above the room temperature (17.3° with a 0.5 step: 17.5°) instead of at it, so the heat button does something on its own. Press + for more.
 - **Card: the line of a change by hand fits on a phone.** It now reads *Until 21:23, then Off* (the hand icon and the target already say the rest); it was cut off.
+- **Under the hood: stricter code checks** ([#222](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/222)). Every change now has to pass a type check (mypy), the formatter and a wider lint, and keep test coverage at 92 % or more. The learning features code is split into smaller parts. Forms and services validate with probatio, the library Home Assistant itself uses. Nothing changes in how the heating works.
 
 ## 2.0.6
 

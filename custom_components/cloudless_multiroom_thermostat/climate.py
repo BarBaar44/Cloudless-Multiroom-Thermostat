@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any
 
+import probatio as vol
 from homeassistant.components.climate import (
     PRESET_NONE,
     ClimateEntity,
@@ -11,9 +13,6 @@ from homeassistant.components.climate import (
     HVACAction,
     HVACMode,
 )
-from datetime import timedelta
-
-import voluptuous as vol
 from homeassistant.const import ATTR_TEMPERATURE, UnitOfTemperature
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv
@@ -37,9 +36,9 @@ from .const import (
     SERVICE_RESUME_SCHEDULE,
     SERVICE_SET_OVERRIDE,
     SERVICE_SET_SCHEDULE,
+    SUBENTRY_ROOM,
     UNTIL_NEXT_CHANGE,
     UNTIL_PERMANENT,
-    SUBENTRY_ROOM,
     signal_update,
 )
 from .controller import HeatingController, Room
@@ -147,9 +146,7 @@ class RoomClimate(ClimateEntity, RestoreEntity):
             room.target = room.warm_temp
             room.preset = PRESET_WARM
         self.async_on_remove(
-            async_dispatcher_connect(
-                self.hass, signal_update(self._controller.entry.entry_id), self._refresh
-            )
+            async_dispatcher_connect(self.hass, signal_update(self._controller.entry.entry_id), self._refresh)
         )
         self._controller.request_recompute()
 

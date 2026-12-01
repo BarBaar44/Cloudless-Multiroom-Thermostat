@@ -18,10 +18,10 @@ early by the predicted coast, after v2.0). Nothing here changes the heating.
 from . import tuner_core
 
 SCHEMA = 1
-MIN_AFTER_MIN = 10   # minutes of samples after the flame stops, to see the coast
-MIN_N = 5            # coasts per cell before it predicts
-MODEL_N = 9          # median over this many recent coasts
-DHW_MAX_MIN = 2      # more hot-water minutes than this in the burn: the radiators got less heat
+MIN_AFTER_MIN = 10  # minutes of samples after the flame stops, to see the coast
+MIN_N = 5  # coasts per cell before it predicts
+MODEL_N = 9  # median over this many recent coasts
+DHW_MAX_MIN = 2  # more hot-water minutes than this in the burn: the radiators got less heat
 
 # Time of day blocks, by the hour the flame stopped (local time). The coast
 # grows through the day (more stored heat in the house, sun, cooking).
@@ -41,7 +41,7 @@ def _hour(sample):
     """Local hour from a sample's ISO time (the offset is kept, so [11:13] is local)."""
     try:
         return int(sample["t"][11:13])
-    except (KeyError, TypeError, ValueError):
+    except KeyError, TypeError, ValueError:
         return None
 
 
@@ -100,8 +100,11 @@ def model(records, room_id, block, band):
     MODEL_N coasts in that cell after MIN_N, else of the block over all bands
     (the cell is still filling). Returns {coast, n, source} or None.
     """
-    mine = [r for r in records
-            if r.get("room_id") == room_id and r.get("block") == block and "coast" in (r.get("measure") or {})]
+    mine = [
+        r
+        for r in records
+        if r.get("room_id") == room_id and r.get("block") == block and "coast" in (r.get("measure") or {})
+    ]
     for source, rows in (("cell", [r for r in mine if r.get("band") == band]), ("block", mine)):
         rows = rows[-MODEL_N:]
         if len(rows) >= MIN_N:
@@ -116,8 +119,14 @@ def record(episode, data, records):
     """
     samples = (data or {}).get("samples") or []
     band = tuner_core.outdoor_band(episode.get("outdoor_avg"))
-    rec = {"schema": SCHEMA, "start": episode["start"], "room_id": episode.get("room_id"), "band": band,
-           "kp": (episode.get("params") or {}).get("kp"), "valid": episode.get("valid")}
+    rec = {
+        "schema": SCHEMA,
+        "start": episode["start"],
+        "room_id": episode.get("room_id"),
+        "band": band,
+        "kp": (episode.get("params") or {}).get("kp"),
+        "valid": episode.get("valid"),
+    }
     if not samples:
         return {**rec, "block": None, "measure": {"reason": "no_samples"}, "prediction": None}
     m = measure(samples)
@@ -146,8 +155,11 @@ def summary(records, rooms):
             rows = [r for r in mine if r.get("block") == block]
             if not rows:
                 continue
-            bands = {band: model(records, room_id, block, band)
-                     for band in tuner_core.BAND_NAMES if any(r.get("band") == band for r in rows)}
+            bands = {
+                band: model(records, room_id, block, band)
+                for band in tuner_core.BAND_NAMES
+                if any(r.get("band") == band for r in rows)
+            }
             errors = [r["prediction"]["error"] for r in rows if (r.get("prediction") or {}).get("error") is not None]
             blocks[block] = {
                 "coasts": len(rows),

@@ -19,8 +19,8 @@ Boiler, in short:
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 import math
+from dataclasses import dataclass, field
 
 # Radiator output and room heat_rate are given at a flow 20 degC above the room
 DESIGN_DELTA = 20.0
@@ -129,7 +129,9 @@ class Boiler:
         """Burner output as % of the maximum, like OpenTherm relative modulation."""
         return round(100 * self.burner_kw / self.max_kw, 1) if self.burner_on else 0.0
 
-    def step(self, hours: float, request: float, hot_water: bool, rooms: list[SimRoom], now: float, ambient: float) -> None:
+    def step(
+        self, hours: float, request: float, hot_water: bool, rooms: list[SimRoom], now: float, ambient: float
+    ) -> None:
         """Advance the water temperature, burner and rooms by `hours` sim hours."""
         c = self.water_kwh_per_degree
         self.clock_h += hours
@@ -142,10 +144,11 @@ class Boiler:
             self.water += (self.hot_water_flow - self.water) * min(1.0, hours * 6)
             self.ret = self.water
             return
-        self.load_kw = sum(
-            r.radiator_kw * r.opening(now) * max(0.0, self.water - r.temperature) / DESIGN_DELTA
-            for r in rooms
-        ) if self.ch_demand else 0.0
+        self.load_kw = (
+            sum(r.radiator_kw * r.opening(now) * max(0.0, self.water - r.temperature) / DESIGN_DELTA for r in rooms)
+            if self.ch_demand
+            else 0.0
+        )
         if self.burner_on and (not self.ch_demand or self.water >= request + self.off_above):
             self.burner_on, self.burner_kw, self._off_at_h = False, 0.0, self.clock_h
         elif (
@@ -224,7 +227,9 @@ def _demo() -> None:
         house.step(1 / 60, request, False, 0.0)
         if minute % 10 == 0:
             b = house.boiler
-            print(f"{minute:3d}  {room.temperature:5.2f}  {b.water:5.1f}  {b.ret:4.1f}  {request:6.1f}  {b.burner_kw:6.1f}  {b.starts:4d}")
+            print(
+                f"{minute:3d}  {room.temperature:5.2f}  {b.water:5.1f}  {b.ret:4.1f}  {request:6.1f}  {b.burner_kw:6.1f}  {b.starts:4d}"
+            )
         minute += 1
 
 

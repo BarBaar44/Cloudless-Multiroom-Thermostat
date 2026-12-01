@@ -1,3 +1,8 @@
 # Pinned: this plugin version pins homeassistant==2026.10.0 (Python 3.14). The minimum is 2026.11.0, but no plugin
 # release for 2026.11 exists yet; move the pin up when one does.
 pytest-homeassistant-custom-component==0.13.371
+
+# Quality gates (#222)
+# pytest-cov comes with the plugin above
+mypy==2.4.1
+ruff==0.17.6

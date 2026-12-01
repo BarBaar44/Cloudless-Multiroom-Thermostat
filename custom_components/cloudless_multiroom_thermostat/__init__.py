@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-import voluptuous as vol
+import probatio as vol
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, ServiceCall
@@ -21,10 +21,10 @@ from .const import (
     CONF_ECO_TEMP,
     CONF_EXPERIMENTAL,
     CONF_INITIAL_SCHEDULE,
-    DEFAULT_WEEK_CHOICE,
     CONF_WARM_TEMP,
     DEFAULT_ECO_TEMP,
     DEFAULT_WARM_TEMP,
+    DEFAULT_WEEK_CHOICE,
     DOMAIN,
     SCHEDULING_OFF_CHOICE,
     SERVICE_EXPERIMENTAL_REPORT,
@@ -57,6 +57,7 @@ def _log_v2_notice(notice: str) -> None:
     if notice not in _NOTICES_LOGGED:
         _NOTICES_LOGGED.add(notice)
         _LOGGER.warning(notice)
+
 
 PLATFORMS: list[Platform] = [Platform.CLIMATE, Platform.SENSOR, Platform.BINARY_SENSOR, Platform.SWITCH]
 
@@ -124,7 +125,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             room_id = reg.unique_id.removesuffix("_climate") if reg and reg.config_entry_id == entry.entry_id else None
             if room_id is None or room_id not in entry.runtime_data.rooms:
                 raise ServiceValidationError(
-                    translation_domain=DOMAIN, translation_key="not_a_room", translation_placeholders={"entity": entity_id}
+                    translation_domain=DOMAIN,
+                    translation_key="not_a_room",
+                    translation_placeholders={"entity": entity_id},
                 )
             temperatures[room_id] = values
         await entry.runtime_data.scheduler.async_set_presets(call.data.get("presets"), temperatures)
@@ -199,7 +202,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: CMTConfigEntry) -> bool:
     entry.runtime_data = controller
     if controller.settings.get(CONF_EXPERIMENTAL):
         _log_v2_notice(V2_REPORT_NOTICE)
-        from .experimental.runner import ExperimentalRunner  # noqa: PLC0415
+        from .experimental.runner import ExperimentalRunner
 
         controller.experimental = ExperimentalRunner(hass, controller)
 
@@ -243,18 +246,21 @@ async def _async_load_schedules(hass: HomeAssistant, entry: CMTConfigEntry, cont
     )
     if store.blocked is not None:
         return
+    data = store.data
+    if data is None:
+        return
     handed_over = (CONF_ECO_TEMP, CONF_WARM_TEMP, CONF_INITIAL_SCHEDULE)
     schedules_added = False
     for room_id, room in controller.rooms.items():
         room.preset_temps = store.temperatures(room_id)
         choice = room.config.get(CONF_INITIAL_SCHEDULE)
-        if choice and room_id not in store.data["rooms"]:
+        if choice and room_id not in data["rooms"]:
             if choice == SCHEDULING_OFF_CHOICE:
-                store.data["rooms"][room_id] = {"scheduling": SCHEDULING_OFF, "week": None}
+                data["rooms"][room_id] = {"scheduling": SCHEDULING_OFF, "week": None}
             elif choice == DEFAULT_WEEK_CHOICE:
-                store.data["rooms"][room_id] = {"scheduling": SCHEDULING_ON, "week": default_week()}
-            elif choice in store.data["temperatures"].get(room_id, {}):
-                store.data["rooms"][room_id] = {"scheduling": SCHEDULING_ON, "week": one_block_week(choice)}
+                data["rooms"][room_id] = {"scheduling": SCHEDULING_ON, "week": default_week()}
+            elif choice in data["temperatures"].get(room_id, {}):
+                data["rooms"][room_id] = {"scheduling": SCHEDULING_ON, "week": one_block_week(choice)}
             schedules_added = True
         if any(key in room.config for key in handed_over):
             room.config = {k: v for k, v in room.config.items() if k not in handed_over}
@@ -268,11 +274,11 @@ async def _async_start_learning(controller: HeatingController) -> None:
     runner = controller.experimental
     try:
         await runner.async_start()
-    except Exception:  # noqa: BLE001 - observe only: log it and heat on without them
+    except Exception:
         _LOGGER.exception("Learning features failed to start; the heating runs without them")
         try:
             await runner.async_stop()
-        except Exception:  # noqa: BLE001
+        except Exception:
             _LOGGER.debug("Stopping the learning features after a failed start failed too", exc_info=True)
 
 
