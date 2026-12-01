@@ -1,7 +1,7 @@
 # Pinned: this plugin version pins homeassistant==2026.10.0 (Python 3.14). The minimum is 2026.11.0, but no plugin
 # release for 2026.11 exists yet (checked 2026-12-01: the newest, 0.13.375, pins 2026.10.4 and fails to import on
 # 2026.11.3, so the pin can't be overridden either). Dependabot opens a PR when a newer plugin is released.
-pytest-homeassistant-custom-component==0.13.371
+pytest-homeassistant-custom-component==0.13.375
 
 # Quality gates (#222)
 # pytest-cov comes with the plugin above
