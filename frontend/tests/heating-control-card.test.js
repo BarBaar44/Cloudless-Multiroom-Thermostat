@@ -112,7 +112,7 @@ const HALL = "climate.hallway";
 const OFFICE = "climate.office";
 const LIVING = "climate.living_room";
 
-test("waiting room alone: header Heating off, row Waiting for heat, no demand", () => {
+test("waiting room alone: header Not heating, row Waiting for heat, no demand", () => {
   const v = read(
     render(
       intHass({
@@ -121,7 +121,7 @@ test("waiting room alone: header Heating off, row Waiting for heat, no demand", 
       }),
     ),
   );
-  assert.strictEqual(v.winner, "Heating off");
+  assert.strictEqual(v.winner, "Not heating");
   assert.strictEqual(v.sub, "Boiler idle · Hallway waiting");
   assert.strictEqual(v.icon, "mdi:fire-off");
   assert(!v.cls("burning"));
@@ -141,7 +141,7 @@ test("two waiting rooms: count in the sub line", () => {
       }),
     ),
   );
-  assert.strictEqual(v.winner, "Heating off");
+  assert.strictEqual(v.winner, "Not heating");
   assert.strictEqual(v.sub, "Boiler idle · 2 rooms waiting");
 });
 
@@ -257,7 +257,7 @@ test("waiting room with the central heating switch off (the integration did that
       }),
     ),
   );
-  assert.strictEqual(v.winner, "Heating off");
+  assert.strictEqual(v.winner, "Not heating");
   assert.strictEqual(v.sub, "Boiler idle · Hallway waiting");
   assert(!v.sched);
 });
@@ -412,7 +412,7 @@ test("thermostats list: header speaks for the whole house, rows stay the listed 
   assert.strictEqual(read(render(intHass(rooms), { thermostats: [LIVING] })).winner, "Master Bedroom calls for heat");
   rooms[BED] = room("Master Bedroom", 16.6, 21, { role: "waiting", is_winner: false });
   const v3 = read(render(intHass(rooms), { thermostats: [LIVING] }));
-  assert.strictEqual(v3.winner, "Heating off");
+  assert.strictEqual(v3.winner, "Not heating");
   assert.strictEqual(v3.sub, "Boiler idle · Master Bedroom waiting");
   // Everything off: still Heating off.
   rooms[BED] = room("Master Bedroom", 16.6, 21, { role: "off", is_winner: false }, "off");
