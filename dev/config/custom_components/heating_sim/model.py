@@ -15,6 +15,18 @@ Boiler, in short:
   the anti-cycle time and once the water has dropped `restart_below` under
   the request. That is the short cycling of a too big boiler.
 - Hot water (a shower) takes the burner: central heating pauses meanwhile.
+
+Rooms, in short:
+- By default a room is one node: the water heats the room air directly while
+  the pump runs and a valve is open, and the room loses heat to outdoors.
+- Optionally (`calibrated_living_room()` sets all of these) a room has
+  radiators that hold heat (`radiator_kwh_per_kw`) and walls and furniture
+  that hold far more than the air (`wall_ratio`). Water only enters the
+  radiators while the pump runs and a valve is open, but they give their heat
+  to the air whatever the valve does, and the air exchanges heat with the
+  walls (`air_wall_rate`), which lose it to outdoors (`loss_rate`). So the air
+  coasts past its target after the flame stops, then sinks back to the walls:
+  the overshoot and dip of a real room.
 """
 
 from __future__ import annotations
@@ -55,18 +67,82 @@ class SimTrv:
 class SimRoom:
     name: str
     key: str
-    temperature: float
-    heat_rate: float  # degC per sim hour, all valves open, flow 20 degC above the room
-    loss_rate: float  # share of the indoor/outdoor gap lost per sim hour
-    radiator_kw: float  # heat the room takes from the water, same conditions
+    temperature: float  # the room air, what the room sensor reads
+    heat_rate: float  # air degC per sim hour, radiators (or water) 20 degC above the air, valves open
+    loss_rate: float  # share of the indoor/outdoor gap lost per sim hour (the walls' gap with walls on)
+    radiator_kw: float  # heat the radiators give the room, same conditions
     window: str | None = None
     trvs: list[SimTrv] = field(default_factory=list)
+    # Stored heat in the radiators, kWh per degC per kW of radiator_kw; 0 = none (water heats the air directly)
+    radiator_kwh_per_kw: float = 0.0
+    fill_rate: float = 3.0  # how much faster the pumped water warms a radiator than the radiator warms the air
+    # Heat held by walls and furniture as a multiple of the air's; 0 = the room is one node
+    wall_ratio: float = 0.0
+    air_wall_rate: float = 0.0  # share of the air/wall gap the air closes per sim hour
+    radiator: float | None = None  # radiator temperature; None starts at the room temperature
+    wall: float | None = None  # wall temperature; None starts at the room temperature
 
     def opening(self, now: float) -> float:
         """Share of this room's radiators that is open (rooms without TRVs heat freely)."""
         if not self.trvs:
             return 1.0
         return sum(1 for t in self.trvs if t.valve_open(now)) / len(self.trvs)
+
+    def fill_kw(self, water: float, now: float) -> float:
+        """Heat the pumped water hands to this room (to the radiators, or to the air without stored heat)."""
+        if self.radiator_kwh_per_kw <= 0:
+            return self.radiator_kw * self.opening(now) * max(0.0, water - self.temperature) / DESIGN_DELTA
+        if self.radiator is None:
+            self.radiator = self.temperature
+        return self.fill_rate * self.radiator_kw * self.opening(now) * max(0.0, water - self.radiator) / DESIGN_DELTA
+
+    def step(self, hours: float, fill_kw: float, outdoor: float, extra_loss: float) -> None:
+        """Advance radiators, air and walls by `hours`, given the heat the water brings in."""
+        if self.radiator_kw <= 0:
+            to_air = 0.0
+        elif self.radiator_kwh_per_kw <= 0:
+            to_air = self.heat_rate * fill_kw / self.radiator_kw  # degC per hour into the air
+        else:
+            if self.radiator is None:
+                self.radiator = self.temperature
+            give = max(0.0, self.radiator - self.temperature) / DESIGN_DELTA  # share of rated output
+            capacity = self.radiator_kw * self.radiator_kwh_per_kw
+            self.radiator += (fill_kw - self.radiator_kw * give) / capacity * hours
+            to_air = self.heat_rate * give
+        air = self.temperature
+        if self.wall_ratio <= 0:
+            self.temperature += (to_air - (self.loss_rate + extra_loss) * (air - outdoor)) * hours
+            return
+        if self.wall is None:
+            self.wall = air
+        exchange = self.air_wall_rate * (self.wall - air)  # degC per hour into the air
+        self.temperature += (to_air + exchange - extra_loss * (air - outdoor)) * hours
+        self.wall += (-exchange / self.wall_ratio - self.loss_rate * (self.wall - outdoor)) * hours
+
+
+def calibrated_living_room(temperature: float = 17.8) -> SimRoom:
+    """Bb's Living Room (three radiators, 40 degC flow limit), fitted 2026-12-01.
+
+    Fitted on 7 days of recorder history (27 top-ups) and the learning files,
+    with a room sensor that reports on a 0.1 degC change. Real against this
+    model: top-up burn 16 / 17 min, quiet 40 / 32 min, coast 0.32 / 0.16 degC,
+    peak 3 to 6 / 7 min after the stop, night 18.3 to 14.86 / 14.62 degC in
+    10.9 h at 4.6 degC outside, warm-up 3.2 degC in 37 min / 3.0, warm-up
+    overshoot 0.11 / 0.37 degC. So top-ups coast too little and warm-ups too
+    much: two nodes can't hold both. Good enough to make the sim overshoot.
+    """
+    return SimRoom(
+        "Living Room",
+        "living_room",
+        temperature,
+        heat_rate=11.0,
+        loss_rate=0.048,
+        radiator_kw=4.5,
+        radiator_kwh_per_kw=0.017,
+        fill_rate=3.36,
+        wall_ratio=2.0,
+        air_wall_rate=2.7,
+    )
 
 
 @dataclass
@@ -144,11 +220,7 @@ class Boiler:
             self.water += (self.hot_water_flow - self.water) * min(1.0, hours * 6)
             self.ret = self.water
             return
-        self.load_kw = (
-            sum(r.radiator_kw * r.opening(now) * max(0.0, self.water - r.temperature) / DESIGN_DELTA for r in rooms)
-            if self.ch_demand
-            else 0.0
-        )
+        self.load_kw = sum(r.fill_kw(self.water, now) for r in rooms) if self.ch_demand else 0.0
         if self.burner_on and (not self.ch_demand or self.water >= request + self.off_above):
             self.burner_on, self.burner_kw, self._off_at_h = False, 0.0, self.clock_h
         elif (
@@ -199,14 +271,12 @@ class House:
             dt = min(hours, STEP_HOURS)
             hours -= dt
             b = self.boiler
+            water = b.water
             b.step(dt, request, hot_water, self.rooms, now, ambient)
-            heating = b.ch_demand
             for room in self.rooms:
-                loss = room.loss_rate + (self.window_loss_rate if windows.get(room.key) else 0.0)
-                gain = 0.0
-                if heating:
-                    gain = room.heat_rate * room.opening(now) * max(0.0, b.water - room.temperature) / DESIGN_DELTA
-                room.temperature += (gain - loss * (room.temperature - self.outdoor)) * dt
+                fill = room.fill_kw(water, now) if b.ch_demand else 0.0
+                extra = self.window_loss_rate if windows.get(room.key) else 0.0
+                room.step(dt, fill, self.outdoor, extra)
         for room in self.rooms:
             room.temperature = round(room.temperature, 3)
 
