@@ -62,6 +62,10 @@ class SimHouse:
         for room in self.rooms.values():
             room.trvs = [model.SimTrv(room, 1, target=15.0)]
         self.house = model.House(list(self.rooms.values()), outdoor=OUTDOOR)
+        # Room sensors publish every minute when 0; with a step they only report a change of at least
+        # that much, like Zigbee sensors (the calibrated Living Room needs 0.1)
+        self.report_step = 0.0
+        self.reported: dict[str, float] = {}
         self.house.boiler.water = 25.0
         self.windows: dict[str, bool] = {}
         self.boiler_target = 10.0
@@ -95,12 +99,27 @@ class SimHouse:
             self.hass.states.async_set(entity_id, "on" if self.ch_enabled else "off")
 
     # ------------------------------------------------------------- the loop
+    def use_calibrated_living(self) -> None:
+        """Swap Living for the room fitted on a real living room (fan convectors, coasts past target)."""
+        old = self.rooms["living"]
+        room = model.calibrated_living_room(old.temperature)
+        room.name, room.key, room.trvs = old.name, old.key, old.trvs
+        for trv in room.trvs:
+            trv.room = room
+        self.rooms["living"] = room
+        self.house.rooms = list(self.rooms.values())
+        self.report_step = 0.1
+
     def publish_rooms(self) -> None:
         for key, room in self.rooms.items():
-            self.hass.states.async_set(f"sensor.{key}_temp", f"{room.temperature:.1f}", {"device_class": "temperature"})
+            last = self.reported.get(key)
+            if last is None or abs(room.temperature - last) >= self.report_step:
+                self.reported[key] = room.temperature
+            reading = self.reported[key]
+            self.hass.states.async_set(f"sensor.{key}_temp", f"{reading:.1f}", {"device_class": "temperature"})
             # TRVs without an external input still need their own view of the room
             if key != "living":
-                room.trvs[0].external, room.trvs[0].external_at = round(room.temperature, 1), 0.0
+                room.trvs[0].external, room.trvs[0].external_at = round(reading, 1), 0.0
 
     def process_value(self) -> float | None:
         state = self.hass.states.get("sensor.heating_winning_room_temperature")
