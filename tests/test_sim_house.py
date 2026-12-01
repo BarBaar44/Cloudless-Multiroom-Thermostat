@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import importlib.util
 import sys
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
@@ -29,9 +29,11 @@ import pytest
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigSubentryData
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.cloudless_multiroom_thermostat.const import DOMAIN
+from custom_components.cloudless_multiroom_thermostat.experimental import store
 
 from .test_integration import HALLWAY, LIVING, OFFICE, SYSTEM, TRV_ATTRS
 
@@ -66,6 +68,7 @@ class SimHouse:
         self.ch_enabled = False
         self.max_flow = 0.0
         self.minute = 0
+        self.gas = 1000.0
 
     # --------------------------------------------------- fake device writes
     async def call(self, domain: str, service: str, data: dict[str, Any], key: str | None = None) -> None:
@@ -106,10 +109,21 @@ class SimHouse:
         except ValueError:
             return None
 
+    def publish_boiler(self) -> None:
+        b = self.house.boiler
+        self.hass.states.async_set("binary_sensor.flame", "on" if b.burner_on else "off")
+        self.hass.states.async_set("binary_sensor.ch_active", "on" if b.ch_demand else "off")
+        self.hass.states.async_set("binary_sensor.dhw", "off")
+        self.hass.states.async_set("sensor.outdoor", str(OUTDOOR))
+        self.gas += b.burner_kw / 60 / 9.3  # m3 per sim minute at 9.3 kWh per m3
+        self.hass.states.async_set("sensor.gas", f"{self.gas:.3f}")
+
     async def run(self, freezer: FrozenDateTimeFactory, minutes: int) -> None:
         for _ in range(minutes):
             self.publish_rooms()
+            self.publish_boiler()
             freezer.tick(timedelta(minutes=1))
+            async_fire_time_changed(self.hass, dt_util.utcnow())
             await self.hass.async_block_till_done()
             output = self.house.pid.update(self.boiler_target, self.process_value(), 60)
             request = output * FLOW_LIMIT if self.ch_enabled else 0.0
@@ -122,9 +136,24 @@ class SimHouse:
 
 
 @pytest.fixture
-async def sim(hass: HomeAssistant):
+def fake_devices():
+    """Sends the integration's writes to the house of the running test."""
+    holder: dict[str, SimHouse] = {}
+
+    async def _call(self, domain, service, data, key=None):
+        await holder["house"].call(domain, service, data, key)
+
+    with patch("custom_components.cloudless_multiroom_thermostat.controller.HeatingController._call", _call):
+        yield holder
+
+
+async def _start_sim(
+    hass: HomeAssistant, fake_devices: dict, options: dict[str, Any] | None = None
+) -> tuple[SimHouse, MockConfigEntry]:
     house = SimHouse(hass)
+    fake_devices["house"] = house
     house.publish_rooms()
+    house.publish_boiler()
     for key in house.rooms:
         hass.states.async_set(f"climate.trv_{key}", "heat", TRV_ATTRS)
     hass.states.async_set("number.trv_living_ext", "16.0", {"min": -10, "max": 50, "step": 0.1})
@@ -132,10 +161,15 @@ async def sim(hass: HomeAssistant):
     hass.states.async_set("climate.boiler", "heat", {"temperature": 10})
     hass.states.async_set("switch.ch_enabled", "off")
     hass.states.async_set("input_boolean.somebody_home", "on")
+    hass.states.async_set("zone.home", "2")
+    hass.states.async_set("number.kp", str(house.house.pid.kp))
+    hass.states.async_set("number.ki", str(house.house.pid.ki))
+    hass.states.async_set("number.kd", "0")
     entry = MockConfigEntry(
         domain=DOMAIN,
         title="Heating",
         data=SYSTEM,
+        options=options or {},
         subentries_data=[
             ConfigSubentryData(data=LIVING, subentry_type="room", title="Living", unique_id=None),
             ConfigSubentryData(data=OFFICE, subentry_type="room", title="Office", unique_id=None),
@@ -143,13 +177,15 @@ async def sim(hass: HomeAssistant):
         ],
     )
     entry.add_to_hass(hass)
-    with patch(
-        "custom_components.cloudless_multiroom_thermostat.controller.HeatingController._call",
-        lambda self, domain, service, data, key=None: house.call(domain, service, data, key),
-    ):
-        assert await hass.config_entries.async_setup(entry.entry_id)
-        await hass.async_block_till_done()
-        yield house
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return house, entry
+
+
+@pytest.fixture
+async def sim(hass: HomeAssistant, fake_devices) -> SimHouse:
+    house, _entry = await _start_sim(hass, fake_devices)
+    return house
 
 
 async def _set(hass: HomeAssistant, entity_id: str, temperature: float) -> None:
@@ -255,3 +291,159 @@ async def test_hallway_heats_along_but_never_drives(
     await sim.run(freezer, 120)
     assert hass.states.get("sensor.heating_winning_room").state == "Living"
     assert sim.temp("hallway") > hallway_before  # its valve is open while Living drives
+
+
+# ------------------------------------------------- the v2 scheduler (#224)
+# Monday 30 November 2026, 05:00 in Amsterdam (CET, UTC+1)
+MONDAY_FIVE = datetime(2026, 11, 30, 4, 0, tzinfo=UTC)
+LIVING_WEEK = [
+    [
+        {"time": "00:00", "preset": "eco", "mode": "at"},
+        {"time": "07:00", "preset": "warm", "mode": "at"},
+        {"time": "22:00", "preset": "eco", "mode": "at"},
+    ]
+    for _ in range(7)
+]
+
+
+async def _scheduled_sim(
+    hass: HomeAssistant, fake_devices: dict, freezer: FrozenDateTimeFactory, options: dict[str, Any] | None = None
+) -> tuple[SimHouse, MockConfigEntry]:
+    """The house on a Monday at 05:00, Living on Eco, Warm 07:00 to 22:00, Eco; the other rooms off."""
+    await hass.config.async_set_time_zone("Europe/Amsterdam")
+    freezer.move_to(MONDAY_FIVE)
+    house, entry = await _start_sim(hass, fake_devices, options)
+    await _service(hass, "set_schedule", "climate.living", scheduling="on", week=LIVING_WEEK)
+    await hass.services.async_call(
+        "climate", "set_hvac_mode", {"entity_id": "climate.living", "hvac_mode": "heat"}, blocking=True
+    )
+    for room in ("office", "hallway"):
+        await _service(hass, "set_schedule", f"climate.{room}", scheduling="off")
+    await house.run(freezer, 1)
+    return house, entry
+
+
+async def _service(hass: HomeAssistant, service: str, entity: str | None = None, **data: Any) -> None:
+    if entity is not None:
+        data["entity_id"] = entity
+    await hass.services.async_call(DOMAIN, service, data, blocking=True)
+    await hass.async_block_till_done()
+
+
+def _local_hour(hass: HomeAssistant) -> float:
+    now = dt_util.as_local(dt_util.utcnow())
+    return now.hour + now.minute / 60
+
+
+@pytest.mark.v2_schedules
+async def test_switch_point_starts_the_warm_up_and_eco_ends_it(
+    hass: HomeAssistant, fake_devices, freezer: FrozenDateTimeFactory
+) -> None:
+    sim, _entry = await _scheduled_sim(hass, fake_devices, freezer)
+    assert hass.states.get("climate.living").attributes["preset_mode"] == "eco"
+    await sim.run(freezer, 119)  # to 06:59
+    # Eco (15) is below the room: the room is on (CH switch on) but asks no heat
+    assert hass.states.get("sensor.heating_winning_room").state == "Off"
+    assert sim.boiler_target == 10.0
+    await sim.run(freezer, 2)
+    assert hass.states.get("climate.living").attributes["preset_mode"] == "warm"
+    assert hass.states.get("sensor.heating_winning_room").state == "Living"
+    assert sim.boiler_target == 19.0
+    await sim.run(freezer, 180)  # to 10:00
+    assert sim.temp("living") >= 18.8  # Warm is 19
+    await sim.run(freezer, 12 * 60 + 5)  # past 22:00
+    assert hass.states.get("climate.living").attributes["preset_mode"] == "eco"
+    assert sim.boiler_target == 10.0
+    assert sim.rooms["living"].trvs[0].target == 15.0
+
+
+@pytest.mark.v2_schedules
+async def test_override_ends_at_the_next_switch_point(
+    hass: HomeAssistant, fake_devices, freezer: FrozenDateTimeFactory
+) -> None:
+    sim, _entry = await _scheduled_sim(hass, fake_devices, freezer)
+    await sim.run(freezer, 5 * 60)  # 10:00, on Warm
+    await _service(hass, "set_override", "climate.living", temperature=21.0)
+    await sim.run(freezer, 3 * 60)
+    living = hass.states.get("climate.living")
+    assert living.attributes["temperature"] == 21.0
+    assert living.attributes["override"] is not None
+    assert sim.temp("living") > 19.5  # heated past Warm
+    await sim.run(freezer, 9 * 60 + 5)  # past 22:00
+    living = hass.states.get("climate.living")
+    assert living.attributes["override"] is None
+    assert living.attributes["preset_mode"] == "eco"
+    assert sim.boiler_target == 10.0
+
+
+@pytest.mark.v2_schedules
+async def test_suspend_holds_15_and_resume_heats_again(
+    hass: HomeAssistant, fake_devices, freezer: FrozenDateTimeFactory
+) -> None:
+    sim, _entry = await _scheduled_sim(hass, fake_devices, freezer)
+    await sim.run(freezer, 3 * 60)  # 08:00, warming up
+    assert sim.ch_enabled
+    await _service(hass, "suspend_schedules")
+    await sim.run(freezer, 5)
+    assert hass.states.get("climate.living").attributes["temperature"] == 15.0
+    assert sim.boiler_target == 10.0
+    cooled = sim.temp("living")
+    await sim.run(freezer, 60)
+    assert sim.temp("living") < cooled
+    await _service(hass, "resume_schedules")
+    await sim.run(freezer, 5)
+    assert hass.states.get("climate.living").attributes["temperature"] == 19.0
+    assert sim.boiler_target == 19.0
+
+
+@pytest.mark.v2_schedules
+async def test_away_stops_the_schedule_and_guest_mode_brings_it_back(
+    hass: HomeAssistant, fake_devices, freezer: FrozenDateTimeFactory
+) -> None:
+    sim, _entry = await _scheduled_sim(hass, fake_devices, freezer, {"feature_guest_mode": True})
+    await sim.run(freezer, 3 * 60)  # 08:00 on Warm
+    assert sim.ch_enabled
+    hass.states.async_set("input_boolean.somebody_home", "off")
+    await sim.run(freezer, 5)
+    assert not sim.ch_enabled
+    assert sim.boiler_target == 10.0
+    await _service(hass, "set_guest_mode", config_entry_id=_entry.entry_id, on=True)
+    await sim.run(freezer, 5)
+    assert sim.ch_enabled
+    assert sim.boiler_target == 19.0
+
+
+# ------------------------------------------------ learning features (#224)
+@pytest.mark.v2_schedules
+async def test_a_scheduled_warm_up_is_recorded_and_judged(
+    hass: HomeAssistant, fake_devices, freezer: FrozenDateTimeFactory
+) -> None:
+    """The learning features watch the morning warm-up the schedule starts, from the house's own sensors."""
+    options = {
+        "experimental": True,
+        "exp_outdoor": "sensor.outdoor",
+        "exp_gas": "sensor.gas",
+        "exp_flame": "binary_sensor.flame",
+        "exp_dhw": "binary_sensor.dhw",
+        "exp_ch_active": "binary_sensor.ch_active",
+        "exp_people": "zone.home",
+        "exp_kp": "number.kp",
+        "exp_ki": "number.ki",
+        "exp_kd": "number.kd",
+    }
+    sim, entry = await _scheduled_sim(hass, fake_devices, freezer, options)
+    runner = entry.runtime_data.experimental
+    await sim.run(freezer, 7 * 60)  # to 12:00: warm-up from 07:00, watch until the first reheat or 90 minutes
+    records = store.read_episodes(runner.f_episodes)
+    assert len(records) == 1
+    record = records[0]
+    assert record["area"] == "Living"
+    assert record["kind"] == "warm_up"
+    assert record["start"].startswith("2026-11-30T07:0")
+    assert record["rise_min"] is not None
+    assert 60 <= record["rise_min"] <= 240
+    assert record["flame_starts"] >= 1
+    assert record["overshoot"] is not None
+    assert record["overshoot"] < 1.0
+    assert record["outdoor_band"] == "0_8"
+    assert not record["invalid_reasons"], record["invalid_reasons"]
