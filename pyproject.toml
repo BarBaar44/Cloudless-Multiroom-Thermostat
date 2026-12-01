@@ -74,5 +74,5 @@ only_mutate = [
     "custom_components/cloudless_multiroom_thermostat/logic.py",
     "custom_components/cloudless_multiroom_thermostat/schedule.py",
 ]
-pytest_add_cli_args_test_selection = ["tests/test_logic.py", "tests/test_schedule.py"]
+pytest_add_cli_args_test_selection = ["tests/test_logic.py", "tests/test_schedule.py", "tests/test_schedule_store.py"]
 pytest_add_cli_args = ["-p", "no:cacheprovider", "-q"]
