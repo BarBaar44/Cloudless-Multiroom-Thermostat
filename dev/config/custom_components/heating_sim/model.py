@@ -20,7 +20,8 @@ Rooms, in short:
 - By default a room is one node: the water heats the room air directly while
   the pump runs and a valve is open, and the room loses heat to outdoors.
 - Optionally (`calibrated_living_room()` sets all of these) a room has
-  radiators that hold heat (`radiator_kwh_per_kw`) and walls and furniture
+  radiators that hold heat (`radiator_kwh_per_kw`; for low-water convectors
+  read: the heater plus the warm air around it) and walls and furniture
   that hold far more than the air (`wall_ratio`). Water only enters the
   radiators while the pump runs and a valve is open, but they give their heat
   to the air whatever the valve does, and the air exchanges heat with the
@@ -121,27 +122,32 @@ class SimRoom:
 
 
 def calibrated_living_room(temperature: float = 17.8) -> SimRoom:
-    """Bb's Living Room (three radiators, 40 degC flow limit), fitted 2026-12-01.
+    """Bb's Living Room, fitted on 2026-12-01 (tests/test_sim_model.py checks it).
 
-    Fitted on 7 days of recorder history (27 top-ups) and the learning files,
-    with a room sensor that reports on a 0.1 degC change. Real against this
-    model: top-up burn 16 / 17 min, quiet 40 / 32 min, coast 0.32 / 0.16 degC,
-    peak 3 to 6 / 7 min after the stop, night 18.3 to 14.86 / 14.62 degC in
-    10.9 h at 4.6 degC outside, warm-up 3.2 degC in 37 min / 3.0, warm-up
-    overshoot 0.11 / 0.37 degC. So top-ups coast too little and warm-ups too
-    much: two nodes can't hold both. Good enough to make the sim overshoot.
+    Three fan-assisted Jaga Low-H2O heaters (wall, vertical and a floor
+    convector) on a 40 degC flow limit. They hold little water, so the
+    "radiator" node here is the heater plus the warm air around it, which
+    reaches the room sensor over a few minutes. Fitted on 7 days of recorder
+    history (27 top-ups) and the learning files, with a room sensor that
+    reports on a 0.1 degC change.
+
+    Real against this model: top-up burn 16 / 19 min, quiet 40 / 31 min,
+    coast 0.32 / 0.16 degC, peak 3 to 6 / 8 min after the stop, night
+    18.3 to 14.86 / 14.90 degC in 10.9 h at 4.6 degC outside, 3.2 degC warm-up
+    reached at 37 min / 18.14 at 37 min, warm-up overshoot 0.11 / 0.18 degC.
+    Top-ups coast about half as far as the real room.
     """
     return SimRoom(
         "Living Room",
         "living_room",
         temperature,
-        heat_rate=11.0,
-        loss_rate=0.048,
+        heat_rate=15.3,
+        loss_rate=0.032,
         radiator_kw=4.5,
         radiator_kwh_per_kw=0.017,
-        fill_rate=3.36,
-        wall_ratio=2.0,
-        air_wall_rate=2.7,
+        fill_rate=3.8,
+        wall_ratio=6.2,
+        air_wall_rate=3.8,
     )
 
 
