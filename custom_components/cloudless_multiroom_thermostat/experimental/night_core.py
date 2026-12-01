@@ -24,9 +24,12 @@ evening drop at 01:00, then the cooling model with the forecast until the
 comfort time.
 """
 
+from __future__ import annotations
+
 import itertools
 import math
 from datetime import datetime, timedelta
+from typing import Any
 
 from . import tuner_core
 
@@ -49,17 +52,17 @@ MIN_WARMUPS = 2  # warm-up estimate needs this many morning episodes
 MORNING_TARGET = 18.0
 
 
-def starts_night(hour):
+def starts_night(hour: int) -> bool:
     """True when a CH switch-off at this local hour starts a night."""
     first, last = NIGHT_START_HOURS
     return hour >= first or hour < last
 
 
-def _hour(iso):
+def _hour(iso: str) -> int:
     return int(iso[11:13])
 
 
-def _quiet(sample, start_iso):
+def _quiet(sample: dict[str, Any], start_iso: str) -> bool:
     """Sample belongs to the quiet part of the night used for fitting."""
     if sample["room"] is None or sample["outdoor"] is None:
         return False
@@ -68,7 +71,7 @@ def _quiet(sample, start_iso):
     return _quiet_hours(sample, start_iso)
 
 
-def _morning_date(start_iso):
+def _morning_date(start_iso: str) -> str:
     """Local date of the morning a night runs into: the next day for a night
     that starts in the evening, its own day for one that starts after midnight."""
     start = datetime.fromisoformat(start_iso)
@@ -76,12 +79,12 @@ def _morning_date(start_iso):
     return day.isoformat()
 
 
-def _quiet_hours(sample, start_iso):
+def _quiet_hours(sample: dict[str, Any], start_iso: str) -> bool:
     """Sample lies in the quiet hours: the night's morning, QUIET_FROM_HOUR..NIGHT_MAX_END_HOUR."""
     return sample["t"][:10] == _morning_date(start_iso) and QUIET_FROM_HOUR <= _hour(sample["t"]) < NIGHT_MAX_END_HOUR
 
 
-def fit_k(samples, start_iso):
+def fit_k(samples: list[dict[str, Any]], start_iso: str) -> tuple[float | None, int, float | None]:
     """
     Least-squares k (1/h) through the origin on consecutive quiet samples:
     rate = -dT/dt against delta = T_room - T_outdoor. Returns (k, n, mean_delta)
@@ -105,12 +108,12 @@ def fit_k(samples, start_iso):
     return num / den, len(quiet), mean_delta
 
 
-def _minutes(iso):
+def _minutes(iso: str) -> float:
     """Minutes since the epoch for an ISO timestamp with UTC offset."""
     return datetime.fromisoformat(iso).timestamp() / 60.0
 
 
-def _room_at_hour(samples, start_iso, hour):
+def _room_at_hour(samples: list[dict[str, Any]], start_iso: str, hour: int) -> float | None:
     """Room temperature of the first sample at or after hour: evening hours on
     the start day, early hours on the night's morning."""
     date = _morning_date(start_iso) if hour < 12 else start_iso[:10]
@@ -120,7 +123,7 @@ def _room_at_hour(samples, start_iso, hour):
     return None
 
 
-def _evening_room(samples, start_iso):
+def _evening_room(samples: list[dict[str, Any]], start_iso: str) -> float | None:
     """Room temperature at EVENING_FROM_HOUR, or None when the heating was
     still on then. The 21:00 prediction applies the evening drop from 21:00,
     so a night that starts later (or after midnight) can't measure it."""
@@ -131,7 +134,13 @@ def _evening_room(samples, start_iso):
     return _room_at_hour(samples, start_iso, EVENING_FROM_HOUR)
 
 
-def analyse(samples, end_reason, prediction=None, gas_start=None, gas_end=None):
+def analyse(
+    samples: list[dict[str, Any]],
+    end_reason: str,
+    prediction: dict[str, Any] | None = None,
+    gas_start: float | None = None,
+    gas_end: float | None = None,
+) -> dict[str, Any]:
     """Turn one night's samples into a record for nights.jsonl."""
     first, last = samples[0], samples[-1]
     reasons = []
@@ -205,7 +214,7 @@ def analyse(samples, end_reason, prediction=None, gas_start=None, gas_end=None):
     return record
 
 
-def room_nights(samples, start_iso=None):
+def room_nights(samples: list[dict[str, Any]], start_iso: str | None = None) -> dict[str, Any]:
     """
     Cooling per room (#102, observe only): fit k for every room in the
     samples' "rooms" ({room_id: {"t": temperature, "open": window open}}),
@@ -250,7 +259,7 @@ def room_nights(samples, start_iso=None):
     return out
 
 
-def cooling_per_room(nights, rooms):
+def cooling_per_room(nights: list[dict[str, Any]], rooms: list[tuple[str, str]]) -> list[dict[str, Any]]:
     """
     Median cooling time constant per room over its last K_NIGHTS valid
     nights (#102). rooms is a list of (room_id, name). Rooms with fewer than
@@ -270,7 +279,7 @@ def cooling_per_room(nights, rooms):
     return out
 
 
-def cooling_line(per_room):
+def cooling_line(per_room: list[dict[str, Any]]) -> str | None:
     """Evening report line: how fast each room cools."""
     if not per_room:
         return None
@@ -279,18 +288,18 @@ def cooling_line(per_room):
     )
 
 
-def _avg(values):
+def _avg(values: list[Any]) -> float | None:
     values = [v for v in values if v is not None]
     return round(sum(values) / len(values), 1) if values else None
 
 
-def _median(values):
+def _median(values: list[Any]) -> float:
     values = sorted(values)
     mid = len(values) // 2
     return values[mid] if len(values) % 2 else (values[mid - 1] + values[mid]) / 2
 
 
-def model(nights):
+def model(nights: list[dict[str, Any]]) -> tuple[float | None, float | None, int]:
     """
     Median k over the last K_NIGHTS valid nights, and median evening drop
     over the last K_NIGHTS valid nights that measured one (heating off by
@@ -306,7 +315,9 @@ def model(nights):
     return _median(ks), _median(drops), used
 
 
-def simulate(room_now, now_iso, forecast, k, until_iso):
+def simulate(
+    room_now: float, now_iso: str, forecast: list[tuple[str, float | None]], k: float, until_iso: str
+) -> list[tuple[str, float]]:
     """
     Step the cooling model hour by hour from now until until_iso.
     forecast: list of (iso, outdoor_temp) sorted by time. Returns a list of
@@ -327,7 +338,7 @@ def simulate(room_now, now_iso, forecast, k, until_iso):
     return points
 
 
-def _outdoor_at(fc, t):
+def _outdoor_at(fc: list[tuple[float, float]], t: float) -> float:
     if t <= fc[0][0]:
         return fc[0][1]
     for (t1, v1), (t2, v2) in itertools.pairwise(fc):
@@ -336,12 +347,12 @@ def _outdoor_at(fc, t):
     return fc[-1][1]
 
 
-def _iso_from(base_iso, add_min):
+def _iso_from(base_iso: str, add_min: float) -> str:
     """base_iso + add_min minutes, keeping base_iso's UTC offset."""
     return (datetime.fromisoformat(base_iso) + timedelta(minutes=add_min)).isoformat(timespec="seconds")
 
 
-def predicted_at(prediction, iso):
+def predicted_at(prediction: dict[str, Any], iso: str) -> float | None:
     """Interpolate a stored prediction's points at iso; None outside its range."""
     pts = [(_minutes(p_iso), v) for p_iso, v in prediction.get("points", [])]
     t = _minutes(iso)
@@ -354,7 +365,9 @@ def predicted_at(prediction, iso):
     return pts[-1][1] if t - pts[-1][0] <= 120 else None
 
 
-def warmup_rate(episodes, outdoor=None, *, room_id, room_name):
+def warmup_rate(
+    episodes: list[dict[str, Any]], outdoor: float | None = None, *, room_id: str | None, room_name: str | None
+) -> tuple[float | None, int, str | None]:
     """
     Median warm-up speed (degC per minute) from the followed room's morning episodes
     that reached their target. Warm-ups get slower as it gets colder, so
@@ -372,13 +385,13 @@ def warmup_rate(episodes, outdoor=None, *, room_id, room_name):
     return _median(rates), len(rates), None
 
 
-def for_room(nights, room_id):
+def for_room(nights: list[dict[str, Any]], room_id: str | None) -> list[dict[str, Any]]:
     """Nights of the room followed now. Nights recorded before nights stored
     their room have no room_id and are kept: one room was followed then too."""
     return [n for n in nights if n.get("room_id") in (None, room_id)]
 
 
-def _warmup_rates(episodes, room_id, room_name):
+def _warmup_rates(episodes: list[dict[str, Any]], room_id: str | None, room_name: str | None) -> list[float]:
     rates = []
     for e in episodes:
         if not tuner_core.is_room(e, room_id, room_name) or not e.get("rise_min"):
@@ -394,25 +407,25 @@ def _warmup_rates(episodes, room_id, room_name):
 
 
 def predict(
-    room_now,
-    now_iso,
-    forecast,
-    nights,
-    episodes,
-    comfort_at,
-    gas_before6=None,
-    gas_after6=None,
+    room_now: float | None,
+    now_iso: str,
+    forecast: list[tuple[str, float | None]],
+    nights: list[dict[str, Any]],
+    episodes: list[dict[str, Any]],
+    comfort_at: str,
+    gas_before6: float | None = None,
+    gas_after6: float | None = None,
     *,
-    room_id,
-    room_name,
-    morning_target=MORNING_TARGET,
-):
+    room_id: str | None,
+    room_name: str | None,
+    morning_target: float = MORNING_TARGET,
+) -> dict[str, Any]:
     """
     Evening prediction for the coming night. Returns a dict that is stored
     and compared with reality the next morning.
     """
     k, evening_drop, n_nights = model(nights)
-    out = {
+    out: dict[str, Any] = {
         "made": now_iso,
         "comfort_at": comfort_at,
         "room_now": room_now,
@@ -431,7 +444,7 @@ def predict(
         "gas_after6": gas_after6,
         "morning_target": morning_target,
     }
-    if k is None or room_now is None or out["outdoor_min"] is None:
+    if k is None or evening_drop is None or room_now is None or out["outdoor_min"] is None:
         return out
     # Evening: room now + learned drop at 01:00 (straight line), then the model
     quiet_dt = datetime.fromisoformat(now_iso)
@@ -457,12 +470,12 @@ def predict(
     return out
 
 
-def _temp(value):
+def _temp(value: float | None) -> str:
     """One decimal, "-" when missing (was shown as 0.0)."""
     return "-" if value is None else f"{value:.1f}"
 
 
-def night_line(n):
+def night_line(n: dict[str, Any]) -> str:
     """One human-readable line about last night for the daily notification."""
     start = n["start"][11:16]
     end = n["end"][11:16]
@@ -485,7 +498,7 @@ def night_line(n):
     return base
 
 
-def prediction_line(p):
+def prediction_line(p: dict[str, Any]) -> str:
     """One human-readable line about tonight's prediction."""
     if p["k"] is None:
         return "- Tonight: still learning the cooling rate ({}/{} usable nights)".format(p["nights_used"], MIN_NIGHTS)
