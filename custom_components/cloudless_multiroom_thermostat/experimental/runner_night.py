@@ -1,0 +1,196 @@
+"""Experimental runner: night cooldown recording and the morning prediction."""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+from typing import TYPE_CHECKING, Any
+
+from homeassistant.core import callback
+from homeassistant.util import dt as dt_util
+
+from ..const import (
+    CONF_EXP_COMFORT_WEEKDAY,
+    CONF_EXP_COMFORT_WEEKEND,
+    CONF_EXP_GAS,
+    CONF_EXP_GAS_AFTER6,
+    CONF_EXP_GAS_BEFORE6,
+    CONF_EXP_WEATHER,
+    DEFAULT_COMFORT_WEEKDAY,
+    DEFAULT_COMFORT_WEEKEND,
+)
+from . import night_core, store
+from .runner_common import _LOGGER, MIN_NIGHT_HOURS, _parse_time
+
+if TYPE_CHECKING:
+    from .runner import ExperimentalRunner
+
+
+class NightMixin:
+    """Experimental runner: night cooldown recording and the morning prediction. (mixin of ExperimentalRunner)."""
+
+    # --------------------------------------------------------------- nights
+    @callback
+    def _on_controller_update(self: ExperimentalRunner) -> None:
+        heating = self._any_heating()
+        previous, self._heating_on = self._heating_on, heating
+        if previous is None or heating == previous:
+            return
+        if heating:
+            if self._night is not None:
+                self.hass.async_create_task(self._async_finish_night("heating_on"))
+        elif self._night is None and night_core.starts_night(dt_util.now().hour):
+            room = self.room
+            self._night = {
+                "samples": [self._night_sample()],
+                "gas_start": self._float(CONF_EXP_GAS),
+                "room_id": room.room_id if room else None,
+            }
+            self.hass.async_create_task(self._async_save_night())
+
+    async def _async_update_night_state(self: ExperimentalRunner, **changes: Any) -> dict[str, Any]:
+        """Read, change and write night_state.json; returns the state before the change."""
+        async with self._night_lock:
+            night_state = await self._io(store.read_state, self.f_night_state)
+            before = dict(night_state)
+            night_state.update(changes)
+            await self._io(store.write_state, self.f_night_state, night_state)
+            return before
+
+    async def _async_save_night(self: ExperimentalRunner) -> None:
+        await self._async_update_night_state(night=self._night)
+
+    async def _async_resume_night(self: ExperimentalRunner) -> None:
+        """Pick up a night that was in progress before a restart."""
+        saved = (await self._io(store.read_state, self.f_night_state)).get("night")
+        if not saved:
+            return
+        room = self.room
+        if saved.get("room_id") not in (None, room.room_id if room else None):
+            # Room to follow changed meanwhile: the samples would mix two rooms
+            _LOGGER.info("Dropped night started %s: the room to follow changed", saved["samples"][0]["t"])
+            await self._async_update_night_state(night=None)
+            return
+        self._night = saved
+        if self._any_heating():
+            await self._async_finish_night("heating_on")
+        else:
+            _LOGGER.info("Resumed night started %s", saved["samples"][0]["t"])
+
+    async def _async_night_sample(self: ExperimentalRunner, _now: Any = None) -> None:
+        if self._night is None:
+            return
+        self._night["samples"].append(self._night_sample())
+        hour = dt_util.now().hour
+        if night_core.NIGHT_MAX_END_HOUR <= hour < night_core.NIGHT_START_HOURS[0]:
+            await self._async_finish_night("timeout")
+        else:
+            await self._async_save_night()
+
+    async def _async_finish_night(self: ExperimentalRunner, end_reason: str) -> None:
+        n, self._night = self._night, None
+        if n is None:
+            return
+        n["samples"].append(self._night_sample())
+        prediction = (await self._async_update_night_state(night=None)).get("prediction")
+
+        samples = n["samples"]
+        hours = (
+            dt_util.parse_datetime(samples[-1]["t"]) - dt_util.parse_datetime(samples[0]["t"])
+        ).total_seconds() / 3600
+        if hours < MIN_NIGHT_HOURS:
+            _LOGGER.info("Heating pause of %.1f h from %s is not a night", hours, samples[0]["t"])
+            return
+        # Only compare with the prediction made for this night
+        if prediction and not (samples[0]["t"][:10] <= prediction["made"] <= samples[-1]["t"]):
+            prediction = None
+        record = night_core.analyse(samples, end_reason, prediction, n.get("gas_start"), self._float(CONF_EXP_GAS))
+        record["room_id"] = n.get("room_id")
+        record["rooms"] = night_core.room_nights(samples)
+        await self._io(store.append_episode, self.f_nights, record)
+        _LOGGER.info(
+            "Night %s valid=%s tau_h=%s error=%s",
+            record["start"],
+            record["valid"],
+            record["tau_h"],
+            record["prediction_error"],
+        )
+
+    def _comfort_at(self: ExperimentalRunner, now: datetime) -> datetime:
+        day = now + timedelta(days=1) if now.hour >= 12 else now
+        weekend = day.weekday() >= 5
+        comfort = _parse_time(
+            self._s.get(CONF_EXP_COMFORT_WEEKEND if weekend else CONF_EXP_COMFORT_WEEKDAY),
+            DEFAULT_COMFORT_WEEKEND if weekend else DEFAULT_COMFORT_WEEKDAY,
+        )
+        return day.replace(hour=comfort.hour, minute=comfort.minute, second=0, microsecond=0)
+
+    async def _async_predict(
+        self: ExperimentalRunner, room_now: float | None = None, at: datetime | None = None
+    ) -> dict[str, Any] | None:
+        """Predict tonight. room_now and at default to the room temperature and time now."""
+        self._forecast_missing = False
+        room = self.room
+        if room is None:
+            return None
+        now = at or dt_util.now()
+        if room_now is None:
+            room_now = room.current
+        forecast: list[tuple[str, float | None]] = []
+        weather = self._entity(CONF_EXP_WEATHER)
+        if weather:
+            try:
+                response = await self.hass.services.async_call(
+                    "weather",
+                    "get_forecasts",
+                    {"entity_id": weather, "type": "hourly"},
+                    blocking=True,
+                    return_response=True,
+                )
+                forecast = [(f["datetime"], f.get("temperature")) for f in response[weather]["forecast"]]
+            except Exception as err:
+                _LOGGER.warning("No hourly forecast from %s: %s", weather, err)
+            self._forecast_missing = not forecast
+        prediction = night_core.predict(
+            room_now,
+            now.isoformat(timespec="seconds"),
+            forecast,
+            night_core.for_room(await self._io(store.read_episodes, self.f_nights), room.room_id),
+            await self._io(store.read_episodes, self.f_episodes),
+            self._comfort_at(now).isoformat(timespec="seconds"),
+            self._float(CONF_EXP_GAS_BEFORE6),
+            self._float(CONF_EXP_GAS_AFTER6),
+            room_id=room.room_id,
+            room_name=room.name,
+            morning_target=room.warm_temp,
+        )
+        await self._async_update_night_state(prediction=prediction)
+        self._cooling = self._cooling_per_room(await self._io(store.read_episodes, self.f_nights))
+        self._publish_prediction(prediction)
+        return prediction
+
+    def _cooling_per_room(self: ExperimentalRunner, nights: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        return night_core.cooling_per_room(nights, [(r.room_id, r.name) for r in self.ctl.rooms.values()])
+
+    def _publish_prediction(self: ExperimentalRunner, prediction: dict[str, Any]) -> None:
+        room = self.room
+        self._set(
+            "night_prediction",
+            prediction["suggested_start"][11:16] if prediction["suggested_start"] else "learning",
+            {
+                "mode": "observe",
+                "room": room.name if room else None,
+                "comfort_at": prediction["comfort_at"],
+                "room_at_comfort": prediction["room_at_comfort"],
+                "warmup_min": prediction["warmup_min"],
+                "tau_h": prediction["tau_h"],
+                "evening_drop": prediction["evening_drop"],
+                "outdoor_min": prediction["outdoor_min"],
+                "nights_used": prediction["nights_used"],
+                "warmups_used": prediction["warmups_used"],
+                "gas_before6": prediction["gas_before6"],
+                "gas_after6": prediction["gas_after6"],
+                "cooling_per_room": [
+                    {"room": r["room"], "tau_h": r["tau_h"], "nights": r["nights"]} for r in self._cooling
+                ],
+            },
+        )

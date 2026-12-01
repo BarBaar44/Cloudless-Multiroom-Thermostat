@@ -23,6 +23,7 @@ from pytest_homeassistant_custom_component.common import (
 from custom_components.cloudless_multiroom_thermostat.const import DOCS_EXPERIMENTAL_URL, DOMAIN
 from custom_components.cloudless_multiroom_thermostat.experimental import gas_core, night_core, store, tuner_core
 from custom_components.cloudless_multiroom_thermostat.experimental import runner as runner_mod
+from custom_components.cloudless_multiroom_thermostat.experimental import runner_report as report_mod
 
 from .test_hold import _top_up
 from .test_integration import HALLWAY, LIVING, OFFICE, SYSTEM, _states
@@ -487,7 +488,7 @@ async def test_report_notification(hass: HomeAssistant) -> None:
     await _setup(hass, {**EXP, "exp_gas": None})
     created = []
     with patch.object(
-        runner_mod.persistent_notification, "async_create", side_effect=lambda h, m, **kw: created.append((m, kw))
+        report_mod.persistent_notification, "async_create", side_effect=lambda h, m, **kw: created.append((m, kw))
     ):
         await hass.services.async_call(DOMAIN, "experimental_report", {}, blocking=True)
     assert len(created) == 1
@@ -521,7 +522,7 @@ async def test_report_shows_the_hold_profile(hass: HomeAssistant) -> None:
         }
         store.append_episode(runner.f_episodes, record)
         store.write_samples(runner.dir, start, {"start": start, "kind": "top_up", "samples": samples})
-    with patch.object(runner_mod.persistent_notification, "async_create"):
+    with patch.object(report_mod.persistent_notification, "async_create"):
         await hass.services.async_call(DOMAIN, "experimental_report", {}, blocking=True)
     records = store.read_episodes(runner.f_hold)
     assert len(records) == 6
@@ -557,7 +558,7 @@ async def test_report_shows_the_learned_heating_curve(hass: HomeAssistant) -> No
             }
             store.append_episode(runner.f_episodes, record)
     writes = async_mock_service(hass, "number", "set_value")
-    with patch.object(runner_mod.persistent_notification, "async_create"):
+    with patch.object(report_mod.persistent_notification, "async_create"):
         await hass.services.async_call(DOMAIN, "experimental_report", {}, blocking=True)
     assert writes == []
     records = store.read_episodes(runner.f_curve)
@@ -591,7 +592,7 @@ async def test_evening_prediction_uses_forecast(hass: HomeAssistant) -> None:
     hass.services.async_register("weather", "get_forecasts", get_forecasts, supports_response=SupportsResponse.ONLY)
     created = []
     with patch.object(
-        runner_mod.persistent_notification, "async_create", side_effect=lambda h, m, **kw: created.append(m)
+        report_mod.persistent_notification, "async_create", side_effect=lambda h, m, **kw: created.append(m)
     ):
         await runner._async_scheduled_report()
     await hass.async_block_till_done()
@@ -641,9 +642,9 @@ async def test_forecast_retry_replaces_report_when_it_works(hass: HomeAssistant)
 
     with (
         patch.object(
-            runner_mod.persistent_notification, "async_create", side_effect=lambda h, m, **kw: created.append(m)
+            report_mod.persistent_notification, "async_create", side_effect=lambda h, m, **kw: created.append(m)
         ),
-        patch.object(runner_mod, "async_call_later", side_effect=call_later),
+        patch.object(report_mod, "async_call_later", side_effect=call_later),
     ):
         await runner._async_scheduled_report()
         saved = _read_json(runner.f_night_state)
@@ -676,9 +677,9 @@ async def test_forecast_retry_stops_after_two_repeats(hass: HomeAssistant) -> No
 
     with (
         patch.object(
-            runner_mod.persistent_notification, "async_create", side_effect=lambda h, m, **kw: created.append(m)
+            report_mod.persistent_notification, "async_create", side_effect=lambda h, m, **kw: created.append(m)
         ),
-        patch.object(runner_mod, "async_call_later", side_effect=call_later),
+        patch.object(report_mod, "async_call_later", side_effect=call_later),
     ):
         await runner._async_scheduled_report()
         await retries[0](dt_util.utcnow())
@@ -691,8 +692,8 @@ async def test_forecast_retry_stops_after_two_repeats(hass: HomeAssistant) -> No
 async def test_no_forecast_retry_when_forecast_works(hass: HomeAssistant) -> None:
     runner, _asked = await _forecast_retry_setup(hass, fail_times=0)
     with (
-        patch.object(runner_mod.persistent_notification, "async_create"),
-        patch.object(runner_mod, "async_call_later") as call_later,
+        patch.object(report_mod.persistent_notification, "async_create"),
+        patch.object(report_mod, "async_call_later") as call_later,
     ):
         await runner._async_scheduled_report()
     call_later.assert_not_called()
@@ -713,9 +714,9 @@ async def test_forecast_retry_keeps_boiler_line(hass: HomeAssistant) -> None:
 
     with (
         patch.object(
-            runner_mod.persistent_notification, "async_create", side_effect=lambda h, m, **kw: created.append(m)
+            report_mod.persistent_notification, "async_create", side_effect=lambda h, m, **kw: created.append(m)
         ),
-        patch.object(runner_mod, "async_call_later", side_effect=call_later),
+        patch.object(report_mod, "async_call_later", side_effect=call_later),
     ):
         await runner._async_scheduled_report()
         await retries[0](dt_util.utcnow())
@@ -734,7 +735,7 @@ async def test_manual_report_keeps_boiler_line_for_evening(hass: HomeAssistant) 
     created = []
     line = "Boiler settings changed since the last report: max flow 47.5 -> 40 degC"
     with patch.object(
-        runner_mod.persistent_notification, "async_create", side_effect=lambda h, m, **kw: created.append(m)
+        report_mod.persistent_notification, "async_create", side_effect=lambda h, m, **kw: created.append(m)
     ):
         await runner.async_report()
         assert store.read_state(runner.f_state)["boiler"] == {"max_ch": 47.5}
@@ -1199,7 +1200,7 @@ async def test_report_shows_boiler_setting_change(hass: HomeAssistant) -> None:
         await runner._async_scheduled_report()
 
     with patch.object(
-        runner_mod.persistent_notification, "async_create", side_effect=lambda h, m, **kw: created.append(m)
+        report_mod.persistent_notification, "async_create", side_effect=lambda h, m, **kw: created.append(m)
     ):
         await report()  # first report: only remembers the values
         hass.states.async_set("sensor.max_ch", "40")
@@ -1861,7 +1862,7 @@ async def test_report_sensor_and_events_only(hass: HomeAssistant) -> None:
     hass.states.async_set("sensor.max_ch", "47.5")
     created = []
     with patch.object(
-        runner_mod.persistent_notification, "async_create", side_effect=lambda h, m, **kw: created.append((m, kw))
+        report_mod.persistent_notification, "async_create", side_effect=lambda h, m, **kw: created.append((m, kw))
     ):
         await runner._async_scheduled_report()  # quiet evening
         assert created == []
@@ -1885,7 +1886,7 @@ async def test_summary_notification(hass: HomeAssistant) -> None:
     runner = entry.runtime_data.experimental
     created = []
     with patch.object(
-        runner_mod.persistent_notification, "async_create", side_effect=lambda h, m, **kw: created.append(m)
+        report_mod.persistent_notification, "async_create", side_effect=lambda h, m, **kw: created.append(m)
     ):
         await runner._async_scheduled_report()
     assert len(created) == 1
@@ -1900,7 +1901,7 @@ async def test_notify_off_but_manual_report_posts(hass: HomeAssistant) -> None:
     runner = entry.runtime_data.experimental
     created = []
     with patch.object(
-        runner_mod.persistent_notification, "async_create", side_effect=lambda h, m, **kw: created.append(m)
+        report_mod.persistent_notification, "async_create", side_effect=lambda h, m, **kw: created.append(m)
     ):
         await runner._async_scheduled_report()
         assert created == []
