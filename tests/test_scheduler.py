@@ -449,7 +449,7 @@ async def test_turning_on_starts_at_the_room_temperature(hass: HomeAssistant, ho
     await _call(hass, "set_hvac_mode", "climate.office", hvac_mode="heat")
     office = _room(hass, "office")
     assert office["state"] == "heat"
-    assert office["temperature"] == 17.0
+    assert office["temperature"] == 17.5  # one step above the room
     assert office["manual"]["until"] == _local(15)  # 3 hours by default
     assert office["manual"]["restore"]["on"] is False
 
@@ -480,6 +480,14 @@ async def test_change_on_a_heating_room_goes_back_to_its_target(hass: HomeAssist
     office = _room(hass, "office")
     assert office["state"] == "heat"
     assert office["temperature"] == 18.0
+
+
+async def test_turning_on_starts_one_step_above_on_the_step_grid(hass: HomeAssistant, house) -> None:
+    await _schedule(hass, "climate.office", scheduling="off")
+    hass.states.async_set("sensor.office_temp", "17.3", {"device_class": "temperature"})
+    await hass.async_block_till_done()
+    await _call(hass, "set_hvac_mode", "climate.office", hvac_mode="heat")
+    assert _room(hass, "office")["temperature"] == 17.5
 
 
 async def test_back_where_it_started_ends_the_change(hass: HomeAssistant, house) -> None:

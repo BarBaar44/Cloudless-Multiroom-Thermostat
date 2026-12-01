@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import copy
 import logging
+import math
 from datetime import datetime, timedelta, tzinfo
 from types import EllipsisType
 from typing import TYPE_CHECKING, Any
@@ -299,13 +300,19 @@ class Scheduler:
         return float(room.config.get(CONF_MANUAL_HOURS, DEFAULT_MANUAL_HOURS))
 
     def room_now_target(self, room: Room) -> float | None:
-        """The room temperature on the room's step, within min and max: the target a room turned on starts at."""
+        """One step above the room temperature, within min and max: the target a room turned on starts at.
+
+        The first step on the room's step grid above the room temperature, so
+        switching on always asks for a little heat (2.0.7; 2.0.6 started at the
+        room temperature, which asked for none).
+        """
         if room.current is None:
             return None
         step = float(room.config.get(CONF_STEP, DEFAULT_STEP)) or DEFAULT_STEP
         low = float(room.config.get(CONF_MIN_TEMP, DEFAULT_MIN_TEMP))
         high = float(room.config.get(CONF_MAX_TEMP, DEFAULT_MAX_TEMP))
-        return round(min(max(round(room.current / step) * step, low), high), 2)
+        above = (math.floor(round(room.current / step, 6)) + 1) * step
+        return round(min(max(above, low), high), 2)
 
     # ------------------------------------------------------------ applying
     @callback

@@ -1120,9 +1120,9 @@ class HeatingControlCard extends HTMLElement {
       const m = a.manual;
       if (!m) return { text: "Scheduling off · you control it", icon: "mdi:account-cog-outline", cls: "mine" };
       // A change by hand ends and the room goes back to how it was (2.0.6)
-      const now = on ? `Manual ${temp(a.temperature)}` : "Off";
+      // Short enough for a phone row: the hand icon says by hand, the target shows the value (2.0.7)
       const back = m.restore.on ? (m.restore.preset ? name(m.restore.preset) : temp(m.restore.target)) : "Off";
-      const text = m.until ? `${now} until ${this._when(m.until)} · then ${back}` : `${now} until you change it`;
+      const text = m.until ? `${on ? "Until" : "Off until"} ${this._when(m.until)}, then ${back}` : `${on ? "By hand" : "Off"} until you change it`;
       return { text, icon: "mdi:hand-back-right-outline", cls: "manual" };
     }
     if (st === "suspended") return { text: `Suspended · holds ${temp(a.temperature)}`, icon: "mdi:pause", cls: "susp" };
