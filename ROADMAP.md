@@ -107,6 +107,7 @@ The step from "switch on at" to "be warm at". Built on the per room cooling and 
 - **No heat request into closed valves** ([#186](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/186)): when every TRV in the rooms that drive the heat source is closed, the heat request stops.
 - **Balancing assistant for fanless radiators** ([#187](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/187)): a radiator with an inlet and an outlet sensor shows its ΔT and tells you when it is steady, so you can set the lockshield once, step by step. No valve writes: a TRV can't throttle the flow in a useful way ([#209](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/209)).
 - **Always open bypass room** ([#188](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/188)): an option that keeps one radiator fully open, for houses where every radiator has a TRV and there is no bypass.
+- **Exercise the valves** ([#217](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/217)): an option, off by default, that fully opens each TRV for a couple of minutes about once a week, one room at a time, at a moment the integration picks when nothing is heating. Keeps valves from sticking with limescale; the boiler never fires for it. Many TRVs can do this themselves, and the docs explain how.
 
 ### v2.2: a controller per room, cooler water, a safe boiler
 
