@@ -4,7 +4,8 @@
 
 - **Download diagnostics.** *Settings → Devices & services → Cloudless Multiroom Thermostat → ⋮ → Download diagnostics* saves the heating system's settings, every room's state, the winner, the schedule file and the size of each learning file in one file, to attach to an issue. See [Troubleshooting](docs/troubleshooting.md#download-diagnostics).
 - **Docs: how to remove it,** in [Getting started](docs/getting-started.md#removing-it): what goes with the integration, what to do with the heat source, and where the learning files stay.
-- **Under the hood: Home Assistant's quality scale.** `quality_scale.yaml` records, rule by rule, where the integration stands against Home Assistant's own standard for integrations, with what is still to do.
+- **One heating system per heat source.** Setting up a second heating system on a heat source that already has one now stops with a clear message: two systems would fight over it. Existing setups are not touched.
+- **Under the hood: Home Assistant's quality scale, Bronze met.** `quality_scale.yaml` records, rule by rule, where the integration stands against Home Assistant's own standard for integrations: every Bronze rule is met (or doesn't apply), with what is still to do for Silver and Gold.
 
 ## 2.0.8
 

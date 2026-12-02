@@ -12,9 +12,15 @@ rules:
     status: exempt
     comment: No requirements.
   docs-actions: done
+  docs-conditions:
+    status: exempt
+    comment: No device conditions.
   docs-high-level-description: done
   docs-installation-instructions: done
   docs-removal-instructions: done
+  docs-triggers:
+    status: exempt
+    comment: No device triggers.
   entity-event-setup: done
   entity-unique-id: done
   has-entity-name: done
@@ -25,9 +31,7 @@ rules:
   test-before-setup:
     status: exempt
     comment: No device or service to connect to; missing entities are handled at runtime (rooms hold, Repairs issues).
-  unique-config-entry:
-    status: todo
-    comment: Several heating systems are allowed, but nothing stops the same heat source being set up twice.
+  unique-config-entry: done
 
   # Silver
   action-exceptions: done

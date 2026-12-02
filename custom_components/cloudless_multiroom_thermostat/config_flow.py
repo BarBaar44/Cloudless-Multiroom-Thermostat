@@ -253,6 +253,8 @@ class CloudlessMultiroomThermostatFlow(ConfigFlow, domain=DOMAIN):
 
     async def async_step_heat_source(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
+            # One heating system per heat source: two would fight over it
+            self._async_abort_entries_match({CONF_HEAT_SOURCE_ENTITY: user_input[CONF_HEAT_SOURCE_ENTITY]})
             self._data.update(user_input)
             return await self.async_step_room()
         return self.async_show_form(
