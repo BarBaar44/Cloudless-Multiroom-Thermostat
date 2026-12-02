@@ -45,6 +45,9 @@ from .controller import HeatingController, Room
 from .entity import room_device_info
 from .schedule import PRESET_OFF, SCHEDULING_OFF, SCHEDULING_ON
 
+# Entities only change the integration's own state; nothing to throttle
+PARALLEL_UPDATES = 0
+
 ATTR_PRESET = "preset_mode"
 ATTR_MANUAL_PAUSE = "manual_pause"
 

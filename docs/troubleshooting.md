@@ -39,6 +39,10 @@ Common problems, roughly in the order people run into them. Not listed? See [Fin
 
 **No night prediction, and the log says "No hourly forecast from …".** The weather entity has no hourly forecast. Pick one that has: [Weather forecast](learning.md#weather-forecast).
 
+## Download diagnostics
+
+**Settings → Devices & services → Cloudless Multiroom Thermostat → ⋮ → Download diagnostics** saves one file with the heating system's settings, every room's state (target, role, pause, schedule state, change by hand), the winner, the schedule file and the size of each learning file. Attach it to an [issue](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues): it answers most questions at once. It holds entity ids, room names and temperatures, nothing secret; the learning records themselves are not in it.
+
 ## Finding the cause
 
 1. **Look at the attributes.** The room climate's `role`, `paused_reason` and `effective_target`, and the Winning room sensor's attributes, show what the integration decided and why. [Reference](reference.md) lists them all.

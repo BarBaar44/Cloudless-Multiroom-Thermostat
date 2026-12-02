@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Download diagnostics.** *Settings → Devices & services → Cloudless Multiroom Thermostat → ⋮ → Download diagnostics* saves the heating system's settings, every room's state, the winner, the schedule file and the size of each learning file in one file, to attach to an issue. See [Troubleshooting](docs/troubleshooting.md#download-diagnostics).
+- **Docs: how to remove it,** in [Getting started](docs/getting-started.md#removing-it): what goes with the integration, what to do with the heat source, and where the learning files stay.
+- **Under the hood: Home Assistant's quality scale.** `quality_scale.yaml` records, rule by rule, where the integration stands against Home Assistant's own standard for integrations, with what is still to do.
+
 ## 2.0.8
 
 Maintenance release: code quality improvements under the hood, plus a few small fixes in the card. One thing changes on the first start: the learning features' settings move to their new names (see below).
