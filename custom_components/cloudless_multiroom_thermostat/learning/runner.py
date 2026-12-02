@@ -1,4 +1,4 @@
-"""Experimental features: the HA glue around the analysis modules.
+"""Learning features: the HA glue around the analysis modules.
 
 Port of the pyscript heating_tuner app (BarBaar44/Cloudless-Multiroom-Thermostat v1.1.0, pyscript/apps).
 Observe only, with one exception: with "Apply PID advice automatically" on,
@@ -15,7 +15,7 @@ the PID advice is written to the Kp/Ki numbers (autotune). It
   report as a persistent notification.
 
 All files live in <config>/cloudless_multiroom_thermostat/<entry_id>/.
-See docs/experimental.md for what each part does and how mature it is.
+See docs/learning.md for what each part does and how mature it is.
 """
 
 from __future__ import annotations
@@ -42,23 +42,23 @@ from homeassistant.helpers.start import async_at_started
 from homeassistant.util import dt as dt_util
 
 from ..const import (
-    CONF_EXP_AUTO_APPLY,
-    CONF_EXP_DHW,
-    CONF_EXP_FLAME,
-    CONF_EXP_FLOW_REQUEST,
-    CONF_EXP_GAS,
-    CONF_EXP_INTEGRAL,
-    CONF_EXP_KD,
-    CONF_EXP_KI,
-    CONF_EXP_KP,
-    CONF_EXP_MAX_CH,
-    CONF_EXP_OUTDOOR,
-    CONF_EXP_PEOPLE,
-    CONF_EXP_RETURN,
-    CONF_EXP_ROOM,
-    CONF_EXP_WATER,
-    CONF_EXP_WEATHER,
     CONF_HEAT_SOURCE_TYPE,
+    CONF_LEARN_AUTO_APPLY,
+    CONF_LEARN_DHW,
+    CONF_LEARN_FLAME,
+    CONF_LEARN_FLOW_REQUEST,
+    CONF_LEARN_GAS,
+    CONF_LEARN_INTEGRAL,
+    CONF_LEARN_KD,
+    CONF_LEARN_KI,
+    CONF_LEARN_KP,
+    CONF_LEARN_MAX_CH,
+    CONF_LEARN_OUTDOOR,
+    CONF_LEARN_PEOPLE,
+    CONF_LEARN_RETURN,
+    CONF_LEARN_ROOM,
+    CONF_LEARN_WATER,
+    CONF_LEARN_WEATHER,
     DOMAIN,
     EXP_SUMMARY_HOUR,
     HEAT_SOURCE_CLIMATE,
@@ -69,7 +69,7 @@ from ..const import (
 from ..util import parse_dt
 from . import autotune, curve_core, gas_core, heatup_core, hold_core, night_core, store, tuner_core
 from .records import Episode
-from .runner_common import _LOGGER, EPISODE_MAX_GAP_MIN, EPISODE_SAVE_MIN, _num, signal_experimental
+from .runner_common import _LOGGER, EPISODE_MAX_GAP_MIN, EPISODE_SAVE_MIN, _num, signal_learning
 
 if TYPE_CHECKING:
     from ..controller import HeatingController, Room
@@ -80,7 +80,7 @@ from .runner_night import NightMixin
 from .runner_report import ReportMixin
 
 
-class ExperimentalRunner(NightMixin, GasMixin, ReportMixin):
+class LearningRunner(NightMixin, GasMixin, ReportMixin):
     """Observe-only diagnostics for one heating system."""
 
     def __init__(self, hass: HomeAssistant, controller: HeatingController) -> None:
@@ -98,8 +98,8 @@ class ExperimentalRunner(NightMixin, GasMixin, ReportMixin):
         self.f_gas_days = f"{self.dir}/gas_days.jsonl"
         self.f_episode_state = f"{self.dir}/episode_state.json"
         self.f_report = f"{self.dir}/report.json"
-        self.signal = signal_experimental(entry_id)
-        # Values for the experimental sensors: key -> (state, attributes)
+        self.signal = signal_learning(entry_id)
+        # Values for the learning sensors: key -> (state, attributes)
         self.values: dict[str, tuple[Any, dict[str, Any]]] = {}
         self._unsubs: list[CALLBACK_TYPE] = []
         self._stop_unsub: CALLBACK_TYPE | None = None
@@ -133,7 +133,7 @@ class ExperimentalRunner(NightMixin, GasMixin, ReportMixin):
     @property
     def room(self) -> Room | None:
         """The room the night model and the tuning follow."""
-        room_id = self._s.get(CONF_EXP_ROOM)
+        room_id = self._s.get(CONF_LEARN_ROOM)
         if room_id in self.ctl.rooms:
             return self.ctl.rooms[room_id]
         return next(iter(self.ctl.rooms.values()), None)
@@ -157,10 +157,10 @@ class ExperimentalRunner(NightMixin, GasMixin, ReportMixin):
         return any(self.ctl.is_heating(room) and room.drives for room in self.ctl.rooms.values())
 
     def _params(self) -> dict[str, float | None]:
-        return {"kp": self._float(CONF_EXP_KP), "ki": self._float(CONF_EXP_KI), "kd": self._float(CONF_EXP_KD)}
+        return {"kp": self._float(CONF_LEARN_KP), "ki": self._float(CONF_LEARN_KI), "kd": self._float(CONF_LEARN_KD)}
 
     def _pid_entities(self) -> list[str]:
-        return [e for e in (self._entity(k) for k in (CONF_EXP_KP, CONF_EXP_KI, CONF_EXP_KD)) if e]
+        return [e for e in (self._entity(k) for k in (CONF_LEARN_KP, CONF_LEARN_KI, CONF_LEARN_KD)) if e]
 
     @property
     def _pid_configured(self) -> bool:
@@ -190,7 +190,7 @@ class ExperimentalRunner(NightMixin, GasMixin, ReportMixin):
     @property
     def _auto_on(self) -> bool:
         """The option Apply PID advice automatically, with the PID numbers configured on a known scale."""
-        return bool(self._s.get(CONF_EXP_AUTO_APPLY)) and self._pid_configured and self._pid_unsupported is None
+        return bool(self._s.get(CONF_LEARN_AUTO_APPLY)) and self._pid_configured and self._pid_unsupported is None
 
     @property
     def _auto(self) -> bool:
@@ -198,7 +198,7 @@ class ExperimentalRunner(NightMixin, GasMixin, ReportMixin):
         return self._auto_on and all(v is not None for v in self._params().values())
 
     def _param_key(self, name: str) -> str:
-        return {"kp": CONF_EXP_KP, "ki": CONF_EXP_KI, "kd": CONF_EXP_KD}[name]
+        return {"kp": CONF_LEARN_KP, "ki": CONF_LEARN_KI, "kd": CONF_LEARN_KD}[name]
 
     def _round_to_step(self, rec: dict[str, Any] | None) -> dict[str, Any] | None:
         """Advice rounded to the number entity's step, so the written value is what it reads back.
@@ -378,37 +378,37 @@ class ExperimentalRunner(NightMixin, GasMixin, ReportMixin):
             # Live temperature of the leading room (the PID process value while it wins)
             "room": leader.current if leader else None,
             "area": winner.name if winner.room_id else WINNER_OFF,
-            "flame": self._is_on(CONF_EXP_FLAME),
-            "dhw": self._is_on(CONF_EXP_DHW),
-            "water": self._float(CONF_EXP_WATER),
-            "ret": self._float(CONF_EXP_RETURN),
-            "max_ch": self._float(CONF_EXP_MAX_CH),
-            "flow_req": self._float(CONF_EXP_FLOW_REQUEST),
-            "people": self._float(CONF_EXP_PEOPLE),
-            "outdoor": self._float(CONF_EXP_OUTDOOR),
+            "flame": self._is_on(CONF_LEARN_FLAME),
+            "dhw": self._is_on(CONF_LEARN_DHW),
+            "water": self._float(CONF_LEARN_WATER),
+            "ret": self._float(CONF_LEARN_RETURN),
+            "max_ch": self._float(CONF_LEARN_MAX_CH),
+            "flow_req": self._float(CONF_LEARN_FLOW_REQUEST),
+            "people": self._float(CONF_LEARN_PEOPLE),
+            "outdoor": self._float(CONF_LEARN_OUTDOOR),
             # ESPHome reports the PID terms x100
-            "integral": self._float(CONF_EXP_INTEGRAL, 0.01),
+            "integral": self._float(CONF_LEARN_INTEGRAL, 0.01),
             # Kept as "garden_paused" (and garden_open / garden_doors in nights)
             # so records match older ones; it means any window of the followed room
             "garden_paused": bool(room and self.ctl.pause_reason(room) == PAUSE_WINDOW),
-            "gas": self._float(CONF_EXP_GAS),
+            "gas": self._float(CONF_LEARN_GAS),
             # Every room, for a model of rooms that heat along (#135); not used by analyse()
             "rooms": {rid: [r.current, self.ctl.effective_target(r)] for rid, r in self.ctl.rooms.items()},
         }
 
     def _night_sample(self) -> dict[str, Any]:
         room = self.room
-        weather = self._entity(CONF_EXP_WEATHER)
+        weather = self._entity(CONF_LEARN_WEATHER)
         wstate = self.hass.states.get(weather) if weather else None
         sun = self.hass.states.get("sun.sun")
         return {
             "t": dt_util.now().isoformat(timespec="seconds"),
             "room": room.current if room else None,
-            "outdoor": self._float(CONF_EXP_OUTDOOR),
+            "outdoor": self._float(CONF_LEARN_OUTDOOR),
             "wind": _num(wstate.attributes.get("wind_speed")) if wstate else None,
             "garden_open": bool(room and room.window_open),
             "sun_up": sun is not None and sun.state == "above_horizon",
-            "people": self._float(CONF_EXP_PEOPLE),
+            "people": self._float(CONF_LEARN_PEOPLE),
             # Every room, for cooling per room (#102)
             "rooms": {rid: {"t": r.current, "open": r.window_open} for rid, r in self.ctl.rooms.items()},
         }

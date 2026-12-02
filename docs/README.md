@@ -10,7 +10,7 @@
 | [Away](away.md) | What happens when everybody leaves |
 | [Windows](windows.md) | Open window detection per room |
 | [Heating Control Card](card.md) | The dashboard card and its options |
-| [Learning features](experimental.md) | Optional features that learn how your house heats |
+| [Learning features](learning.md) | Optional features that learn how your house heats |
 | [Hardware](hardware.md) | Heat sources, DIYLess, `thermostat.yaml`, TRVs and sensors |
 | [Thermostat requirements](thermostat.md) | What the thermostat must offer, and how to add it to your own ESPHome config |
 | [Boiler notes](boiler-notes.md) | Known problems with specific boilers |

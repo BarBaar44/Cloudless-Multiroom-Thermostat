@@ -68,60 +68,60 @@
   },
   "options": {
     "step": {
-      "experimental": {
+      "learning": {
         "title": "Learning features (observe only)",
         "description": "All observe only: nothing here changes the heating. Every entity is optional; a feature runs once the entities it needs are set. What each feature does, what it needs and how mature it is: [Learning features]({docs_url})",
         "data": {
-          "exp_room": "Room to follow",
-          "exp_comfort_weekday": "Comfort time on weekdays",
-          "exp_comfort_weekend": "Comfort time at weekends",
-          "exp_outdoor": "Outdoor temperature",
-          "exp_weather": "Weather forecast",
-          "exp_people": "People at home",
-          "exp_gas": "Gas meter",
-          "exp_flame": "Burner flame",
-          "exp_dhw": "Hot water active",
-          "exp_ch_active": "Central heating active",
-          "exp_dhw_rate": "Hot water gas rate (optional)",
-          "exp_water": "Flow water temperature",
-          "exp_return": "Return water temperature",
-          "exp_max_ch": "Boiler maximum flow temperature",
-          "exp_flow_request": "Requested flow temperature",
-          "exp_member_id": "Boiler member ID",
-          "exp_max_capacity": "Boiler maximum capacity",
-          "exp_min_modulation": "Boiler minimum modulation",
-          "exp_min_power": "Boiler minimum power (optional)",
-          "exp_dhw_setpoint": "Boiler hot water setpoint",
-          "exp_kp": "PID Kp",
-          "exp_ki": "PID Ki",
-          "exp_kd": "PID Kd",
-          "exp_integral": "PID integral",
-          "exp_auto_apply": "Apply PID advice automatically",
-          "exp_notify": "Evening notification",
-          "exp_gas_price_before6": "Gas price tomorrow before 06:00",
-          "exp_gas_price_after6": "Gas price tomorrow after 06:00"
+          "learn_room": "Room to follow",
+          "learn_comfort_weekday": "Comfort time on weekdays",
+          "learn_comfort_weekend": "Comfort time at weekends",
+          "learn_outdoor": "Outdoor temperature",
+          "learn_weather": "Weather forecast",
+          "learn_people": "People at home",
+          "learn_gas": "Gas meter",
+          "learn_flame": "Burner flame",
+          "learn_dhw": "Hot water active",
+          "learn_ch_active": "Central heating active",
+          "learn_dhw_rate": "Hot water gas rate (optional)",
+          "learn_water": "Flow water temperature",
+          "learn_return": "Return water temperature",
+          "learn_max_ch": "Boiler maximum flow temperature",
+          "learn_flow_request": "Requested flow temperature",
+          "learn_member_id": "Boiler member ID",
+          "learn_max_capacity": "Boiler maximum capacity",
+          "learn_min_modulation": "Boiler minimum modulation",
+          "learn_min_power": "Boiler minimum power (optional)",
+          "learn_dhw_setpoint": "Boiler hot water setpoint",
+          "learn_kp": "PID Kp",
+          "learn_ki": "PID Ki",
+          "learn_kd": "PID Kd",
+          "learn_integral": "PID integral",
+          "learn_auto_apply": "Apply PID advice automatically",
+          "learn_notify": "Evening notification",
+          "learn_gas_price_before6": "Gas price tomorrow before 06:00",
+          "learn_gas_price_after6": "Gas price tomorrow after 06:00"
         },
         "data_description": {
-          "exp_room": "Warm-up advice and the night model follow this room. Its warm temperature is the morning target.",
-          "exp_comfort_weekday": "When the room should be warm in the morning; the night prediction says when heating would have to start.",
-          "exp_outdoor": "Needed for gas per degree-day and the night model.",
-          "exp_weather": "Hourly forecast for the night prediction.",
-          "exp_people": "zone.home or a count sensor. Days nobody was home are left out of the gas figures.",
-          "exp_gas": "Total gas meter (m³), with long-term statistics.",
-          "exp_flame": "With hot water active and central heating active: splits each day's gas into hot water and heating.",
-          "exp_dhw_rate": "Leave empty: measured automatically from showers outside heating hours (0.019 until enough are collected). Set it only to pin your own value. Only days split from now on use a change.",
-          "exp_max_ch": "Optional: the highest flow temperature the thermostat asks for (with thermostat.yaml the Central heating max flow temperature number; otherwise the boiler's maximum CH setpoint, if the boiler really stops there). Stored with each warm-up so warm-ups with a different limit are not compared, and the PID advice limits scale with it; a change shows in the evening report.",
-          "exp_flow_request": "Optional: the flow temperature the thermostat asks the boiler for (with thermostat.yaml the Central heating requested flow temperature sensor). Stored with each warm-up next to the real flow, to check that the flow stays at the limit; collected for a heating curve later.",
-          "exp_member_id": "Optional: the boiler's OpenTherm member ID, a number that identifies its maker (with thermostat.yaml the Boiler member ID sensor). Shown in the evening report; later used to suggest a boiler profile, which you always confirm.",
-          "exp_max_capacity": "Optional: the boiler's maximum capacity in kW as it reports it (with thermostat.yaml the Boiler maximum capacity sensor). With the minimum modulation it gives the boiler minimum power.",
-          "exp_min_modulation": "Optional: the boiler's minimum modulation in % as it reports it (with thermostat.yaml the Boiler minimum modulation sensor).",
-          "exp_min_power": "Leave empty: measured from warm-ups where the boiler cycles because the room needs less than its smallest flame. Set it only to pin the value from the boiler manual (minimum load, in kW). Without it, a boiler that reports its maximum capacity and minimum modulation gives the value; otherwise it is measured. Shown in the evening report; buffer rooms will use it later.",
-          "exp_dhw_setpoint": "Optional: a sensor that shows the boiler's hot water temperature setting. Pick a sensor, not a number or slider you can change: if Home Assistant can change this value, the thermostat may send it to the boiler, and some boilers stop working when that happens. Only read, never written. Stored with each gas day; a change shows in the evening report.",
-          "exp_kp": "Kp, Ki and Kd of the ESPHome PID in thermostat.yaml (or input number helpers that mirror it). With all three set, warm-ups get tuning advice. Not used with the On/off switch, the OpenTherm Gateway, or numbers from other firmware: their scale differs. See Thermostat requirements (docs/thermostat.md in the repository).",
-          "exp_integral": "Optional PID integral sensor (ESPHome reports it x100).",
-          "exp_auto_apply": "Off by default. On: after each warm-up the advice is written to the Kp or Ki number (one value, 10% at most, within the limits); after 2 more warm-ups in the same outdoor band the change stays only when the problem got smaller, otherwise it is reverted and never tried again. Every change shows in the evening report. Needs all three PID numbers.",
-          "exp_notify": "The 21:00 report always goes to the Learning features report sensor (show it with a Markdown card). Events only: a notification only when something happened that day (a PID change applied, kept or reverted, a boiler setting changed, a feature proved itself or needs more data again, an unreadable file moved aside). Summary: three lines every evening, plus events. Full report: the whole report, as before 1.7.0.",
-          "exp_gas_price_before6": "Optional, shown next to the night prediction (for example Frank Energie)."
+          "learn_room": "Warm-up advice and the night model follow this room. Its warm temperature is the morning target.",
+          "learn_comfort_weekday": "When the room should be warm in the morning; the night prediction says when heating would have to start.",
+          "learn_outdoor": "Needed for gas per degree-day and the night model.",
+          "learn_weather": "Hourly forecast for the night prediction.",
+          "learn_people": "zone.home or a count sensor. Days nobody was home are left out of the gas figures.",
+          "learn_gas": "Total gas meter (m³), with long-term statistics.",
+          "learn_flame": "With hot water active and central heating active: splits each day's gas into hot water and heating.",
+          "learn_dhw_rate": "Leave empty: measured automatically from showers outside heating hours (0.019 until enough are collected). Set it only to pin your own value. Only days split from now on use a change.",
+          "learn_max_ch": "Optional: the highest flow temperature the thermostat asks for (with thermostat.yaml the Central heating max flow temperature number; otherwise the boiler's maximum CH setpoint, if the boiler really stops there). Stored with each warm-up so warm-ups with a different limit are not compared, and the PID advice limits scale with it; a change shows in the evening report.",
+          "learn_flow_request": "Optional: the flow temperature the thermostat asks the boiler for (with thermostat.yaml the Central heating requested flow temperature sensor). Stored with each warm-up next to the real flow, to check that the flow stays at the limit; collected for a heating curve later.",
+          "learn_member_id": "Optional: the boiler's OpenTherm member ID, a number that identifies its maker (with thermostat.yaml the Boiler member ID sensor). Shown in the evening report; later used to suggest a boiler profile, which you always confirm.",
+          "learn_max_capacity": "Optional: the boiler's maximum capacity in kW as it reports it (with thermostat.yaml the Boiler maximum capacity sensor). With the minimum modulation it gives the boiler minimum power.",
+          "learn_min_modulation": "Optional: the boiler's minimum modulation in % as it reports it (with thermostat.yaml the Boiler minimum modulation sensor).",
+          "learn_min_power": "Leave empty: measured from warm-ups where the boiler cycles because the room needs less than its smallest flame. Set it only to pin the value from the boiler manual (minimum load, in kW). Without it, a boiler that reports its maximum capacity and minimum modulation gives the value; otherwise it is measured. Shown in the evening report; buffer rooms will use it later.",
+          "learn_dhw_setpoint": "Optional: a sensor that shows the boiler's hot water temperature setting. Pick a sensor, not a number or slider you can change: if Home Assistant can change this value, the thermostat may send it to the boiler, and some boilers stop working when that happens. Only read, never written. Stored with each gas day; a change shows in the evening report.",
+          "learn_kp": "Kp, Ki and Kd of the ESPHome PID in thermostat.yaml (or input number helpers that mirror it). With all three set, warm-ups get tuning advice. Not used with the On/off switch, the OpenTherm Gateway, or numbers from other firmware: their scale differs. See Thermostat requirements (docs/thermostat.md in the repository).",
+          "learn_integral": "Optional PID integral sensor (ESPHome reports it x100).",
+          "learn_auto_apply": "Off by default. On: after each warm-up the advice is written to the Kp or Ki number (one value, 10% at most, within the limits); after 2 more warm-ups in the same outdoor band the change stays only when the problem got smaller, otherwise it is reverted and never tried again. Every change shows in the evening report. Needs all three PID numbers.",
+          "learn_notify": "The 21:00 report always goes to the Learning features report sensor (show it with a Markdown card). Events only: a notification only when something happened that day (a PID change applied, kept or reverted, a boiler setting changed, a feature proved itself or needs more data again, an unreadable file moved aside). Summary: three lines every evening, plus events. Full report: the whole report, as before 1.7.0.",
+          "learn_gas_price_before6": "Optional, shown next to the night prediction (for example Frank Energie)."
         }
       },
       "init": {
@@ -130,7 +130,7 @@
           "settings": "System settings",
           "features": "Features",
           "presence": "Presence and away",
-          "experimental": "Learning features",
+          "learning": "Learning features",
           "sun_assist": "Sun assist"
         }
       },
@@ -173,14 +173,14 @@
           "feature_presence": "Presence and away",
           "feature_windows": "Windows",
           "feature_guest_mode": "Guest mode",
-          "experimental": "Learning features (observe only)",
+          "learning": "Learning features (observe only)",
           "feature_sun_assist": "Sun assist"
         },
         "data_description": {
           "feature_presence": "Rooms go off or to eco when everybody leaves, and changes by hand end. Needs a presence entity.",
           "feature_windows": "A room pauses while a window or door in it is open. Window sensors are set per room.",
           "feature_guest_mode": "A Someone is home switch that ignores presence, for visitors Home Assistant doesn't track.",
-          "experimental": "Learn how the house heats: warm-ups, nights, gas use, PID advice. They change nothing unless you allow it.",
+          "learning": "Learn how the house heats: warm-ups, nights, gas use, PID advice. They change nothing unless you allow it.",
           "feature_sun_assist": "On a sunny morning, rooms that get sun wait for the sun instead of warming up, unless it is still dark at the check."
         }
       },
@@ -311,7 +311,7 @@
         "eco": "Lower rooms to eco"
       }
     },
-    "exp_notify": {
+    "learn_notify": {
       "options": {
         "off": "Off",
         "events": "Events only",
@@ -362,49 +362,49 @@
       "legacy_delta": {
         "name": "Delta temperature (legacy)"
       },
-      "exp_gas_per_degree_day": {
+      "learn_gas_per_degree_day": {
         "name": "Gas per degree-day"
       },
-      "exp_night_prediction": {
+      "learn_night_prediction": {
         "name": "Night prediction"
       },
-      "exp_last_overshoot": {
+      "learn_last_overshoot": {
         "name": "Last warm-up overshoot"
       },
-      "exp_recommendation": {
+      "learn_recommendation": {
         "name": "PID advice"
       },
-      "exp_report": {
+      "learn_report": {
         "name": "Learning features report"
       },
-      "exp_rise_min": {
+      "learn_rise_min": {
         "name": "Last warm-up rise time"
       },
-      "exp_undershoot": {
+      "learn_undershoot": {
         "name": "Last warm-up undershoot"
       },
-      "exp_flame_starts": {
+      "learn_flame_starts": {
         "name": "Last warm-up flame starts"
       },
-      "exp_condensing_pct": {
+      "learn_condensing_pct": {
         "name": "Last warm-up condensing share"
       },
-      "exp_warmup_min": {
+      "learn_warmup_min": {
         "name": "Predicted warm-up time"
       },
-      "exp_tau_h": {
+      "learn_tau_h": {
         "name": "Night cooling time constant"
       },
-      "exp_evening_drop": {
+      "learn_evening_drop": {
         "name": "Evening drop"
       },
-      "exp_per_dd_28": {
+      "learn_per_dd_28": {
         "name": "Gas per degree-day (28 days)"
       },
-      "exp_hot_water_rate": {
+      "learn_hot_water_rate": {
         "name": "Hot water gas rate"
       },
-      "exp_base_per_day": {
+      "learn_base_per_day": {
         "name": "Base gas use per day"
       }
     },

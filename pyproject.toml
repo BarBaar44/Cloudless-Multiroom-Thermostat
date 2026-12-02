@@ -49,12 +49,12 @@ disallow_incomplete_defs = true
 files = ["custom_components/cloudless_multiroom_thermostat"]
 
 [[tool.mypy.overrides]]
-# The runner mixins annotate self as ExperimentalRunner so their bodies are checked
+# The runner mixins annotate self as LearningRunner so their bodies are checked
 # against the full class; mypy flags that self type on a mixin as [misc].
 module = [
-    "cloudless_multiroom_thermostat.experimental.runner_gas",
-    "cloudless_multiroom_thermostat.experimental.runner_night",
-    "cloudless_multiroom_thermostat.experimental.runner_report",
+    "cloudless_multiroom_thermostat.learning.runner_gas",
+    "cloudless_multiroom_thermostat.learning.runner_night",
+    "cloudless_multiroom_thermostat.learning.runner_report",
 ]
 disable_error_code = ["misc"]
 

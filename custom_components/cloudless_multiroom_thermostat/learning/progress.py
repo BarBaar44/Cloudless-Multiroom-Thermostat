@@ -2,7 +2,7 @@
 progress - how far each learning feature is from proven
 -------------------------------------------------------
 Plain Python, no Home Assistant. Measures the stored records against the
-thresholds in docs/experimental.md ("When a feature becomes
+thresholds in docs/learning.md ("When a feature becomes
 proven") and returns lines for the evening report. Keep the numbers
 here and in the docs in step.
 """

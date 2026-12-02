@@ -35,9 +35,9 @@ Common problems, roughly in the order people run into them. Not listed? See [Fin
 
 ## Learning features
 
-**A feature shows nothing.** Each feature starts once the entities it needs are set: [Which fields each feature needs](experimental.md#which-fields-each-feature-needs). Gas per degree-day also needs long-term statistics on the gas meter and the outdoor temperature.
+**A feature shows nothing.** Each feature starts once the entities it needs are set: [Which fields each feature needs](learning.md#which-fields-each-feature-needs). Gas per degree-day also needs long-term statistics on the gas meter and the outdoor temperature.
 
-**No night prediction, and the log says "No hourly forecast from …".** The weather entity has no hourly forecast. Pick one that has: [Weather forecast](experimental.md#weather-forecast).
+**No night prediction, and the log says "No hourly forecast from …".** The weather entity has no hourly forecast. Pick one that has: [Weather forecast](learning.md#weather-forecast).
 
 ## Finding the cause
 

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from custom_components.cloudless_multiroom_thermostat.experimental import autotune, tuner_core
+from custom_components.cloudless_multiroom_thermostat.learning import autotune, tuner_core
 
 P = {"kp": 1.75, "ki": 0.0075, "kd": 0.0}
 

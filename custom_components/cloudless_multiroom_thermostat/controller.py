@@ -185,7 +185,7 @@ class HeatingController:
         self.winner = Winner(None, WINNER_OFF, self.off_temp, None, 0.0)
         self.presence_home = True  # what the presence entity says
         self._was_home = True  # effective, guest mode included: away starts when it turns False
-        self.experimental: Any = None  # ExperimentalRunner when enabled in options
+        self.learning: Any = None  # LearningRunner when enabled in options
         self.schedules: ScheduleStore | None = None  # loaded in async_setup_entry (#112)
         from .scheduler import Scheduler
 

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from custom_components.cloudless_multiroom_thermostat.experimental import curve_core
+from custom_components.cloudless_multiroom_thermostat.learning import curve_core
 
 ROOM = "living"
 

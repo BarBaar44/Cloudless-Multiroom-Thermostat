@@ -33,7 +33,7 @@ from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.cloudless_multiroom_thermostat.const import DOMAIN
-from custom_components.cloudless_multiroom_thermostat.experimental import store
+from custom_components.cloudless_multiroom_thermostat.learning import store
 
 from .test_integration import HALLWAY, LIVING, OFFICE, SYSTEM, TRV_ATTRS
 
@@ -439,19 +439,19 @@ async def test_a_scheduled_warm_up_is_recorded_and_judged(
 ) -> None:
     """The learning features watch the morning warm-up the schedule starts, from the house's own sensors."""
     options = {
-        "experimental": True,
-        "exp_outdoor": "sensor.outdoor",
-        "exp_gas": "sensor.gas",
-        "exp_flame": "binary_sensor.flame",
-        "exp_dhw": "binary_sensor.dhw",
-        "exp_ch_active": "binary_sensor.ch_active",
-        "exp_people": "zone.home",
-        "exp_kp": "number.kp",
-        "exp_ki": "number.ki",
-        "exp_kd": "number.kd",
+        "learning": True,
+        "learn_outdoor": "sensor.outdoor",
+        "learn_gas": "sensor.gas",
+        "learn_flame": "binary_sensor.flame",
+        "learn_dhw": "binary_sensor.dhw",
+        "learn_ch_active": "binary_sensor.ch_active",
+        "learn_people": "zone.home",
+        "learn_kp": "number.kp",
+        "learn_ki": "number.ki",
+        "learn_kd": "number.kd",
     }
     sim, entry = await _scheduled_sim(hass, fake_devices, freezer, options)
-    runner = entry.runtime_data.experimental
+    runner = entry.runtime_data.learning
     await sim.run(freezer, 7 * 60)  # to 12:00: warm-up from 07:00, watch until the first reheat or 90 minutes
     records = store.read_episodes(runner.f_episodes)
     assert len(records) == 1

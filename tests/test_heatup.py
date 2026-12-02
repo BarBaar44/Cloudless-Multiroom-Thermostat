@@ -6,7 +6,7 @@ import math
 
 import pytest
 
-from custom_components.cloudless_multiroom_thermostat.experimental import heatup_core
+from custom_components.cloudless_multiroom_thermostat.learning import heatup_core
 
 
 def _warm_up(

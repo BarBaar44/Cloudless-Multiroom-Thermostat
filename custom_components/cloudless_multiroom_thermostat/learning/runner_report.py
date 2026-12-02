@@ -1,4 +1,4 @@
-"""Experimental runner: the 21:00 report and the forecast retry."""
+"""Learning runner: the 21:00 report and the forecast retry."""
 
 from __future__ import annotations
 
@@ -14,15 +14,15 @@ from homeassistant.helpers.event import (
 from homeassistant.util import dt as dt_util
 
 from ..const import (
-    CONF_EXP_DHW_SETPOINT,
-    CONF_EXP_MAX_CAPACITY,
-    CONF_EXP_MAX_CH,
-    CONF_EXP_MEMBER_ID,
-    CONF_EXP_MIN_MODULATION,
-    CONF_EXP_MIN_POWER,
-    CONF_EXP_NOTIFY,
+    CONF_LEARN_DHW_SETPOINT,
+    CONF_LEARN_MAX_CAPACITY,
+    CONF_LEARN_MAX_CH,
+    CONF_LEARN_MEMBER_ID,
+    CONF_LEARN_MIN_MODULATION,
+    CONF_LEARN_MIN_POWER,
+    CONF_LEARN_NOTIFY,
     DEFAULT_NOTIFY,
-    DOCS_EXPERIMENTAL_URL,
+    DOCS_LEARNING_URL,
     DOMAIN,
     NOTIFY_EVENTS,
     NOTIFY_FULL,
@@ -33,7 +33,7 @@ from .records import Episode, Night
 from .runner_common import FORECAST_RETRIES, FORECAST_RETRY_DELAY, _num
 
 if TYPE_CHECKING:
-    from .runner import ExperimentalRunner
+    from .runner import LearningRunner
 
 
 def _join_blocks(*blocks: str | None) -> str:
@@ -54,22 +54,22 @@ def _heatup_attr(heatup: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 class ReportMixin:
-    """The 21:00 report and the forecast retry (mixin of ExperimentalRunner)."""
+    """The 21:00 report and the forecast retry (mixin of LearningRunner)."""
 
     _forecast_retry_unsub: CALLBACK_TYPE | None
 
     # --------------------------------------------------------------- report
-    async def _async_scheduled_report(self: ExperimentalRunner, _now: Any = None) -> None:
+    async def _async_scheduled_report(self: LearningRunner, _now: Any = None) -> None:
         self._cancel_forecast_retry()
         await self.async_report(predict=True)
         self._schedule_forecast_retry(FORECAST_RETRIES)
 
-    def _cancel_forecast_retry(self: ExperimentalRunner) -> None:
+    def _cancel_forecast_retry(self: LearningRunner) -> None:
         if self._forecast_retry_unsub is not None:
             self._forecast_retry_unsub()
             self._forecast_retry_unsub = None
 
-    def _schedule_forecast_retry(self: ExperimentalRunner, retries_left: int) -> None:
+    def _schedule_forecast_retry(self: LearningRunner, retries_left: int) -> None:
         """Try the prediction again later if the forecast was missing."""
         if self._forecast_missing and retries_left > 0:
             self._forecast_retry_unsub = async_call_later(
@@ -78,7 +78,7 @@ class ReportMixin:
                 partial(self._async_forecast_retry, retries_left - 1),
             )
 
-    async def _async_forecast_retry(self: ExperimentalRunner, retries_left: int, _now: Any = None) -> None:
+    async def _async_forecast_retry(self: LearningRunner, retries_left: int, _now: Any = None) -> None:
         self._forecast_retry_unsub = None
         # Predict as of 21:00: the learned evening drop runs from 21:00, so
         # starting from the room temperature now would count part of it twice
@@ -93,7 +93,7 @@ class ReportMixin:
             # Replace tonight's report with one that has the prediction
             await self.async_report(repost=True)
 
-    async def async_report(self: ExperimentalRunner, predict: bool = False, repost: bool = False) -> None:
+    async def async_report(self: LearningRunner, predict: bool = False, repost: bool = False) -> None:
         """Post today's episodes, the night and gas as a persistent notification.
 
         repost replaces tonight's report and keeps its boiler line. Only the
@@ -146,7 +146,7 @@ class ReportMixin:
             tuner_core.min_power_line(min_power) if show_min_power else None,
             tuner_core.boiler_identity_line(identity) or None,
             "Learning progress:\n" + "\n".join(progress_lines),
-            f"[What these mean]({DOCS_EXPERIMENTAL_URL})",
+            f"[What these mean]({DOCS_LEARNING_URL})",
         )
 
         # Events since the last evening report; only the 21:00 report moves that baseline
@@ -171,7 +171,7 @@ class ReportMixin:
             "boiler_identity": identity,
             "progress": progress_lines,
             "text": message,
-            "docs": DOCS_EXPERIMENTAL_URL,
+            "docs": DOCS_LEARNING_URL,
         }
         record = {**saved, "at": now.isoformat(), "attrs": attrs, "events": events}
         if predict:
@@ -190,10 +190,10 @@ class ReportMixin:
             )
 
     async def _async_report_boiler_line(
-        self: ExperimentalRunner, tuner_state: dict[str, Any], predict: bool, repost: bool
+        self: LearningRunner, tuner_state: dict[str, Any], predict: bool, repost: bool
     ) -> str | None:
         """The boiler change line; the 21:00 report also stores the settings it compared against."""
-        boiler = {"max_ch": self._float(CONF_EXP_MAX_CH), "dhw_setpoint": self._float(CONF_EXP_DHW_SETPOINT)}
+        boiler = {"max_ch": self._float(CONF_LEARN_MAX_CH), "dhw_setpoint": self._float(CONF_LEARN_DHW_SETPOINT)}
         before: Any = tuner_state.get("boiler")
         boiler_line = self._boiler_line if repost else tuner_core.boiler_change_line(before, boiler)
         if predict:
@@ -202,7 +202,7 @@ class ReportMixin:
         return boiler_line
 
     async def _async_store_boiler(
-        self: ExperimentalRunner, tuner_state: dict[str, Any], boiler: dict[str, float | None]
+        self: LearningRunner, tuner_state: dict[str, Any], boiler: dict[str, float | None]
     ) -> None:
         if all(v is None for v in boiler.values()):
             return
@@ -213,7 +213,7 @@ class ReportMixin:
             await self._io(store.write_state, self.f_state, tuner_state)
 
     async def _async_report_night_lines(
-        self: ExperimentalRunner, today: str, predict: bool
+        self: LearningRunner, today: str, predict: bool
     ) -> tuple[list[Night], list[str]]:
         """The nights and the night lines: tonight's, the prediction and the cooling."""
         # The prediction is made once a day at 21:00; a manual report shows the stored one.
@@ -230,7 +230,7 @@ class ReportMixin:
             night_lines.append(cooling)
         return nights, night_lines
 
-    async def _async_report_curve(self: ExperimentalRunner, episodes: list[Episode]) -> dict[str, Any] | None:
+    async def _async_report_curve(self: LearningRunner, episodes: list[Episode]) -> dict[str, Any] | None:
         followed = self.room
         if not followed:
             return None
@@ -239,7 +239,7 @@ class ReportMixin:
         )
 
     def _report_pid(
-        self: ExperimentalRunner,
+        self: LearningRunner,
         p: dict[str, float | None],
         tuner_state: dict[str, Any],
         episodes: list[Episode],
@@ -264,14 +264,14 @@ class ReportMixin:
         pid_lines += self._report_per_room(episodes)
         return pid_lines, auto_lines, changes_today, rec_text
 
-    def _report_auto_status(self: ExperimentalRunner, auto_state: Any, episodes: list[Episode]) -> list[str]:
+    def _report_auto_status(self: LearningRunner, auto_state: Any, episodes: list[Episode]) -> list[str]:
         followed = self.room
         status = autotune.status_line(
             auto_state, episodes, followed.room_id if followed else None, followed.name if followed else None
         )
         return [status] if status else []
 
-    def _report_per_room(self: ExperimentalRunner, episodes: list[Episode]) -> list[str]:
+    def _report_per_room(self: LearningRunner, episodes: list[Episode]) -> list[str]:
         self._per_room = self._advice_per_room(episodes)
         if not self._per_room:
             return []
@@ -284,23 +284,23 @@ class ReportMixin:
         ]
 
     def _report_boiler_identity(
-        self: ExperimentalRunner, episodes: list[Episode]
+        self: LearningRunner, episodes: list[Episode]
     ) -> tuple[dict[str, float | None], dict[str, Any]]:
         """The boiler identity settings and its minimum power."""
         identity = {
-            "member_id": self._float(CONF_EXP_MEMBER_ID),
-            "max_capacity": self._float(CONF_EXP_MAX_CAPACITY),
-            "min_modulation": self._float(CONF_EXP_MIN_MODULATION),
+            "member_id": self._float(CONF_LEARN_MEMBER_ID),
+            "max_capacity": self._float(CONF_LEARN_MAX_CAPACITY),
+            "min_modulation": self._float(CONF_LEARN_MIN_MODULATION),
         }
         min_power = tuner_core.min_power(
             episodes,
-            _num(self._s.get(CONF_EXP_MIN_POWER)),
+            _num(self._s.get(CONF_LEARN_MIN_POWER)),
             tuner_core.boiler_min_power(identity["max_capacity"], identity["min_modulation"]),
         )
         return identity, min_power
 
     async def _async_report_events(
-        self: ExperimentalRunner,
+        self: LearningRunner,
         saved: dict[str, Any],
         now: datetime,
         predict: bool,
@@ -325,7 +325,7 @@ class ReportMixin:
         return events
 
     def _report_notification(
-        self: ExperimentalRunner,
+        self: LearningRunner,
         message: str,
         summary: list[str],
         events: list[str],
@@ -337,7 +337,7 @@ class ReportMixin:
         title = f"{self.ctl.entry.title}: learning features report {today}"
         if not (predict or repost):
             return title, message  # asked for: always the whole report
-        mode = self._s.get(CONF_EXP_NOTIFY) or DEFAULT_NOTIFY
+        mode = self._s.get(CONF_LEARN_NOTIFY) or DEFAULT_NOTIFY
         if mode == NOTIFY_FULL:
             return title, message
         if mode == NOTIFY_SUMMARY:
@@ -351,7 +351,7 @@ class ReportMixin:
             return title, None
         return title, body + "\n\nFull report: the Learning features report sensor."
 
-    def _summary_lines(self: ExperimentalRunner, todays: list[Episode], rec_text: str) -> list[str]:
+    def _summary_lines(self: LearningRunner, todays: list[Episode], rec_text: str) -> list[str]:
         """At most three short lines for the summary notification."""
         warm = f"Warm-ups today: {len(todays)}"
         overshoot = self.values.get("last_overshoot", (None, {}))[0]

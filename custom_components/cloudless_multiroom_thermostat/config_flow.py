@@ -25,34 +25,6 @@ from .const import (
     CONF_CH_SWITCH,
     CONF_DRIVES_SOURCE,
     CONF_ECO_TEMP,
-    CONF_EXP_AUTO_APPLY,
-    CONF_EXP_CH_ACTIVE,
-    CONF_EXP_COMFORT_WEEKDAY,
-    CONF_EXP_COMFORT_WEEKEND,
-    CONF_EXP_DHW,
-    CONF_EXP_DHW_RATE,
-    CONF_EXP_DHW_SETPOINT,
-    CONF_EXP_FLAME,
-    CONF_EXP_FLOW_REQUEST,
-    CONF_EXP_GAS,
-    CONF_EXP_GAS_AFTER6,
-    CONF_EXP_GAS_BEFORE6,
-    CONF_EXP_INTEGRAL,
-    CONF_EXP_KD,
-    CONF_EXP_KI,
-    CONF_EXP_KP,
-    CONF_EXP_MAX_CAPACITY,
-    CONF_EXP_MAX_CH,
-    CONF_EXP_MEMBER_ID,
-    CONF_EXP_MIN_MODULATION,
-    CONF_EXP_MIN_POWER,
-    CONF_EXP_NOTIFY,
-    CONF_EXP_OUTDOOR,
-    CONF_EXP_PEOPLE,
-    CONF_EXP_RETURN,
-    CONF_EXP_ROOM,
-    CONF_EXP_WATER,
-    CONF_EXP_WEATHER,
     CONF_EXT_SELECT,
     CONF_EXT_TEMP,
     CONF_HEARTBEAT_MIN,
@@ -60,6 +32,34 @@ from .const import (
     CONF_HEAT_SOURCE_TYPE,
     CONF_HYSTERESIS,
     CONF_INITIAL_SCHEDULE,
+    CONF_LEARN_AUTO_APPLY,
+    CONF_LEARN_CH_ACTIVE,
+    CONF_LEARN_COMFORT_WEEKDAY,
+    CONF_LEARN_COMFORT_WEEKEND,
+    CONF_LEARN_DHW,
+    CONF_LEARN_DHW_RATE,
+    CONF_LEARN_DHW_SETPOINT,
+    CONF_LEARN_FLAME,
+    CONF_LEARN_FLOW_REQUEST,
+    CONF_LEARN_GAS,
+    CONF_LEARN_GAS_AFTER6,
+    CONF_LEARN_GAS_BEFORE6,
+    CONF_LEARN_INTEGRAL,
+    CONF_LEARN_KD,
+    CONF_LEARN_KI,
+    CONF_LEARN_KP,
+    CONF_LEARN_MAX_CAPACITY,
+    CONF_LEARN_MAX_CH,
+    CONF_LEARN_MEMBER_ID,
+    CONF_LEARN_MIN_MODULATION,
+    CONF_LEARN_MIN_POWER,
+    CONF_LEARN_NOTIFY,
+    CONF_LEARN_OUTDOOR,
+    CONF_LEARN_PEOPLE,
+    CONF_LEARN_RETURN,
+    CONF_LEARN_ROOM,
+    CONF_LEARN_WATER,
+    CONF_LEARN_WEATHER,
     CONF_MANUAL_HOURS,
     CONF_MAX_TEMP,
     CONF_MIN_TEMP,
@@ -96,7 +96,7 @@ from .const import (
     DEFAULT_WEEK_CHOICE,
     DEFAULT_WINDOW_CLOSE_DELAY,
     DEFAULT_WINDOW_OPEN_DELAY,
-    DOCS_EXPERIMENTAL_URL,
+    DOCS_LEARNING_URL,
     DOMAIN,
     EXP_ENTITY_KEYS,
     HEAT_SOURCE_CLIMATE,
@@ -218,6 +218,7 @@ class CloudlessMultiroomThermostatFlow(ConfigFlow, domain=DOMAIN):
     """Create a heating system."""
 
     VERSION = 1
+    MINOR_VERSION = 2  # 1.2: the experimental settings are called learning settings
 
     def __init__(self) -> None:
         self._data: dict[str, Any] = {}
@@ -323,26 +324,26 @@ def initial_schedule_schema() -> vol.Schema:
     )
 
 
-def experimental_schema(rooms: dict[str, str]) -> vol.Schema:
-    """Entities for the experimental features; everything optional."""
+def learning_schema(rooms: dict[str, str]) -> vol.Schema:
+    """Entities for the learning features; everything optional."""
     room_options = [selector.SelectOptionDict(value=k, label=v) for k, v in rooms.items()]
     fields: dict[Any, Any] = {}
     if room_options:
-        fields[vol.Required(CONF_EXP_ROOM, default=room_options[0]["value"])] = selector.SelectSelector(
+        fields[vol.Required(CONF_LEARN_ROOM, default=room_options[0]["value"])] = selector.SelectSelector(
             selector.SelectSelectorConfig(options=room_options, mode=selector.SelectSelectorMode.DROPDOWN)
         )
     fields.update(
         {
-            vol.Required(CONF_EXP_COMFORT_WEEKDAY, default=DEFAULT_COMFORT_WEEKDAY): selector.TimeSelector(),
-            vol.Required(CONF_EXP_COMFORT_WEEKEND, default=DEFAULT_COMFORT_WEEKEND): selector.TimeSelector(),
-            vol.Optional(CONF_EXP_OUTDOOR): _entities("sensor", device_class="temperature"),
-            vol.Optional(CONF_EXP_WEATHER): _entities("weather"),
-            vol.Optional(CONF_EXP_PEOPLE): _entities(["zone", "sensor"]),
-            vol.Optional(CONF_EXP_GAS): _entities("sensor"),
-            vol.Optional(CONF_EXP_FLAME): _entities("binary_sensor"),
-            vol.Optional(CONF_EXP_DHW): _entities("binary_sensor"),
-            vol.Optional(CONF_EXP_CH_ACTIVE): _entities("binary_sensor"),
-            vol.Optional(CONF_EXP_DHW_RATE): selector.NumberSelector(
+            vol.Required(CONF_LEARN_COMFORT_WEEKDAY, default=DEFAULT_COMFORT_WEEKDAY): selector.TimeSelector(),
+            vol.Required(CONF_LEARN_COMFORT_WEEKEND, default=DEFAULT_COMFORT_WEEKEND): selector.TimeSelector(),
+            vol.Optional(CONF_LEARN_OUTDOOR): _entities("sensor", device_class="temperature"),
+            vol.Optional(CONF_LEARN_WEATHER): _entities("weather"),
+            vol.Optional(CONF_LEARN_PEOPLE): _entities(["zone", "sensor"]),
+            vol.Optional(CONF_LEARN_GAS): _entities("sensor"),
+            vol.Optional(CONF_LEARN_FLAME): _entities("binary_sensor"),
+            vol.Optional(CONF_LEARN_DHW): _entities("binary_sensor"),
+            vol.Optional(CONF_LEARN_CH_ACTIVE): _entities("binary_sensor"),
+            vol.Optional(CONF_LEARN_DHW_RATE): selector.NumberSelector(
                 selector.NumberSelectorConfig(
                     min=0.001,
                     max=0.1,
@@ -351,14 +352,14 @@ def experimental_schema(rooms: dict[str, str]) -> vol.Schema:
                     unit_of_measurement="m³/min",
                 )
             ),
-            vol.Optional(CONF_EXP_WATER): _entities("sensor"),
-            vol.Optional(CONF_EXP_RETURN): _entities("sensor"),
-            vol.Optional(CONF_EXP_MAX_CH): _entities(["sensor", "number", "input_number"]),
-            vol.Optional(CONF_EXP_FLOW_REQUEST): _entities("sensor"),
-            vol.Optional(CONF_EXP_MEMBER_ID): _entities("sensor"),
-            vol.Optional(CONF_EXP_MAX_CAPACITY): _entities("sensor"),
-            vol.Optional(CONF_EXP_MIN_MODULATION): _entities("sensor"),
-            vol.Optional(CONF_EXP_MIN_POWER): selector.NumberSelector(
+            vol.Optional(CONF_LEARN_WATER): _entities("sensor"),
+            vol.Optional(CONF_LEARN_RETURN): _entities("sensor"),
+            vol.Optional(CONF_LEARN_MAX_CH): _entities(["sensor", "number", "input_number"]),
+            vol.Optional(CONF_LEARN_FLOW_REQUEST): _entities("sensor"),
+            vol.Optional(CONF_LEARN_MEMBER_ID): _entities("sensor"),
+            vol.Optional(CONF_LEARN_MAX_CAPACITY): _entities("sensor"),
+            vol.Optional(CONF_LEARN_MIN_MODULATION): _entities("sensor"),
+            vol.Optional(CONF_LEARN_MIN_POWER): selector.NumberSelector(
                 selector.NumberSelectorConfig(
                     min=1,
                     max=40,
@@ -367,21 +368,21 @@ def experimental_schema(rooms: dict[str, str]) -> vol.Schema:
                     unit_of_measurement="kW",
                 )
             ),
-            vol.Optional(CONF_EXP_DHW_SETPOINT): _entities("sensor"),
-            vol.Optional(CONF_EXP_KP): _entities(["number", "input_number"]),
-            vol.Optional(CONF_EXP_KI): _entities(["number", "input_number"]),
-            vol.Optional(CONF_EXP_KD): _entities(["number", "input_number"]),
-            vol.Optional(CONF_EXP_INTEGRAL): _entities("sensor"),
-            vol.Required(CONF_EXP_AUTO_APPLY, default=False): selector.BooleanSelector(),
-            vol.Required(CONF_EXP_NOTIFY, default=DEFAULT_NOTIFY): selector.SelectSelector(
+            vol.Optional(CONF_LEARN_DHW_SETPOINT): _entities("sensor"),
+            vol.Optional(CONF_LEARN_KP): _entities(["number", "input_number"]),
+            vol.Optional(CONF_LEARN_KI): _entities(["number", "input_number"]),
+            vol.Optional(CONF_LEARN_KD): _entities(["number", "input_number"]),
+            vol.Optional(CONF_LEARN_INTEGRAL): _entities("sensor"),
+            vol.Required(CONF_LEARN_AUTO_APPLY, default=False): selector.BooleanSelector(),
+            vol.Required(CONF_LEARN_NOTIFY, default=DEFAULT_NOTIFY): selector.SelectSelector(
                 selector.SelectSelectorConfig(
                     options=NOTIFY_MODES,
-                    translation_key=CONF_EXP_NOTIFY,
+                    translation_key=CONF_LEARN_NOTIFY,
                     mode=selector.SelectSelectorMode.DROPDOWN,
                 )
             ),
-            vol.Optional(CONF_EXP_GAS_BEFORE6): _entities("sensor"),
-            vol.Optional(CONF_EXP_GAS_AFTER6): _entities("sensor"),
+            vol.Optional(CONF_LEARN_GAS_BEFORE6): _entities("sensor"),
+            vol.Optional(CONF_LEARN_GAS_AFTER6): _entities("sensor"),
         }
     )
     return vol.Schema(fields)
@@ -415,7 +416,7 @@ class SettingsOptionsFlow(OptionsFlow):
         if self._on(FEATURE_SUN):
             menu.append("sun_assist")
         if self._on(FEATURE_LEARNING):
-            menu.append("experimental")
+            menu.append("learning")
         return self.async_show_menu(step_id="init", menu_options=menu)
 
     async def async_step_settings(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -443,13 +444,13 @@ class SettingsOptionsFlow(OptionsFlow):
             if changes[FEATURE_SUN] and (not was[FEATURE_SUN] or not self._current.get(CONF_SUN_FORECAST)):
                 self._pages.append("sun_assist")
             if changes[FEATURE_LEARNING] and not was[FEATURE_LEARNING]:
-                self._pages.append("experimental")
+                self._pages.append("learning")
             return await self._save(changes)
         schema = vol.Schema({vol.Required(key): selector.BooleanSelector() for key in FEATURES})
         return self.async_show_form(
             step_id="features",
             data_schema=self.add_suggested_values_to_schema(schema, {key: self._on(key) for key in FEATURES}),
-            description_placeholders={"docs_url": DOCS_EXPERIMENTAL_URL},
+            description_placeholders={"docs_url": DOCS_LEARNING_URL},
         )
 
     async def async_step_sun_assist(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -515,7 +516,7 @@ class SettingsOptionsFlow(OptionsFlow):
             ),
         )
 
-    async def async_step_experimental(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+    async def async_step_learning(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         rooms = {
             sub.subentry_id: sub.title
             for sub in self.config_entry.subentries.values()
@@ -523,20 +524,20 @@ class SettingsOptionsFlow(OptionsFlow):
         }
         if user_input is not None:
             data = dict(user_input)
-            for key in (*EXP_ENTITY_KEYS, CONF_EXP_DHW_RATE):  # cleared fields really clear
+            for key in (*EXP_ENTITY_KEYS, CONF_LEARN_DHW_RATE):  # cleared fields really clear
                 if not user_input.get(key):
                     data[key] = None
             return await self._save(data)
         current = self._current
         suggested = {k: v for k, v in current.items() if v is not None}
-        if CONF_EXP_PEOPLE not in current and self.hass.states.get("zone.home"):
-            suggested[CONF_EXP_PEOPLE] = "zone.home"
-        if suggested.get(CONF_EXP_ROOM) not in rooms:
-            suggested.pop(CONF_EXP_ROOM, None)
+        if CONF_LEARN_PEOPLE not in current and self.hass.states.get("zone.home"):
+            suggested[CONF_LEARN_PEOPLE] = "zone.home"
+        if suggested.get(CONF_LEARN_ROOM) not in rooms:
+            suggested.pop(CONF_LEARN_ROOM, None)
         return self.async_show_form(
-            step_id="experimental",
-            data_schema=self.add_suggested_values_to_schema(experimental_schema(rooms), suggested),
-            description_placeholders={"docs_url": DOCS_EXPERIMENTAL_URL},
+            step_id="learning",
+            data_schema=self.add_suggested_values_to_schema(learning_schema(rooms), suggested),
+            description_placeholders={"docs_url": DOCS_LEARNING_URL},
         )
 
 

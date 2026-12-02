@@ -23,7 +23,7 @@ What this integration is built and tested on, and what the learning features are
 - **TRVs**, so a room that doesn't need heat closes while another one heats:
   - [Sonoff TRVZB](https://sonoff.tech/en-nl/products/sonoff-zigbee-thermostatic-radiator-valve): cheaper, fully local over Zigbee (Zigbee2MQTT or ZHA). The first choice where it fits.
   - [Shelly BLU TRV](https://www.shelly.com/products/shelly-blu-trv-single-pack): small, for radiators where space is tight. Bluetooth, through a Shelly BLU gateway.
-- **Room sensors:** Xiaomi [LYWSD03MMC](https://www.zigbee2mqtt.io/devices/LYWSD03MMC-z.html), reflashed with Zigbee firmware ([how to flash](https://www.zigbee2mqtt.io/devices/LYWSD03MMC-z.html)). Cheap, tiny, battery powered, on the same Zigbee network as the TRVs, and they report in steps of 0.01 °C, which the [heat-up model](experimental.md#heat-up-model-per-room) needs.
+- **Room sensors:** Xiaomi [LYWSD03MMC](https://www.zigbee2mqtt.io/devices/LYWSD03MMC-z.html), reflashed with Zigbee firmware ([how to flash](https://www.zigbee2mqtt.io/devices/LYWSD03MMC-z.html)). Cheap, tiny, battery powered, on the same Zigbee network as the TRVs, and they report in steps of 0.01 °C, which the [heat-up model](learning.md#heat-up-model-per-room) needs.
 - **Boiler sensors** for the learning features: flame, flow and return temperature and the requested flow come with `thermostat.yaml`; a gas meter (a P1 smart meter reader, for example) for gas per degree-day and costs.
 
 ### Optional
@@ -98,7 +98,7 @@ More rooms: **Add room** on the integration page; the gear next to a room edits 
   | Windows | A room pauses while a window in it is open; the window fields appear in the room form. See [Windows](windows.md) |
   | Sun assist | On a sunny morning, rooms that get sun wait for the sun. Opens its own page. See [Sun assist](sun-assist.md) |
   | Guest mode | A *Someone is home* switch that ignores presence. See [Guest mode](away.md#guest-mode) |
-  | Learning features | Learn how the house heats. Opens its own page. See [Learning features](experimental.md) |
+  | Learning features | Learn how the house heats. Opens its own page. See [Learning features](learning.md) |
 
 - A page for each feature that is on and has settings (Presence and away, Sun assist, Learning features).
 
@@ -116,4 +116,4 @@ Nothing happens? See [Troubleshooting](troubleshooting.md).
 
 - [Schedules](schedules.md): shape each room's week in the card's **Week** view, and add presets of your own.
 - [Away](away.md) and [Windows](windows.md), if you set a presence entity or window sensors.
-- [Learning features](experimental.md), to see how your house heats.
+- [Learning features](learning.md), to see how your house heats.

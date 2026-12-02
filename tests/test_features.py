@@ -11,7 +11,7 @@ from custom_components.cloudless_multiroom_thermostat.const import DOMAIN
 
 from .test_integration import SENSOR_STEP, _room_step, _tick, setup  # noqa: F401 - fixture
 
-OFF = {"feature_presence": False, "feature_windows": False, "feature_guest_mode": False, "experimental": False}
+OFF = {"feature_presence": False, "feature_windows": False, "feature_guest_mode": False, "learning": False}
 
 
 async def _features(hass: HomeAssistant, entry, **changes):

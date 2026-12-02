@@ -27,25 +27,25 @@ import pytest
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.core import HomeAssistant, ServiceCall
 
-from custom_components.cloudless_multiroom_thermostat.experimental import store, tuner_core
+from custom_components.cloudless_multiroom_thermostat.learning import store, tuner_core
 
 from .test_sim_house import FLOW_LIMIT, SimHouse, _scheduled_sim, fake_devices  # noqa: F401
 
 pytestmark = [pytest.mark.slow, pytest.mark.v2_schedules]
 
 OPTIONS = {
-    "experimental": True,
-    "exp_outdoor": "sensor.outdoor",
-    "exp_gas": "sensor.gas",
-    "exp_flame": "binary_sensor.flame",
-    "exp_dhw": "binary_sensor.dhw",
-    "exp_ch_active": "binary_sensor.ch_active",
-    "exp_people": "zone.home",
-    "exp_kp": "number.kp",
-    "exp_ki": "number.ki",
-    "exp_kd": "number.kd",
-    "exp_max_ch": "sensor.max_ch",
-    "exp_auto_apply": True,
+    "learning": True,
+    "learn_outdoor": "sensor.outdoor",
+    "learn_gas": "sensor.gas",
+    "learn_flame": "binary_sensor.flame",
+    "learn_dhw": "binary_sensor.dhw",
+    "learn_ch_active": "binary_sensor.ch_active",
+    "learn_people": "zone.home",
+    "learn_kp": "number.kp",
+    "learn_ki": "number.ki",
+    "learn_kd": "number.kd",
+    "learn_max_ch": "sensor.max_ch",
+    "learn_auto_apply": True,
 }
 NUMBER_ATTRS = {
     "number.kp": {"min": 0, "max": 6, "step": 0.01},
@@ -70,7 +70,7 @@ async def _autotune_sim(
     hass.states.async_set("sensor.max_ch", str(FLOW_LIMIT))  # the flow limit the PID output is scaled to
     house, entry = await _scheduled_sim(hass, devices, freezer, OPTIONS)
     living_id = next(s.subentry_id for s in entry.subentries.values() if s.title == "Living")
-    hass.config_entries.async_update_entry(entry, options={**entry.options, "exp_room": living_id})
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "learn_room": living_id})
     await hass.async_block_till_done()
     if isinstance(living, str):
         house.use_calibrated_living()
@@ -95,7 +95,7 @@ async def _autotune_sim(
 
 
 def _auto_state(entry: Any) -> dict[str, Any]:
-    return store.read_state(entry.runtime_data.experimental.f_state)["auto"]
+    return store.read_state(entry.runtime_data.learning.f_state)["auto"]
 
 
 def _in_limits(house: SimHouse) -> bool:
@@ -133,7 +133,7 @@ async def test_a_room_on_target_is_probed_and_its_values_confirmed(
     await house.run(freezer, 5 * 24 * 60)
     assert [w for w in writes if w[0] > settled_at] == []
     assert _auto_state(entry)["pending"] is None
-    episodes = store.read_episodes(entry.runtime_data.experimental.f_episodes)
+    episodes = store.read_episodes(entry.runtime_data.learning.f_episodes)
     assert len(episodes) == 22
     assert all(tuner_core.verdict(e) is None for e in episodes[1:])
 
@@ -159,7 +159,7 @@ async def test_a_change_that_does_not_help_is_reverted_and_never_tried_again(
     reverted_at = house.minute
     await house.run(freezer, 4 * 24 * 60)
     assert [w for w in writes if w[0] > reverted_at] == []
-    episodes = store.read_episodes(entry.runtime_data.experimental.f_episodes)
+    episodes = store.read_episodes(entry.runtime_data.learning.f_episodes)
     assert tuner_core.verdict(episodes[-1]) == "slow"
     assert _auto_state(entry)["pending"] is None
     assert _in_limits(house)
@@ -187,7 +187,7 @@ async def test_a_room_that_coasts_on_top_ups_keeps_its_values(
     ]
     assert house.house.pid.kp == KP
     assert house.house.pid.ki == KI
-    episodes = store.read_episodes(entry.runtime_data.experimental.f_episodes)
+    episodes = store.read_episodes(entry.runtime_data.learning.f_episodes)
     warm_ups = [e["overshoot"] for e in episodes if e.get("kind") == "warm_up" and e["valid"]]
     top_ups = [e["overshoot"] for e in episodes if e.get("kind") == "top_up" and e["valid"]]
     assert statistics.median(warm_ups) <= 0.2  # the real room: 0.11
@@ -211,7 +211,7 @@ async def test_an_overshoot_that_ki_cannot_fix_is_reverted(
     """
     house, entry, writes = await _autotune_sim(hass, fake_devices, freezer, living="heavy")
     await house.run(freezer, 4 * 24 * 60)
-    episodes = store.read_episodes(entry.runtime_data.experimental.f_episodes)
+    episodes = store.read_episodes(entry.runtime_data.learning.f_episodes)
     warm_ups = [e for e in episodes if e.get("kind") == "warm_up" and e["valid"]]
     assert warm_ups
     assert all(tuner_core.verdict(e) == "overshoot" for e in warm_ups)

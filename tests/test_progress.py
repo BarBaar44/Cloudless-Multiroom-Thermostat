@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from custom_components.cloudless_multiroom_thermostat.experimental import progress
+from custom_components.cloudless_multiroom_thermostat.learning import progress
 
 P1 = {"kp": 0.6, "ki": 0.002, "kd": 900}
 P2 = {"kp": 0.6, "ki": 0.0018, "kd": 900}

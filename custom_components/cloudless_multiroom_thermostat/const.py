@@ -80,73 +80,71 @@ SCHEDULE_OFF: Final = "off"  # scheduling off: the room is the user's
 SCHEDULE_SUSPENDED: Final = "suspended"
 SCHEDULE_BLOCKED: Final = "blocked"  # the schedule file can't be used
 
-# Experimental features (options)
-CONF_EXPERIMENTAL: Final = "experimental"
-CONF_EXP_ROOM: Final = "exp_room"  # subentry id of the room the night model follows
-CONF_EXP_COMFORT_WEEKDAY: Final = "exp_comfort_weekday"
-CONF_EXP_COMFORT_WEEKEND: Final = "exp_comfort_weekend"
-CONF_EXP_OUTDOOR: Final = "exp_outdoor"
-CONF_EXP_WEATHER: Final = "exp_weather"
-CONF_EXP_GAS: Final = "exp_gas"
-CONF_EXP_FLAME: Final = "exp_flame"
-CONF_EXP_DHW: Final = "exp_dhw"
-CONF_EXP_CH_ACTIVE: Final = "exp_ch_active"
-CONF_EXP_DHW_RATE: Final = "exp_dhw_rate"  # m³ of gas per burner minute on hot water
-CONF_EXP_WATER: Final = "exp_water"
-CONF_EXP_RETURN: Final = "exp_return"
-CONF_EXP_MAX_CH: Final = "exp_max_ch"  # boiler maximum CH (flow) setpoint, read only
-CONF_EXP_MIN_POWER: Final = "exp_min_power"  # kW, boiler minimum burner power; measured when empty (#103)
-CONF_EXP_MEMBER_ID: Final = "exp_member_id"  # boiler OpenTherm member ID (ID 3), read only (#107)
-CONF_EXP_MAX_CAPACITY: Final = "exp_max_capacity"  # boiler maximum capacity in kW (ID 15), read only (#107)
-CONF_EXP_MIN_MODULATION: Final = "exp_min_modulation"  # boiler minimum modulation in % (ID 15), read only (#107)
-CONF_EXP_FLOW_REQUEST: Final = "exp_flow_request"  # flow temperature the thermostat asks for (#104)
-CONF_EXP_DHW_SETPOINT: Final = "exp_dhw_setpoint"  # boiler hot water setpoint, read only
-CONF_EXP_PEOPLE: Final = "exp_people"
-CONF_EXP_KP: Final = "exp_kp"
-CONF_EXP_KI: Final = "exp_ki"
-CONF_EXP_KD: Final = "exp_kd"
-CONF_EXP_INTEGRAL: Final = "exp_integral"
-CONF_EXP_AUTO_APPLY: Final = "exp_auto_apply"  # write the PID advice to the Kp/Ki numbers
-CONF_EXP_NOTIFY: Final = "exp_notify"  # what the 21:00 report posts as a notification
+# Learning features (options)
+CONF_LEARNING: Final = "learning"
+CONF_LEARN_ROOM: Final = "learn_room"  # subentry id of the room the night model follows
+CONF_LEARN_COMFORT_WEEKDAY: Final = "learn_comfort_weekday"
+CONF_LEARN_COMFORT_WEEKEND: Final = "learn_comfort_weekend"
+CONF_LEARN_OUTDOOR: Final = "learn_outdoor"
+CONF_LEARN_WEATHER: Final = "learn_weather"
+CONF_LEARN_GAS: Final = "learn_gas"
+CONF_LEARN_FLAME: Final = "learn_flame"
+CONF_LEARN_DHW: Final = "learn_dhw"
+CONF_LEARN_CH_ACTIVE: Final = "learn_ch_active"
+CONF_LEARN_DHW_RATE: Final = "learn_dhw_rate"  # m³ of gas per burner minute on hot water
+CONF_LEARN_WATER: Final = "learn_water"
+CONF_LEARN_RETURN: Final = "learn_return"
+CONF_LEARN_MAX_CH: Final = "learn_max_ch"  # boiler maximum CH (flow) setpoint, read only
+CONF_LEARN_MIN_POWER: Final = "learn_min_power"  # kW, boiler minimum burner power; measured when empty (#103)
+CONF_LEARN_MEMBER_ID: Final = "learn_member_id"  # boiler OpenTherm member ID (ID 3), read only (#107)
+CONF_LEARN_MAX_CAPACITY: Final = "learn_max_capacity"  # boiler maximum capacity in kW (ID 15), read only (#107)
+CONF_LEARN_MIN_MODULATION: Final = "learn_min_modulation"  # boiler minimum modulation in % (ID 15), read only (#107)
+CONF_LEARN_FLOW_REQUEST: Final = "learn_flow_request"  # flow temperature the thermostat asks for (#104)
+CONF_LEARN_DHW_SETPOINT: Final = "learn_dhw_setpoint"  # boiler hot water setpoint, read only
+CONF_LEARN_PEOPLE: Final = "learn_people"
+CONF_LEARN_KP: Final = "learn_kp"
+CONF_LEARN_KI: Final = "learn_ki"
+CONF_LEARN_KD: Final = "learn_kd"
+CONF_LEARN_INTEGRAL: Final = "learn_integral"
+CONF_LEARN_AUTO_APPLY: Final = "learn_auto_apply"  # write the PID advice to the Kp/Ki numbers
+CONF_LEARN_NOTIFY: Final = "learn_notify"  # what the 21:00 report posts as a notification
 NOTIFY_OFF: Final = "off"
 NOTIFY_EVENTS: Final = "events"  # only when something happened: PID change, boiler setting, maturity, file
 NOTIFY_SUMMARY: Final = "summary"  # three lines, plus events
 NOTIFY_FULL: Final = "full"  # the whole report, as before 1.7.0
 NOTIFY_MODES: Final = [NOTIFY_OFF, NOTIFY_EVENTS, NOTIFY_SUMMARY, NOTIFY_FULL]
 DEFAULT_NOTIFY: Final = NOTIFY_EVENTS
-CONF_EXP_GAS_BEFORE6: Final = "exp_gas_price_before6"
-CONF_EXP_GAS_AFTER6: Final = "exp_gas_price_after6"
+CONF_LEARN_GAS_BEFORE6: Final = "learn_gas_price_before6"
+CONF_LEARN_GAS_AFTER6: Final = "learn_gas_price_after6"
 EXP_ENTITY_KEYS: Final = (
-    CONF_EXP_OUTDOOR,
-    CONF_EXP_WEATHER,
-    CONF_EXP_GAS,
-    CONF_EXP_FLAME,
-    CONF_EXP_DHW,
-    CONF_EXP_CH_ACTIVE,
-    CONF_EXP_WATER,
-    CONF_EXP_RETURN,
-    CONF_EXP_MAX_CH,
-    CONF_EXP_FLOW_REQUEST,
-    CONF_EXP_MEMBER_ID,
-    CONF_EXP_MAX_CAPACITY,
-    CONF_EXP_MIN_MODULATION,
-    CONF_EXP_DHW_SETPOINT,
-    CONF_EXP_PEOPLE,
-    CONF_EXP_KP,
-    CONF_EXP_KI,
-    CONF_EXP_KD,
-    CONF_EXP_INTEGRAL,
-    CONF_EXP_GAS_BEFORE6,
-    CONF_EXP_GAS_AFTER6,
+    CONF_LEARN_OUTDOOR,
+    CONF_LEARN_WEATHER,
+    CONF_LEARN_GAS,
+    CONF_LEARN_FLAME,
+    CONF_LEARN_DHW,
+    CONF_LEARN_CH_ACTIVE,
+    CONF_LEARN_WATER,
+    CONF_LEARN_RETURN,
+    CONF_LEARN_MAX_CH,
+    CONF_LEARN_FLOW_REQUEST,
+    CONF_LEARN_MEMBER_ID,
+    CONF_LEARN_MAX_CAPACITY,
+    CONF_LEARN_MIN_MODULATION,
+    CONF_LEARN_DHW_SETPOINT,
+    CONF_LEARN_PEOPLE,
+    CONF_LEARN_KP,
+    CONF_LEARN_KI,
+    CONF_LEARN_KD,
+    CONF_LEARN_INTEGRAL,
+    CONF_LEARN_GAS_BEFORE6,
+    CONF_LEARN_GAS_AFTER6,
 )
 DEFAULT_COMFORT_WEEKDAY: Final = "07:30:00"
 DEFAULT_COMFORT_WEEKEND: Final = "08:00:00"
 DEFAULT_DHW_RATE: Final = 0.019  # until measured; measured on one boiler, about 11 kW on hot water
 EXP_SUMMARY_HOUR: Final = 21  # fixed: the night model measures the evening drop from 21:00
 SERVICE_EXPERIMENTAL_REPORT: Final = "experimental_report"
-DOCS_EXPERIMENTAL_URL: Final = (
-    "https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/docs/experimental.md"
-)
+DOCS_LEARNING_URL: Final = "https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/docs/learning.md"
 
 # Presets
 PRESET_ECO: Final = "eco"

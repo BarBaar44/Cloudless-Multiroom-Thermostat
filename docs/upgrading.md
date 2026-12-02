@@ -6,7 +6,7 @@ How updates arrive, what to do after one, and what changes between major version
 
 Updates appear under **Settings > Updates**, from the Marketplace. Install it, restart Home Assistant, then reload the browser once so dashboards load the new [Heating Control Card](card.md).
 
-Rooms, settings, presets and targets are kept. So is the data of the [learning features](experimental.md): it lives in files in your own Home Assistant (`config/cloudless_multiroom_thermostat/`), not in the integration.
+Rooms, settings, presets and targets are kept. So is the data of the [learning features](learning.md): it lives in files in your own Home Assistant (`config/cloudless_multiroom_thermostat/`), not in the integration.
 
 ## Read the release notes
 

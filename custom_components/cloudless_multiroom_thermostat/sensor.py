@@ -35,10 +35,8 @@ async def async_setup_entry(
             LegacyDeltaSensor(controller),
         ]
     )
-    if controller.experimental is not None:
-        async_add_entities(
-            [ExperimentalSensor(controller, desc) for desc in EXPERIMENTAL_SENSORS + EXPERIMENTAL_STAT_SENSORS]
-        )
+    if controller.learning is not None:
+        async_add_entities([LearningSensor(controller, desc) for desc in LEARNING_SENSORS + LEARNING_STAT_SENSORS])
 
 
 class _SystemSensor(SensorEntity):
@@ -121,8 +119,8 @@ class LegacyDeltaSensor(_SystemSensor):
 
 
 @dataclass(frozen=True, kw_only=True)
-class ExperimentalSensorDescription(SensorEntityDescription):
-    """Experimental sensor: value comes from the runner's values[key].
+class LearningSensorDescription(SensorEntityDescription):
+    """Learning sensor: value comes from the runner's values[key].
 
     With `source` set, the value is attribute `key` of values[source] instead:
     a number promoted from an attribute so it gets long-term statistics (#106).
@@ -131,23 +129,23 @@ class ExperimentalSensorDescription(SensorEntityDescription):
     source: str | None = None
 
 
-EXPERIMENTAL_SENSORS: tuple[ExperimentalSensorDescription, ...] = (
-    ExperimentalSensorDescription(
+LEARNING_SENSORS: tuple[LearningSensorDescription, ...] = (
+    LearningSensorDescription(
         key="gas_per_degree_day",
-        translation_key="exp_gas_per_degree_day",
+        translation_key="learn_gas_per_degree_day",
         native_unit_of_measurement="m³/°Cd",
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=3,
         icon="mdi:fire",
     ),
-    ExperimentalSensorDescription(
+    LearningSensorDescription(
         key="night_prediction",
-        translation_key="exp_night_prediction",
+        translation_key="learn_night_prediction",
         icon="mdi:weather-night",
     ),
-    ExperimentalSensorDescription(
+    LearningSensorDescription(
         key="last_overshoot",
-        translation_key="exp_last_overshoot",
+        translation_key="learn_last_overshoot",
         # A difference, not a temperature: no temperature device class
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
         # Long-term statistics keep the trend of every warm-up's overshoot
@@ -155,27 +153,27 @@ EXPERIMENTAL_SENSORS: tuple[ExperimentalSensorDescription, ...] = (
         suggested_display_precision=2,
         icon="mdi:thermometer-chevron-up",
     ),
-    ExperimentalSensorDescription(
+    LearningSensorDescription(
         key="recommendation",
-        translation_key="exp_recommendation",
+        translation_key="learn_recommendation",
         icon="mdi:tune-variant",
     ),
-    ExperimentalSensorDescription(
+    LearningSensorDescription(
         # State: when the report was made. Attributes: the report by section,
         # plus the whole text for a Markdown card
         key="report",
-        translation_key="exp_report",
+        translation_key="learn_report",
         device_class=SensorDeviceClass.TIMESTAMP,
         icon="mdi:clipboard-text-outline",
     ),
 )
 
 
-def _stat(source: str, key: str, unit: str | None, precision: int, icon: str) -> ExperimentalSensorDescription:
-    return ExperimentalSensorDescription(
+def _stat(source: str, key: str, unit: str | None, precision: int, icon: str) -> LearningSensorDescription:
+    return LearningSensorDescription(
         key=key,
         source=source,
-        translation_key=f"exp_{key}",
+        translation_key=f"learn_{key}",
         native_unit_of_measurement=unit,
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=precision,
@@ -188,7 +186,7 @@ def _stat(source: str, key: str, unit: str | None, precision: int, icon: str) ->
 # sensors because Home Assistant keeps no long-term statistics for attributes
 # (#106). The attributes stay: the card and the report use them. Temperature
 # values are differences, so no temperature device class.
-EXPERIMENTAL_STAT_SENSORS: tuple[ExperimentalSensorDescription, ...] = (
+LEARNING_STAT_SENSORS: tuple[LearningSensorDescription, ...] = (
     _stat("last_overshoot", "rise_min", UnitOfTime.MINUTES, 0, "mdi:timer-sand"),
     _stat("last_overshoot", "undershoot", UnitOfTemperature.CELSIUS, 2, "mdi:thermometer-chevron-down"),
     _stat("last_overshoot", "flame_starts", None, 0, "mdi:fire-circle"),
@@ -202,32 +200,32 @@ EXPERIMENTAL_STAT_SENSORS: tuple[ExperimentalSensorDescription, ...] = (
 )
 
 
-class ExperimentalSensor(SensorEntity):
-    """Observe-only output of the experimental features."""
+class LearningSensor(SensorEntity):
+    """Observe-only output of the learning features."""
 
     _attr_has_entity_name = True
     _attr_should_poll = False
-    entity_description: ExperimentalSensorDescription
+    entity_description: LearningSensorDescription
 
-    def __init__(self, controller: HeatingController, description: ExperimentalSensorDescription) -> None:
+    def __init__(self, controller: HeatingController, description: LearningSensorDescription) -> None:
         self._controller = controller
         self.entity_description = description
-        self._attr_unique_id = f"{controller.entry.entry_id}_exp_{description.key}"
+        self._attr_unique_id = f"{controller.entry.entry_id}_learn_{description.key}"
         self._attr_device_info = system_device_info(controller)
 
     async def async_added_to_hass(self) -> None:
-        from .experimental.runner import signal_experimental
+        from .learning.runner import signal_learning
 
         self.async_on_remove(
             async_dispatcher_connect(
-                self.hass, signal_experimental(self._controller.entry.entry_id), self.async_write_ha_state
+                self.hass, signal_learning(self._controller.entry.entry_id), self.async_write_ha_state
             )
         )
 
     @property
     def _value(self) -> tuple[Any, dict[str, Any]]:
         desc = self.entity_description
-        values = self._controller.experimental.values
+        values = self._controller.learning.values
         if desc.source is None:
             return values.get(desc.key, (None, {}))
         return values.get(desc.source, (None, {}))[1].get(desc.key), {}
@@ -238,4 +236,4 @@ class ExperimentalSensor(SensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        return {**self._value[1], "experimental": True}
+        return {**self._value[1], "learning": True}

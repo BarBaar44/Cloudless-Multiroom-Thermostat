@@ -1,4 +1,4 @@
-"""Experimental features: options, warm-up episodes, nights, gas split, report."""
+"""Learning features: options, warm-up episodes, nights, gas split, report."""
 
 from __future__ import annotations
 
@@ -20,10 +20,10 @@ from pytest_homeassistant_custom_component.common import (
     async_mock_service,
 )
 
-from custom_components.cloudless_multiroom_thermostat.const import DOCS_EXPERIMENTAL_URL, DOMAIN
-from custom_components.cloudless_multiroom_thermostat.experimental import gas_core, night_core, store, tuner_core
-from custom_components.cloudless_multiroom_thermostat.experimental import runner as runner_mod
-from custom_components.cloudless_multiroom_thermostat.experimental import runner_report as report_mod
+from custom_components.cloudless_multiroom_thermostat.const import DOCS_LEARNING_URL, DOMAIN
+from custom_components.cloudless_multiroom_thermostat.learning import gas_core, night_core, store, tuner_core
+from custom_components.cloudless_multiroom_thermostat.learning import runner as runner_mod
+from custom_components.cloudless_multiroom_thermostat.learning import runner_report as report_mod
 
 from .test_hold import _top_up
 from .test_integration import HALLWAY, LIVING, OFFICE, SYSTEM, _states
@@ -40,18 +40,18 @@ def _read_jsonl(path):
 
 
 EXP = {
-    "experimental": True,
-    "exp_comfort_weekday": "07:30:00",
-    "exp_comfort_weekend": "08:00:00",
-    "exp_outdoor": "sensor.outdoor",
-    "exp_gas": "sensor.gas",
-    "exp_flame": "binary_sensor.flame",
-    "exp_dhw": "binary_sensor.dhw",
-    "exp_ch_active": "binary_sensor.ch_active",
-    "exp_people": "zone.home",
-    "exp_kp": "number.kp",
-    "exp_ki": "number.ki",
-    "exp_kd": "number.kd",
+    "learning": True,
+    "learn_comfort_weekday": "07:30:00",
+    "learn_comfort_weekend": "08:00:00",
+    "learn_outdoor": "sensor.outdoor",
+    "learn_gas": "sensor.gas",
+    "learn_flame": "binary_sensor.flame",
+    "learn_dhw": "binary_sensor.dhw",
+    "learn_ch_active": "binary_sensor.ch_active",
+    "learn_people": "zone.home",
+    "learn_kp": "number.kp",
+    "learn_ki": "number.ki",
+    "learn_kd": "number.kd",
 }
 
 
@@ -92,7 +92,7 @@ async def _setup(hass: HomeAssistant, options: dict, extra_rooms: tuple[dict, ..
 
 @pytest.fixture(autouse=True)
 def _tmp_config_dir(hass: HomeAssistant, tmp_path):
-    """Keep the experimental files out of the shared testing_config folder."""
+    """Keep the learning files out of the shared testing_config folder."""
     hass.config.config_dir = str(tmp_path)
 
 
@@ -119,7 +119,7 @@ async def _minute(hass: HomeAssistant, runner, temp: float, flame: bool = True) 
 
 
 async def _start_episode(hass: HomeAssistant, entry, minutes: int):
-    runner = entry.runtime_data.experimental
+    runner = entry.runtime_data.learning
     await hass.services.async_call(
         "climate",
         "set_temperature",
@@ -139,64 +139,64 @@ async def _start_episode(hass: HomeAssistant, entry, minutes: int):
 
 async def test_off_by_default_no_sensors(hass: HomeAssistant) -> None:
     entry = await _setup(hass, {})
-    assert entry.runtime_data.experimental is None
+    assert entry.runtime_data.learning is None
     assert hass.states.get("sensor.heating_gas_per_degree_day") is None
 
 
-async def test_options_enable_experimental(hass: HomeAssistant) -> None:
+async def test_options_enable_learning(hass: HomeAssistant) -> None:
     entry = await _setup(hass, {})
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["type"] is FlowResultType.MENU
-    assert "experimental" not in result["menu_options"]
+    assert "learning" not in result["menu_options"]
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "features"})
-    assert result["description_placeholders"]["docs_url"] == DOCS_EXPERIMENTAL_URL
+    assert result["description_placeholders"]["docs_url"] == DOCS_LEARNING_URL
     features = {
         "feature_presence": False,
         "feature_windows": False,
         "feature_guest_mode": False,
         "feature_sun_assist": False,
     }
-    result = await hass.config_entries.options.async_configure(result["flow_id"], {**features, "experimental": True})
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {**features, "learning": True})
     assert result["type"] is FlowResultType.FORM
-    assert result["step_id"] == "experimental"
+    assert result["step_id"] == "learning"
     fields = {str(k): v for k, v in result["data_schema"].schema.items()}
-    labels = [o["label"] for o in fields["exp_room"].config["options"]]
+    labels = [o["label"] for o in fields["learn_room"].config["options"]]
     assert labels == ["Living", "Office"]
 
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
         {
-            "exp_room": _living_id(entry),
-            "exp_comfort_weekday": "07:00:00",
-            "exp_comfort_weekend": "08:30:00",
-            "exp_gas": "sensor.gas",
-            "exp_outdoor": "sensor.outdoor",
+            "learn_room": _living_id(entry),
+            "learn_comfort_weekday": "07:00:00",
+            "learn_comfort_weekend": "08:30:00",
+            "learn_gas": "sensor.gas",
+            "learn_outdoor": "sensor.outdoor",
         },
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
-    assert entry.options["exp_gas"] == "sensor.gas"
-    assert entry.options["exp_flame"] is None
-    assert entry.options["exp_dhw_rate"] is None  # empty: measured automatically
-    assert entry.runtime_data.experimental is not None
+    assert entry.options["learn_gas"] == "sensor.gas"
+    assert entry.options["learn_flame"] is None
+    assert entry.options["learn_dhw_rate"] is None  # empty: measured automatically
+    assert entry.runtime_data.learning is not None
     for name in ("gas_per_degree_day", "night_prediction", "last_warm_up_overshoot", "pid_advice"):
         assert hass.states.get(f"sensor.heating_{name}") is not None, name
 
-    # Switching off keeps the experimental settings for next time
+    # Switching off keeps the learning settings for next time
     result = await hass.config_entries.options.async_init(entry.entry_id)
-    assert "experimental" in result["menu_options"]
+    assert "learning" in result["menu_options"]
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "features"})
-    result = await hass.config_entries.options.async_configure(result["flow_id"], {**features, "experimental": False})
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {**features, "learning": False})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
-    assert entry.runtime_data.experimental is None
-    assert entry.options["exp_gas"] == "sensor.gas"
-    assert entry.options["exp_comfort_weekday"] == "07:00:00"
+    assert entry.runtime_data.learning is None
+    assert entry.options["learn_gas"] == "sensor.gas"
+    assert entry.options["learn_comfort_weekday"] == "07:00:00"
 
 
 async def test_warm_up_episode_recorded(hass: HomeAssistant) -> None:
-    entry = await _setup(hass, {**EXP, "exp_room": None})
-    runner = entry.runtime_data.experimental
+    entry = await _setup(hass, {**EXP, "learn_room": None})
+    runner = entry.runtime_data.learning
     await hass.services.async_call(
         "climate",
         "set_temperature",
@@ -239,7 +239,7 @@ async def test_warm_up_episode_recorded(hass: HomeAssistant) -> None:
     await hass.async_block_till_done()
     state = hass.states.get("sensor.heating_last_warm_up_overshoot")
     assert state.attributes["room"] == "Living"
-    assert state.attributes["experimental"] is True
+    assert state.attributes["learning"] is True
     assert hass.states.get("sensor.heating_pid_advice").state != "unknown"
 
     # The minute samples are kept next to the summary (#135)
@@ -256,7 +256,7 @@ async def test_warm_up_episode_recorded(hass: HomeAssistant) -> None:
 
 
 async def test_samples_write_failure_never_blocks_the_episode(hass: HomeAssistant) -> None:
-    entry = await _setup(hass, {**EXP, "exp_room": None})
+    entry = await _setup(hass, {**EXP, "learn_room": None})
     runner = await _start_episode(hass, entry, 35)
     with patch.object(store, "write_samples", side_effect=OSError("disk full")):
         await runner._async_finish([])
@@ -282,7 +282,7 @@ def test_samples_round_trip(tmp_path) -> None:
 
 async def test_episode_saved_while_running(hass: HomeAssistant) -> None:
     """Saved every few samples, so even a crash loses at most a few minutes."""
-    entry = await _setup(hass, {**EXP, "exp_room": None})
+    entry = await _setup(hass, {**EXP, "learn_room": None})
     runner = await _start_episode(hass, entry, 10)
     saved = _read_json(runner.f_episode_state)
     assert len(saved["episode"]["samples"]) == 10
@@ -290,14 +290,14 @@ async def test_episode_saved_while_running(hass: HomeAssistant) -> None:
 
 
 async def test_episode_survives_restart(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
-    entry = await _setup(hass, {**EXP, "exp_room": None})
+    entry = await _setup(hass, {**EXP, "learn_room": None})
     runner = await _start_episode(hass, entry, 12)
     assert await hass.config_entries.async_unload(entry.entry_id)
     freezer.tick(timedelta(minutes=3))
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
 
-    resumed = entry.runtime_data.experimental
+    resumed = entry.runtime_data.learning
     assert resumed is not runner
     # 12 saved samples plus 2 filled minutes; the next tick adds the third
     assert len(resumed._episode["samples"]) == 14
@@ -317,21 +317,21 @@ async def test_episode_survives_restart(hass: HomeAssistant, freezer: FrozenDate
 
 
 async def test_episode_dropped_after_long_gap(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
-    entry = await _setup(hass, {**EXP, "exp_room": None})
+    entry = await _setup(hass, {**EXP, "learn_room": None})
     runner = await _start_episode(hass, entry, 6)
     assert await hass.config_entries.async_unload(entry.entry_id)
     freezer.tick(timedelta(minutes=runner_mod.EPISODE_MAX_GAP_MIN + 5))
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
 
-    assert entry.runtime_data.experimental._episode is None
+    assert entry.runtime_data.learning._episode is None
     assert _read_json(runner.f_episode_state) == {}
 
 
 async def test_night_recorded(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
     freezer.move_to(dt_util.as_utc(dt_util.now().replace(hour=19, minute=0, second=0, microsecond=0)))
     entry = await _setup(hass, EXP)
-    runner = entry.runtime_data.experimental
+    runner = entry.runtime_data.learning
     await hass.services.async_call(
         "climate",
         "set_temperature",
@@ -387,7 +387,7 @@ async def test_night_starts_while_a_non_driving_room_heats(hass: HomeAssistant, 
     """A room with "Drives the heat source" off (a hallway on eco all night) doesn't block the night."""
     freezer.move_to(dt_util.as_utc(dt_util.now().replace(hour=19, minute=0, second=0, microsecond=0)))
     entry = await _setup(hass, EXP, extra_rooms=(HALLWAY,))
-    runner = entry.runtime_data.experimental
+    runner = entry.runtime_data.learning
     for entity_id in ("climate.living", "climate.hallway"):
         await hass.services.async_call(
             "climate",
@@ -416,7 +416,7 @@ async def test_night_starts_while_a_non_driving_room_heats(hass: HomeAssistant, 
 
 async def test_gas_split_from_recorder_data(hass: HomeAssistant) -> None:
     entry = await _setup(hass, EXP)
-    runner = entry.runtime_data.experimental
+    runner = entry.runtime_data.learning
     now = dt_util.now()
     midnight = dt_util.start_of_local_day(now)
     day0 = midnight - timedelta(days=1)
@@ -485,7 +485,7 @@ async def test_gas_split_from_recorder_data(hass: HomeAssistant) -> None:
 
 
 async def test_report_notification(hass: HomeAssistant) -> None:
-    await _setup(hass, {**EXP, "exp_gas": None})
+    await _setup(hass, {**EXP, "learn_gas": None})
     created = []
     with patch.object(
         report_mod.persistent_notification, "async_create", side_effect=lambda h, m, **kw: created.append((m, kw))
@@ -498,14 +498,14 @@ async def test_report_notification(hass: HomeAssistant) -> None:
     assert "set a gas meter and an outdoor sensor" in message
     assert "Learning progress:" in message
     assert "Night model: 0 of 30 predicted nights" in message
-    assert DOCS_EXPERIMENTAL_URL in message
+    assert DOCS_LEARNING_URL in message
     assert kw["notification_id"].endswith("_report")
 
 
 async def test_report_shows_the_hold_profile(hass: HomeAssistant) -> None:
     """Top-ups with kept samples get a hold record (#163), also the ones from before, and a report line."""
-    entry = await _setup(hass, {**EXP, "exp_gas": None})
-    runner = entry.runtime_data.experimental
+    entry = await _setup(hass, {**EXP, "learn_gas": None})
+    runner = entry.runtime_data.learning
     room_id = _living_id(entry)
     for day in range(10, 16):
         samples = _top_up(coast=0.3)
@@ -535,8 +535,8 @@ async def test_report_shows_the_hold_profile(hass: HomeAssistant) -> None:
 
 async def test_report_shows_the_learned_heating_curve(hass: HomeAssistant) -> None:
     """Hold intervals of the room followed become curve records (#167) and a report line; nothing is written."""
-    entry = await _setup(hass, {**EXP, "exp_gas": None})
-    runner = entry.runtime_data.experimental
+    entry = await _setup(hass, {**EXP, "learn_gas": None})
+    runner = entry.runtime_data.learning
     room_id = _living_id(entry)
     for day in (17, 18):
         for hour in range(10, 15):
@@ -574,8 +574,8 @@ async def test_report_shows_the_learned_heating_curve(hass: HomeAssistant) -> No
 async def test_evening_prediction_uses_forecast(hass: HomeAssistant) -> None:
     from homeassistant.core import SupportsResponse
 
-    entry = await _setup(hass, {**EXP, "exp_weather": "weather.home", "exp_notify": "full"})
-    runner = entry.runtime_data.experimental
+    entry = await _setup(hass, {**EXP, "learn_weather": "weather.home", "learn_notify": "full"})
+    runner = entry.runtime_data.learning
     asked = []
 
     async def get_forecasts(call):
@@ -612,7 +612,7 @@ async def _forecast_retry_setup(hass: HomeAssistant, fail_times: int, extra: dic
     from homeassistant.core import SupportsResponse
     from homeassistant.exceptions import ServiceValidationError
 
-    entry = await _setup(hass, {**EXP, "exp_weather": "weather.home", "exp_notify": "full", **(extra or {})})
+    entry = await _setup(hass, {**EXP, "learn_weather": "weather.home", "learn_notify": "full", **(extra or {})})
     asked = []
 
     async def get_forecasts(call):
@@ -629,7 +629,7 @@ async def _forecast_retry_setup(hass: HomeAssistant, fail_times: int, extra: dic
         }
 
     hass.services.async_register("weather", "get_forecasts", get_forecasts, supports_response=SupportsResponse.ONLY)
-    return entry.runtime_data.experimental, asked
+    return entry.runtime_data.learning, asked
 
 
 async def test_forecast_retry_replaces_report_when_it_works(hass: HomeAssistant) -> None:
@@ -701,9 +701,9 @@ async def test_no_forecast_retry_when_forecast_works(hass: HomeAssistant) -> Non
 
 async def test_forecast_retry_keeps_boiler_line(hass: HomeAssistant) -> None:
     """The replaced report still says the boiler settings changed."""
-    from custom_components.cloudless_multiroom_thermostat.experimental import store
+    from custom_components.cloudless_multiroom_thermostat.learning import store
 
-    runner, _asked = await _forecast_retry_setup(hass, fail_times=1, extra={"exp_max_ch": "sensor.max_ch"})
+    runner, _asked = await _forecast_retry_setup(hass, fail_times=1, extra={"learn_max_ch": "sensor.max_ch"})
     hass.states.async_set("sensor.max_ch", "40")
     store.write_state(runner.f_state, {"boiler": {"max_ch": 47.5}})
     created, retries = [], []
@@ -727,9 +727,9 @@ async def test_forecast_retry_keeps_boiler_line(hass: HomeAssistant) -> None:
 
 async def test_manual_report_keeps_boiler_line_for_evening(hass: HomeAssistant) -> None:
     """A report on demand shows a boiler change but leaves it for the 21:00 report."""
-    from custom_components.cloudless_multiroom_thermostat.experimental import store
+    from custom_components.cloudless_multiroom_thermostat.learning import store
 
-    runner, _asked = await _forecast_retry_setup(hass, fail_times=0, extra={"exp_max_ch": "sensor.max_ch"})
+    runner, _asked = await _forecast_retry_setup(hass, fail_times=0, extra={"learn_max_ch": "sensor.max_ch"})
     hass.states.async_set("sensor.max_ch", "40")
     store.write_state(runner.f_state, {"boiler": {"max_ch": 47.5}})
     created = []
@@ -749,7 +749,7 @@ async def test_manual_report_keeps_boiler_line_for_evening(hass: HomeAssistant) 
 
 def test_split_day_uses_dhw_rate() -> None:
     """In a heating hour the hot-water part is its hot-water minutes at the given rate."""
-    from custom_components.cloudless_multiroom_thermostat.experimental import gas_core
+    from custom_components.cloudless_multiroom_thermostat.learning import gas_core
 
     hours = [{"gas": 1.0, "ch": 60, "dhw": 10, "flame": 60}]
     default = gas_core.split_day(hours)
@@ -768,7 +768,7 @@ def _h(gas=0.0, ch=0, dhw=0, flame=None):
 
 
 def test_rate_sample_needs_quiet_hours_around_a_draw() -> None:
-    from custom_components.cloudless_multiroom_thermostat.experimental import gas_core
+    from custom_components.cloudless_multiroom_thermostat.learning import gas_core
 
     # shower, meter reports part of it an hour late: both hours count
     hours = [_h(), _h(0.15, dhw=8), _h(0.04), _h()]
@@ -782,7 +782,7 @@ def test_rate_sample_needs_quiet_hours_around_a_draw() -> None:
 
 
 def test_measured_rate_needs_enough_minutes() -> None:
-    from custom_components.cloudless_multiroom_thermostat.experimental import gas_core
+    from custom_components.cloudless_multiroom_thermostat.learning import gas_core
 
     days = {f"2026-10-{d:02d}": {"rate_gas": 0.21, "rate_min": 10} for d in range(1, 6)}
     assert gas_core.measured_rate(days) == (None, 50)
@@ -794,13 +794,13 @@ def test_measured_rate_needs_enough_minutes() -> None:
 
 async def test_dhw_rate_setting_over_measured_over_default(hass: HomeAssistant) -> None:
     entry = await _setup(hass, EXP)
-    runner = entry.runtime_data.experimental
+    runner = entry.runtime_data.learning
     assert runner._dhw_rate({})["source"] == "default"
     stored = {"2026-10-01": {"rate_gas": 1.5, "rate_min": 60}}
     assert runner._dhw_rate(stored) == {"rate": 0.025, "source": "measured", "minutes": 60}
-    hass.config_entries.async_update_entry(entry, options={**entry.options, "exp_dhw_rate": 0.02})
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "learn_dhw_rate": 0.02})
     await hass.async_block_till_done()
-    runner = entry.runtime_data.experimental
+    runner = entry.runtime_data.learning
     assert runner._dhw_rate(stored)["source"] == "setting"
     assert runner._dhw_rate(stored)["rate"] == 0.02
 
@@ -1101,13 +1101,13 @@ def test_boiler_change_line() -> None:
     assert tuner_core.boiler_change_line(now, {"max_ch": None, "dhw_setpoint": 50.0}) is None
 
 
-BOILER = {"exp_max_ch": "sensor.max_ch", "exp_dhw_setpoint": "sensor.dhw_set"}
+BOILER = {"learn_max_ch": "sensor.max_ch", "learn_dhw_setpoint": "sensor.dhw_set"}
 
 
 async def test_gas_split_stores_boiler_settings(hass: HomeAssistant) -> None:
     """Each split day keeps the boiler settings in effect at its end."""
     entry = await _setup(hass, {**EXP, **BOILER})
-    runner = entry.runtime_data.experimental
+    runner = entry.runtime_data.learning
     now = dt_util.now()
     day0 = dt_util.start_of_local_day(now) - timedelta(days=1)
     stats = {
@@ -1163,7 +1163,7 @@ async def test_gas_split_stores_boiler_settings(hass: HomeAssistant) -> None:
 async def test_gas_split_without_boiler_settings(hass: HomeAssistant) -> None:
     """Not configured: no boiler fields in the record (the gas split test covers the rest)."""
     entry = await _setup(hass, EXP)
-    runner = entry.runtime_data.experimental
+    runner = entry.runtime_data.learning
     now = dt_util.now()
     day0 = dt_util.start_of_local_day(now) - timedelta(days=1)
 
@@ -1189,8 +1189,8 @@ async def test_gas_split_without_boiler_settings(hass: HomeAssistant) -> None:
 
 
 async def test_report_shows_boiler_setting_change(hass: HomeAssistant) -> None:
-    entry = await _setup(hass, {**EXP, **BOILER, "exp_gas": None, "exp_notify": "full"})
-    runner = entry.runtime_data.experimental
+    entry = await _setup(hass, {**EXP, **BOILER, "learn_gas": None, "learn_notify": "full"})
+    runner = entry.runtime_data.learning
     hass.states.async_set("sensor.max_ch", "47.5")
     hass.states.async_set("sensor.dhw_set", "65")
     created = []
@@ -1219,7 +1219,7 @@ async def test_report_shows_boiler_setting_change(hass: HomeAssistant) -> None:
 
 async def test_gas_window_starts_at_midnight_and_warns_once(hass: HomeAssistant, caplog) -> None:
     entry = await _setup(hass, EXP)
-    runner = entry.runtime_data.experimental
+    runner = entry.runtime_data.learning
     now = dt_util.now()
     day0 = dt_util.start_of_local_day(now) - timedelta(days=1)
     starts = []
@@ -1271,7 +1271,7 @@ def test_report_lines_show_a_dash_for_missing_values() -> None:
 
 
 def test_read_episodes_reads_the_whole_history(tmp_path) -> None:
-    from custom_components.cloudless_multiroom_thermostat.experimental import store
+    from custom_components.cloudless_multiroom_thermostat.learning import store
 
     path = str(tmp_path / "episodes.jsonl")
     for i in range(450):  # more than a year of nights, more than the old cap of 200
@@ -1441,10 +1441,10 @@ def test_limits_follow_the_flow_limit() -> None:
 
 
 async def test_stored_values_shown_after_reload(hass: HomeAssistant) -> None:
-    from custom_components.cloudless_multiroom_thermostat.experimental import store
+    from custom_components.cloudless_multiroom_thermostat.learning import store
 
     entry = await _setup(hass, EXP)
-    runner = entry.runtime_data.experimental
+    runner = entry.runtime_data.learning
     office = next(sid for sid, sub in entry.subentries.items() if sub.title == "Office")
     for start in ("2026-11-03T17:00:00+01:00", "2026-11-03T21:00:00+01:00"):
         # Overshooting Office warm-ups while Living is followed (#101)
@@ -1534,7 +1534,7 @@ async def test_unreadable_learning_file_does_not_block_heating(hass: HomeAssista
     hass.config_entries.async_update_entry(entry, options=EXP)
     await hass.async_block_till_done()
     assert entry.state is ConfigEntryState.LOADED
-    assert entry.runtime_data.experimental is not None
+    assert entry.runtime_data.learning is not None
     assert not os.path.exists(path)
     assert any(name.startswith("episode_state.json.corrupt-") for name in os.listdir(folder))
     assert hass.states.get("climate.living") is not None
@@ -1549,7 +1549,7 @@ def test_read_state_sets_a_non_object_aside(tmp_path) -> None:
 
 
 async def test_learning_start_failure_keeps_heating(hass: HomeAssistant) -> None:
-    with patch.object(runner_mod.ExperimentalRunner, "_async_resume_episode", side_effect=RuntimeError("boom")):
+    with patch.object(runner_mod.LearningRunner, "_async_resume_episode", side_effect=RuntimeError("boom")):
         entry = await _setup(hass, EXP)
     assert entry.state is ConfigEntryState.LOADED
     await hass.services.async_call(
@@ -1641,8 +1641,8 @@ def test_target_change_after_a_long_enough_watch_keeps_the_warm_up() -> None:
 
 
 async def test_heating_stopped_after_a_long_enough_watch_keeps_the_warm_up(hass: HomeAssistant) -> None:
-    entry = await _setup(hass, {**EXP, "exp_room": None})
-    runner = entry.runtime_data.experimental
+    entry = await _setup(hass, {**EXP, "learn_room": None})
+    runner = entry.runtime_data.learning
     await hass.services.async_call(
         "climate",
         "set_temperature",
@@ -1680,8 +1680,8 @@ async def test_auto_apply_writes_rounded_advice_and_reports_it(hass: HomeAssista
         hass.states.async_set(call.data["entity_id"], str(call.data["value"]), {"step": 0.0001})
 
     hass.services.async_register("number", "set_value", set_value)
-    entry = await _setup(hass, {**EXP, "exp_auto_apply": True, "exp_room": None})
-    runner = entry.runtime_data.experimental
+    entry = await _setup(hass, {**EXP, "learn_auto_apply": True, "learn_room": None})
+    runner = entry.runtime_data.learning
     hass.states.async_set("number.kp", "1.75", {"step": 0.01})
     hass.states.async_set("number.ki", "0.0075", {"step": 0.0001})
     params = {"kp": 1.75, "ki": 0.0075, "kd": 0.0}
@@ -1721,8 +1721,8 @@ async def test_auto_apply_writes_rounded_advice_and_reports_it(hass: HomeAssista
 
 
 async def test_auto_apply_failed_write_keeps_state(hass: HomeAssistant) -> None:
-    entry = await _setup(hass, {**EXP, "exp_auto_apply": True, "exp_room": None})
-    runner = entry.runtime_data.experimental
+    entry = await _setup(hass, {**EXP, "learn_auto_apply": True, "learn_room": None})
+    runner = entry.runtime_data.learning
     params = {"kp": 0.7, "ki": 0.003, "kd": 0.0}
     history = [
         {
@@ -1749,7 +1749,7 @@ async def test_auto_apply_failed_write_keeps_state(hass: HomeAssistant) -> None:
 
 async def test_auto_apply_off_by_default(hass: HomeAssistant) -> None:
     entry = await _setup(hass, EXP)
-    runner = entry.runtime_data.experimental
+    runner = entry.runtime_data.learning
     assert not runner._auto
 
 
@@ -1783,8 +1783,8 @@ REC = {"param": "ki", "old": 0.003, "new": 0.0027, "why": "overshoot", "at_limit
 
 async def test_pid_numbers_unavailable_at_start_then_advice_shown(hass: HomeAssistant) -> None:
     """Issue #72: after a restart the ESPHome numbers can still be unavailable."""
-    entry = await _setup(hass, {**EXP, "exp_auto_apply": True})
-    runner = entry.runtime_data.experimental
+    entry = await _setup(hass, {**EXP, "learn_auto_apply": True})
+    runner = entry.runtime_data.learning
     store.write_state(runner.f_state, {"recommendation": REC})
     for eid in ("number.kp", "number.ki", "number.kd"):
         hass.states.async_set(eid, "unavailable")
@@ -1803,8 +1803,8 @@ async def test_pid_numbers_unavailable_at_start_then_advice_shown(hass: HomeAssi
 
 async def test_no_pid_advice_without_a_firmware_pid(hass: HomeAssistant) -> None:
     """On/off switch or OpenTherm Gateway: no advice and nothing written, even with auto apply on."""
-    entry = await _setup(hass, {**EXP, "exp_auto_apply": True})
-    runner = entry.runtime_data.experimental
+    entry = await _setup(hass, {**EXP, "learn_auto_apply": True})
+    runner = entry.runtime_data.learning
     for source in ("switch", "otgw"):
         settings = {**runner.ctl.settings, "heat_source_type": source}
         with patch.object(type(runner.ctl), "settings", new_callable=PropertyMock, return_value=settings):
@@ -1818,8 +1818,8 @@ async def test_no_pid_advice_for_numbers_of_another_firmware(hass: HomeAssistant
     registry = er.async_get(hass)
     for name in ("kp", "ki", "kd"):
         registry.async_get_or_create("number", "mqtt", f"other_{name}", suggested_object_id=name)
-    entry = await _setup(hass, {**EXP, "exp_auto_apply": True})
-    runner = entry.runtime_data.experimental
+    entry = await _setup(hass, {**EXP, "learn_auto_apply": True})
+    runner = entry.runtime_data.learning
     assert "not from ESPHome" in runner._pid_unsupported
     assert not runner._auto_on
     assert "not from ESPHome" in hass.states.get("sensor.heating_pid_advice").state
@@ -1829,20 +1829,20 @@ async def test_pid_advice_for_esphome_numbers(hass: HomeAssistant) -> None:
     registry = er.async_get(hass)
     for name in ("kp", "ki", "kd"):
         registry.async_get_or_create("number", "esphome", f"thermostat_{name}", suggested_object_id=name)
-    entry = await _setup(hass, {**EXP, "exp_auto_apply": True})
-    runner = entry.runtime_data.experimental
+    entry = await _setup(hass, {**EXP, "learn_auto_apply": True})
+    runner = entry.runtime_data.learning
     assert runner._pid_unsupported is None
     assert runner._auto_on
 
 
 async def test_pid_numbers_not_configured(hass: HomeAssistant) -> None:
-    options = {k: v for k, v in EXP.items() if k not in ("exp_kp", "exp_ki", "exp_kd")}
+    options = {k: v for k, v in EXP.items() if k not in ("learn_kp", "learn_ki", "learn_kd")}
     await _setup(hass, options)
     assert hass.states.get("sensor.heating_pid_advice").state == "no PID numbers configured"
 
 
 async def test_episode_end_while_numbers_unavailable_keeps_the_stored_advice(hass: HomeAssistant) -> None:
-    entry = await _setup(hass, {**EXP, "exp_room": None})
+    entry = await _setup(hass, {**EXP, "learn_room": None})
     runner = await _start_episode(hass, entry, 35)
     store.write_state(runner.f_state, {"recommendation": REC})
     hass.states.async_set("number.ki", "unavailable")
@@ -1857,8 +1857,8 @@ async def test_episode_end_while_numbers_unavailable_keeps_the_stored_advice(has
 
 async def test_report_sensor_and_events_only(hass: HomeAssistant) -> None:
     """Default: the report goes to the sensor; a notification only on an event."""
-    entry = await _setup(hass, {**EXP, **BOILER, "exp_gas": None})
-    runner = entry.runtime_data.experimental
+    entry = await _setup(hass, {**EXP, **BOILER, "learn_gas": None})
+    runner = entry.runtime_data.learning
     hass.states.async_set("sensor.max_ch", "47.5")
     created = []
     with patch.object(
@@ -1882,8 +1882,8 @@ async def test_report_sensor_and_events_only(hass: HomeAssistant) -> None:
 
 
 async def test_summary_notification(hass: HomeAssistant) -> None:
-    entry = await _setup(hass, {**EXP, "exp_gas": None, "exp_notify": "summary"})
-    runner = entry.runtime_data.experimental
+    entry = await _setup(hass, {**EXP, "learn_gas": None, "learn_notify": "summary"})
+    runner = entry.runtime_data.learning
     created = []
     with patch.object(
         report_mod.persistent_notification, "async_create", side_effect=lambda h, m, **kw: created.append(m)
@@ -1897,8 +1897,8 @@ async def test_summary_notification(hass: HomeAssistant) -> None:
 
 
 async def test_notify_off_but_manual_report_posts(hass: HomeAssistant) -> None:
-    entry = await _setup(hass, {**EXP, "exp_gas": None, "exp_notify": "off"})
-    runner = entry.runtime_data.experimental
+    entry = await _setup(hass, {**EXP, "learn_gas": None, "learn_notify": "off"})
+    runner = entry.runtime_data.learning
     created = []
     with patch.object(
         report_mod.persistent_notification, "async_create", side_effect=lambda h, m, **kw: created.append(m)
@@ -1911,8 +1911,8 @@ async def test_notify_off_but_manual_report_posts(hass: HomeAssistant) -> None:
 
 
 async def test_report_sensor_restored_after_reload(hass: HomeAssistant) -> None:
-    entry = await _setup(hass, {**EXP, "exp_gas": None})
-    await entry.runtime_data.experimental._async_scheduled_report()
+    entry = await _setup(hass, {**EXP, "learn_gas": None})
+    await entry.runtime_data.learning._async_scheduled_report()
     before = hass.states.get("sensor.heating_learning_features_report")
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
@@ -1922,7 +1922,7 @@ async def test_report_sensor_restored_after_reload(hass: HomeAssistant) -> None:
 
 
 def test_maturity_events() -> None:
-    from custom_components.cloudless_multiroom_thermostat.experimental import progress
+    from custom_components.cloudless_multiroom_thermostat.learning import progress
 
     status = {
         "gas": {"done": True, "text": ""},
@@ -1939,7 +1939,7 @@ def test_maturity_events() -> None:
 def test_moved_aside_since(tmp_path) -> None:
     import time
 
-    from custom_components.cloudless_multiroom_thermostat.experimental import store
+    from custom_components.cloudless_multiroom_thermostat.learning import store
 
     path = tmp_path / "state.json"
     path.write_text("not json")
@@ -1949,3 +1949,41 @@ def test_moved_aside_since(tmp_path) -> None:
     assert len(names) == 1
     assert names[0].startswith("state.json.corrupt-")
     assert store.moved_aside_since(str(tmp_path), time.time() + 5) == []
+
+
+async def test_experimental_settings_move_to_learning(hass: HomeAssistant, entity_registry: er.EntityRegistry) -> None:
+    """A system set up before 1.2 keeps its settings and sensor history under the learning names."""
+    _states(hass)
+    old = {"experimental": True, **{f"exp_{k.removeprefix('learn_')}": v for k, v in EXP.items() if k != "learning"}}
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Heating",
+        data=SYSTEM,
+        options={**old, "away_mode": "eco"},
+        version=1,
+        minor_version=1,
+        subentries_data=[ConfigSubentryData(data=LIVING, subentry_type="room", title="Living", unique_id=None)],
+    )
+    entry.add_to_hass(hass)
+    reg = entity_registry.async_get_or_create(
+        "sensor", DOMAIN, f"{entry.entry_id}_exp_report", config_entry=entry, suggested_object_id="heating_report"
+    )
+    other = entity_registry.async_get_or_create(
+        "sensor", DOMAIN, f"{entry.entry_id}_demand", config_entry=entry, suggested_object_id="heating_demand"
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert entry.minor_version == 2
+    assert entry.options == {**EXP, "away_mode": "eco"}
+    moved = entity_registry.async_get(reg.entity_id)
+    assert moved is not None
+    assert moved.unique_id == f"{entry.entry_id}_learn_report"  # same entity id, so its history stays
+    assert entity_registry.async_get(other.entity_id).unique_id == f"{entry.entry_id}_demand"
+
+
+async def test_entry_of_a_newer_version_is_left_alone(hass: HomeAssistant) -> None:
+    entry = MockConfigEntry(domain=DOMAIN, title="Heating", data=SYSTEM, version=2, minor_version=1)
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    assert entry.state is ConfigEntryState.MIGRATION_ERROR

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Learning features, not experimental.** Nothing about them is an experiment: they collect data to learn from. The settings, the options page, the sensors' internal ids and the docs page ([learning.md](docs/learning.md)) now use that name. Existing settings and sensor history move over by themselves on the first start; there is nothing to do. The `experimental_report` service keeps its name until it goes in v2.1.0. Going back to an older version after this one means setting the learning features up again.
 - **Card: *Not heating* instead of *Heating off* while a room waits.** When rooms are on but none needs the boiler right now (a room only heats along and waits for another), the header now says *Not heating*. *Heating off* is kept for when it really is off: every room off, or the central heating switch turned off.
 - **Card: a room that only heats along no longer looks like it is heating.** A room with *Drives the heat source* off now gets an orange ring instead of the filled heat button, and *Reached* reads *Reached · heats along only*. It is on, but it never starts the boiler itself.
 - **Card settings: the right labels for Hot water active and Boiler fault indication.** The two entity fields showed the labels of their colours (*Hot water*, *Fault*). Found by the new lint of the card.
