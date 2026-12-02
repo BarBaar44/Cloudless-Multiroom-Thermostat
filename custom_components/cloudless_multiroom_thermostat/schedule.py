@@ -1,4 +1,4 @@
-"""Schedule data model for v2.0.0 (#112, #113): presets, week schedules, overrides.
+"""Schedule data model: presets, week schedules, overrides.
 
 Pure functions on plain dicts, no Home Assistant imports, so the rules can be
 tested on their own. `schedule_store.py` keeps the data in an HA Store.
@@ -55,7 +55,7 @@ class RoomSchedule(TypedDict):
 
 
 class Override(TypedDict):
-    """A change by hand on a scheduled room (#116)."""
+    """A change by hand on a scheduled room."""
 
     target: float
     preset: str | None
@@ -84,7 +84,7 @@ class Restore(TypedDict):
 
 
 class ManualChange(TypedDict):
-    """A change by hand on a room with scheduling off (2.0.6): it ends and the room goes back."""
+    """A change by hand on a room with scheduling off: it ends and the room goes back."""
 
     until: str | None
     restore: Restore
@@ -102,7 +102,7 @@ class ScheduleData(TypedDict):
     manual: dict[str, ManualChange]
 
 
-# Limits (decided 2026-11-10). Constants, not settings: raising later is easy,
+# Limits. Constants, not settings: raising later is easy,
 # lowering breaks schedules people already made.
 MAX_PRESETS: Final = 10  # Eco and Warm included
 MAX_POINTS_PER_DAY: Final = 12
@@ -113,10 +113,10 @@ PRESET_OFF: Final = "off"  # fixed, uses the system off temperature; never in th
 BUILTIN_PRESETS: Final = (("eco", "Eco"), ("warm", "Warm"))
 
 MODE_AT: Final = "at"  # the preset starts at the time
-POINT_MODES: Final = (MODE_AT,)  # v2.0 accepts only "at"; comfort times ("by", warm by then) can come later
+POINT_MODES: Final = (MODE_AT,)  # "by" (warm by the time) is not supported yet
 
 SCHEDULING_ON: Final = "on"
-SCHEDULING_OFF: Final = "off"  # the room is the user's: v1 behaviour, no overrides
+SCHEDULING_OFF: Final = "off"  # the room is the user's: presets and targets by hand, no overrides
 
 _PRESET_ID = re.compile(r"^[a-z0-9_]{1,32}$")
 _COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -250,7 +250,7 @@ def one_block_week(preset: str) -> Week:
 
 
 def default_week() -> Week:
-    """The easy start (2.0.1): Eco, Warm 07:00 to 22:00, Eco, every day.
+    """The easy start: Eco, Warm 07:00 to 22:00, Eco, every day.
 
     Two switch points, so the card's editor shows handles to drag right away.
     """
@@ -282,7 +282,7 @@ def empty_data() -> ScheduleData:
         "unsuspended": [],
         "guest": None,
         "sun": {},
-        "manual": {},  # changes by hand on rooms with scheduling off (2.0.6)
+        "manual": {},  # changes by hand on rooms with scheduling off
     }
 
 
@@ -298,7 +298,7 @@ def validate_data(data: Any) -> ScheduleData:
     overrides = data.get("overrides", {})
     if not isinstance(overrides, Mapping):
         raise ScheduleError("Overrides must be an object per room")
-    clean["overrides"] = copy.deepcopy(dict(overrides))  # shape is defined with #116
+    clean["overrides"] = copy.deepcopy(dict(overrides))  # kept as stored
     clean["suspended"] = bool(data.get("suspended", False))
     unsuspended = data.get("unsuspended", [])
     if not isinstance(unsuspended, list):
@@ -367,7 +367,7 @@ def _clean_sun_record(rec: Mapping[str, Any]) -> SunRecord:
 
 
 def _clean_manual(manual: Any) -> dict[str, ManualChange]:
-    """Changes by hand (2.0.6): dropped rather than refused when odd."""
+    """Changes by hand: dropped rather than refused when odd."""
     if not isinstance(manual, Mapping):
         return {}
     clean: dict[str, ManualChange] = {}

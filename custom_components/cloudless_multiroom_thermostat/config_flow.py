@@ -260,7 +260,7 @@ class CloudlessMultiroomThermostatFlow(ConfigFlow, domain=DOMAIN):
             data_schema=heat_source_schema(self._data[CONF_HEAT_SOURCE_TYPE]),
         )
 
-    # The first room (#120): setup asks only for the heat source and one room.
+    # The first room: setup asks only for the heat source and one room.
     async def async_step_room(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
@@ -309,7 +309,7 @@ class CloudlessMultiroomThermostatFlow(ConfigFlow, domain=DOMAIN):
 
 
 def initial_schedule_schema() -> vol.Schema:
-    """The default week, or scheduling off (#115, 2.0.1)."""
+    """The default week, or scheduling off."""
     options = [DEFAULT_WEEK_CHOICE, SCHEDULING_OFF_CHOICE]
     return vol.Schema(
         {
@@ -389,7 +389,7 @@ def learning_schema(rooms: dict[str, str]) -> vol.Schema:
 
 
 class SettingsOptionsFlow(OptionsFlow):
-    """A menu: system settings, Features, and a page per feature that is on and has settings (#120)."""
+    """A menu: system settings, Features, and a page per feature that is on and has settings."""
 
     def __init__(self) -> None:
         self._options: dict[str, Any] = {}
@@ -454,7 +454,7 @@ class SettingsOptionsFlow(OptionsFlow):
         )
 
     async def async_step_sun_assist(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Sun assist settings live here, never in the card (decided 2026-11-07)."""
+        """Sun assist settings live here, never in the card."""
         if user_input is not None:
             changes = dict(user_input)
             changes.setdefault(CONF_SUN_LUX, None)  # cleared really clears
@@ -563,7 +563,7 @@ ROOM_SCHEMA = vol.Schema(
 )
 
 
-# Step 2: sensors and valves; window fields only with the Windows feature on (#120)
+# Step 2: sensors and valves; window fields only with the Windows feature on
 def sensors_schema(windows: bool) -> vol.Schema:
     fields: dict[Any, Any] = {
         vol.Required(CONF_TEMP_SENSOR): _entities("sensor", device_class="temperature"),
@@ -604,7 +604,7 @@ class RoomSubentryFlow(ConfigSubentryFlow):
     def _current(self) -> dict[str, Any]:
         """Stored room data when editing, else empty.
 
-        Eco and Warm live in the schedule file (#112); the form shows them from
+        Eco and Warm live in the schedule file; the form shows them from
         there and hands edits back through the room, which moves them on load.
         """
         if not self._editing:
@@ -664,7 +664,7 @@ class RoomSubentryFlow(ConfigSubentryFlow):
 
     # Step 3 (Add room only) ---------------------------------------------------
     async def async_step_schedule(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
-        """A new room never starts without a schedule: the default week, or scheduling off (#115)."""
+        """A new room never starts without a schedule: the default week, or scheduling off."""
         if user_input is not None:
             data = {**self._data, CONF_INITIAL_SCHEDULE: user_input[CONF_INITIAL_SCHEDULE]}
             return self.async_create_entry(title=data[CONF_ROOM_NAME], data=data)

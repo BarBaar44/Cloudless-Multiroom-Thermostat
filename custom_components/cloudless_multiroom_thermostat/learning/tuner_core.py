@@ -39,9 +39,9 @@ UNDERSHOOT_LIMIT = 0.4  # degC below target after the first reach
 FLAME_STARTS_PER_HOUR = 6  # more than this is short-cycling
 CONSISTENT_EPISODES = 2  # this many valid episodes in a row must agree
 STEP = 0.10  # 10 % parameter step
-CONDENSING_RETURN = 55.0  # degC: below this return temperature a condensing boiler condenses (#105)
-FLOW_MARGIN = 2.0  # degC the real flow may run above the flow limit before it counts (#104)
-LOW_LOAD_END_MARGIN = 1.0  # degC above the requested flow at the end of a burn: the boiler stopped on its own (#103)
+CONDENSING_RETURN = 55.0  # degC: below this return temperature a condensing boiler condenses
+FLOW_MARGIN = 2.0  # degC the real flow may run above the flow limit before it counts
+LOW_LOAD_END_MARGIN = 1.0  # degC above the requested flow at the end of a burn: the boiler stopped on its own
 MIN_POWER_MINUTES = 60  # burner minutes in low-load warm-ups before the minimum power is measured
 MIN_POWER_RANGE = (1.0, 40.0)  # kW; a measured minimum outside this is ignored
 GAS_KWH_PER_M3 = 9.77  # gross calorific value of Dutch natural gas (35.17 MJ/m3)
@@ -50,7 +50,7 @@ REQUEST_MARGIN = 0.5  # degC: a requested flow above the limit by more than this
 # Only episodes led by the followed room (the "Room to follow" option, matched
 # by room id) are used for tuning. Other rooms' episodes are still recorded
 # (reason "other_room") and get advice of their own in per_room(), observe
-# only, to judge whether they need parameters of their own (#101, #82). The class name "living" is what the records store for the
+# only, to judge whether they need parameters of their own. The class name "living" is what the records store for the
 # followed room; it is kept so older records group with new ones.
 
 # Advice limits for an ESPHome PID whose output spans a 0 to 100 degC flow
@@ -299,7 +299,7 @@ def _invalid_reasons(
 def _burn_stats(samples: list[dict[str, Any]]) -> tuple[Episode, int]:
     """Burn and off lengths and the burns that ended hot; also how many burns have a known end.
 
-    Low-load detection (#103): burn and off length in minutes (one sample a
+    Low-load detection: burn and off length in minutes (one sample a
     minute, so short ones round), and how many burns ended with the flow
     above what was asked: the boiler stopping on its own.
     """
@@ -323,7 +323,7 @@ def _water_stats(samples: list[dict[str, Any]]) -> Episode:
     # The boiler's own flow limit (maximum CH setpoint): it caps what the PID
     # can ask for, so warm-ups with a different limit are not comparable
     caps = [s["max_ch"] for s in samples if s.get("max_ch") is not None]
-    # Heating curve data (#104): requested and real flow while the burner
+    # Heating curve data: requested and real flow while the burner
     # heats (not hot water), against the flow limit of that minute
     burning = [s for s in samples if s["flame"] and not s["dhw"]]
     requests = [s["flow_req"] for s in samples if not s["dhw"] and s.get("flow_req") is not None]
@@ -351,7 +351,7 @@ def _return_stats(samples: list[dict[str, Any]]) -> Episode:
 
     Below ~55 degC the condensing boiler recovers extra heat, the lower the
     better. condensing_pct is the share of those minutes with the return
-    below CONDENSING_RETURN, in %: lets a lower flow be judged on gas (#105).
+    below CONDENSING_RETURN, in %: lets a lower flow be judged on gas.
     """
     returns = [s["ret"] for s in samples if s["flame"] and not s["dhw"] and s.get("ret") is not None]
     if not returns:
@@ -409,7 +409,7 @@ def verdict(episode: Episode) -> str | None:
     if episode["overshoot"] is not None and episode["overshoot"] > OVERSHOOT_LIMIT:
         return "overshoot"
     # A low-load warm-up cycles because the boiler's smallest flame is more
-    # than the room can take: no PID value changes that (#103)
+    # than the room can take: no PID value changes that
     if not episode.get("low_load") and (
         episode["flame_starts_per_hour"] > FLAME_STARTS_PER_HOUR
         or (episode["undershoot"] is not None and episode["undershoot"] > UNDERSHOOT_LIMIT)
@@ -487,7 +487,7 @@ def recommend(
 def per_room(episodes: list[Episode], params: dict[str, Any], rooms: list[tuple[str, str]]) -> list[dict[str, Any]]:
     """
     PID advice for every room with at least CONSISTENT_EPISODES valid warm-ups
-    (#101, observe only). rooms is a list of (room_id, name). Each room is
+    (observe only). rooms is a list of (room_id, name). Each room is
     judged on its own warm-ups, the same way as the followed room; nothing is
     applied. Returns a list of {room_id, room, warm_ups, rec}.
     """
@@ -512,7 +512,7 @@ BAND_NAMES = {"below_0": "below 0", "0_8": "0 to 8", "8_15": "8 to 15", "above_1
 
 def curve_line(episodes: list[Episode]) -> str | None:
     """
-    Heating curve data (#104, observe only): how many warm-ups there are at
+    Heating curve data (observe only): how many warm-ups there are at
     the current flow limit per outdoor band, and whether the flow stayed at
     that limit. Warm-ups of every room count, of the latest schema; the
     flow limit is the latest warm-up's. None without a warm-up with a limit.
@@ -593,7 +593,7 @@ def summary_line(e: Episode) -> str:
 
 
 def boiler_min_power(max_capacity: float | None, min_modulation: float | None) -> float | None:
-    """Minimum power the boiler reports (OpenTherm ID 15): capacity times minimum modulation (#107)."""
+    """Minimum power the boiler reports (OpenTherm ID 15): capacity times minimum modulation."""
     if not max_capacity or min_modulation is None or not 0 < min_modulation <= 100:
         return None
     kw = max_capacity * min_modulation / 100
@@ -601,7 +601,7 @@ def boiler_min_power(max_capacity: float | None, min_modulation: float | None) -
 
 
 def boiler_identity_line(boiler: dict[str, Any]) -> str | None:
-    """Evening report line with what the boiler says about itself (#107); None when it says nothing."""
+    """Evening report line with what the boiler says about itself; None when it says nothing."""
     parts = []
     if boiler.get("member_id") is not None:
         parts.append(f"OpenTherm member ID {boiler['member_id']:g}")
@@ -616,8 +616,8 @@ def min_power(
     episodes: list[Episode], setting_kw: float | None = None, boiler_kw: float | None = None
 ) -> dict[str, Any]:
     """
-    The boiler's smallest burner power (#103): the setting when set, then
-    what the boiler reports (#107), otherwise measured from low-load
+    The boiler's smallest burner power: the setting when set, then
+    what the boiler reports, otherwise measured from low-load
     warm-ups without hot water, where the boiler burns at its minimum: gas
     used over burner minutes. Returns {source, kw, minutes} with source
     setting, boiler, measured or measuring.

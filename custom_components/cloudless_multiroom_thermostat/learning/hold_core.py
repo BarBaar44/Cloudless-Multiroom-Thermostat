@@ -1,5 +1,5 @@
 """
-hold_core - the hold profile: coast after daytime reheats (#163, observe only)
+hold_core - the hold profile: coast after daytime reheats (observe only)
 -------------------------------------------------------------------------------
 Plain Python, no Home Assistant. Once a room is warm, the burner reheats it
 in short top-ups. The flame stops when the room is back at target, but the
@@ -11,8 +11,8 @@ Each top-up with kept minute samples gets a record: the coast, the room
 against target when the flame stopped, the dip before the reheat, the burn,
 the flow, and the hour. The coast is modelled per room, time of day block and
 outdoor band, and every top-up is first predicted from the earlier ones, so
-the model has to prove itself before anything acts on it (#164: stopping
-early by the predicted coast, after v2.0). Nothing here changes the heating.
+the model has to prove itself before anything acts on it (stopping
+early by the predicted coast). Nothing here changes the heating.
 """
 
 from __future__ import annotations

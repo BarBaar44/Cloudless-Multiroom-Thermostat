@@ -1,7 +1,7 @@
 """
-curve_core - heating curve: the flow limit per outdoor band (#167, observe only)
+curve_core - heating curve: the flow limit per outdoor band (observe only)
 ---------------------------------------------------------------------------------
-Plain Python, no Home Assistant. #75 lets the flow limit follow the outdoor
+Plain Python, no Home Assistant. The flow limit can follow the outdoor
 temperature in fixed steps per outdoor band. This learns which values those
 steps should have, from what the house does in daily use; no calibration run.
 
@@ -22,8 +22,7 @@ limit would make warm-ups slower.
 
 The suggested limit per band is the hold flow (upper quartile, so sunny
 hours that need less don't pull it down) plus headroom for warm-ups, never
-below what warm-ups at the current limit already use in full. Applying it is
-#75 (v2.2.0). Nothing here changes the heating or writes the flow limit.
+below what warm-ups at the current limit already use in full. Nothing here changes the heating or writes the flow limit.
 """
 
 from __future__ import annotations
@@ -86,7 +85,7 @@ def _water(episode: Episode, hold: dict[str, Any] | None) -> float | None:
 def interval(first: Episode, second: Episode, hold: dict[str, Any] | None = None) -> dict[str, Any]:
     """
     The hold interval from top-up `first` to the next episode of the same
-    room, `second`. hold is first's hold record (#163), if any.
+    room, `second`. hold is first's hold record, if any.
     Returns {gap_min, burn_min, duty, water, hold_flow} or {"reason": ...}.
     """
     if tuner_core.episode_kind(second) != "top_up":

@@ -221,7 +221,7 @@ def _prediction_check(prediction: dict[str, Any] | None, last: dict[str, Any]) -
 
 def room_nights(samples: list[dict[str, Any]], start_iso: str | None = None) -> dict[str, Any]:
     """
-    Cooling per room (#102, observe only): fit k for every room in the
+    Cooling per room (observe only): fit k for every room in the
     samples' "rooms" ({room_id: {"t": temperature, "open": window open}}),
     by the same rules as the followed room. Returns {room_id: record}.
     """
@@ -267,7 +267,7 @@ def room_nights(samples: list[dict[str, Any]], start_iso: str | None = None) -> 
 def cooling_per_room(nights: list[Night], rooms: list[tuple[str, str]]) -> list[dict[str, Any]]:
     """
     Median cooling time constant per room over its last K_NIGHTS valid
-    nights (#102). rooms is a list of (room_id, name). Rooms with fewer than
+    nights. rooms is a list of (room_id, name). Rooms with fewer than
     MIN_NIGHTS valid nights are left out. Returns a list of
     {room_id, room, tau_h, nights}.
     """

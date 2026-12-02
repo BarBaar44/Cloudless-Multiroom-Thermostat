@@ -1,4 +1,4 @@
-"""Guest mode (#117): a system wide "someone is home" switch that ignores presence."""
+"""Guest mode: a system wide "someone is home" switch that ignores presence."""
 
 from __future__ import annotations
 

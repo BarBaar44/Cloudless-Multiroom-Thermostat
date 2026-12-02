@@ -141,7 +141,7 @@ class Room:
     manual_pause: bool = False
     window_open: bool = False
     current: float | None = None
-    # Preset temperatures from the schedule file (#112), the only place they are
+    # Preset temperatures from the schedule file, the only place they are
     # kept. None while that file can't be used: then a value the room form
     # handed over and that couldn't be moved yet, else the default.
     preset_temps: dict[str, float | None] | None = None
@@ -186,7 +186,7 @@ class HeatingController:
         self.presence_home = True  # what the presence entity says
         self._was_home = True  # effective, guest mode included: away starts when it turns False
         self.learning: Any = None  # LearningRunner when enabled in options
-        self.schedules: ScheduleStore | None = None  # loaded in async_setup_entry (#112)
+        self.schedules: ScheduleStore | None = None  # loaded in async_setup_entry
         from .scheduler import Scheduler
 
         self.scheduler = Scheduler(hass, self)
@@ -212,12 +212,12 @@ class HeatingController:
         return {**self.entry.data, **self.entry.options}
 
     def feature(self, key: str) -> bool:
-        """Whether a feature on the Features page is on (#120)."""
+        """Whether a feature on the Features page is on."""
         return feature_on(self.settings, (room.config for room in self.rooms.values()), key)
 
     @property
     def present(self) -> bool:
-        """Somebody is home: the presence entity, or guest mode (#117)."""
+        """Somebody is home: the presence entity, or guest mode."""
         if not self.feature(FEATURE_PRESENCE):
             return True
         return self.presence_home or self.scheduler.guest_active()
@@ -582,7 +582,7 @@ class HeatingController:
         return ignored
 
     def _enforce_external_sensor(self, room: Room) -> None:
-        """Put each configured TRV sensor select on its remote option (#160).
+        """Put each configured TRV sensor select on its remote option.
 
         Only while the room sensor works: without it there is no value to use,
         and a TRV like the Sonoff TRVZB falls back to its own sensor by itself.

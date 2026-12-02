@@ -1,8 +1,8 @@
 """
-heatup_core - a heat-up model per room (#152, observe only)
+heatup_core - a heat-up model per room (observe only)
 ------------------------------------------------------------
 Plain Python, no Home Assistant. Fits a first order plus dead time model to
-the minute samples of each warm-up, kept since 1.8.3 (#135 step 1):
+the minute samples kept with each warm-up:
 
     tau * dy/dt = -y + gain * u(t - dead)
 
@@ -13,8 +13,7 @@ degC of flow at steady state.
 
 Each warm-up is first predicted with the room's model from earlier warm-ups
 in the same outdoor band (its own input, so the prediction tests the room,
-not the PID), then fitted itself. Nothing here changes the heating; gains
-calculated from the model are #135 steps 3 and 4, after v2 with #82.
+not the PID), then fitted itself. Nothing here changes the heating.
 """
 
 from __future__ import annotations

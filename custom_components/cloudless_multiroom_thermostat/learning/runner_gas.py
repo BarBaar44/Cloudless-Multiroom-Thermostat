@@ -176,7 +176,7 @@ class GasMixin:
         split["date"] = date
         split["gas"] = round(gas, 3)
         split["away"] = self._away(people, date)
-        # Cost per day (#109): the prices read the evening before, like the night prediction
+        # Cost per day: the prices read the evening before, like the night prediction
         prices = await self._async_prices(date)
         if prices:
             split["gas_price_before6"], split["gas_price_after6"] = prices

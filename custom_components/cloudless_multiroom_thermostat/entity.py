@@ -36,7 +36,7 @@ def system_device_info(controller: HeatingController) -> DeviceInfo:
 
 
 def remove_entity(hass: HomeAssistant, platform: str, unique_id: str) -> None:
-    """A feature that is off has no entities (#120): remove what an earlier start left behind."""
+    """A feature that is off has no entities: remove what an earlier start left behind."""
     registry = er.async_get(hass)
     if entity_id := registry.async_get_entity_id(platform, DOMAIN, unique_id):
         registry.async_remove(entity_id)

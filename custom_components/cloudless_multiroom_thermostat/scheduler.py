@@ -1,4 +1,4 @@
-"""The heating scheduler (#114, #115): runs the room schedules in the integration.
+"""The heating scheduler: runs the room schedules in the integration.
 
 Each room is in one of five schedule states:
 
@@ -6,12 +6,12 @@ Each room is in one of five schedule states:
   (service call, card, HA's own thermostat card) is an override: until the
   next schedule change unless `set_override` says otherwise (a duration, or
   until Back to schedule). Overrides are dropped when everyone leaves, except
-  those with keep when away, which rank above away for their room (#116);
+  those with keep when away, which rank above away for their room;
 - none: the room has no schedule and holds the Temperature without schedule
   (15 °C by default); target and preset calls are refused;
-- off: scheduling off, the room is the user's (presets and targets as in v1);
+- off: scheduling off, the room is the user's (presets and targets work as without schedules);
   a change by hand there ends after the room's Change by hand lasts (3 hours
-  by default) and the room goes back to how it was, off included (2.0.6);
+  by default) and the room goes back to how it was, off included;
 - suspended: schedules are suspended for the whole system; rooms with a
   schedule hold the Temperature without schedule. A change by hand takes that
   one room out of the suspend: it follows its schedule again, with the change
@@ -22,9 +22,8 @@ Each room is in one of five schedule states:
 
 Off is off, whatever the schedule says, and turning heat back on picks up
 what the schedule says now. A target set by hand above the room temperature
-turns an off room on (2.0.6). The scheduler only
-sets the room's target and preset; away, windows and pauses still work on
-top, as in v1.
+turns an off room on. The scheduler only sets the room's target and preset;
+away, windows and pauses still work on top.
 """
 
 from __future__ import annotations
@@ -206,7 +205,7 @@ class Scheduler:
         return guest
 
     def guest_active(self) -> bool:
-        """Someone is home (#117): the whole house runs its schedules, whatever presence says."""
+        """Someone is home: the whole house runs its schedules, whatever presence says."""
         return self.controller.feature(FEATURE_GUEST) and self.guest() is not None
 
     async def async_set_guest(self, on: bool, until: datetime | None = None) -> None:
@@ -251,7 +250,7 @@ class Scheduler:
             # The week for the card's today strip and editor (switch points, local time, Monday first)
             "schedule": None if entry is None else entry.get("week"),
             "schedules_suspended": bool(data and data["suspended"]),
-            # The presets dialog and every schedule colour come from here (#113, #130)
+            # The presets dialog and every schedule colour come from here
             "presets": None
             if data is None
             else [
@@ -283,7 +282,7 @@ class Scheduler:
         }
 
     def manual(self, room: Room, now: datetime | None = None) -> ManualChange | None:
-        """The running change by hand on a room with scheduling off (2.0.6), if any."""
+        """The running change by hand on a room with scheduling off, if any."""
         data = self.data
         if data is None or self.state(room) != SCHEDULE_OFF:
             return None
@@ -312,8 +311,7 @@ class Scheduler:
         """One step above the room temperature, within min and max: the target a room turned on starts at.
 
         The first step on the room's step grid above the room temperature, so
-        switching on always asks for a little heat (2.0.7; 2.0.6 started at the
-        room temperature, which asked for none).
+        switching on always asks for a little heat.
         """
         if room.current is None:
             return None
@@ -353,7 +351,7 @@ class Scheduler:
                 room.target = self.preset_temp(room, point["preset"])
                 hold = self.sun.hold_for(room, instant, room.target, now)
                 if hold is not None:
-                    room.target = hold  # the preset waits for the sun (#118)
+                    room.target = hold  # the preset waits for the sun
             else:
                 room.target, room.preset = self.no_schedule_temp, None
         self._update_repairs()
@@ -450,13 +448,13 @@ class Scheduler:
         if state == SCHEDULE_BLOCKED:
             raise _refuse("schedules_blocked", room=room.name)
         if state == SCHEDULE_SUSPENDED:
-            # A change by hand starts this room's schedule again (decided 2026-11-23)
+            # A change by hand starts this room's schedule again
             self.loaded["unsuspended"].append(room.room_id)
             return SCHEDULE_ACTIVE
         return state
 
     def _warms(self, room: Room, target: float) -> bool:
-        """A target above the room temperature turns an off room on (2.0.6)."""
+        """A target above the room temperature turns an off room on."""
         return not room.hvac_on and room.current is not None and target > room.current
 
     async def async_request_target(self, room: Room, target: float) -> None:
@@ -471,7 +469,7 @@ class Scheduler:
         await self._async_set_override(room, target, None)
 
     async def async_request_hvac(self, room: Room, on: bool) -> None:
-        """Heat or off by hand. Scheduling off: a room turned on starts at its room temperature (2.0.6)."""
+        """Heat or off by hand. Scheduling off: a room turned on starts at its room temperature."""
         if self.state(room) != SCHEDULE_OFF:
             self.controller.set_room_state(room.room_id, hvac_on=on)
             return
@@ -489,7 +487,7 @@ class Scheduler:
         preset: str | EllipsisType | None = ...,
         until: str | timedelta | None = None,
     ) -> None:
-        """A change by hand on a room with scheduling off (2.0.6).
+        """A change by hand on a room with scheduling off.
 
         The room's state from before the first change of a run is kept; the
         run ends after the room's Change by hand lasts (or `until`: a duration,
@@ -613,7 +611,7 @@ class Scheduler:
         target = float(target)
         warms = self._warms(room, target)
         if state == SCHEDULE_OFF:
-            # Scheduling off (2.0.6): next change means the room's own time; keep when away doesn't apply
+            # Scheduling off: next change means the room's own time; keep when away doesn't apply
             if until == UNTIL_NEXT_CHANGE:  # the room's own time, chosen explicitly
                 hours = self.manual_hours(room)
                 until = timedelta(hours=hours) if hours > 0 else UNTIL_PERMANENT
@@ -639,7 +637,7 @@ class Scheduler:
             self.apply()
 
     async def async_resume(self, room: Room) -> None:
-        """Back to schedule: drop the room's override. Scheduling off: end the change by hand now (2.0.6)."""
+        """Back to schedule: drop the room's override. Scheduling off: end the change by hand now."""
         if self.manual(room) is not None:
             await self.async_end_manual(room)
             return
@@ -652,7 +650,7 @@ class Scheduler:
         presets: list[dict[str, Any]] | None,
         temperatures: dict[str, dict[str, float | None]] | None,
     ) -> None:
-        """The presets dialog (#113): the preset list and each room's temperature per preset.
+        """The presets dialog: the preset list and each room's temperature per preset.
 
         `presets` is the whole list in order; a preset without an id is new and
         gets one from its name. `temperatures` maps room id to {preset: value or

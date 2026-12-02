@@ -44,7 +44,7 @@
  *    sends only this one bit, not the code on the boiler display, so the
  *    card does not try to interpret it.
  *
- * Schedules (v2.0, the integration runs them; the card shows and edits):
+ * Schedules (the integration runs them; the card shows and edits):
  *  - Each row gets a schedule line and a today strip from the room's
  *    attributes schedule_state, schedule (the week), next_change, override,
  *    sun_assist and presets (names and colours). A room without a schedule is
@@ -65,7 +65,7 @@
 const VERSION = "2.0.7";
 
 const INTEGRATION = "cloudless_multiroom_thermostat";
-// Room roles the integration sets (attribute `role`, thermostat v1.1.0+).
+// Room roles the integration sets (attribute `role`).
 const ROLES = ["winner", "passenger", "calls_for_heat", "waiting", "reached", "paused", "off"];
 
 const DEFAULTS = {
@@ -102,7 +102,7 @@ const COLORS = {
   warning: ["--hc-warn", "var(--error-color, #db4437)"],
   room: ["--hc-heat", "var(--state-climate-heat-color, #ff8100)"],
   water: ["--hc-water", "var(--light-blue-color, #03a9f4)"],
-  // v2 (#130): primary buttons, selection and focus in the card and its dialogs
+  // Primary buttons, selection and focus in the card and its dialogs
   accent: ["--hc-accent", "#ff8100"],
   // Changes by hand that expire, on rows and the today strip
   override: ["--hc-override", "#ffb26b"],
@@ -152,7 +152,7 @@ const minutes = (t) => {
 // A typed temperature: comma or point, with or without °
 const typedTemp = (text) => num(String(text).replace(",", ".").replace(/[°\s]/g, ""));
 
-// Tap steps once; hold repeats, speeding up the longer it is held (2.0.5, row and dialogs 2.0.6)
+// Tap steps once; hold repeats, speeding up the longer it is held
 function holdRepeat(btn, step) {
   if (!btn) return;
   let timer = null;
@@ -200,7 +200,7 @@ function presetMap(a) {
   return out;
 }
 
-// A room with Drives the heat source off: its schedule only sets what it heats along to (2.0.2)
+// A room with Drives the heat source off: its schedule only sets what it heats along to
 const ALONG_TEXT =
   "Heats along only: never starts the boiler. The schedule sets what it heats to while another room heats.";
 
@@ -289,7 +289,7 @@ function splitAt(blocks, i, m, other) {
   return paint(blocks, at, e, other);
 }
 
-// The easy start (2.0.1): Eco, Warm 07:00 to 22:00, Eco, every day. Two
+// The easy start: Eco, Warm 07:00 to 22:00, Eco, every day. Two
 // switch points, so the editor has handles to drag right away.
 const DEFAULT_DAY = [
   { time: "00:00", preset: "eco" },
@@ -592,7 +592,7 @@ function idleHeadline(b, h) {
   if (h.awayAll) return "Heating off · nobody home";
   if (h.allPaused) return "Heating paused";
   if (h.calling.length) return roomsText(h.calling, "calls for heat", "call for heat");
-  // On, but nothing drives the boiler now; off is only for off (2.0.8)
+  // On, but nothing drives the boiler now; off is only for off
   return h.waiting.length ? "Not heating" : "All rooms at target";
 }
 
@@ -668,7 +668,7 @@ ${Object.values(COLORS)
   .flowhead .winner { color: var(--hc-water); }
   .flowhead.dhw .winner { color: var(--hc-dhw); }
 
-  /* Header pills (v2): schedule / suspended, guest mode */
+  /* Header pills: schedule / suspended, guest mode */
   .pills { display: flex; gap: 6px; flex-wrap: wrap; }
   .pill { height: 32px; padding: 0 12px; border-radius: 16px; gap: 6px; font-size: 12px; font-weight: 500; background: var(--hc-soft); color: var(--primary-text-color); }
   .pill ha-icon { --mdc-icon-size: 16px; color: var(--hc-accent); }
@@ -848,7 +848,7 @@ ${Object.values(COLORS)
   .mode { width: 32px; height: 32px; border-radius: 50%; background: var(--hc-soft); color: var(--secondary-text-color); }
   .mode ha-icon { --mdc-icon-size: 18px; }
   .row.heat .mode { background: var(--hc-heat); color: #fff; }
-  /* Heats along only (Drives the heat source off): on, but never fires the boiler, so a ring instead of a filled button (2.0.8). */
+  /* Heats along only (Drives the heat source off): on, but never fires the boiler, so a ring instead of a filled button. */
   .row.follows .mode, #hmode.follows { background: transparent; color: var(--hc-heat); box-shadow: inset 0 0 0 2px var(--hc-heat); }
   .row.paused .mode { background: var(--hc-soft); color: var(--hc-heat); opacity: 1; cursor: pointer; }
   .row.unavailable { opacity: .45; }
@@ -1305,7 +1305,7 @@ class HeatingControlCard extends HTMLElement {
     return c.flame && b.flameState ? c.flame : c.boiler;
   }
 
-  // Schedules (v2) and guest pills. Returns the rooms with a schedule state.
+  // Schedule and guest pills. Returns the rooms with a schedule state.
   _updatePills(house) {
     const e = this._el;
     const scheduled = house.filter((r) => this._attrs(r.entity).schedule_state !== undefined);
@@ -1497,7 +1497,7 @@ class HeatingControlCard extends HTMLElement {
     r.room = room;
     const st = this._rowState(r, room, ctx);
     const { role, icon, along } = rowRole(st, ctx);
-    // Heats along only: on, but it never starts the boiler itself (2.0.8)
+    // Heats along only: on, but it never starts the boiler itself
     const shown = st.follows && role === "Reached" ? "Reached · heats along only" : role;
     this._rowText(r.refs, st, shown, icon);
     this._rowSchedule(r.refs, st);
@@ -1531,7 +1531,7 @@ class HeatingControlCard extends HTMLElement {
     };
   }
 
-  // An off room shows where + starts (2.0.6): its room temperature, or with a schedule what that says.
+  // An off room shows where + starts: its room temperature, or with a schedule what that says.
   _rowTarget(r, a, isOff) {
     if (r.pending !== null) return r.pending;
     return isOff ? this._offTarget(r.room, a) : a.temperature;
@@ -1564,7 +1564,7 @@ class HeatingControlCard extends HTMLElement {
     f.tgt.title = noSchedule ? "" : scheduledRoom ? "Keep this until…" : "Set the temperature and for how long";
   }
 
-  // An off room can always be raised: above the room temperature turns it on (2.0.6)
+  // An off room can always be raised: above the room temperature turns it on
   _rowButtons(f, st) {
     const locked = st.unavailable || ["none", "blocked"].includes(st.a.schedule_state);
     const target = num(st.target);
@@ -1590,7 +1590,7 @@ class HeatingControlCard extends HTMLElement {
     cls.toggle("manual", !!st.a.override || !!st.a.manual);
   }
 
-  // The schedule line under a room's role: { text, icon, cls } or null (v1 room).
+  // The schedule line under a room's role: { text, icon, cls } or null (a room without schedules).
   _schedLine(a, on = true) {
     const st = a.schedule_state;
     if (st === undefined) return null;
@@ -1610,8 +1610,8 @@ class HeatingControlCard extends HTMLElement {
   // Scheduling off: the room is the user's, maybe with a change by hand that ends.
   _manualLine(m, on, name) {
     if (!m) return { text: "Scheduling off · you control it", icon: "mdi:account-cog-outline", cls: "mine" };
-    // A change by hand ends and the room goes back to how it was (2.0.6)
-    // Short enough for a phone row: the hand icon says by hand, the target shows the value (2.0.7)
+    // A change by hand ends and the room goes back to how it was
+    // Short enough for a phone row: the hand icon says by hand, the target shows the value
     const back = m.restore.on ? (m.restore.preset ? name(m.restore.preset) : degrees(m.restore.target)) : "Off";
     const text = m.until
       ? `${on ? "Until" : "Off until"} ${this._when(m.until)}, then ${back}`
@@ -1803,7 +1803,7 @@ class HeatingControlCard extends HTMLElement {
       <div class="ticks tticks"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
       <div class="lanes">${lanes.join("")}</div>
       <div class="coming"><h4>Coming up</h4>${comingHtml(coming)}</div>`;
-    // Tap a room: its schedule opens on today (2.0.1)
+    // Tap a room: its schedule opens on today
     box.querySelectorAll(".tlane[data-e]").forEach((l) =>
       l.addEventListener("click", () => {
         if (l.dataset.act === "make") this._makeDialog(l.dataset.e);
@@ -1863,7 +1863,7 @@ class HeatingControlCard extends HTMLElement {
 
   // -------------------------------------------------------- presets dialog
   // Rooms by presets: a temperature per room or not used (Off there); add,
-  // rename, colour and remove presets (#113). Saved with set_presets.
+  // rename, colour and remove presets. Saved with set_presets.
   _presetsDialog() {
     const rooms = this._houseRooms(this._rooms()).filter((r) => {
       const s = this._state(r.entity);
@@ -2044,7 +2044,7 @@ class HeatingControlCard extends HTMLElement {
   // Wide screens: the week as a grid (drag, palette, side panel). Phones and
   // narrow cards: one day as a list of switch points with time fields.
   // A room without a week (no schedule yet, or scheduling off from the start)
-  // opens on the default week, unsaved; Save turns its schedule on (2.0.2).
+  // opens on the default week, unsaved; Save turns its schedule on.
   _editor(entityId, day = null) {
     const s = this._state(entityId);
     if (!editable(s)) return;
@@ -2080,7 +2080,7 @@ class HeatingControlCard extends HTMLElement {
     else this._renderList();
   }
 
-  // Undo and redo (2.0.3): every render that changed the week is one step,
+  // Undo and redo: every render that changed the week is one step,
   // so a whole drag is one step. Only the week, not the selection.
   _record() {
     const ed = this._ed;
@@ -2161,9 +2161,9 @@ class HeatingControlCard extends HTMLElement {
     });
   }
 
-  // Rooms the editor can switch to: the ones with a schedule (2.0.1).
+  // Rooms the editor can switch to: the ones with a schedule.
   // Every room of the integration, also with scheduling off or no schedule
-  // yet, and also the ones a `thermostats` list leaves out (2.0.2).
+  // yet, and also the ones a `thermostats` list leaves out.
   _edRooms() {
     return this._houseRooms(this._rooms()).filter((r) => {
       const t = this._state(r.entity);
@@ -2239,7 +2239,7 @@ class HeatingControlCard extends HTMLElement {
   }
 
   // Merge the selected day and keep the selection on the same block, after a
-  // drag or step that may have shrunk a neighbour to nothing (2.0.1).
+  // drag or step that may have shrunk a neighbour to nothing.
   _normalizeSel() {
     const ed = this._ed;
     const [sd, si] = ed.sel;
@@ -2405,7 +2405,7 @@ class HeatingControlCard extends HTMLElement {
     });
   }
 
-  // Copy day to: tap a day to copy, tap it again to undo that copy (2.0.2)
+  // Copy day to: tap a day to copy, tap it again to undo that copy
   _wireCopyDay(d, sd) {
     const ed = this._ed;
     d.querySelector(".copyday").addEventListener("click", () => {
@@ -2439,7 +2439,7 @@ class HeatingControlCard extends HTMLElement {
 
   // Move the selected block's start (edge 0) or end (edge 1), snapped. The
   // block keeps at least 15 minutes; a neighbour can shrink to nothing and is
-  // then dropped, so a block can be dragged to 00:00 or 24:00 (2.0.1).
+  // then dropped, so a block can be dragged to 00:00 or 24:00.
   _shift(edge, delta, to = null) {
     const ed = this._ed;
     const [sd, si] = ed.sel;
@@ -2458,7 +2458,7 @@ class HeatingControlCard extends HTMLElement {
   }
 
   // A day's blocks with a white grip on every switch point; the selected
-  // block outlined (2.0.3).
+  // block outlined.
   _edBar(blocks, day) {
     const ed = this._ed;
     const sel = ed.sel[0] === day ? ed.sel[1] : -1;
@@ -2475,7 +2475,7 @@ class HeatingControlCard extends HTMLElement {
   // One pointer model for the week grid: press near a switch point drags it,
   // press on a block and move drags the block, press and release taps
   // (select, or split a block that is already selected). A palette preset
-  // tapped first makes a tap add an hour of it (2.0.3).
+  // tapped first makes a tap add an hour of it.
   _barDown(ev, bar, day) {
     if (ev.button !== undefined && ev.button > 0) return;
     const ed = this._ed;
@@ -2659,7 +2659,7 @@ class HeatingControlCard extends HTMLElement {
     el.addEventListener("pointercancel", up);
   }
 
-  // Drag a day's name onto other days: every day passed gets a copy (2.0.3).
+  // Drag a day's name onto other days: every day passed gets a copy.
   _dayDown(ev, lab, day) {
     if (ev.button !== undefined && ev.button > 0) return;
     const ed = this._ed;
@@ -2844,7 +2844,7 @@ class HeatingControlCard extends HTMLElement {
     if (ok) this._closeDialog();
   }
 
-  // Copy a room's week to other rooms; warn first about presets they don't use (#113).
+  // Copy a room's week to other rooms; warn first about presets they don't use.
   _copyDialog(entityId) {
     const s = this._state(entityId);
     if (!s) return;
@@ -2928,7 +2928,7 @@ class HeatingControlCard extends HTMLElement {
   }
 
   // "Keep this until" (set_override): on a room with a schedule until a
-  // schedule change, with scheduling off for the room's own time (2.0.6).
+  // schedule change, with scheduling off for the room's own time.
   // Type a value or hold − or +; above the room temperature turns an off room on.
   _targetTap(entityId) {
     const s = this._state(entityId);
@@ -3052,7 +3052,7 @@ class HeatingControlCard extends HTMLElement {
   }
 
   // Every room without a schedule, also the ones this card doesn't list
-  // (a card with `thermostats`), each with Make schedule and Scheduling off (2.0.1).
+  // (a card with `thermostats`), each with Make schedule and Scheduling off.
   _noSchedDialog() {
     const rooms = this._houseRooms(this._rooms()).filter((r) => {
       const t = this._state(r.entity);
@@ -3068,7 +3068,7 @@ class HeatingControlCard extends HTMLElement {
         <button class="btn primary make" data-e="${esc(r.entity)}" style="flex:none">Make schedule</button><button class="btn mine" data-e="${esc(r.entity)}" style="flex:none">Scheduling off</button></div>`,
         )
         .join("")}</div>
-      <div class="hint">Make schedule starts with Eco, Warm 07:00 to 22:00, Eco, every day. Scheduling off: the room is yours, as in v1.</div>`;
+      <div class="hint">Make schedule starts with Eco, Warm 07:00 to 22:00, Eco, every day. Scheduling off: the room is yours, with presets and targets set by hand.</div>`;
     this._openDialog(html, (d) => {
       d.querySelectorAll(".make").forEach((b) =>
         b.addEventListener("click", () => this._makeDialog(b.dataset.e, () => this._noSchedDialog())),
@@ -3088,7 +3088,7 @@ class HeatingControlCard extends HTMLElement {
     return r ? r.label : (s && s.attributes.friendly_name) || entityId;
   }
 
-  // Make schedule: the default week, every day; save is enough (#115, 2.0.1).
+  // Make schedule: the default week, every day; save is enough.
   _makeDialog(entityId, after = null) {
     const s = this._state(entityId);
     if (!s) return;
@@ -3111,7 +3111,7 @@ class HeatingControlCard extends HTMLElement {
     });
   }
 
-  // Guest mode: someone is home, until switched off or a set time (#117).
+  // Guest mode: someone is home, until switched off or a set time.
   _guestDialog() {
     const id = this._guest;
     const gs = this._state(id);
@@ -3149,7 +3149,7 @@ class HeatingControlCard extends HTMLElement {
     return Number(room.step || this._config.step || a.target_temp_step || 0.5);
   }
 
-  // Where an off room starts (2.0.6): with scheduling off its room temperature
+  // Where an off room starts: with scheduling off its room temperature
   // on the step (the integration turns a room on there), with a schedule what
   // the schedule says.
   _offTarget(room, a) {

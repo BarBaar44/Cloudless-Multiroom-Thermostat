@@ -1,4 +1,4 @@
-"""Storage for schedules, presets and overrides (#112).
+"""Storage for schedules, presets and overrides.
 
 One HA Store per heating system, not the config entry options: editing a
 schedule must never reload the entry. Schema versioned from day one:
@@ -6,8 +6,7 @@ schedule must never reload the entry. Schema versioned from day one:
 - migrations run step by step, and the file is copied to `<file>.v<N>.bak`
   before every migration;
 - a file written by a newer version than this code knows is never
-  overwritten: scheduling stops with a clear message, and (from #115 on)
-  rooms hold the temperature without schedule;
+  overwritten: scheduling stops with a clear message, and rooms hold the temperature without schedule;
 - the same goes for a file that doesn't pass the checks in `schedule.py`.
 """
 
@@ -63,7 +62,7 @@ class ScheduleStore:
     def __init__(self, hass: HomeAssistant, entry_id: str) -> None:
         self._file = _ScheduleFile(hass, SCHEMA_VERSION, store_key(entry_id))
         self.data: ScheduleData | None = None
-        # Why scheduling is stopped, for the log now and the card and Repairs later (#115).
+        # Why scheduling is stopped, for the log now and the card and Repairs later.
         self.blocked: str | None = None
 
     @property

@@ -21,7 +21,7 @@ Guardrails (see docs/learning.md, "Applying the advice automatically"):
   there is no evidence it made things worse, and the learning can go on.
 Only warm-ups count (tuner_core.for_advice): top-ups are left out.
 
-Probing (#132): advice only comes when something is wrong, so values that
+Probing: advice only comes when something is wrong, so values that
 are already good would never be tested. When PROBE_STREAK warm-ups in a row
 ran on the current values and met every target (no verdict), Kp is stepped
 up 10% as a probe; PROBE_EPISODES warm-ups in the same outdoor band, flow

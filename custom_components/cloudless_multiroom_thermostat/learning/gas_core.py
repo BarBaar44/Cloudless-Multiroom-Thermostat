@@ -104,7 +104,7 @@ def price_at(prices: tuple[float, float] | None, hour: int) -> float | None:
 
 def day_cost(hours: list[dict[str, Any]], prices: tuple[float, float] | None) -> float | None:
     """
-    Cost of one day's gas (#109): each hour's gas times the price of that
+    Cost of one day's gas: each hour's gas times the price of that
     hour. `hours` carry "hour" (local hour of the day) and "gas"; `prices` is
     (before 06:00, after 06:00). None when a price for an hour with gas is
     missing, so a cost is never only partly counted.
