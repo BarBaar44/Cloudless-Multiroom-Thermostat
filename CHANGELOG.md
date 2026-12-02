@@ -2,14 +2,19 @@
 
 ## Unreleased
 
+## 2.0.8
+
+Maintenance release: code quality improvements under the hood, plus a few small fixes in the card. One thing changes on the first start: the learning features' settings move to their new names (see below).
+
+- **Code quality: no function too complex to read in one go.** The lint now refuses any function with a cyclomatic complexity above 10, in the integration and in the card (where a function also stays under 80 lines). Every function above that is split into small named steps, duplicated code exists once, and code nothing used any more is removed. Nothing changes in how the heating works or the card looks.
+- **Code quality: typed records.** The schedule file (presets, weeks, overrides, changes by hand, sun assist, guest mode) and the learning records (warm-ups and nights) have declared shapes, so the type check catches a misspelt or missing field.
+- **Code quality: the card gets the same checks as the integration** (lint, formatter, type check and a coverage floor in CI).
+- **Code quality: comments explain the code,** without the history of when something was decided; that stays in this changelog and the issues. The learning models share one guard against errors, and a failed weather forecast is now logged.
 - **Learning features, not experimental.** Nothing about them is an experiment: they collect data to learn from. The settings, the options page, the sensors' internal ids and the docs page ([learning.md](docs/learning.md)) now use that name. Existing settings and sensor history move over by themselves on the first start; there is nothing to do. The `experimental_report` service keeps its name until it goes in v2.1.0. Going back to an older version after this one means setting the learning features up again.
 - **Card: *Not heating* instead of *Heating off* while a room waits.** When rooms are on but none needs the boiler right now (a room only heats along and waits for another), the header now says *Not heating*. *Heating off* is kept for when it really is off: every room off, or the central heating switch turned off.
 - **Card: a room that only heats along no longer looks like it is heating.** A room with *Drives the heat source* off now gets an orange ring instead of the filled heat button, and *Reached* reads *Reached · heats along only*. It is on, but it never starts the boiler itself.
 - **Card settings: the right labels for Hot water active and Boiler fault indication.** The two entity fields showed the labels of their colours (*Hot water*, *Fault*). Found by the new lint of the card.
-- **Under the hood: the card gets the same checks as the integration** (lint, formatter, type check and a coverage floor in CI).
-- **Under the hood: no function too complex to read in one go.** The lint now refuses any function with a cyclomatic complexity above 10. The nine that were above it (the evening report, service setup, the presets dialog, schedule validation, autotune, the warm-up analysis and fit, and the gas split) are split into small named steps, as are the three densest learning functions (night analysis, heating curve line, PID changes). The learning models share one guard, and a failed weather forecast is now logged. Nothing changes in how the heating works.
-- **Under the hood: the card too.** The card's lint now refuses a function with a complexity above 10 or longer than 80 lines. The header update, room rows, schedule line, Today view, presets dialog, week editor, drag handling and target dialog are split into small named steps, and duplicated helpers (blocks of a day, pointer capture, lane under the pointer) exist once. Code nothing used any more is removed. Nothing changes in how the card looks or works.
-- **Under the hood: typed records.** The schedule file (presets, weeks, overrides, changes by hand, sun assist, guest mode) and the learning records (warm-ups and nights) have declared shapes, so the type check catches a misspelt or missing field. Nothing changes in how the heating works.
+- **Card: clearer Scheduling off hint.** It now says the room keeps presets and targets set by hand.
 
 ## 2.0.7
 
