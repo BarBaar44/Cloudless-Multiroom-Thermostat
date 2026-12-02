@@ -21,6 +21,9 @@ from .const import signal_update
 from .controller import HeatingController
 from .entity import system_device_info
 
+# Entities only change the integration's own state; nothing to throttle
+PARALLEL_UPDATES = 0
+
 
 async def async_setup_entry(
     hass: HomeAssistant,

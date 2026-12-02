@@ -117,3 +117,12 @@ Nothing happens? See [Troubleshooting](troubleshooting.md).
 - [Schedules](schedules.md): shape each room's week in the card's **Week** view, and add presets of your own.
 - [Away](away.md) and [Windows](windows.md), if you set a presence entity or window sensors.
 - [Learning features](learning.md), to see how your house heats.
+
+## Removing it
+
+1. **Settings → Devices & services → Cloudless Multiroom Thermostat**, then **⋮ → Delete** on the heating system. Its rooms, entities, schedules and Repairs issues go with it; removing the last system also removes the card's dashboard resource.
+2. Give the heat source its own control back: it no longer gets a room temperature or target. With `thermostat.yaml` the flow turns off after 5 minutes (its fail safe), so give it a room sensor of its own or go back to your previous setup. On an OpenTherm Gateway, clear the setpoint override so the room thermostat decides again. A switch heat source stays as it was last set, and TRVs keep the last target they got.
+3. The learning features' files stay in `/config/cloudless_multiroom_thermostat/`, so a reinstall can pick up the history. Delete that folder if you don't want them.
+4. To remove the code too: the Marketplace, **Cloudless Multiroom Thermostat → ⋮ → Remove**, then restart Home Assistant.
+
+[Download diagnostics](troubleshooting.md#download-diagnostics) first if you are removing it because something went wrong: it helps with an issue report.

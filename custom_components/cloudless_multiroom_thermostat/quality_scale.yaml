@@ -1,0 +1,92 @@
+rules:
+  # Bronze
+  action-setup: done
+  appropriate-polling:
+    status: exempt
+    comment: Nothing is polled; the integration reacts to state changes of the entities it uses.
+  brands: done
+  common-modules: done
+  config-flow-test-coverage: done
+  config-flow: done
+  dependency-transparency:
+    status: exempt
+    comment: No requirements.
+  docs-actions: done
+  docs-high-level-description: done
+  docs-installation-instructions: done
+  docs-removal-instructions: done
+  entity-event-setup: done
+  entity-unique-id: done
+  has-entity-name: done
+  runtime-data: done
+  test-before-configure:
+    status: exempt
+    comment: No device or service to connect to; the heat source and sensors are Home Assistant entities that may come up later.
+  test-before-setup:
+    status: exempt
+    comment: No device or service to connect to; missing entities are handled at runtime (rooms hold, Repairs issues).
+  unique-config-entry:
+    status: todo
+    comment: Several heating systems are allowed, but nothing stops the same heat source being set up twice.
+
+  # Silver
+  action-exceptions: done
+  config-entry-unloading: done
+  docs-configuration-parameters: done
+  docs-installation-parameters: done
+  entity-unavailable:
+    status: todo
+    comment: A room climate stays available when its temperature sensor is unavailable; the current temperature is then unknown.
+  integration-owner: done
+  log-when-unavailable:
+    status: todo
+    comment: An unavailable room sensor or heat source is not logged once on loss and once on return.
+  parallel-updates: done
+  reauthentication-flow:
+    status: exempt
+    comment: No authentication.
+  test-coverage: done
+
+  # Gold
+  devices: done
+  diagnostics: done
+  discovery-update-info:
+    status: exempt
+    comment: Nothing to discover; rooms and the heat source are Home Assistant entities.
+  discovery:
+    status: exempt
+    comment: Nothing to discover; rooms and the heat source are Home Assistant entities.
+  docs-data-update: done
+  docs-examples: done
+  docs-known-limitations: done
+  docs-supported-devices: done
+  docs-supported-functions: done
+  docs-troubleshooting: done
+  docs-use-cases: done
+  dynamic-devices: done
+  entity-category: done
+  entity-device-class: done
+  entity-disabled-by-default: done
+  entity-translations: done
+  exception-translations:
+    status: todo
+    comment: Schedule and preset validation errors are passed on as English text.
+  icon-translations:
+    status: todo
+    comment: Icons are set in code, there is no icons.json.
+  reconfiguration-flow:
+    status: todo
+    comment: Rooms can be reconfigured and system settings changed in options, but the heat source type is fixed after setup.
+  repair-issues: done
+  stale-devices: done
+
+  # Platinum
+  async-dependency:
+    status: exempt
+    comment: No library.
+  inject-websession:
+    status: exempt
+    comment: No HTTP requests.
+  strict-typing:
+    status: todo
+    comment: mypy checks every function, but not with --strict.

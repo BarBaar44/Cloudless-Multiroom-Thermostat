@@ -17,6 +17,9 @@ from .entity import remove_entity, system_device_info
 from .features import FEATURE_GUEST
 from .util import parse_dt
 
+# Entities only change the integration's own state; nothing to throttle
+PARALLEL_UPDATES = 0
+
 
 async def async_setup_entry(
     hass: HomeAssistant,

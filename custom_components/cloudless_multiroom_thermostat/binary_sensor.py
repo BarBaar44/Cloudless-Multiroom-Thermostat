@@ -18,6 +18,9 @@ from .controller import HeatingController, Room
 from .entity import remove_entity, room_device_info
 from .features import FEATURE_WINDOWS
 
+# Entities only change the integration's own state; nothing to throttle
+PARALLEL_UPDATES = 0
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
