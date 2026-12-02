@@ -17,14 +17,14 @@ import logging
 import os
 import shutil
 from collections.abc import Callable, Mapping
-from typing import Any
+from typing import Any, cast
 
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN
-from .schedule import SCHEMA_VERSION, ScheduleError, empty_data, sync_rooms, validate_data
+from .schedule import SCHEMA_VERSION, ScheduleData, ScheduleError, empty_data, sync_rooms, validate_data
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -62,7 +62,7 @@ class ScheduleStore:
 
     def __init__(self, hass: HomeAssistant, entry_id: str) -> None:
         self._file = _ScheduleFile(hass, SCHEMA_VERSION, store_key(entry_id))
-        self.data: dict[str, Any] | None = None
+        self.data: ScheduleData | None = None
         # Why scheduling is stopped, for the log now and the card and Repairs later (#115).
         self.blocked: str | None = None
 
@@ -103,13 +103,13 @@ class ScheduleStore:
     async def async_save(self) -> None:
         if self.blocked is not None or self.data is None:
             return  # never overwrite a file this version couldn't read
-        await self._file.async_save(self.data)
+        await self._file.async_save(_raw(self.data))
 
     def async_delay_save(self) -> None:
         """Save soon, for changes made from a callback."""
         data = self.data
         if self.blocked is None and data is not None:
-            self._file.async_delay_save(lambda: data, 1)
+            self._file.async_delay_save(lambda: _raw(data), 1)
 
     def temperatures(self, room_id: str) -> dict[str, float | None] | None:
         """The room's preset temperatures, None while the file can't be used."""
@@ -125,3 +125,8 @@ class ScheduleStore:
         self.blocked = reason
         self.data = None
         _LOGGER.error("%s. Scheduling is stopped and the file is left as it is: %s", reason, self._file.path)
+
+
+def _raw(data: ScheduleData) -> dict[str, Any]:
+    """The data as the plain dict the HA Store writes as JSON."""
+    return cast(dict[str, Any], data)

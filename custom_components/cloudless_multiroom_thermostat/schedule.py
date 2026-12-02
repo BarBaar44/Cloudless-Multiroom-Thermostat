@@ -28,9 +28,79 @@ import re
 from collections.abc import Mapping
 from datetime import UTC, date, datetime, timedelta, tzinfo
 from datetime import time as dt_time
-from typing import Any, Final
+from typing import Any, Final, NotRequired, TypedDict
 
 SCHEMA_VERSION: Final = 1
+
+
+class Preset(TypedDict):
+    id: str
+    name: str
+    builtin: bool
+    color: NotRequired[str]
+
+
+class SwitchPoint(TypedDict):
+    time: str  # HH:MM, local wall time
+    preset: str  # a preset id or "off"
+    mode: str  # "at"
+
+
+type Week = list[list[SwitchPoint]]  # Monday first
+
+
+class RoomSchedule(TypedDict):
+    scheduling: str  # "on" or "off"
+    week: Week | None
+
+
+class Override(TypedDict):
+    """A change by hand on a scheduled room (#116)."""
+
+    target: float
+    preset: str | None
+    until: str | None  # ISO; None: until changed
+    keep_away: bool
+
+
+class Guest(TypedDict):
+    until: str | None
+
+
+class SunRecord(TypedDict):
+    """Sun assist's decision for one switch point."""
+
+    point: str  # ISO instant of the switch point
+    status: str  # pending, holding or started
+    check_at: str | None
+    retries: NotRequired[int]
+    retry_at: NotRequired[str | None]
+
+
+class Restore(TypedDict):
+    hvac_on: bool
+    target: float
+    preset: str | None
+
+
+class ManualChange(TypedDict):
+    """A change by hand on a room with scheduling off (2.0.6): it ends and the room goes back."""
+
+    until: str | None
+    restore: Restore
+
+
+class ScheduleData(TypedDict):
+    presets: list[Preset]
+    temperatures: dict[str, dict[str, float | None]]  # room id -> preset id -> value; None: not used
+    rooms: dict[str, RoomSchedule]
+    overrides: dict[str, Override]
+    suspended: bool
+    unsuspended: list[str]
+    guest: Guest | None
+    sun: dict[str, SunRecord]
+    manual: dict[str, ManualChange]
+
 
 # Limits (decided 2026-11-10). Constants, not settings: raising later is easy,
 # lowering breaks schedules people already made.
@@ -58,17 +128,17 @@ class ScheduleError(ValueError):
 
 
 # ------------------------------------------------------------------ presets
-def builtin_presets() -> list[dict[str, Any]]:
+def builtin_presets() -> list[Preset]:
     return [{"id": pid, "name": name, "builtin": True} for pid, name in BUILTIN_PRESETS]
 
 
-def validate_presets(presets: Any) -> list[dict[str, Any]]:
+def validate_presets(presets: Any) -> list[Preset]:
     """Check the system preset list and return a clean copy."""
     if not isinstance(presets, list):
         raise ScheduleError("Presets must be a list")
     if len(presets) > MAX_PRESETS:
         raise ScheduleError(f"At most {MAX_PRESETS} presets, Eco and Warm included")
-    clean: list[dict[str, Any]] = []
+    clean: list[Preset] = []
     seen: set[str] = set()
     names: set[str] = set()
     for preset in presets:
@@ -82,7 +152,7 @@ def validate_presets(presets: Any) -> list[dict[str, Any]]:
     return clean
 
 
-def _clean_preset(preset: Any, seen: set[str], names: set[str]) -> dict[str, Any]:
+def _clean_preset(preset: Any, seen: set[str], names: set[str]) -> Preset:
     """One checked preset; `seen` and `names` are the ids and folded names before it."""
     if not isinstance(preset, Mapping):
         raise ScheduleError("A preset must be an object with an id and a name")
@@ -95,7 +165,10 @@ def _clean_preset(preset: Any, seen: set[str], names: set[str]) -> dict[str, Any
     color = preset.get("color")
     if color not in (None, "") and (not isinstance(color, str) or not _COLOR.match(color)):
         raise ScheduleError(f"Colour of {name} must be like #ff5722")
-    return {"id": pid, "name": name, "builtin": pid in dict(BUILTIN_PRESETS), **({"color": color} if color else {})}
+    item: Preset = {"id": pid, "name": name, "builtin": pid in dict(BUILTIN_PRESETS)}
+    if color:
+        item["color"] = color
+    return item
 
 
 def _preset_id(pid: Any, seen: set[str]) -> str:
@@ -117,7 +190,7 @@ def slug(name: str, taken: set[str]) -> str:
     return candidate
 
 
-def preset_ids(data: Mapping[str, Any]) -> list[str]:
+def preset_ids(data: ScheduleData) -> list[str]:
     return [p["id"] for p in data["presets"]]
 
 
@@ -132,11 +205,12 @@ def parse_time(value: Any) -> int:
     return minutes
 
 
-def validate_point(point: Any, presets: list[str]) -> dict[str, Any]:
+def validate_point(point: Any, presets: list[str]) -> SwitchPoint:
     if not isinstance(point, Mapping):
         raise ScheduleError("A switch point must be an object with a time and a preset")
-    time = point.get("time")
-    parse_time(time)
+    raw_time = point.get("time")
+    parse_time(raw_time)
+    time = str(raw_time)
     preset = point.get("preset")
     if preset != PRESET_OFF and preset not in presets:
         raise ScheduleError(f"Unknown preset {preset!r} at {time}")
@@ -146,7 +220,7 @@ def validate_point(point: Any, presets: list[str]) -> dict[str, Any]:
     return {"time": time, "preset": preset, "mode": mode}
 
 
-def validate_week(week: Any, presets: list[str]) -> list[list[dict[str, Any]]]:
+def validate_week(week: Any, presets: list[str]) -> Week:
     """Check a week of switch points (Monday first) and return it sorted.
 
     A day may be empty: the last point before it holds over midnight. The week
@@ -154,7 +228,7 @@ def validate_week(week: Any, presets: list[str]) -> list[list[dict[str, Any]]]:
     """
     if not isinstance(week, list) or len(week) != DAYS:
         raise ScheduleError(f"A week needs {DAYS} days, Monday first")
-    clean: list[list[dict[str, Any]]] = []
+    clean: Week = []
     for day in week:
         if not isinstance(day, list):
             raise ScheduleError("Each day must be a list of switch points")
@@ -170,12 +244,12 @@ def validate_week(week: Any, presets: list[str]) -> list[list[dict[str, Any]]]:
     return clean
 
 
-def one_block_week(preset: str) -> list[list[dict[str, Any]]]:
+def one_block_week(preset: str) -> Week:
     """One preset for the whole day, every day."""
     return [[{"time": "00:00", "preset": preset, "mode": MODE_AT}] for _ in range(DAYS)]
 
 
-def default_week() -> list[list[dict[str, Any]]]:
+def default_week() -> Week:
     """The easy start (2.0.1): Eco, Warm 07:00 to 22:00, Eco, every day.
 
     Two switch points, so the card's editor shows handles to drag right away.
@@ -184,12 +258,12 @@ def default_week() -> list[list[dict[str, Any]]]:
     return [[{"time": t, "preset": p, "mode": MODE_AT} for t, p in day] for _ in range(DAYS)]
 
 
-def presets_in_week(week: list[list[Mapping[str, Any]]]) -> set[str]:
+def presets_in_week(week: Week) -> set[str]:
     return {p["preset"] for day in week for p in day if p["preset"] != PRESET_OFF}
 
 
 # ------------------------------------------------------- room temperatures
-def preset_temperature(data: Mapping[str, Any], room_id: str, preset: str) -> float | None:
+def preset_temperature(data: ScheduleData, room_id: str, preset: str) -> float | None:
     """The room's temperature for a preset; None means Off (Off itself, or not used here)."""
     if preset == PRESET_OFF:
         return None
@@ -198,7 +272,7 @@ def preset_temperature(data: Mapping[str, Any], room_id: str, preset: str) -> fl
 
 
 # ---------------------------------------------------------------- the data
-def empty_data() -> dict[str, Any]:
+def empty_data() -> ScheduleData:
     return {
         "presets": builtin_presets(),
         "temperatures": {},
@@ -212,7 +286,7 @@ def empty_data() -> dict[str, Any]:
     }
 
 
-def validate_data(data: Any) -> dict[str, Any]:
+def validate_data(data: Any) -> ScheduleData:
     """Check stored data as a whole; a ScheduleError means it is left as it is on disk."""
     if not isinstance(data, Mapping):
         raise ScheduleError("Stored schedule data is not an object")
@@ -247,10 +321,10 @@ def _clean_temperatures(temps: Any, ids: list[str]) -> dict[str, dict[str, float
     return clean
 
 
-def _clean_rooms(rooms: Any, ids: list[str]) -> dict[str, dict[str, Any]]:
+def _clean_rooms(rooms: Any, ids: list[str]) -> dict[str, RoomSchedule]:
     if not isinstance(rooms, Mapping):
         raise ScheduleError("Room schedules must be an object per room")
-    clean: dict[str, dict[str, Any]] = {}
+    clean: dict[str, RoomSchedule] = {}
     for room_id, room in rooms.items():
         scheduling = room.get("scheduling") if isinstance(room, Mapping) else None
         if scheduling not in (SCHEDULING_ON, SCHEDULING_OFF):
@@ -263,7 +337,7 @@ def _clean_rooms(rooms: Any, ids: list[str]) -> dict[str, dict[str, Any]]:
     return clean
 
 
-def _clean_guest(guest: Any) -> dict[str, Any] | None:
+def _clean_guest(guest: Any) -> Guest | None:
     if guest is None:
         return None
     if not isinstance(guest, Mapping) or not (guest.get("until") is None or isinstance(guest["until"], str)):
@@ -271,17 +345,12 @@ def _clean_guest(guest: Any) -> dict[str, Any] | None:
     return {"until": guest.get("until")}
 
 
-def _clean_sun(sun: Any) -> dict[str, dict[str, Any]]:
+def _clean_sun(sun: Any) -> dict[str, SunRecord]:
     """Sun assist decisions: dropped rather than refused when odd."""
     if not isinstance(sun, Mapping):
         return {}
     return {
-        str(rid): {
-            "point": rec["point"],
-            "status": rec["status"],
-            "check_at": rec.get("check_at"),
-            **({"retries": int(rec["retries"]), "retry_at": rec.get("retry_at")} if "retries" in rec else {}),
-        }
+        str(rid): _clean_sun_record(rec)
         for rid, rec in sun.items()
         if isinstance(rec, Mapping)
         and isinstance(rec.get("point"), str)
@@ -289,11 +358,19 @@ def _clean_sun(sun: Any) -> dict[str, dict[str, Any]]:
     }
 
 
-def _clean_manual(manual: Any) -> dict[str, dict[str, Any]]:
+def _clean_sun_record(rec: Mapping[str, Any]) -> SunRecord:
+    clean: SunRecord = {"point": rec["point"], "status": rec["status"], "check_at": rec.get("check_at")}
+    if "retries" in rec:
+        clean["retries"] = int(rec["retries"])
+        clean["retry_at"] = rec.get("retry_at")
+    return clean
+
+
+def _clean_manual(manual: Any) -> dict[str, ManualChange]:
     """Changes by hand (2.0.6): dropped rather than refused when odd."""
     if not isinstance(manual, Mapping):
         return {}
-    clean: dict[str, dict[str, Any]] = {}
+    clean: dict[str, ManualChange] = {}
     for rid, rec in manual.items():
         record = _clean_manual_record(rec)
         if record is not None:
@@ -301,7 +378,7 @@ def _clean_manual(manual: Any) -> dict[str, dict[str, Any]]:
     return clean
 
 
-def _clean_manual_record(rec: Any) -> dict[str, Any] | None:
+def _clean_manual_record(rec: Any) -> ManualChange | None:
     back = rec.get("restore") if isinstance(rec, Mapping) else None
     if not isinstance(back, Mapping) or not (rec.get("until") is None or isinstance(rec["until"], str)):
         return None
@@ -319,7 +396,7 @@ def _clean_manual_record(rec: Any) -> dict[str, Any] | None:
 
 
 def sync_rooms(
-    data: dict[str, Any],
+    data: ScheduleData,
     rooms: Mapping[str, tuple[float | None, float | None]],
     defaults: tuple[float, float] = (15.0, 19.0),
 ) -> bool:
@@ -346,9 +423,16 @@ def sync_rooms(
                 row[pid] = float(value)
             elif new or row[pid] is None:
                 row[pid] = float(default)
-    for key in ("temperatures", "rooms", "overrides", "sun", "manual"):
-        for room_id in [r for r in data.setdefault(key, {}) if r not in rooms]:
-            del data[key][room_id]
+    tables: tuple[dict[str, Any], ...] = (
+        data.setdefault("temperatures", {}),
+        data.setdefault("rooms", {}),
+        data.setdefault("overrides", {}),
+        data.setdefault("sun", {}),
+        data.setdefault("manual", {}),
+    )
+    for table in tables:
+        for room_id in [r for r in table if r not in rooms]:
+            del table[room_id]
     data["unsuspended"] = [r for r in data.get("unsuspended", []) if r in rooms]
     return data != before
 
@@ -380,13 +464,11 @@ def local_instant(day: date, minutes: int, tz: tzinfo) -> datetime:
     return high
 
 
-def occurrences(
-    week: list[list[Mapping[str, Any]]], now: datetime, tz: tzinfo
-) -> list[tuple[datetime, Mapping[str, Any]]]:
+def occurrences(week: Week, now: datetime, tz: tzinfo) -> list[tuple[datetime, SwitchPoint]]:
     """Every switch point of last week, this week and next week as (instant, point), in order."""
     today = now.astimezone(tz).date()
     monday = today - timedelta(days=today.weekday())
-    out: list[tuple[datetime, Mapping[str, Any]]] = []
+    out: list[tuple[datetime, SwitchPoint]] = []
     for weeks in (-1, 0, 1):
         for index, day in enumerate(week):
             date_ = monday + timedelta(days=7 * weeks + index)
@@ -395,22 +477,18 @@ def occurrences(
     return out
 
 
-def current_occurrence(
-    week: list[list[Mapping[str, Any]]], now: datetime, tz: tzinfo
-) -> tuple[datetime, Mapping[str, Any]]:
+def current_occurrence(week: Week, now: datetime, tz: tzinfo) -> tuple[datetime, SwitchPoint]:
     """The switch point in force now and the instant it started (also over midnight)."""
     past = [item for item in occurrences(week, now, tz) if item[0] <= now]
     return past[-1]  # a week has at least one point, and last week is in the list
 
 
-def current_point(week: list[list[Mapping[str, Any]]], now: datetime, tz: tzinfo) -> Mapping[str, Any]:
+def current_point(week: Week, now: datetime, tz: tzinfo) -> SwitchPoint:
     """The switch point in force now (the last one at or before now, also over midnight)."""
     return current_occurrence(week, now, tz)[1]
 
 
-def next_change(
-    week: list[list[Mapping[str, Any]]], now: datetime, tz: tzinfo
-) -> tuple[datetime, Mapping[str, Any]] | None:
+def next_change(week: Week, now: datetime, tz: tzinfo) -> tuple[datetime, SwitchPoint] | None:
     """The next switch point to another preset than the one in force now.
 
     With a single preset all week (one block) there is no change; the next

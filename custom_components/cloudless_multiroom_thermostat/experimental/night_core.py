@@ -32,6 +32,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from . import tuner_core
+from .records import Episode, Night
 
 SCHEMA = 1
 
@@ -140,7 +141,7 @@ def analyse(
     prediction: dict[str, Any] | None = None,
     gas_start: float | None = None,
     gas_end: float | None = None,
-) -> dict[str, Any]:
+) -> Night:
     """Turn one night's samples into a record for nights.jsonl."""
     first, last = samples[0], samples[-1]
     k, n_quiet, mean_delta = fit_k(samples, first["t"])
@@ -210,7 +211,7 @@ def _night_reasons(samples: list[dict[str, Any]], n_quiet: int, mean_delta: floa
     return [reason for reason, failed in checks if failed]
 
 
-def _prediction_check(prediction: dict[str, Any] | None, last: dict[str, Any]) -> dict[str, float | None]:
+def _prediction_check(prediction: dict[str, Any] | None, last: dict[str, Any]) -> Night:
     """What the prediction said for the night's end, and how far off it was."""
     pred = predicted_at(prediction, last["t"]) if prediction else None
     if pred is None or last["room"] is None:
@@ -263,7 +264,7 @@ def room_nights(samples: list[dict[str, Any]], start_iso: str | None = None) -> 
     return out
 
 
-def cooling_per_room(nights: list[dict[str, Any]], rooms: list[tuple[str, str]]) -> list[dict[str, Any]]:
+def cooling_per_room(nights: list[Night], rooms: list[tuple[str, str]]) -> list[dict[str, Any]]:
     """
     Median cooling time constant per room over its last K_NIGHTS valid
     nights (#102). rooms is a list of (room_id, name). Rooms with fewer than
@@ -303,7 +304,7 @@ def _median(values: list[Any]) -> float:
     return values[mid] if len(values) % 2 else (values[mid - 1] + values[mid]) / 2
 
 
-def model(nights: list[dict[str, Any]]) -> tuple[float | None, float | None, int]:
+def model(nights: list[Night]) -> tuple[float | None, float | None, int]:
     """
     Median k over the last K_NIGHTS valid nights, and median evening drop
     over the last K_NIGHTS valid nights that measured one (heating off by
@@ -370,7 +371,7 @@ def predicted_at(prediction: dict[str, Any], iso: str) -> float | None:
 
 
 def warmup_rate(
-    episodes: list[dict[str, Any]], outdoor: float | None = None, *, room_id: str | None, room_name: str | None
+    episodes: list[Episode], outdoor: float | None = None, *, room_id: str | None, room_name: str | None
 ) -> tuple[float | None, int, str | None]:
     """
     Median warm-up speed (degC per minute) from the followed room's morning episodes
@@ -389,24 +390,25 @@ def warmup_rate(
     return _median(rates), len(rates), None
 
 
-def for_room(nights: list[dict[str, Any]], room_id: str | None) -> list[dict[str, Any]]:
+def for_room(nights: list[Night], room_id: str | None) -> list[Night]:
     """Nights of the room followed now. Nights recorded before nights stored
     their room have no room_id and are kept: one room was followed then too."""
     return [n for n in nights if n.get("room_id") in (None, room_id)]
 
 
-def _warmup_rates(episodes: list[dict[str, Any]], room_id: str | None, room_name: str | None) -> list[float]:
+def _warmup_rates(episodes: list[Episode], room_id: str | None, room_name: str | None) -> list[float]:
     rates = []
     for e in episodes:
-        if not tuner_core.is_room(e, room_id, room_name) or not e.get("rise_min"):
+        rise, start_temp = e.get("rise_min"), e.get("start_temp")
+        if not tuner_core.is_room(e, room_id, room_name) or not rise:
             continue
-        if "garden_doors" in e.get("invalid_reasons", []) or e.get("start_temp") is None:
+        if "garden_doors" in e.get("invalid_reasons", []) or start_temp is None:
             continue
         if not 5 <= _hour(e["start"]) < 11:
             continue
-        deficit = e["target"] - e["start_temp"]
+        deficit = e["target"] - start_temp
         if deficit > 0.2:
-            rates.append(deficit / e["rise_min"])
+            rates.append(deficit / rise)
     return rates[-K_NIGHTS:]
 
 
@@ -414,8 +416,8 @@ def predict(
     room_now: float | None,
     now_iso: str,
     forecast: list[tuple[str, float | None]],
-    nights: list[dict[str, Any]],
-    episodes: list[dict[str, Any]],
+    nights: list[Night],
+    episodes: list[Episode],
     comfort_at: str,
     gas_before6: float | None = None,
     gas_after6: float | None = None,
@@ -479,7 +481,7 @@ def _temp(value: float | None) -> str:
     return "-" if value is None else f"{value:.1f}"
 
 
-def night_line(n: dict[str, Any]) -> str:
+def night_line(n: Night) -> str:
     """One human-readable line about last night for the daily notification."""
     start = n["start"][11:16]
     end = n["end"][11:16]
@@ -491,14 +493,15 @@ def night_line(n: dict[str, Any]) -> str:
         "-" if n["outdoor_avg"] is None else n["outdoor_avg"],
         n["people_evening"] if n.get("people_evening") is not None else "-",
         n["hold_min"] if n["hold_min"] is not None else "-",
-        "{:+.1f}".format(n["evening_drop"]) if n.get("evening_drop") is not None else "-",
+        "-" if (drop := n.get("evening_drop")) is None else f"{drop:+.1f}",
     )
     if n["valid"]:
         base += ", cooling tau {} h".format(n["tau_h"])
     else:
         base += ", not used ({})".format(", ".join(n["invalid_reasons"]))
-    if n["prediction_error"] is not None:
-        base += ", predicted {:.1f} (error {:+.1f})".format(n["predicted_end_room"], n["prediction_error"])
+    predicted, error = n.get("predicted_end_room"), n["prediction_error"]
+    if predicted is not None and error is not None:  # they are set together
+        base += f", predicted {predicted:.1f} (error {error:+.1f})"
     return base
 
 

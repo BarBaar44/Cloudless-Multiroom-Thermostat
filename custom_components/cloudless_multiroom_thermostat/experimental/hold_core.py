@@ -20,6 +20,7 @@ from __future__ import annotations
 from typing import Any
 
 from . import tuner_core
+from .records import Episode
 
 SCHEMA = 1
 MIN_AFTER_MIN = 10  # minutes of samples after the flame stops, to see the coast
@@ -116,14 +117,14 @@ def model(records: list[dict[str, Any]], room_id: str | None, block: str, band: 
     return None
 
 
-def record(episode: dict[str, Any], data: dict[str, Any] | None, records: list[dict[str, Any]]) -> dict[str, Any]:
+def record(episode: Episode, data: dict[str, Any] | None, records: list[dict[str, Any]]) -> dict[str, Any]:
     """
     The hold record for one top-up: predicted from the earlier records, then
     measured. data is what store.read_samples returned.
     """
     samples = (data or {}).get("samples") or []
     band = tuner_core.outdoor_band(episode.get("outdoor_avg"))
-    rec = {
+    rec: dict[str, Any] = {
         "schema": SCHEMA,
         "start": episode["start"],
         "room_id": episode.get("room_id"),

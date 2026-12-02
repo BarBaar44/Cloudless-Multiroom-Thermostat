@@ -20,6 +20,7 @@ from ..const import (
 )
 from ..util import parse_dt
 from . import night_core, store
+from .records import Night
 from .runner_common import _LOGGER, MIN_NIGHT_HOURS, _parse_time
 
 if TYPE_CHECKING:
@@ -171,7 +172,7 @@ class NightMixin:
         self._publish_prediction(prediction)
         return prediction
 
-    def _cooling_per_room(self: ExperimentalRunner, nights: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    def _cooling_per_room(self: ExperimentalRunner, nights: list[Night]) -> list[dict[str, Any]]:
         return night_core.cooling_per_room(nights, [(r.room_id, r.name) for r in self.ctl.rooms.values()])
 
     def _publish_prediction(self: ExperimentalRunner, prediction: dict[str, Any]) -> None:

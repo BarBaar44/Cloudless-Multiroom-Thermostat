@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import Any
 
 from . import gas_core, night_core, tuner_core
+from .records import Episode, Night
 
 # Gas per degree-day
 GAS_DAYS = 365  # a full year of data holds a whole heating season
@@ -56,19 +57,21 @@ def gas_progress(summary: dict[str, Any] | None) -> dict[str, Any]:
     return {"done": days >= GAS_DAYS and rate_ok, "text": text}
 
 
-def night_bands(nights: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+def night_bands(nights: list[Night]) -> dict[str, dict[str, Any]]:
     """
     Per outdoor band over the last NIGHTS valid nights with a prediction:
     {band: {nights, mean, worst, ok}}. ok: the band has NIGHT_BAND_MIN
     nights and its errors hold (#139). A band with fewer nights has
     occurred but isn't confirmed: optimum start must not act in it yet.
     """
-    judged = [n for n in nights if n.get("valid") and n.get("prediction_error") is not None][-NIGHTS:]
+    judged = [(n, error) for n in nights if n.get("valid") and (error := n.get("prediction_error")) is not None][
+        -NIGHTS:
+    ]
     bands: dict[str, list[Any]] = {}
-    for n in judged:
+    for n, error in judged:
         band = tuner_core.outdoor_band(n.get("outdoor_avg"))
         if band != "unknown":
-            bands.setdefault(band, []).append(abs(n["prediction_error"]))
+            bands.setdefault(band, []).append(abs(error))
     out = {}
     for band, errors in bands.items():
         mean, worst = sum(errors) / len(errors), max(errors)
@@ -81,7 +84,7 @@ def night_bands(nights: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     return out
 
 
-def night_progress(nights: list[dict[str, Any]]) -> dict[str, Any]:
+def night_progress(nights: list[Night]) -> dict[str, Any]:
     """
     Proven after NIGHTS predicted nights, when the errors hold in every
     outdoor band that occurs (NIGHT_BAND_MIN of them), with at least one.
@@ -123,7 +126,7 @@ def _mean(values: list[Any]) -> float | None:
     return sum(values) / len(values) if values else None
 
 
-def _better(before: list[dict[str, Any]], after: list[dict[str, Any]]) -> bool:
+def _better(before: list[Episode], after: list[Episode]) -> bool:
     """Less overshoot or a faster warm-up on average."""
     for key in ("overshoot", "rise_min"):
         b, a = _mean([e.get(key) for e in before]), _mean([e.get(key) for e in after])
@@ -132,7 +135,7 @@ def _better(before: list[dict[str, Any]], after: list[dict[str, Any]]) -> bool:
     return False
 
 
-def _steady(baseline: list[dict[str, Any]], after: list[dict[str, Any]]) -> bool:
+def _steady(baseline: list[Episode], after: list[Episode]) -> bool:
     """Not worse than the baseline: overshoot and warm-up time within a small margin."""
     compared = False
     for key, worse in (
@@ -148,7 +151,7 @@ def _steady(baseline: list[dict[str, Any]], after: list[dict[str, Any]]) -> bool
     return compared
 
 
-def output_scale(record: dict[str, Any]) -> float:
+def output_scale(record: Episode) -> float:
     """
     What the PID output (0 to 1) is multiplied by to give the flow request, in degC.
 
@@ -163,7 +166,7 @@ def output_scale(record: dict[str, Any]) -> float:
     return 100.0
 
 
-def effective_gains(record: dict[str, Any]) -> dict[str, float | None]:
+def effective_gains(record: Episode) -> dict[str, float | None]:
     """
     Kp, Ki and Kd times the output scale: degC of flow request per degC of error.
 
@@ -172,10 +175,10 @@ def effective_gains(record: dict[str, Any]) -> dict[str, float | None]:
     these the same, so it is no PID change (#132).
     """
     scale = output_scale(record)
-    return {k: round(v * scale, 6) for k, v in sorted(record["params"].items())}
+    return {k: None if v is None else round(v * scale, 6) for k, v in sorted(record["params"].items())}
 
 
-def _why_nothing_before(earlier: list[dict[str, Any]], cap: float | None, schema: int) -> str | None:
+def _why_nothing_before(earlier: list[Episode], cap: float | None, schema: int) -> str | None:
     """Why no warm-up of a band before a change can be compared with the ones after it."""
     if not earlier:
         return "no warm-ups in this band before it"
@@ -190,7 +193,7 @@ def _why_nothing_before(earlier: list[dict[str, Any]], cap: float | None, schema
 
 
 def pid_changes(
-    episodes: list[dict[str, Any]], room_id: str | None = None, room_name: str | None = None
+    episodes: list[Episode], room_id: str | None = None, room_name: str | None = None
 ) -> dict[str, dict[str, Any]]:
     """
     PID values changed (by hand or by autotune) between valid warm-ups of the followed room
@@ -230,7 +233,7 @@ def pid_changes(
     return by_band
 
 
-def _run_from(followed: list[dict[str, Any]], gains: list[Any], i: int) -> list[dict[str, Any]]:
+def _run_from(followed: list[Episode], gains: list[Any], i: int) -> list[Episode]:
     """Warm-ups on the new values from followed[i], until the next change."""
     run = []
     for e, g in zip(followed[i:], gains[i:], strict=True):
@@ -240,16 +243,16 @@ def _run_from(followed: list[dict[str, Any]], gains: list[Any], i: int) -> list[
     return run
 
 
-def _band_change(followed: list[dict[str, Any]], i: int, run: list[dict[str, Any]], band: str) -> dict[str, Any]:
+def _band_change(followed: list[Episode], i: int, run: list[Episode], band: str) -> dict[str, Any]:
     """The change at followed[i] as seen in one band: comparable warm-ups before and after it."""
     first = next(e for e in run if e["outdoor_band"] == band)
     cap, schema = first.get("max_ch"), tuner_core.schema_of(first)
 
-    def comparable(e: dict[str, Any]) -> bool:
+    def comparable(e: Episode) -> bool:
         return e["outdoor_band"] == band and e.get("max_ch") == cap and tuner_core.schema_of(e) == schema
 
     before = [e for e in followed[:i] if comparable(e)][-PID_COMPARE_BEFORE:]
-    change = {
+    change: dict[str, Any] = {
         "before": before,
         "after": [e for e in run if comparable(e)],
         "date": str(followed[i].get("start", ""))[:10],
@@ -317,7 +320,7 @@ def _band_progress(band: str, change: dict[str, Any]) -> tuple[bool, str]:
     return n >= PID_EPISODES_AFTER and steady, text
 
 
-def bands_seen(episodes: list[dict[str, Any]], room_id: str | None = None, room_name: str | None = None) -> list[str]:
+def bands_seen(episodes: list[Episode], room_id: str | None = None, room_name: str | None = None) -> list[str]:
     """
     Outdoor bands with at least PID_BAND_MIN of the last PID_RECENT warm-ups of
     the followed room: the weather the house actually gets. A band that doesn't
@@ -333,7 +336,7 @@ def bands_seen(episodes: list[dict[str, Any]], room_id: str | None = None, room_
 
 
 def pid_progress(
-    episodes: list[dict[str, Any]],
+    episodes: list[Episode],
     room_id: str | None = None,
     room_name: str | None = None,
     optimum: dict[str, str] | None = None,
@@ -387,8 +390,8 @@ FEATURES = (("gas", "Gas per degree-day"), ("night", "Night model"), ("pid", "PI
 
 def statuses(
     gas_summary: dict[str, Any] | None,
-    nights: list[dict[str, Any]],
-    episodes: list[dict[str, Any]],
+    nights: list[Night],
+    episodes: list[Episode],
     room_id: str | None = None,
     room_name: str | None = None,
     optimum: dict[str, str] | None = None,

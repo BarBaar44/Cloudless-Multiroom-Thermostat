@@ -33,6 +33,7 @@ from datetime import datetime
 from typing import Any
 
 from . import tuner_core
+from .records import Episode
 
 SCHEMA = 1
 MIN_GAP_MIN = 10  # minutes between two top-ups; closer is one reheat in two parts
@@ -63,14 +64,14 @@ def _quartile(values: list[Any]) -> float:
     return values[max(math.ceil(0.75 * len(values)) - 1, 0)]
 
 
-def _burn_min(episode: dict[str, Any], hold: dict[str, Any] | None) -> float:
+def _burn_min(episode: Episode, hold: dict[str, Any] | None) -> float:
     """Heating burner minutes of a top-up: the episode's flame minutes without hot water, else the hold burn."""
     if episode.get("flame_on_min") is not None:
         return max(episode["flame_on_min"] - (episode.get("dhw_min") or 0), 0)
     return (hold or {}).get("measure", {}).get("burn_min")
 
 
-def _water(episode: dict[str, Any], hold: dict[str, Any] | None) -> float | None:
+def _water(episode: Episode, hold: dict[str, Any] | None) -> float | None:
     """The water temperature the burns reached: at flame off, else the episode peak, else the limit."""
     for value in (
         (hold or {}).get("measure", {}).get("water_at_off"),
@@ -82,7 +83,7 @@ def _water(episode: dict[str, Any], hold: dict[str, Any] | None) -> float | None
     return None
 
 
-def interval(first: dict[str, Any], second: dict[str, Any], hold: dict[str, Any] | None = None) -> dict[str, Any]:
+def interval(first: Episode, second: Episode, hold: dict[str, Any] | None = None) -> dict[str, Any]:
     """
     The hold interval from top-up `first` to the next episode of the same
     room, `second`. hold is first's hold record (#163), if any.
@@ -128,14 +129,14 @@ def model(records: list[dict[str, Any]], room_id: str | None, band: str) -> dict
 
 
 def record(
-    first: dict[str, Any], second: dict[str, Any], hold: dict[str, Any] | None, records: list[dict[str, Any]]
+    first: Episode, second: Episode, hold: dict[str, Any] | None, records: list[dict[str, Any]]
 ) -> dict[str, Any]:
     """
     The curve record for one hold interval: predicted from the earlier
     records of the room and band, then measured.
     """
     band = tuner_core.outdoor_band(first.get("outdoor_avg"))
-    rec = {
+    rec: dict[str, Any] = {
         "schema": SCHEMA,
         "start": first["start"],
         "room_id": first.get("room_id"),
@@ -152,12 +153,12 @@ def record(
     return {**rec, **m, "prediction": pred}
 
 
-def pairs(episodes: list[dict[str, Any]]) -> list[tuple[dict[str, Any], dict[str, Any]]]:
+def pairs(episodes: list[Episode]) -> list[tuple[Episode, Episode]]:
     """
     (first, second) for every top-up and the next episode of the same room,
     in start order. The last episode of a room has no pair yet.
     """
-    last: dict[Any, dict[str, Any]] = {}
+    last: dict[Any, Episode] = {}
     out = []
     for ep in sorted(episodes, key=lambda e: e["start"]):
         room_id = ep.get("room_id")
@@ -176,7 +177,7 @@ def _round_limit(value: float) -> float:
     return min(max(value, LIMIT_RANGE[0]), LIMIT_RANGE[1])
 
 
-def warm_ups(episodes: list[dict[str, Any]], room_id: str | None) -> list[dict[str, Any]]:
+def warm_ups(episodes: list[Episode], room_id: str | None) -> list[Episode]:
     """Valid warm-ups of the room at the latest flow limit and schema, with a requested flow."""
     ups = [
         e
@@ -194,7 +195,7 @@ def warm_ups(episodes: list[dict[str, Any]], room_id: str | None) -> list[dict[s
 
 
 def summary(
-    records: list[dict[str, Any]], episodes: list[dict[str, Any]], room_id: str | None, name: str
+    records: list[dict[str, Any]], episodes: list[Episode], room_id: str | None, name: str
 ) -> dict[str, Any] | None:
     """
     Per outdoor band for the room followed: the hold flows, the prediction
@@ -227,7 +228,8 @@ def summary(
                 r["prediction"]["error"] for r in rows if (r.get("prediction") or {}).get("error") is not None
             ][-MODEL_N:]
         if band_ups:
-            v["use"] = round(_median([e["flow_req_avg"] / e["max_ch"] for e in band_ups]), 2)
+            # warm_ups() keeps only warm-ups with a flow limit and a requested flow
+            v["use"] = round(_median([(e.get("flow_req_avg") or 0.0) / (e.get("max_ch") or 1.0) for e in band_ups]), 2)
         if len(rows) >= MIN_N:
             suggested = _round_limit(_quartile([r["hold_flow"] for r in rows[-SUGGEST_N:]]) + HEADROOM)
             if limit is not None and v["use"] is not None and v["use"] >= SATURATED and suggested < limit:

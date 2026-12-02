@@ -23,6 +23,7 @@ import math
 from typing import Any
 
 from . import tuner_core
+from .records import Episode
 
 SCHEMA = 1
 MAX_DEAD_MIN = 40  # dead times tried, 0 to this many minutes
@@ -194,14 +195,14 @@ def room_model(records: list[dict[str, Any]], room_id: str | None, band: str) ->
     return {key: _median([f[key] for f in fits]) for key in ("dead_min", "tau_min", "gain")} | {"fits": len(fits)}
 
 
-def record(episode: dict[str, Any], data: dict[str, Any] | None, records: list[dict[str, Any]]) -> dict[str, Any]:
+def record(episode: Episode, data: dict[str, Any] | None, records: list[dict[str, Any]]) -> dict[str, Any]:
     """
     The heat-up record for one episode: predicted with the model from the
     earlier records, then fitted. data is what store.read_samples returned.
     """
     samples = (data or {}).get("samples") or []
     band = tuner_core.outdoor_band(episode.get("outdoor_avg"))
-    rec = {"schema": SCHEMA, "start": episode["start"], "room_id": episode.get("room_id"), "band": band}
+    rec: dict[str, Any] = {"schema": SCHEMA, "start": episode["start"], "room_id": episode.get("room_id"), "band": band}
     if not samples:
         return {**rec, "fit": {"reason": "no_samples"}, "prediction": None}
     rec["prediction"] = predict(room_model(records, rec["room_id"], band), samples)

@@ -68,6 +68,7 @@ from ..const import (
 )
 from ..util import parse_dt
 from . import autotune, curve_core, gas_core, heatup_core, hold_core, night_core, store, tuner_core
+from .records import Episode
 from .runner_common import _LOGGER, EPISODE_MAX_GAP_MIN, EPISODE_SAVE_MIN, _num, signal_experimental
 
 if TYPE_CHECKING:
@@ -219,7 +220,7 @@ class ExperimentalRunner(NightMixin, GasMixin, ReportMixin):
             return {**rec, "new": rec["old"], "at_limit": True}
         return {**rec, "new": new}
 
-    async def _async_keep_samples(self, record: dict[str, Any], ep: dict[str, Any]) -> None:
+    async def _async_keep_samples(self, record: Episode, ep: dict[str, Any]) -> None:
         """Keep the episode's minute samples next to its record, for a model of how rooms heat up (#135).
 
         The record in episodes.jsonl only holds a summary; Home Assistant's
@@ -316,7 +317,7 @@ class ExperimentalRunner(NightMixin, GasMixin, ReportMixin):
 
     async def _async_autotune(
         self,
-        history: list[dict[str, Any]],
+        history: list[Episode],
         params: dict[str, float | None],
         rec: dict[str, Any] | None,
         tuner_state: dict[str, Any],
@@ -563,9 +564,8 @@ class ExperimentalRunner(NightMixin, GasMixin, ReportMixin):
         prices = await self._async_prices(record["start"][:10])
         price = gas_core.price_at(prices, int(record["start"][11:13]))
         record["gas_price"] = price
-        record["cost"] = (
-            round(record["gas_used"] * price, 2) if price is not None and record.get("gas_used") is not None else None
-        )
+        gas = record.get("gas_used")
+        record["cost"] = round(gas * price, 2) if price is not None and gas is not None else None
         await self._io(store.append_episode, self.f_episodes, record)
         await self._async_keep_samples(record, ep)
         await self._async_extra(self._update_heatup, "the heat-up model")
@@ -621,7 +621,7 @@ class ExperimentalRunner(NightMixin, GasMixin, ReportMixin):
         return f"{rec['param']} {rec['old']} -> {rec['new']} ({rec['why']})"
 
     def _publish_episode(
-        self, record: dict[str, Any] | None, rec: dict[str, Any] | None, auto_state: dict[str, Any] | None = None
+        self, record: Episode | None, rec: dict[str, Any] | None, auto_state: dict[str, Any] | None = None
     ) -> None:
         if record is not None:
             # .get: records copied from older versions may lack a field
@@ -646,7 +646,7 @@ class ExperimentalRunner(NightMixin, GasMixin, ReportMixin):
             )
         self._publish_advice(rec, auto_state)
 
-    def _advice_per_room(self, history: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    def _advice_per_room(self, history: list[Episode]) -> list[dict[str, Any]]:
         """Advice for every room with enough warm-ups (#101); observe only, never applied."""
         params = self._params()
         if not all(v is not None for v in params.values()):

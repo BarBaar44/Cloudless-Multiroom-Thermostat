@@ -42,6 +42,7 @@ from datetime import datetime, timedelta
 from typing import Any, TypeGuard
 
 from . import tuner_core
+from .records import Episode
 
 EPISODES_AFTER = 2  # valid warm-ups on the new values before a change is judged
 CHECK_MAX_DAYS = 14  # a check without a verdict by then ends, and the change stays
@@ -80,7 +81,7 @@ def _mean(values: list[Any]) -> float | None:
     return sum(values) / len(values) if values else None
 
 
-def means(episodes: list[dict[str, Any]], verdict: str) -> dict[str, float | None]:
+def means(episodes: list[Episode], verdict: str) -> dict[str, float | None]:
     return {key: _mean([e.get(key) for e in episodes]) for key in METRICS[verdict]}
 
 
@@ -104,8 +105,8 @@ def usable(rec: dict[str, Any] | None) -> TypeGuard[dict[str, Any]]:
 
 
 def _after(
-    history: list[dict[str, Any]], pending: dict[str, Any], room_id: str | None, room_name: str | None
-) -> list[dict[str, Any]]:
+    history: list[Episode], pending: dict[str, Any], room_id: str | None, room_name: str | None
+) -> list[Episode]:
     return [
         e
         for e in history
@@ -123,7 +124,7 @@ def _entry(kind: str, at: str, param: str, old: float, new: float, why: str) -> 
 
 
 def decide(
-    history: list[dict[str, Any]],
+    history: list[Episode],
     params: dict[str, Any],
     rec: dict[str, Any] | None,
     state: dict[str, Any],
@@ -180,7 +181,7 @@ def decide(
 def _judge_pending(
     state: dict[str, Any],
     pending: dict[str, Any],
-    history: list[dict[str, Any]],
+    history: list[Episode],
     params: dict[str, Any],
     now: str,
     room_id: str | None,
@@ -249,7 +250,7 @@ def _advice_blocked(state: dict[str, Any], rec: dict[str, Any], params: dict[str
 
 def _pending_for(
     rec: dict[str, Any],
-    history: list[dict[str, Any]],
+    history: list[Episode],
     params: dict[str, Any],
     now: str,
     room_id: str | None,
@@ -278,7 +279,7 @@ def _pending_for(
     }
 
 
-def _probe_means(episodes: list[dict[str, Any]]) -> dict[str, float | None]:
+def _probe_means(episodes: list[Episode]) -> dict[str, float | None]:
     return {key: _mean([e.get(key) for e in episodes]) for key in PROBE_METRICS}
 
 
@@ -294,7 +295,7 @@ def probe_better(before: dict[str, float | None], after: dict[str, float | None]
     return down and not up
 
 
-def _group(e: dict[str, Any]) -> tuple[Any, ...]:
+def _group(e: Episode) -> tuple[Any, ...]:
     return e["outdoor_band"], e.get("max_ch"), tuner_core.schema_of(e)
 
 
@@ -305,8 +306,8 @@ def _confirmed(state: dict[str, Any], params: dict[str, Any], group: tuple[Any, 
 
 
 def _streak(
-    history: list[dict[str, Any]], params: dict[str, Any], room_id: str | None, room_name: str | None
-) -> list[dict[str, Any]] | None:
+    history: list[Episode], params: dict[str, Any], room_id: str | None, room_name: str | None
+) -> list[Episode] | None:
     """The last PROBE_STREAK warm-ups, when all ran on params and met every target; else None."""
     last = [e for e in history if tuner_core.for_advice(e, room_id, room_name)][-PROBE_STREAK:]
     if len(last) < PROBE_STREAK:
@@ -368,7 +369,7 @@ def _optimum(state: dict[str, Any], params: dict[str, Any], group: tuple[Any, ..
 
 def _maybe_probe(
     state: dict[str, Any],
-    history: list[dict[str, Any]],
+    history: list[Episode],
     params: dict[str, Any],
     now: str,
     room_id: str | None,
@@ -408,7 +409,7 @@ def _maybe_probe(
 def _judge_probe(
     state: dict[str, Any],
     pending: dict[str, Any],
-    history: list[dict[str, Any]],
+    history: list[Episode],
     now: str,
     room_id: str | None,
     room_name: str | None,
@@ -466,7 +467,7 @@ def is_reverted(state: dict[str, Any] | None, rec: dict[str, Any] | None) -> boo
 
 
 def status_line(
-    state: dict[str, Any], history: list[dict[str, Any]], room_id: str | None = None, room_name: str | None = None
+    state: dict[str, Any], history: list[Episode], room_id: str | None = None, room_name: str | None = None
 ) -> str | None:
     """The check in progress, for the report; None when nothing is pending."""
     pending = (state or {}).get("pending")

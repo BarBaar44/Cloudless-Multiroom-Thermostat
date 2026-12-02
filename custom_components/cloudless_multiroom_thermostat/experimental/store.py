@@ -14,12 +14,13 @@ import logging
 import os
 import tempfile
 import time
+from collections.abc import Mapping
 from typing import Any
 
 _LOGGER = logging.getLogger(__name__)
 
 
-def append_episode(path: str, episode: dict[str, Any]) -> None:
+def append_episode(path: str, episode: Mapping[str, object]) -> None:
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "a", encoding="utf-8") as f:
         f.write(json.dumps(episode, sort_keys=True) + "\n")
@@ -27,7 +28,7 @@ def append_episode(path: str, episode: dict[str, Any]) -> None:
         os.fsync(f.fileno())
 
 
-def read_episodes(path: str, last_n: int | None = None) -> list[dict[str, Any]]:
+def read_episodes(path: str, last_n: int | None = None) -> list[Any]:
     """All records in path, or the last last_n.
 
     The whole file is parsed either way, so there is no saving in a cap: a
