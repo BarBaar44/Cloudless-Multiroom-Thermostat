@@ -29,6 +29,7 @@ from ..const import (
     NOTIFY_SUMMARY,
 )
 from . import autotune, curve_core, gas_core, heatup_core, hold_core, night_core, progress, store, tuner_core
+from .records import Episode, Night
 from .runner_common import FORECAST_RETRIES, FORECAST_RETRY_DELAY, _num
 
 if TYPE_CHECKING:
@@ -213,7 +214,7 @@ class ReportMixin:
 
     async def _async_report_night_lines(
         self: ExperimentalRunner, today: str, predict: bool
-    ) -> tuple[list[dict[str, Any]], list[str]]:
+    ) -> tuple[list[Night], list[str]]:
         """The nights and the night lines: tonight's, the prediction and the cooling."""
         # The prediction is made once a day at 21:00; a manual report shows the stored one.
         if predict:
@@ -229,7 +230,7 @@ class ReportMixin:
             night_lines.append(cooling)
         return nights, night_lines
 
-    async def _async_report_curve(self: ExperimentalRunner, episodes: list[dict[str, Any]]) -> dict[str, Any] | None:
+    async def _async_report_curve(self: ExperimentalRunner, episodes: list[Episode]) -> dict[str, Any] | None:
         followed = self.room
         if not followed:
             return None
@@ -241,7 +242,7 @@ class ReportMixin:
         self: ExperimentalRunner,
         p: dict[str, float | None],
         tuner_state: dict[str, Any],
-        episodes: list[dict[str, Any]],
+        episodes: list[Episode],
         today: str,
     ) -> tuple[list[str], list[str], list[str], str]:
         """The PID lines, the automatic change lines, today's changes and the advice text."""
@@ -263,14 +264,14 @@ class ReportMixin:
         pid_lines += self._report_per_room(episodes)
         return pid_lines, auto_lines, changes_today, rec_text
 
-    def _report_auto_status(self: ExperimentalRunner, auto_state: Any, episodes: list[dict[str, Any]]) -> list[str]:
+    def _report_auto_status(self: ExperimentalRunner, auto_state: Any, episodes: list[Episode]) -> list[str]:
         followed = self.room
         status = autotune.status_line(
             auto_state, episodes, followed.room_id if followed else None, followed.name if followed else None
         )
         return [status] if status else []
 
-    def _report_per_room(self: ExperimentalRunner, episodes: list[dict[str, Any]]) -> list[str]:
+    def _report_per_room(self: ExperimentalRunner, episodes: list[Episode]) -> list[str]:
         self._per_room = self._advice_per_room(episodes)
         if not self._per_room:
             return []
@@ -283,7 +284,7 @@ class ReportMixin:
         ]
 
     def _report_boiler_identity(
-        self: ExperimentalRunner, episodes: list[dict[str, Any]]
+        self: ExperimentalRunner, episodes: list[Episode]
     ) -> tuple[dict[str, float | None], dict[str, Any]]:
         """The boiler identity settings and its minimum power."""
         identity = {
@@ -350,7 +351,7 @@ class ReportMixin:
             return title, None
         return title, body + "\n\nFull report: the Learning features report sensor."
 
-    def _summary_lines(self: ExperimentalRunner, todays: list[dict[str, Any]], rec_text: str) -> list[str]:
+    def _summary_lines(self: ExperimentalRunner, todays: list[Episode], rec_text: str) -> list[str]:
         """At most three short lines for the summary notification."""
         warm = f"Warm-ups today: {len(todays)}"
         overshoot = self.values.get("last_overshoot", (None, {}))[0]

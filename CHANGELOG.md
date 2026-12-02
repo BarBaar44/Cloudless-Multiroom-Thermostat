@@ -8,6 +8,7 @@
 - **Under the hood: the card gets the same checks as the integration** (lint, formatter, type check and a coverage floor in CI).
 - **Under the hood: no function too complex to read in one go.** The lint now refuses any function with a cyclomatic complexity above 10. The nine that were above it (the evening report, service setup, the presets dialog, schedule validation, autotune, the warm-up analysis and fit, and the gas split) are split into small named steps, as are the three densest learning functions (night analysis, heating curve line, PID changes). The learning models share one guard, and a failed weather forecast is now logged. Nothing changes in how the heating works.
 - **Under the hood: the card too.** The card's lint now refuses a function with a complexity above 10 or longer than 80 lines. The header update, room rows, schedule line, Today view, presets dialog, week editor, drag handling and target dialog are split into small named steps, and duplicated helpers (blocks of a day, pointer capture, lane under the pointer) exist once. Code nothing used any more is removed. Nothing changes in how the card looks or works.
+- **Under the hood: typed records.** The schedule file (presets, weeks, overrides, changes by hand, sun assist, guest mode) and the learning records (warm-ups and nights) have declared shapes, so the type check catches a misspelt or missing field. Nothing changes in how the heating works.
 
 ## 2.0.7
 
