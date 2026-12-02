@@ -35,6 +35,23 @@ if TYPE_CHECKING:
     from .runner import ExperimentalRunner
 
 
+def _join_blocks(*blocks: str | None) -> str:
+    """The report blocks with a blank line between them; None leaves a block out."""
+    return "\n\n".join(b for b in blocks if b is not None)
+
+
+def _heatup_attr(heatup: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [
+        {
+            "room": r["room"],
+            "bands": {
+                b: {"fits": v["fits"], "model": v["model"], "errors": v["errors"]} for b, v in r["bands"].items()
+            },
+        }
+        for r in heatup
+    ]
+
+
 class ReportMixin:
     """The 21:00 report and the forecast retry (mixin of ExperimentalRunner)."""
 
@@ -86,93 +103,24 @@ class ReportMixin:
         episodes = await self._io(store.read_episodes, self.f_episodes)
         todays = [e for e in episodes if e["start"][:10] == today]
         tuner_state = await self._io(store.read_state, self.f_state)
-        rec = tuner_state.get("recommendation")
         p = self._params()
-        boiler = {"max_ch": self._float(CONF_EXP_MAX_CH), "dhw_setpoint": self._float(CONF_EXP_DHW_SETPOINT)}
-        boiler_line = self._boiler_line if repost else tuner_core.boiler_change_line(tuner_state.get("boiler"), boiler)
-        if predict:
-            self._boiler_line = boiler_line
-        if predict and any(v is not None for v in boiler.values()):
-            # Keep the last known value of a setting that is unavailable right now
-            known = {**(tuner_state.get("boiler") or {}), **{k: v for k, v in boiler.items() if v is not None}}
-            if known != tuner_state.get("boiler"):
-                tuner_state["boiler"] = known
-                await self._io(store.write_state, self.f_state, tuner_state)
+        boiler_line = await self._async_report_boiler_line(tuner_state, predict, repost)
         lines = [tuner_core.summary_line(e) for e in todays] or ["- no complete warm-up episodes today"]
-        # The prediction is made once a day at 21:00; a manual report shows the stored one.
-        if predict:
-            prediction = await self._async_predict()
-        else:
-            prediction = (await self._io(store.read_state, self.f_night_state)).get("prediction")
-        nights = await self._io(store.read_episodes, self.f_nights)
-        night_lines = [night_core.night_line(n) for n in nights if n["end"][:10] == today] or ["- no night recorded"]
-        if prediction:
-            night_lines.append(night_core.prediction_line(prediction))
-        heatup = heatup_core.summary(
-            await self._async_update_heatup(), [(r.room_id, r.name) for r in self.ctl.rooms.values()]
-        )
-        heatup_line = heatup_core.summary_line(heatup)
-        hold = hold_core.summary(
-            await self._async_update_hold(), [(r.room_id, r.name) for r in self.ctl.rooms.values()]
-        )
-        hold_line = hold_core.summary_line(hold)
-        followed = self.room
-        curve = (
-            curve_core.summary(await self._async_update_curve(), episodes, followed.room_id, followed.name)
-            if followed
-            else None
-        )
-        curve_learned_line = curve_core.summary_line(curve)
-        cooling = night_core.cooling_line(self._cooling_per_room(nights))
-        if cooling:
-            night_lines.append(cooling)
+        nights, night_lines = await self._async_report_night_lines(today, predict)
+        rooms = [(r.room_id, r.name) for r in self.ctl.rooms.values()]
+        heatup = heatup_core.summary(await self._async_extra(self._update_heatup, "the heat-up model"), rooms)
+        hold = hold_core.summary(await self._async_extra(self._update_hold, "the hold profile"), rooms)
+        curve = await self._async_report_curve(episodes)
         gas = await self._async_gas_summary()
-
-        pid_lines = []
-        if all(v is not None for v in p.values()):
-            pid_lines.append(f"Current: Kp {p['kp']}, Ki {p['ki']}, Kd {p['kd']}")
-        auto_lines: list[str] = []
-        changes_today: list[str] = []
-        if self._auto_on:
-            auto_state = tuner_state.get("auto")
-            rec_text = self._rec_text(rec, auto_state)
-            pid_lines.append(f"Advice (applied automatically): {rec_text}")
-            changes_today = autotune.log_lines(auto_state, today)
-            auto_lines = list(changes_today)
-            followed = self.room
-            status = autotune.status_line(
-                auto_state, episodes, followed.room_id if followed else None, followed.name if followed else None
-            )
-            if status:
-                auto_lines.append(status)
-        else:
-            rec_text = self._rec_text(rec)
-            pid_lines.append(f"Would change (observe mode, nothing applied): {rec_text}")
-        self._per_room = self._advice_per_room(episodes)
-        if self._per_room:
-            pid_lines.append("Per room (observe only, never applied):")
-            pid_lines += [
-                f"- {r['room']}{' (followed)' if r['followed'] else ''}, {r['warm_ups']} warm-ups: {r['advice']}"
-                for r in self._per_room_attr()
-            ]
+        pid_lines, auto_lines, changes_today, rec_text = self._report_pid(p, tuner_state, episodes, today)
         room = self.room
         night_title = f"Night, {room.name if room else 'no room'} (observe mode):"
         gas_line = (
             gas_core.summary_line(gas) if gas else "Gas per degree-day: set a gas meter and an outdoor sensor to enable"
         )
         curve_line = tuner_core.curve_line(episodes)
-        identity = {
-            "member_id": self._float(CONF_EXP_MEMBER_ID),
-            "max_capacity": self._float(CONF_EXP_MAX_CAPACITY),
-            "min_modulation": self._float(CONF_EXP_MIN_MODULATION),
-        }
-        min_power = tuner_core.min_power(
-            episodes,
-            _num(self._s.get(CONF_EXP_MIN_POWER)),
-            tuner_core.boiler_min_power(identity["max_capacity"], identity["min_modulation"]),
-        )
-        identity_line = tuner_core.boiler_identity_line(identity)
-        low_load = [e for e in episodes if e.get("low_load")]
+        identity, min_power = self._report_boiler_identity(episodes)
+        show_min_power = any(e.get("low_load") for e in episodes) or min_power["source"] != "measuring"
         maturity = progress.statuses(
             gas,
             nights,
@@ -183,43 +131,27 @@ class ReportMixin:
         )
         progress_lines = progress.lines_from(maturity)
 
-        message = "\n".join(lines) + "\n\n" + "\n".join(pid_lines)
-        if auto_lines:
-            message += "\n\nAutomatic PID changes:\n" + "\n".join(auto_lines)
-        if boiler_line:
-            message += f"\n\n{boiler_line}"
-        message += f"\n\n{night_title}\n" + "\n".join(night_lines)
-        message += f"\n\n{gas_line}"
-        if curve_line:
-            message += f"\n\n{curve_line}"
-        if heatup_line:
-            message += f"\n\n{heatup_line}"
-        if hold_line:
-            message += f"\n\n{hold_line}"
-        if curve_learned_line:
-            message += f"\n\n{curve_learned_line}"
-        if low_load or min_power["source"] != "measuring":
-            message += f"\n\n{tuner_core.min_power_line(min_power)}"
-        if identity_line:
-            message += f"\n\n{identity_line}"
-        message += "\n\nLearning progress:\n" + "\n".join(progress_lines)
-        message += f"\n\n[What these mean]({DOCS_EXPERIMENTAL_URL})"
+        message = _join_blocks(
+            "\n".join(lines),
+            "\n".join(pid_lines),
+            "Automatic PID changes:\n" + "\n".join(auto_lines) if auto_lines else None,
+            boiler_line or None,
+            f"{night_title}\n" + "\n".join(night_lines),
+            gas_line,
+            curve_line or None,
+            heatup_core.summary_line(heatup) or None,
+            hold_core.summary_line(hold) or None,
+            curve_core.summary_line(curve) or None,
+            tuner_core.min_power_line(min_power) if show_min_power else None,
+            tuner_core.boiler_identity_line(identity) or None,
+            "Learning progress:\n" + "\n".join(progress_lines),
+            f"[What these mean]({DOCS_EXPERIMENTAL_URL})",
+        )
 
         # Events since the last evening report; only the 21:00 report moves that baseline
         saved = await self._io(store.read_state, self.f_report)
         now = dt_util.now()
-        events = list(saved.get("events") or []) if repost else []
-        if predict:
-            events = [*changes_today]
-            if boiler_line:
-                events.append(f"- {boiler_line}")
-            events += progress.maturity_events(saved.get("done"), maturity)
-            since = saved.get("events_at")
-            since_ts = datetime.fromisoformat(since).timestamp() if since else (now - timedelta(days=1)).timestamp()
-            events += [
-                f"- Unreadable learning file moved aside: {name}"
-                for name in await self._io(store.moved_aside_since, self.dir, since_ts)
-            ]
+        events = await self._async_report_events(saved, now, predict, repost, [*changes_today], boiler_line, maturity)
         summary = self._summary_lines(todays, rec_text)
         attrs = {
             "summary": summary,
@@ -232,16 +164,7 @@ class ReportMixin:
             "gas": gas_line,
             "heating_curve": curve_line,
             "min_power": min_power,
-            "heatup": [
-                {
-                    "room": r["room"],
-                    "bands": {
-                        b: {"fits": v["fits"], "model": v["model"], "errors": v["errors"]}
-                        for b, v in r["bands"].items()
-                    },
-                }
-                for r in heatup
-            ],
+            "heatup": _heatup_attr(heatup),
             "hold": [{"room": r["room"], "top_ups": r["top_ups"], "blocks": r["blocks"]} for r in hold],
             "curve": {"room": curve["room"], "limit": curve["limit"], "bands": curve["bands"]} if curve else None,
             "boiler_identity": identity,
@@ -256,23 +179,7 @@ class ReportMixin:
         await self._io(store.write_state, self.f_report, record)
         self._set("report", now, attrs)
 
-        title = f"{self.ctl.entry.title}: learning features report {today}"
-        if not (predict or repost):
-            body = message  # asked for: always the whole report
-        else:
-            mode = self._s.get(CONF_EXP_NOTIFY) or DEFAULT_NOTIFY
-            body = None
-            if mode == NOTIFY_FULL:
-                body = message
-            elif mode == NOTIFY_SUMMARY:
-                body = "\n".join(summary)
-                if events:
-                    body += "\n\n" + "\n".join(events)
-            elif mode == NOTIFY_EVENTS and events and predict:
-                title = f"{self.ctl.entry.title}: learning features {today}"
-                body = "\n".join(events)
-            if body is not None and mode != NOTIFY_FULL:
-                body += "\n\nFull report: the Learning features report sensor."
+        title, body = self._report_notification(message, summary, events, today, predict, repost)
         if body is not None:
             persistent_notification.async_create(
                 self.hass,
@@ -280,6 +187,168 @@ class ReportMixin:
                 title=title,
                 notification_id=f"{DOMAIN}_{self.ctl.entry.entry_id}_report",
             )
+
+    async def _async_report_boiler_line(
+        self: ExperimentalRunner, tuner_state: dict[str, Any], predict: bool, repost: bool
+    ) -> str | None:
+        """The boiler change line; the 21:00 report also stores the settings it compared against."""
+        boiler = {"max_ch": self._float(CONF_EXP_MAX_CH), "dhw_setpoint": self._float(CONF_EXP_DHW_SETPOINT)}
+        before: Any = tuner_state.get("boiler")
+        boiler_line = self._boiler_line if repost else tuner_core.boiler_change_line(before, boiler)
+        if predict:
+            self._boiler_line = boiler_line
+            await self._async_store_boiler(tuner_state, boiler)
+        return boiler_line
+
+    async def _async_store_boiler(
+        self: ExperimentalRunner, tuner_state: dict[str, Any], boiler: dict[str, float | None]
+    ) -> None:
+        if all(v is None for v in boiler.values()):
+            return
+        # Keep the last known value of a setting that is unavailable right now
+        known = {**(tuner_state.get("boiler") or {}), **{k: v for k, v in boiler.items() if v is not None}}
+        if known != tuner_state.get("boiler"):
+            tuner_state["boiler"] = known
+            await self._io(store.write_state, self.f_state, tuner_state)
+
+    async def _async_report_night_lines(
+        self: ExperimentalRunner, today: str, predict: bool
+    ) -> tuple[list[dict[str, Any]], list[str]]:
+        """The nights and the night lines: tonight's, the prediction and the cooling."""
+        # The prediction is made once a day at 21:00; a manual report shows the stored one.
+        if predict:
+            prediction = await self._async_predict()
+        else:
+            prediction = (await self._io(store.read_state, self.f_night_state)).get("prediction")
+        nights = await self._io(store.read_episodes, self.f_nights)
+        night_lines = [night_core.night_line(n) for n in nights if n["end"][:10] == today] or ["- no night recorded"]
+        if prediction:
+            night_lines.append(night_core.prediction_line(prediction))
+        cooling = night_core.cooling_line(self._cooling_per_room(nights))
+        if cooling:
+            night_lines.append(cooling)
+        return nights, night_lines
+
+    async def _async_report_curve(self: ExperimentalRunner, episodes: list[dict[str, Any]]) -> dict[str, Any] | None:
+        followed = self.room
+        if not followed:
+            return None
+        return curve_core.summary(
+            await self._async_extra(self._update_curve, "the heating curve"), episodes, followed.room_id, followed.name
+        )
+
+    def _report_pid(
+        self: ExperimentalRunner,
+        p: dict[str, float | None],
+        tuner_state: dict[str, Any],
+        episodes: list[dict[str, Any]],
+        today: str,
+    ) -> tuple[list[str], list[str], list[str], str]:
+        """The PID lines, the automatic change lines, today's changes and the advice text."""
+        rec = tuner_state.get("recommendation")
+        pid_lines = []
+        if all(v is not None for v in p.values()):
+            pid_lines.append(f"Current: Kp {p['kp']}, Ki {p['ki']}, Kd {p['kd']}")
+        auto_lines: list[str] = []
+        changes_today: list[str] = []
+        if self._auto_on:
+            auto_state: Any = tuner_state.get("auto")
+            rec_text = self._rec_text(rec, auto_state)
+            pid_lines.append(f"Advice (applied automatically): {rec_text}")
+            changes_today = autotune.log_lines(auto_state, today)
+            auto_lines = [*changes_today, *self._report_auto_status(auto_state, episodes)]
+        else:
+            rec_text = self._rec_text(rec)
+            pid_lines.append(f"Would change (observe mode, nothing applied): {rec_text}")
+        pid_lines += self._report_per_room(episodes)
+        return pid_lines, auto_lines, changes_today, rec_text
+
+    def _report_auto_status(self: ExperimentalRunner, auto_state: Any, episodes: list[dict[str, Any]]) -> list[str]:
+        followed = self.room
+        status = autotune.status_line(
+            auto_state, episodes, followed.room_id if followed else None, followed.name if followed else None
+        )
+        return [status] if status else []
+
+    def _report_per_room(self: ExperimentalRunner, episodes: list[dict[str, Any]]) -> list[str]:
+        self._per_room = self._advice_per_room(episodes)
+        if not self._per_room:
+            return []
+        return [
+            "Per room (observe only, never applied):",
+            *(
+                f"- {r['room']}{' (followed)' if r['followed'] else ''}, {r['warm_ups']} warm-ups: {r['advice']}"
+                for r in self._per_room_attr()
+            ),
+        ]
+
+    def _report_boiler_identity(
+        self: ExperimentalRunner, episodes: list[dict[str, Any]]
+    ) -> tuple[dict[str, float | None], dict[str, Any]]:
+        """The boiler identity settings and its minimum power."""
+        identity = {
+            "member_id": self._float(CONF_EXP_MEMBER_ID),
+            "max_capacity": self._float(CONF_EXP_MAX_CAPACITY),
+            "min_modulation": self._float(CONF_EXP_MIN_MODULATION),
+        }
+        min_power = tuner_core.min_power(
+            episodes,
+            _num(self._s.get(CONF_EXP_MIN_POWER)),
+            tuner_core.boiler_min_power(identity["max_capacity"], identity["min_modulation"]),
+        )
+        return identity, min_power
+
+    async def _async_report_events(
+        self: ExperimentalRunner,
+        saved: dict[str, Any],
+        now: datetime,
+        predict: bool,
+        repost: bool,
+        changes_today: list[str],
+        boiler_line: str | None,
+        maturity: dict[str, Any],
+    ) -> list[str]:
+        """Events since the last evening report; only the 21:00 report moves that baseline."""
+        if not predict:
+            return list(saved.get("events") or []) if repost else []
+        events = [*changes_today]
+        if boiler_line:
+            events.append(f"- {boiler_line}")
+        events += progress.maturity_events(saved.get("done"), maturity)
+        since = saved.get("events_at")
+        since_ts = datetime.fromisoformat(since).timestamp() if since else (now - timedelta(days=1)).timestamp()
+        events += [
+            f"- Unreadable learning file moved aside: {name}"
+            for name in await self._io(store.moved_aside_since, self.dir, since_ts)
+        ]
+        return events
+
+    def _report_notification(
+        self: ExperimentalRunner,
+        message: str,
+        summary: list[str],
+        events: list[str],
+        today: str,
+        predict: bool,
+        repost: bool,
+    ) -> tuple[str, str | None]:
+        """Title and body of the notification; no body means don't notify."""
+        title = f"{self.ctl.entry.title}: learning features report {today}"
+        if not (predict or repost):
+            return title, message  # asked for: always the whole report
+        mode = self._s.get(CONF_EXP_NOTIFY) or DEFAULT_NOTIFY
+        if mode == NOTIFY_FULL:
+            return title, message
+        if mode == NOTIFY_SUMMARY:
+            body = "\n".join(summary)
+            if events:
+                body += "\n\n" + "\n".join(events)
+        elif mode == NOTIFY_EVENTS and events and predict:
+            title = f"{self.ctl.entry.title}: learning features {today}"
+            body = "\n".join(events)
+        else:
+            return title, None
+        return title, body + "\n\nFull report: the Learning features report sensor."
 
     def _summary_lines(self: ExperimentalRunner, todays: list[dict[str, Any]], rec_text: str) -> list[str]:
         """At most three short lines for the summary notification."""

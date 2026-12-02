@@ -94,36 +94,49 @@ def fit(samples: list[dict[str, Any]]) -> dict[str, Any]:
     if series is None:
         return {"reason": "no_data"}
     y, u, _ = series
-    if len(y) < MIN_SAMPLES + 1:
-        return {"reason": "too_short"}
-    if max(y) < MIN_RISE:
-        return {"reason": "no_rise"}
-    if max(u) <= 0:
-        return {"reason": "no_flow"}
+    reason = _unfit_reason(y, u)
+    if reason:
+        return {"reason": reason}
     best = None
     for dead in range(min(MAX_DEAD_MIN, len(y) - MIN_SAMPLES) + 1):
-        r = _fit_dead(y, u, dead)
-        if r is None:
-            continue
-        a, b, sse = r
-        if not 0 < a < 1 or b <= 0:
-            continue
-        tau = -1 / math.log(a)
-        if not TAU_RANGE[0] <= tau <= TAU_RANGE[1]:
-            continue
-        n = len(y) - 1
-        if best is None or sse < best[3]:
-            best = (dead, tau, b / (1 - a), sse, n)
+        candidate = _candidate(y, u, dead)
+        if candidate is not None and (best is None or candidate[3] < best[3]):
+            best = candidate
     if best is None:
         return {"reason": "no_fit"}
-    dead, tau, gain, sse, n = best
+    dead, tau, gain, sse = best
     return {
         "dead_min": dead,
         "tau_min": round(tau, 1),
         "gain": round(gain, 4),
         "minutes": len(y),
-        "rmse": round(math.sqrt(sse / n), 3),
+        "rmse": round(math.sqrt(sse / (len(y) - 1)), 3),
     }
+
+
+def _unfit_reason(y: list[float], u: list[float]) -> str | None:
+    """Why a warm-up can't be fitted at all, or None."""
+    if len(y) < MIN_SAMPLES + 1:
+        return "too_short"
+    if max(y) < MIN_RISE:
+        return "no_rise"
+    if max(u) <= 0:
+        return "no_flow"
+    return None
+
+
+def _candidate(y: list[float], u: list[float], dead: int) -> tuple[int, float, float, float] | None:
+    """(dead, tau, gain, sse) for one dead time, or None when it gives no sensible model."""
+    r = _fit_dead(y, u, dead)
+    if r is None:
+        return None
+    a, b, sse = r
+    if not 0 < a < 1 or b <= 0:
+        return None
+    tau = -1 / math.log(a)
+    if not TAU_RANGE[0] <= tau <= TAU_RANGE[1]:
+        return None
+    return dead, tau, b / (1 - a), sse
 
 
 def simulate(model: dict[str, Any], u: list[float]) -> list[float]:

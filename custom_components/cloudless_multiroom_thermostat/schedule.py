@@ -73,32 +73,40 @@ def validate_presets(presets: Any) -> list[dict[str, Any]]:
     seen: set[str] = set()
     names: set[str] = set()
     for preset in presets:
-        if not isinstance(preset, Mapping):
-            raise ScheduleError("A preset must be an object with an id and a name")
-        pid = preset.get("id")
-        name = str(preset.get("name", "")).strip()
-        if not isinstance(pid, str) or not _PRESET_ID.match(pid):
-            raise ScheduleError(f"Preset id {pid!r} must be lower case letters, digits or _")
-        if pid == PRESET_OFF:
-            raise ScheduleError("Off is fixed and can't be a preset of its own")
-        if pid in seen:
-            raise ScheduleError(f"Preset {pid!r} is listed twice")
-        if not name:
-            raise ScheduleError(f"Preset {pid!r} needs a name")
-        if name.casefold() in names:
-            raise ScheduleError(f"Two presets are called {name!r}")
-        color = preset.get("color")
-        if color not in (None, "") and (not isinstance(color, str) or not _COLOR.match(color)):
-            raise ScheduleError(f"Colour of {name} must be like #ff5722")
-        seen.add(pid)
-        names.add(name.casefold())
-        clean.append(
-            {"id": pid, "name": name, "builtin": pid in dict(BUILTIN_PRESETS), **({"color": color} if color else {})}
-        )
+        item = _clean_preset(preset, seen, names)
+        seen.add(item["id"])
+        names.add(item["name"].casefold())
+        clean.append(item)
     for pid, _ in BUILTIN_PRESETS:
         if pid not in seen:
             raise ScheduleError(f"The built in preset {pid!r} can't be removed")
     return clean
+
+
+def _clean_preset(preset: Any, seen: set[str], names: set[str]) -> dict[str, Any]:
+    """One checked preset; `seen` and `names` are the ids and folded names before it."""
+    if not isinstance(preset, Mapping):
+        raise ScheduleError("A preset must be an object with an id and a name")
+    pid = _preset_id(preset.get("id"), seen)
+    name = str(preset.get("name", "")).strip()
+    if not name:
+        raise ScheduleError(f"Preset {pid!r} needs a name")
+    if name.casefold() in names:
+        raise ScheduleError(f"Two presets are called {name!r}")
+    color = preset.get("color")
+    if color not in (None, "") and (not isinstance(color, str) or not _COLOR.match(color)):
+        raise ScheduleError(f"Colour of {name} must be like #ff5722")
+    return {"id": pid, "name": name, "builtin": pid in dict(BUILTIN_PRESETS), **({"color": color} if color else {})}
+
+
+def _preset_id(pid: Any, seen: set[str]) -> str:
+    if not isinstance(pid, str) or not _PRESET_ID.match(pid):
+        raise ScheduleError(f"Preset id {pid!r} must be lower case letters, digits or _")
+    if pid == PRESET_OFF:
+        raise ScheduleError("Off is fixed and can't be a preset of its own")
+    if pid in seen:
+        raise ScheduleError(f"Preset {pid!r} is listed twice")
+    return pid
 
 
 def slug(name: str, taken: set[str]) -> str:
@@ -217,25 +225,8 @@ def validate_data(data: Any) -> dict[str, Any]:
     clean = empty_data()
     clean["presets"] = validate_presets(data.get("presets"))
     ids = preset_ids(clean)
-    temps = data.get("temperatures", {})
-    if not isinstance(temps, Mapping):
-        raise ScheduleError("Preset temperatures must be an object per room")
-    for room_id, row in temps.items():
-        if not isinstance(row, Mapping):
-            raise ScheduleError(f"Preset temperatures of room {room_id} must be an object")
-        clean["temperatures"][room_id] = {pid: (None if row.get(pid) is None else float(row[pid])) for pid in ids}
-    rooms = data.get("rooms", {})
-    if not isinstance(rooms, Mapping):
-        raise ScheduleError("Room schedules must be an object per room")
-    for room_id, room in rooms.items():
-        scheduling = room.get("scheduling") if isinstance(room, Mapping) else None
-        if scheduling not in (SCHEDULING_ON, SCHEDULING_OFF):
-            raise ScheduleError(f"Room {room_id}: scheduling must be on or off")
-        week = room.get("week")
-        if scheduling == SCHEDULING_OFF and week is None:
-            clean["rooms"][room_id] = {"scheduling": SCHEDULING_OFF, "week": None}
-            continue
-        clean["rooms"][room_id] = {"scheduling": scheduling, "week": validate_week(week, ids)}
+    clean["temperatures"] = _clean_temperatures(data.get("temperatures", {}), ids)
+    clean["rooms"] = _clean_rooms(data.get("rooms", {}), ids)
     overrides = data.get("overrides", {})
     if not isinstance(overrides, Mapping):
         raise ScheduleError("Overrides must be an object per room")
@@ -245,43 +236,92 @@ def validate_data(data: Any) -> dict[str, Any]:
     if not isinstance(unsuspended, list):
         raise ScheduleError("Rooms taken out of the suspend must be a list")
     clean["unsuspended"] = [str(r) for r in unsuspended] if clean["suspended"] else []
-    guest = data.get("guest")
-    if guest is not None:
-        if not isinstance(guest, Mapping) or not (guest.get("until") is None or isinstance(guest["until"], str)):
-            raise ScheduleError("Guest mode must be an object with an optional end time")
-        clean["guest"] = {"until": guest.get("until")}
-    sun = data.get("sun", {})
-    if isinstance(sun, Mapping):  # sun assist decisions: dropped rather than refused when odd
-        clean["sun"] = {
-            str(rid): {
-                "point": rec["point"],
-                "status": rec["status"],
-                "check_at": rec.get("check_at"),
-                **({"retries": int(rec["retries"]), "retry_at": rec.get("retry_at")} if "retries" in rec else {}),
-            }
-            for rid, rec in sun.items()
-            if isinstance(rec, Mapping)
-            and isinstance(rec.get("point"), str)
-            and rec.get("status") in ("pending", "holding", "started")
-        }
-    manual = data.get("manual", {})
-    if isinstance(manual, Mapping):  # changes by hand (2.0.6): dropped rather than refused when odd
-        for rid, rec in manual.items():
-            back = rec.get("restore") if isinstance(rec, Mapping) else None
-            if not isinstance(back, Mapping) or not (rec.get("until") is None or isinstance(rec["until"], str)):
-                continue
-            try:
-                clean["manual"][str(rid)] = {
-                    "until": rec.get("until"),
-                    "restore": {
-                        "hvac_on": bool(back["hvac_on"]),
-                        "target": float(back["target"]),
-                        "preset": None if back.get("preset") is None else str(back["preset"]),
-                    },
-                }
-            except KeyError, TypeError, ValueError:
-                continue
+    clean["guest"] = _clean_guest(data.get("guest"))
+    clean["sun"] = _clean_sun(data.get("sun", {}))
+    clean["manual"] = _clean_manual(data.get("manual", {}))
     return clean
+
+
+def _clean_temperatures(temps: Any, ids: list[str]) -> dict[str, dict[str, float | None]]:
+    if not isinstance(temps, Mapping):
+        raise ScheduleError("Preset temperatures must be an object per room")
+    clean: dict[str, dict[str, float | None]] = {}
+    for room_id, row in temps.items():
+        if not isinstance(row, Mapping):
+            raise ScheduleError(f"Preset temperatures of room {room_id} must be an object")
+        clean[room_id] = {pid: (None if row.get(pid) is None else float(row[pid])) for pid in ids}
+    return clean
+
+
+def _clean_rooms(rooms: Any, ids: list[str]) -> dict[str, dict[str, Any]]:
+    if not isinstance(rooms, Mapping):
+        raise ScheduleError("Room schedules must be an object per room")
+    clean: dict[str, dict[str, Any]] = {}
+    for room_id, room in rooms.items():
+        scheduling = room.get("scheduling") if isinstance(room, Mapping) else None
+        if scheduling not in (SCHEDULING_ON, SCHEDULING_OFF):
+            raise ScheduleError(f"Room {room_id}: scheduling must be on or off")
+        week = room.get("week")
+        if scheduling == SCHEDULING_OFF and week is None:
+            clean[room_id] = {"scheduling": SCHEDULING_OFF, "week": None}
+        else:
+            clean[room_id] = {"scheduling": scheduling, "week": validate_week(week, ids)}
+    return clean
+
+
+def _clean_guest(guest: Any) -> dict[str, Any] | None:
+    if guest is None:
+        return None
+    if not isinstance(guest, Mapping) or not (guest.get("until") is None or isinstance(guest["until"], str)):
+        raise ScheduleError("Guest mode must be an object with an optional end time")
+    return {"until": guest.get("until")}
+
+
+def _clean_sun(sun: Any) -> dict[str, dict[str, Any]]:
+    """Sun assist decisions: dropped rather than refused when odd."""
+    if not isinstance(sun, Mapping):
+        return {}
+    return {
+        str(rid): {
+            "point": rec["point"],
+            "status": rec["status"],
+            "check_at": rec.get("check_at"),
+            **({"retries": int(rec["retries"]), "retry_at": rec.get("retry_at")} if "retries" in rec else {}),
+        }
+        for rid, rec in sun.items()
+        if isinstance(rec, Mapping)
+        and isinstance(rec.get("point"), str)
+        and rec.get("status") in ("pending", "holding", "started")
+    }
+
+
+def _clean_manual(manual: Any) -> dict[str, dict[str, Any]]:
+    """Changes by hand (2.0.6): dropped rather than refused when odd."""
+    if not isinstance(manual, Mapping):
+        return {}
+    clean: dict[str, dict[str, Any]] = {}
+    for rid, rec in manual.items():
+        record = _clean_manual_record(rec)
+        if record is not None:
+            clean[str(rid)] = record
+    return clean
+
+
+def _clean_manual_record(rec: Any) -> dict[str, Any] | None:
+    back = rec.get("restore") if isinstance(rec, Mapping) else None
+    if not isinstance(back, Mapping) or not (rec.get("until") is None or isinstance(rec["until"], str)):
+        return None
+    try:
+        return {
+            "until": rec.get("until"),
+            "restore": {
+                "hvac_on": bool(back["hvac_on"]),
+                "target": float(back["target"]),
+                "preset": None if back.get("preset") is None else str(back["preset"]),
+            },
+        }
+    except KeyError, TypeError, ValueError:
+        return None
 
 
 def sync_rooms(

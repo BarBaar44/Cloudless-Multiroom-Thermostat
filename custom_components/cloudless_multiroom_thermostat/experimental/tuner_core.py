@@ -190,70 +190,14 @@ def analyse(
     reasons = list(extra_reasons)
 
     reach_idx = next((i for i, s in enumerate(samples) if s["room"] is not None and s["room"] >= target), None)
-    watch_min = watch_reason = None
-    if reach_idx is not None:
-        end, watch_reason = watch_end(samples, reach_idx)
-        if end is not None:
-            samples = samples[:end]
-        else:
-            watch_reason = "heating_stopped"  # the runner ended it: heating went off
-        watch_min = len(samples) - reach_idx
-        if watch_reason in ("target_changed", "winner_changed", "garden_doors") and watch_min < MIN_WATCH_MIN:
-            reasons.append(watch_reason)
-    after = samples[reach_idx:] if reach_idx is not None else []
-    rooms_after = [s["room"] for s in after if s["room"] is not None]
-    peak = max(rooms_after) if rooms_after else None
-    peak_idx = rooms_after.index(peak) if rooms_after else None
-    trough = min(rooms_after[peak_idx:]) if rooms_after else None
-
+    samples, watch_min, watch_reason = _watch(samples, reach_idx, reasons)
     flame_starts = len([1 for a, b in itertools.pairwise(samples) if b["flame"] and not a["flame"]])
     hours = max(len(samples) / 60.0, 1 / 60.0)
     outdoors = [s["outdoor"] for s in samples if s["outdoor"] is not None]
     outdoor_avg = round(sum(outdoors) / len(outdoors), 1) if outdoors else None
     integrals = [s["integral"] for s in samples if s["integral"] is not None]
-    gas = [s["gas"] for s in samples if s.get("gas") is not None]
-    # Return water while the burner runs for heating (not hot water): below
-    # ~55 degC the condensing boiler recovers extra heat, the lower the better
-    returns = [s["ret"] for s in samples if s["flame"] and not s["dhw"] and s.get("ret") is not None]
-    # Flow water for heating only: during a hot-water draw a combi boiler runs
-    # its water much hotter (60+ degC), which says nothing about the warm-up
-    waters = [s["water"] for s in samples if not s["dhw"] and s["water"] is not None]
-    # The boiler's own flow limit (maximum CH setpoint): it caps what the PID
-    # can ask for, so warm-ups with a different limit are not comparable
-    caps = [s["max_ch"] for s in samples if s.get("max_ch") is not None]
-    # Heating curve data (#104): requested and real flow while the burner
-    # heats (not hot water), against the flow limit of that minute
-    burning = [s for s in samples if s["flame"] and not s["dhw"]]
-    requests = [s["flow_req"] for s in samples if not s["dhw"] and s.get("flow_req") is not None]
-    burn_waters = [s["water"] for s in burning if s["water"] is not None]
-    burn_requests = [s["flow_req"] for s in burning if s.get("flow_req") is not None]
-
-    burns, offs = _burns(samples)
-    ends = [hot for _, hot in burns if hot is not None]
-    burns_end_hot = len([1 for hot in ends if hot]) if ends else None
-
-    def _above(key: str, margin: float) -> int | None:
-        hits = [s for s in samples if not s["dhw"] and s.get(key) is not None and s.get("max_ch") is not None]
-        return len([1 for s in hits if s[key] > s["max_ch"] + margin]) if hits else None
-
-    if len(samples) < MIN_EPISODE_MIN:
-        reasons.append("too_short")
-    if room_id is None or room_id != followed_room_id:
-        reasons.append("other_room")
-    # "Off" is not another room: the winner turns Off as soon as the leading
-    # room reaches its target, which every successful warm-up does
-    if any(s["area"] not in (first["area"], "Off") for s in samples):
-        reasons.append("winner_changed")
-    if any(s["target"] != target for s in samples):
-        reasons.append("target_changed")
-    if any(s["garden_paused"] for s in samples):
-        reasons.append("garden_doors")
-    if len([1 for s in samples if s["dhw"]]) > DHW_MAX_MIN:
-        reasons.append("hot_water")
-    if reach_idx is None:
-        reasons.append("target_not_reached")
-    if len(set(caps)) > 1:
-        reasons.append("max_ch_changed")
+    burn_stats, hot_ends = _burn_stats(samples)
+    reasons += _invalid_reasons(samples, reach_idx, room_id, followed_room_id)
 
     record = {
         "schema": SCHEMA,
@@ -270,36 +214,13 @@ def analyse(
         "outdoor_avg": outdoor_avg,
         "outdoor_band": outdoor_band(outdoor_avg),
         "rise_min": reach_idx,
-        "overshoot": round(peak - target, 2) if peak is not None else None,
-        "minutes_above_target": len([1 for r in rooms_after if r > target]),
-        "undershoot": round(max(target - trough, 0.0), 2) if trough is not None else None,
+        **_after_target(samples, reach_idx, target),
         "flame_starts": flame_starts,
         "flame_starts_per_hour": round(flame_starts / hours, 1),
         "flame_on_min": len([1 for s in samples if s["flame"]]),
         "dhw_min": len([1 for s in samples if s["dhw"]]),
-        # Low-load detection (#103): burn and off length in minutes (one
-        # sample a minute, so short ones round), and how many burns ended
-        # with the flow above what was asked: the boiler stopping on its own
-        "burn_avg_min": _avg([n for n, _ in burns]),
-        "burn_min_min": min((n for n, _ in burns), default=None),
-        "off_avg_min": _avg(offs),
-        "off_min_min": min(offs, default=None),
-        "burns_end_hot": burns_end_hot,
-        "water_peak": max(waters, default=None),
-        "max_ch": caps[0] if caps else None,
-        "water_avg": _avg(burn_waters),
-        "flow_req_max": max(requests, default=None),
-        "flow_req_avg": _avg(burn_requests),
-        "flow_above_limit_min": _above("water", FLOW_MARGIN),
-        "req_above_limit_min": _above("flow_req", REQUEST_MARGIN),
-        "gas_used": round(gas[-1] - gas[0], 3) if gas else None,
-        "return_avg": round(sum(returns) / len(returns), 1) if returns else None,
-        # Share of burning minutes (not hot water) with the return below
-        # CONDENSING_RETURN, in %: lets a lower flow be judged on gas (#105)
-        "condensing_pct": round(100 * len([r for r in returns if r < CONDENSING_RETURN]) / len(returns))
-        if returns
-        else None,
-        "return_max": max(returns) if returns else None,
+        **burn_stats,
+        **_water_stats(samples),
         "people_avg": _avg([s.get("people") for s in samples]),
         "integral_min": min(integrals, default=None),
         "integral_max": max(integrals, default=None),
@@ -308,12 +229,136 @@ def analyse(
         "invalid_reasons": reasons,
     }
     record["kind"] = episode_kind(record)
+    burns_end_hot = record["burns_end_hot"]
     record["low_load"] = (
         None
         if burns_end_hot is None
-        else record["flame_starts_per_hour"] > FLAME_STARTS_PER_HOUR and 2 * burns_end_hot >= len(ends)
+        else record["flame_starts_per_hour"] > FLAME_STARTS_PER_HOUR and 2 * burns_end_hot >= hot_ends
     )
     return record
+
+
+def _watch(
+    samples: list[dict[str, Any]], reach_idx: int | None, reasons: list[str]
+) -> tuple[list[dict[str, Any]], int | None, str | None]:
+    """Cut the samples at the end of the watch after the target was reached: (samples, watch_min, watch_end).
+
+    A watch ended early by a change of target, winner or garden doors adds that reason.
+    """
+    if reach_idx is None:
+        return samples, None, None
+    end, watch_reason = watch_end(samples, reach_idx)
+    if end is not None:
+        samples = samples[:end]
+    else:
+        watch_reason = "heating_stopped"  # the runner ended it: heating went off
+    watch_min = len(samples) - reach_idx
+    if watch_reason in ("target_changed", "winner_changed", "garden_doors") and watch_min < MIN_WATCH_MIN:
+        reasons.append(watch_reason)
+    return samples, watch_min, watch_reason
+
+
+def _after_target(samples: list[dict[str, Any]], reach_idx: int | None, target: float) -> dict[str, Any]:
+    """Overshoot, minutes above target and the dip after the peak, once the target was reached."""
+    after = samples[reach_idx:] if reach_idx is not None else []
+    rooms_after = [s["room"] for s in after if s["room"] is not None]
+    if not rooms_after:
+        return {"overshoot": None, "minutes_above_target": 0, "undershoot": None}
+    peak = max(rooms_after)
+    trough = min(rooms_after[rooms_after.index(peak) :])
+    return {
+        "overshoot": round(peak - target, 2),
+        "minutes_above_target": len([1 for r in rooms_after if r > target]),
+        "undershoot": round(max(target - trough, 0.0), 2),
+    }
+
+
+def _invalid_reasons(
+    samples: list[dict[str, Any]], reach_idx: int | None, room_id: str | None, followed_room_id: str | None
+) -> list[str]:
+    """Why an episode can't be used for advice, besides an early end of the watch."""
+    first = samples[0]
+    caps = {s["max_ch"] for s in samples if s.get("max_ch") is not None}
+    checks = [
+        ("too_short", len(samples) < MIN_EPISODE_MIN),
+        ("other_room", room_id is None or room_id != followed_room_id),
+        # "Off" is not another room: the winner turns Off as soon as the leading
+        # room reaches its target, which every successful warm-up does
+        ("winner_changed", any(s["area"] not in (first["area"], "Off") for s in samples)),
+        ("target_changed", any(s["target"] != first["target"] for s in samples)),
+        ("garden_doors", any(s["garden_paused"] for s in samples)),
+        ("hot_water", len([1 for s in samples if s["dhw"]]) > DHW_MAX_MIN),
+        ("target_not_reached", reach_idx is None),
+        ("max_ch_changed", len(caps) > 1),
+    ]
+    return [reason for reason, failed in checks if failed]
+
+
+def _burn_stats(samples: list[dict[str, Any]]) -> tuple[dict[str, Any], int]:
+    """Burn and off lengths and the burns that ended hot; also how many burns have a known end.
+
+    Low-load detection (#103): burn and off length in minutes (one sample a
+    minute, so short ones round), and how many burns ended with the flow
+    above what was asked: the boiler stopping on its own.
+    """
+    burns, offs = _burns(samples)
+    ends = [hot for _, hot in burns if hot is not None]
+    stats = {
+        "burn_avg_min": _avg([n for n, _ in burns]),
+        "burn_min_min": min((n for n, _ in burns), default=None),
+        "off_avg_min": _avg(offs),
+        "off_min_min": min(offs, default=None),
+        "burns_end_hot": len([1 for hot in ends if hot]) if ends else None,
+    }
+    return stats, len(ends)
+
+
+def _water_stats(samples: list[dict[str, Any]]) -> dict[str, Any]:
+    """Flow, request, flow limit, gas and return water of an episode."""
+    # Flow water for heating only: during a hot-water draw a combi boiler runs
+    # its water much hotter (60+ degC), which says nothing about the warm-up
+    waters = [s["water"] for s in samples if not s["dhw"] and s["water"] is not None]
+    # The boiler's own flow limit (maximum CH setpoint): it caps what the PID
+    # can ask for, so warm-ups with a different limit are not comparable
+    caps = [s["max_ch"] for s in samples if s.get("max_ch") is not None]
+    # Heating curve data (#104): requested and real flow while the burner
+    # heats (not hot water), against the flow limit of that minute
+    burning = [s for s in samples if s["flame"] and not s["dhw"]]
+    requests = [s["flow_req"] for s in samples if not s["dhw"] and s.get("flow_req") is not None]
+    gas = [s["gas"] for s in samples if s.get("gas") is not None]
+    return {
+        "water_peak": max(waters, default=None),
+        "max_ch": caps[0] if caps else None,
+        "water_avg": _avg([s["water"] for s in burning if s["water"] is not None]),
+        "flow_req_max": max(requests, default=None),
+        "flow_req_avg": _avg([s["flow_req"] for s in burning if s.get("flow_req") is not None]),
+        "flow_above_limit_min": _minutes_above_limit(samples, "water", FLOW_MARGIN),
+        "req_above_limit_min": _minutes_above_limit(samples, "flow_req", REQUEST_MARGIN),
+        "gas_used": round(gas[-1] - gas[0], 3) if gas else None,
+        **_return_stats(samples),
+    }
+
+
+def _minutes_above_limit(samples: list[dict[str, Any]], key: str, margin: float) -> int | None:
+    hits = [s for s in samples if not s["dhw"] and s.get(key) is not None and s.get("max_ch") is not None]
+    return len([1 for s in hits if s[key] > s["max_ch"] + margin]) if hits else None
+
+
+def _return_stats(samples: list[dict[str, Any]]) -> dict[str, Any]:
+    """Return water while the burner runs for heating (not hot water).
+
+    Below ~55 degC the condensing boiler recovers extra heat, the lower the
+    better. condensing_pct is the share of those minutes with the return
+    below CONDENSING_RETURN, in %: lets a lower flow be judged on gas (#105).
+    """
+    returns = [s["ret"] for s in samples if s["flame"] and not s["dhw"] and s.get("ret") is not None]
+    if not returns:
+        return {"return_avg": None, "condensing_pct": None, "return_max": None}
+    return {
+        "return_avg": round(sum(returns) / len(returns), 1),
+        "condensing_pct": round(100 * len([r for r in returns if r < CONDENSING_RETURN]) / len(returns)),
+        "return_max": max(returns),
+    }
 
 
 def _burns(samples: list[dict[str, Any]]) -> tuple[list[tuple[int, Any]], list[int]]:
@@ -472,6 +517,19 @@ def curve_line(episodes: list[dict[str, Any]]) -> str | None:
     that limit. Warm-ups of every room count, of the latest schema; the
     flow limit is the latest warm-up's. None without a warm-up with a limit.
     """
+    ups = _curve_warm_ups(episodes)
+    if not ups:
+        return None
+    last = ups[-1]
+    bands = ", ".join(
+        f"{label}: {len([1 for e in ups if e.get('outdoor_band') == band])}" for band, label in BAND_NAMES.items()
+    )
+    line = f"Heating curve data at flow limit {last['max_ch']:g} °C: {len(ups)} warm-ups (outdoor {bands} °C)"
+    return line + _flow_above_limit(ups) + _request_above_limit(ups)
+
+
+def _curve_warm_ups(episodes: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Usable warm-ups (any room) at the latest warm-up's flow limit and schema."""
     ups = [
         e
         for e in episodes
@@ -480,26 +538,26 @@ def curve_line(episodes: list[dict[str, Any]]) -> str | None:
         and all(r == "other_room" for r in e.get("invalid_reasons") or [])
     ]
     if not ups:
-        return None
+        return []
     last = ups[-1]
-    ups = [e for e in ups if e["max_ch"] == last["max_ch"] and schema_of(e) == schema_of(last)]
-    bands = ", ".join(
-        f"{label}: {len([1 for e in ups if e.get('outdoor_band') == band])}" for band, label in BAND_NAMES.items()
-    )
-    line = f"Heating curve data at flow limit {last['max_ch']:g} °C: {len(ups)} warm-ups (outdoor {bands} °C)"
+    return [e for e in ups if e["max_ch"] == last["max_ch"] and schema_of(e) == schema_of(last)]
+
+
+def _flow_above_limit(ups: list[dict[str, Any]]) -> str:
     flow = [e for e in ups if e.get("flow_above_limit_min") is not None]
-    if flow:
-        over = [e for e in flow if e["flow_above_limit_min"] > 0]
-        line += f". Flow more than {FLOW_MARGIN:g} °C above the limit in {len(over)} of {len(flow)}"
-        peak = max((e["water_peak"] for e in over if e.get("water_peak") is not None), default=None)
-        if peak is not None:
-            line += f" (highest {peak:g} °C)"
+    if not flow:
+        return ""
+    over = [e for e in flow if e["flow_above_limit_min"] > 0]
+    text = f". Flow more than {FLOW_MARGIN:g} °C above the limit in {len(over)} of {len(flow)}"
+    peak = max((e["water_peak"] for e in over if e.get("water_peak") is not None), default=None)
+    return text if peak is None else f"{text} (highest {peak:g} °C)"
+
+
+def _request_above_limit(ups: list[dict[str, Any]]) -> str:
     req = [e for e in ups if e.get("req_above_limit_min") is not None]
-    if req:
-        line += (
-            f"; requested flow above the limit in {len([1 for e in req if e['req_above_limit_min'] > 0])} of {len(req)}"
-        )
-    return line
+    if not req:
+        return ""
+    return f"; requested flow above the limit in {len([1 for e in req if e['req_above_limit_min'] > 0])} of {len(req)}"
 
 
 def _or_dash(value: Any) -> str:

@@ -182,7 +182,8 @@ class SunAssist:
                 blocking=True,
                 return_response=True,
             )
-        except Exception:
+        except Exception:  # another integration's code: any failure means no forecast
+            _LOGGER.debug("Sun assist: %s forecast of %s failed", kind, entity_id, exc_info=True)
             return []
         forecasts = cast(dict[str, Any], response or {})
         return list(forecasts.get(entity_id, {}).get("forecast") or [])

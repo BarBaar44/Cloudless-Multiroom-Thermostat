@@ -236,8 +236,21 @@ class ExperimentalRunner(NightMixin, GasMixin, ReportMixin):
         }
         try:
             await self._io(store.write_samples, self.dir, record["start"], data)
-        except Exception:
+        except OSError, TypeError, ValueError:  # disk or a sample JSON can't hold
             _LOGGER.warning("Could not keep the samples of the episode started %s", record["start"], exc_info=True)
+
+    async def _async_extra(self, update: Callable[[], list[dict[str, Any]]], what: str) -> list[dict[str, Any]]:
+        """Run a model update in the executor. Never blocks the rest: the models are extra.
+
+        Deliberately broad: these models read months of stored records, and a
+        bug or an odd record in one must not stop the episode or the report.
+        """
+        try:
+            records: list[dict[str, Any]] = await self._io(update)
+        except Exception:
+            _LOGGER.warning("Could not update %s", what, exc_info=True)
+            return []
+        return records
 
     def _update_heatup(self) -> list[dict[str, Any]]:
         """
@@ -255,14 +268,6 @@ class ExperimentalRunner(NightMixin, GasMixin, ReportMixin):
             records.append(rec)
         return records
 
-    async def _async_update_heatup(self) -> list[dict[str, Any]]:
-        """Never blocks the rest: the heat-up model is extra."""
-        try:
-            return await self._io(self._update_heatup)
-        except Exception:
-            _LOGGER.warning("Could not update the heat-up model", exc_info=True)
-            return []
-
     def _update_hold(self) -> list[dict[str, Any]]:
         """
         Hold records (#163) for every top-up that has none yet, oldest first,
@@ -278,14 +283,6 @@ class ExperimentalRunner(NightMixin, GasMixin, ReportMixin):
             store.append_episode(self.f_hold, rec)
             records.append(rec)
         return records
-
-    async def _async_update_hold(self) -> list[dict[str, Any]]:
-        """Never blocks the rest: the hold profile is extra."""
-        try:
-            return await self._io(self._update_hold)
-        except Exception:
-            _LOGGER.warning("Could not update the hold profile", exc_info=True)
-            return []
 
     def _update_curve(self) -> list[dict[str, Any]]:
         """
@@ -303,14 +300,6 @@ class ExperimentalRunner(NightMixin, GasMixin, ReportMixin):
             store.append_episode(self.f_curve, rec)
             records.append(rec)
         return records
-
-    async def _async_update_curve(self) -> list[dict[str, Any]]:
-        """Never blocks the rest: the heating curve is extra."""
-        try:
-            return await self._io(self._update_curve)
-        except Exception:
-            _LOGGER.warning("Could not update the heating curve", exc_info=True)
-            return []
 
     async def _async_write_param(self, name: str, value: float) -> bool:
         entity_id = self._entity(self._param_key(name))
@@ -579,9 +568,9 @@ class ExperimentalRunner(NightMixin, GasMixin, ReportMixin):
         )
         await self._io(store.append_episode, self.f_episodes, record)
         await self._async_keep_samples(record, ep)
-        await self._async_update_heatup()
-        await self._async_update_hold()
-        await self._async_update_curve()
+        await self._async_extra(self._update_heatup, "the heat-up model")
+        await self._async_extra(self._update_hold, "the hold profile")
+        await self._async_extra(self._update_curve, "the heating curve")
         history = await self._io(store.read_episodes, self.f_episodes)
         room = self.room
         tuner_state = await self._io(store.read_state, self.f_state)
