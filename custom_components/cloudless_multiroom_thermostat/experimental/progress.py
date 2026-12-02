@@ -224,34 +224,42 @@ def pid_changes(
     for i in range(1, len(followed)):
         if gains[i] == gains[i - 1]:
             continue
-        # Warm-ups on the new values, until the next change
-        run = []
-        for j in range(i, len(followed)):
-            if gains[j] != gains[i]:
-                break
-            run.append(followed[j])
-        old, new = followed[i - 1]["params"], followed[i]["params"]
+        run = _run_from(followed, gains, i)
         for band in dict.fromkeys(e["outdoor_band"] for e in run):
-            first = next(e for e in run if e["outdoor_band"] == band)
-            cap, schema = first.get("max_ch"), tuner_core.schema_of(first)
-
-            def comparable(e: dict[str, Any], band: str = band, cap: Any = cap, schema: int = schema) -> bool:
-                return e["outdoor_band"] == band and e.get("max_ch") == cap and tuner_core.schema_of(e) == schema
-
-            before = [e for e in followed[:i] if comparable(e)][-PID_COMPARE_BEFORE:]
-            after = [e for e in run if comparable(e)]
-            change = {
-                "before": before,
-                "after": after,
-                "date": str(followed[i].get("start", ""))[:10],
-                "old": old,
-                "new": new,
-            }
-            if not before:
-                earlier = [e for e in followed[:i] if e["outdoor_band"] == band]
-                change["why"] = _why_nothing_before(earlier, cap, schema)
-            by_band[band] = change
+            by_band[band] = _band_change(followed, i, run, band)
     return by_band
+
+
+def _run_from(followed: list[dict[str, Any]], gains: list[Any], i: int) -> list[dict[str, Any]]:
+    """Warm-ups on the new values from followed[i], until the next change."""
+    run = []
+    for e, g in zip(followed[i:], gains[i:], strict=True):
+        if g != gains[i]:
+            break
+        run.append(e)
+    return run
+
+
+def _band_change(followed: list[dict[str, Any]], i: int, run: list[dict[str, Any]], band: str) -> dict[str, Any]:
+    """The change at followed[i] as seen in one band: comparable warm-ups before and after it."""
+    first = next(e for e in run if e["outdoor_band"] == band)
+    cap, schema = first.get("max_ch"), tuner_core.schema_of(first)
+
+    def comparable(e: dict[str, Any]) -> bool:
+        return e["outdoor_band"] == band and e.get("max_ch") == cap and tuner_core.schema_of(e) == schema
+
+    before = [e for e in followed[:i] if comparable(e)][-PID_COMPARE_BEFORE:]
+    change = {
+        "before": before,
+        "after": [e for e in run if comparable(e)],
+        "date": str(followed[i].get("start", ""))[:10],
+        "old": followed[i - 1]["params"],
+        "new": followed[i]["params"],
+    }
+    if not before:
+        earlier = [e for e in followed[:i] if e["outdoor_band"] == band]
+        change["why"] = _why_nothing_before(earlier, cap, schema)
+    return change
 
 
 def _what_changed(change: dict[str, Any]) -> str:

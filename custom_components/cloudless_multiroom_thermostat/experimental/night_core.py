@@ -143,55 +143,26 @@ def analyse(
 ) -> dict[str, Any]:
     """Turn one night's samples into a record for nights.jsonl."""
     first, last = samples[0], samples[-1]
-    reasons = []
     k, n_quiet, mean_delta = fit_k(samples, first["t"])
     room_evening = _evening_room(samples, first["t"])
     room_quiet = _room_at_hour(samples, first["t"], QUIET_FROM_HOUR)
-
     rooms = [s["room"] for s in samples if s["room"] is not None]
     outdoors = [s["outdoor"] for s in samples if s["outdoor"] is not None]
-    peak = max(rooms) if rooms else None
-    hold_min = None
-    if peak is not None:
-        peak_i = next(i for i, s in enumerate(samples) if s["room"] == peak)
-        drop_i = next(
-            (
-                i
-                for i, s in enumerate(samples)
-                if i >= peak_i and s["room"] is not None and s["room"] <= peak - HOLD_DROP
-            ),
-            None,
-        )
-        if drop_i is not None:
-            hold_min = round(_minutes(samples[drop_i]["t"]) - _minutes(first["t"]))
-
-    if any(s["garden_open"] for s in samples):
-        reasons.append("garden_doors")
-    if n_quiet < MIN_QUIET_SAMPLES:
-        reasons.append("too_short")
-    if mean_delta is not None and mean_delta < MIN_DELTA:
-        reasons.append("small_delta")
-    if k is None or k <= 0:
-        reasons.append("no_fit")
-
-    record = {
+    reasons = _night_reasons(samples, n_quiet, mean_delta, k)
+    return {
         "schema": SCHEMA,
         "start": first["t"],
         "end": last["t"],
         "end_reason": end_reason,
         "hours": round((_minutes(last["t"]) - _minutes(first["t"])) / 60.0, 1),
         "room_start": first["room"],
-        "room_peak": peak,
+        "room_peak": max(rooms, default=None),
         "room_end": last["room"],
-        "drop": round(first["room"] - last["room"], 2)
-        if first["room"] is not None and last["room"] is not None
-        else None,
-        "hold_min": hold_min,
-        "evening_drop": round(room_quiet - room_evening, 2)
-        if room_evening is not None and room_quiet is not None
-        else None,
+        "drop": _diff(first["room"], last["room"], 2),
+        "hold_min": _hold_min(samples),
+        "evening_drop": _diff(room_quiet, room_evening, 2),
         "outdoor_avg": round(sum(outdoors) / len(outdoors), 1) if outdoors else None,
-        "outdoor_min": min(outdoors) if outdoors else None,
+        "outdoor_min": min(outdoors, default=None),
         "wind_avg": _avg([s["wind"] for s in samples]),
         # People home in the evening part (until QUIET_FROM_HOUR) drive the
         # evening hold/drop; overnight they are asleep and matter little
@@ -200,18 +171,51 @@ def analyse(
         "mean_delta": mean_delta,
         "k": round(k, 5) if k is not None else None,
         "tau_h": round(1 / k, 1) if k else None,
-        "gas_used": round(gas_end - gas_start, 3) if gas_start is not None and gas_end is not None else None,
+        "gas_used": _diff(gas_end, gas_start, 3),
         "valid": not reasons,
         "invalid_reasons": reasons,
-        "predicted_end_room": None,
-        "prediction_error": None,
+        **_prediction_check(prediction, last),
     }
-    if prediction:
-        pred = predicted_at(prediction, last["t"])
-        if pred is not None and last["room"] is not None:
-            record["predicted_end_room"] = round(pred, 2)
-            record["prediction_error"] = round(last["room"] - pred, 2)
-    return record
+
+
+def _diff(a: float | None, b: float | None, ndigits: int) -> float | None:
+    """a - b rounded, or None when either is unknown."""
+    return round(a - b, ndigits) if a is not None and b is not None else None
+
+
+def _hold_min(samples: list[dict[str, Any]]) -> int | None:
+    """Minutes from the start until the room is HOLD_DROP below its peak, or None."""
+    rooms = [s["room"] for s in samples if s["room"] is not None]
+    if not rooms:
+        return None
+    peak = max(rooms)
+    peak_i = next(i for i, s in enumerate(samples) if s["room"] == peak)
+    drop_i = next(
+        (i for i, s in enumerate(samples) if i >= peak_i and s["room"] is not None and s["room"] <= peak - HOLD_DROP),
+        None,
+    )
+    if drop_i is None:
+        return None
+    return round(_minutes(samples[drop_i]["t"]) - _minutes(samples[0]["t"]))
+
+
+def _night_reasons(samples: list[dict[str, Any]], n_quiet: int, mean_delta: float | None, k: float | None) -> list[str]:
+    """Why a night can't be used for the cooling model."""
+    checks = [
+        ("garden_doors", any(s["garden_open"] for s in samples)),
+        ("too_short", n_quiet < MIN_QUIET_SAMPLES),
+        ("small_delta", mean_delta is not None and mean_delta < MIN_DELTA),
+        ("no_fit", k is None or k <= 0),
+    ]
+    return [reason for reason, failed in checks if failed]
+
+
+def _prediction_check(prediction: dict[str, Any] | None, last: dict[str, Any]) -> dict[str, float | None]:
+    """What the prediction said for the night's end, and how far off it was."""
+    pred = predicted_at(prediction, last["t"]) if prediction else None
+    if pred is None or last["room"] is None:
+        return {"predicted_end_room": None, "prediction_error": None}
+    return {"predicted_end_room": round(pred, 2), "prediction_error": round(last["room"] - pred, 2)}
 
 
 def room_nights(samples: list[dict[str, Any]], start_iso: str | None = None) -> dict[str, Any]:

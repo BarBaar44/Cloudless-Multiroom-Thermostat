@@ -517,6 +517,19 @@ def curve_line(episodes: list[dict[str, Any]]) -> str | None:
     that limit. Warm-ups of every room count, of the latest schema; the
     flow limit is the latest warm-up's. None without a warm-up with a limit.
     """
+    ups = _curve_warm_ups(episodes)
+    if not ups:
+        return None
+    last = ups[-1]
+    bands = ", ".join(
+        f"{label}: {len([1 for e in ups if e.get('outdoor_band') == band])}" for band, label in BAND_NAMES.items()
+    )
+    line = f"Heating curve data at flow limit {last['max_ch']:g} °C: {len(ups)} warm-ups (outdoor {bands} °C)"
+    return line + _flow_above_limit(ups) + _request_above_limit(ups)
+
+
+def _curve_warm_ups(episodes: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Usable warm-ups (any room) at the latest warm-up's flow limit and schema."""
     ups = [
         e
         for e in episodes
@@ -525,26 +538,26 @@ def curve_line(episodes: list[dict[str, Any]]) -> str | None:
         and all(r == "other_room" for r in e.get("invalid_reasons") or [])
     ]
     if not ups:
-        return None
+        return []
     last = ups[-1]
-    ups = [e for e in ups if e["max_ch"] == last["max_ch"] and schema_of(e) == schema_of(last)]
-    bands = ", ".join(
-        f"{label}: {len([1 for e in ups if e.get('outdoor_band') == band])}" for band, label in BAND_NAMES.items()
-    )
-    line = f"Heating curve data at flow limit {last['max_ch']:g} °C: {len(ups)} warm-ups (outdoor {bands} °C)"
+    return [e for e in ups if e["max_ch"] == last["max_ch"] and schema_of(e) == schema_of(last)]
+
+
+def _flow_above_limit(ups: list[dict[str, Any]]) -> str:
     flow = [e for e in ups if e.get("flow_above_limit_min") is not None]
-    if flow:
-        over = [e for e in flow if e["flow_above_limit_min"] > 0]
-        line += f". Flow more than {FLOW_MARGIN:g} °C above the limit in {len(over)} of {len(flow)}"
-        peak = max((e["water_peak"] for e in over if e.get("water_peak") is not None), default=None)
-        if peak is not None:
-            line += f" (highest {peak:g} °C)"
+    if not flow:
+        return ""
+    over = [e for e in flow if e["flow_above_limit_min"] > 0]
+    text = f". Flow more than {FLOW_MARGIN:g} °C above the limit in {len(over)} of {len(flow)}"
+    peak = max((e["water_peak"] for e in over if e.get("water_peak") is not None), default=None)
+    return text if peak is None else f"{text} (highest {peak:g} °C)"
+
+
+def _request_above_limit(ups: list[dict[str, Any]]) -> str:
     req = [e for e in ups if e.get("req_above_limit_min") is not None]
-    if req:
-        line += (
-            f"; requested flow above the limit in {len([1 for e in req if e['req_above_limit_min'] > 0])} of {len(req)}"
-        )
-    return line
+    if not req:
+        return ""
+    return f"; requested flow above the limit in {len([1 for e in req if e['req_above_limit_min'] > 0])} of {len(req)}"
 
 
 def _or_dash(value: Any) -> str:

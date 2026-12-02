@@ -6,7 +6,7 @@
 - **Card: a room that only heats along no longer looks like it is heating.** A room with *Drives the heat source* off now gets an orange ring instead of the filled heat button, and *Reached* reads *Reached · heats along only*. It is on, but it never starts the boiler itself.
 - **Card settings: the right labels for Hot water active and Boiler fault indication.** The two entity fields showed the labels of their colours (*Hot water*, *Fault*). Found by the new lint of the card.
 - **Under the hood: the card gets the same checks as the integration** (lint, formatter, type check and a coverage floor in CI).
-- **Under the hood: no function too complex to read in one go.** The lint now refuses any function with a cyclomatic complexity above 10. The nine that were above it (the evening report, service setup, the presets dialog, schedule validation, autotune, the warm-up analysis and fit, and the gas split) are split into small named steps. Nothing changes in how the heating works.
+- **Under the hood: no function too complex to read in one go.** The lint now refuses any function with a cyclomatic complexity above 10. The nine that were above it (the evening report, service setup, the presets dialog, schedule validation, autotune, the warm-up analysis and fit, and the gas split) are split into small named steps, as are the three densest learning functions (night analysis, heating curve line, PID changes). The learning models share one guard, and a failed weather forecast is now logged. Nothing changes in how the heating works.
 
 ## 2.0.7
 
