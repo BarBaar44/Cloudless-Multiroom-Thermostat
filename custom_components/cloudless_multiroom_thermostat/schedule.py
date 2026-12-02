@@ -43,8 +43,7 @@ PRESET_OFF: Final = "off"  # fixed, uses the system off temperature; never in th
 BUILTIN_PRESETS: Final = (("eco", "Eco"), ("warm", "Warm"))
 
 MODE_AT: Final = "at"  # the preset starts at the time
-MODE_BY: Final = "by"  # comfort times (v2.1): the room is warm by the time
-POINT_MODES: Final = (MODE_AT,)  # v2.0 accepts only "at"; v2.1 adds MODE_BY, no migration
+POINT_MODES: Final = (MODE_AT,)  # v2.0 accepts only "at"; comfort times ("by", warm by then) can come later
 
 SCHEDULING_ON: Final = "on"
 SCHEDULING_OFF: Final = "off"  # the room is the user's: v1 behaviour, no overrides
@@ -196,11 +195,6 @@ def preset_temperature(data: Mapping[str, Any], room_id: str, preset: str) -> fl
         return None
     value = data["temperatures"].get(room_id, {}).get(preset)
     return None if value is None else float(value)
-
-
-def unused_presets(data: Mapping[str, Any], room_id: str, week: list[list[Mapping[str, Any]]]) -> set[str]:
-    """Presets the week uses that this room marks not used (they mean Off). The card warns on copy."""
-    return {p for p in presets_in_week(week) if preset_temperature(data, room_id, p) is None}
 
 
 # ---------------------------------------------------------------- the data

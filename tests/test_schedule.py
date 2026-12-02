@@ -24,7 +24,6 @@ from custom_components.cloudless_multiroom_thermostat.schedule import (
     preset_temperature,
     slug,
     sync_rooms,
-    unused_presets,
     validate_data,
     validate_presets,
     validate_week,
@@ -152,14 +151,6 @@ def test_preset_not_used_means_off() -> None:
     assert preset_temperature(data, "living", "sleep") == 16.0
     assert preset_temperature(data, "office", "sleep") is None
     assert preset_temperature(data, "living", PRESET_OFF) is None
-
-
-def test_copy_warns_for_presets_the_room_does_not_use() -> None:
-    data = _data()
-    week = one_block_week("warm")
-    week[0].append({"time": "22:00", "preset": "sleep", "mode": "at"})
-    assert unused_presets(data, "living", week) == set()
-    assert unused_presets(data, "office", week) == {"sleep"}
 
 
 # ------------------------------------------------------------- sync_rooms

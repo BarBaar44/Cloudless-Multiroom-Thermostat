@@ -418,14 +418,3 @@ def maturity_events(before: dict[str, Any] | None, status: dict[str, Any]) -> li
         if key in before and before[key] != status[key]["done"]:
             events.append(f"- {name}: " + ("proven" if status[key]["done"] else "needs more data again"))
     return events
-
-
-def report_lines(
-    gas_summary: dict[str, Any] | None,
-    nights: list[dict[str, Any]],
-    episodes: list[dict[str, Any]],
-    room_id: str | None = None,
-    room_name: str | None = None,
-) -> list[str]:
-    """Lines for the evening report, one per feature; nights and episodes of the followed room."""
-    return lines_from(statuses(gas_summary, nights, episodes, room_id, room_name))
