@@ -67,7 +67,13 @@ from .schedule import (
     PRESET_OFF,
     SCHEDULING_OFF,
     SCHEDULING_ON,
+    Guest,
+    ManualChange,
+    Override,
+    Restore,
+    ScheduleData,
     ScheduleError,
+    Week,
     current_occurrence,
     next_change,
     preset_ids,
@@ -122,12 +128,12 @@ class Scheduler:
         return store
 
     @property
-    def data(self) -> dict[str, Any] | None:
+    def data(self) -> ScheduleData | None:
         store = self.store
         return None if store is None else store.data
 
     @property
-    def loaded(self) -> dict[str, Any]:
+    def loaded(self) -> ScheduleData:
         """The schedule data, for code that only runs once it is loaded."""
         data = self.data
         if data is None:
@@ -177,7 +183,7 @@ class Scheduler:
             return False
         return preset_temperature(data, room.room_id, preset) is None
 
-    def override(self, room: Room, now: datetime | None = None) -> dict[str, Any] | None:
+    def override(self, room: Room, now: datetime | None = None) -> Override | None:
         data = self.data
         if data is None or self.state(room) != SCHEDULE_ACTIVE:
             return None
@@ -189,7 +195,7 @@ class Scheduler:
             return None
         return found
 
-    def guest(self, now: datetime | None = None) -> dict[str, Any] | None:
+    def guest(self, now: datetime | None = None) -> Guest | None:
         data = self.data
         guest = None if data is None else data.get("guest")
         if guest is None:
@@ -221,10 +227,17 @@ class Scheduler:
         override = self.override(room)
         return bool(override and override.get("keep_away"))
 
+    def _week(self, room: Room) -> Week:
+        """The week of a room with an active schedule (scheduling on always has one)."""
+        week = self.loaded["rooms"][room.room_id]["week"]
+        if week is None:
+            raise RuntimeError(f"{room.name} has scheduling on without a week")
+        return week
+
     def next_change(self, room: Room, now: datetime | None = None) -> tuple[datetime, str] | None:
         if self.state(room) != SCHEDULE_ACTIVE:
             return None
-        found = next_change(self.loaded["rooms"][room.room_id]["week"], now or dt_util.utcnow(), self.tz)
+        found = next_change(self._week(room), now or dt_util.utcnow(), self.tz)
         return None if found is None else (found[0], found[1]["preset"])
 
     def attributes(self, room: Room) -> dict[str, Any]:
@@ -255,9 +268,7 @@ class Scheduler:
             else {
                 "target": override["target"],
                 "preset": override.get("preset"),
-                "until": None
-                if override.get("until") is None
-                else dt_util.as_local(parse_dt(override["until"])).isoformat(),
+                "until": _local_iso(override["until"]),
                 "keep_when_away": bool(override.get("keep_away")),
             },
             "sun_assist": self.sun.attributes(room)
@@ -268,12 +279,10 @@ class Scheduler:
             else {"at": dt_util.as_local(change[0]).isoformat(), "preset": change[1]},
             "manual": self._manual_attributes(room),
             "manual_change_hours": self.manual_hours(room),
-            "override_until": None
-            if override is None or override.get("until") is None
-            else dt_util.as_local(parse_dt(override["until"])).isoformat(),
+            "override_until": None if override is None else _local_iso(override["until"]),
         }
 
-    def manual(self, room: Room, now: datetime | None = None) -> dict[str, Any] | None:
+    def manual(self, room: Room, now: datetime | None = None) -> ManualChange | None:
         """The running change by hand on a room with scheduling off (2.0.6), if any."""
         data = self.data
         if data is None or self.state(room) != SCHEDULE_OFF:
@@ -292,7 +301,7 @@ class Scheduler:
             return None
         back = found["restore"]
         return {
-            "until": None if found.get("until") is None else dt_util.as_local(parse_dt(found["until"])).isoformat(),
+            "until": _local_iso(found["until"]),
             "restore": {"on": back["hvac_on"], "target": back["target"], "preset": back["preset"]},
         }
 
@@ -339,7 +348,7 @@ class Scheduler:
                 if override is not None:
                     room.target, room.preset = float(override["target"]), override.get("preset")
                     continue
-                instant, point = current_occurrence(self.loaded["rooms"][room.room_id]["week"], now, self.tz)
+                instant, point = current_occurrence(self._week(room), now, self.tz)
                 room.preset = point["preset"]
                 room.target = self.preset_temp(room, point["preset"])
                 hold = self.sun.hold_for(room, instant, room.target, now)
@@ -356,16 +365,14 @@ class Scheduler:
         if data is None:
             return
         guest = data.get("guest")
-        if guest is not None and guest.get("until") and parse_dt(guest["until"]) <= now:
+        if guest is not None and _ended(guest["until"], now):
             data["guest"] = None
             self.loaded_store.async_delay_save()
             self.controller.check_home()
-        expired = [
-            rid for rid, o in data["overrides"].items() if o.get("until") is not None and parse_dt(o["until"]) <= now
-        ]
+        expired = [rid for rid, o in data["overrides"].items() if _ended(o["until"], now)]
         for rid in expired:
             del data["overrides"][rid]
-        ended = [rid for rid, m in data["manual"].items() if m.get("until") is not None and parse_dt(m["until"]) <= now]
+        ended = [rid for rid, m in data["manual"].items() if _ended(m["until"], now)]
         for rid in ended:
             back = data["manual"].pop(rid)["restore"]
             room = self.controller.rooms.get(rid)
@@ -387,15 +394,12 @@ class Scheduler:
             change = self.next_change(room, now)
             if change is not None:
                 moments.append(change[0])
-            override = self.override(room, now)
-            if override is not None and override.get("until") is not None:
-                moments.append(parse_dt(override["until"]))
-            manual = self.manual(room, now)
-            if manual is not None and manual.get("until") is not None:
-                moments.append(parse_dt(manual["until"]))
+            for timed in (self.override(room, now), self.manual(room, now)):
+                if timed is not None and timed["until"] is not None:
+                    moments.append(parse_dt(timed["until"]))
         moments.extend(m for m in self.sun.moments() if m > now)
         guest = self.guest(now)
-        if guest is not None and guest.get("until") is not None:
+        if guest is not None and guest["until"] is not None:
             moments.append(parse_dt(guest["until"]))
         if moments:
             self._timer = async_track_point_in_utc_time(self.hass, self._on_timer, min(moments))
@@ -496,7 +500,7 @@ class Scheduler:
         data = self.data
         if data is not None:
             self._drop_expired(dt_util.utcnow())  # a run that just ended goes back first
-        before = {"hvac_on": room.hvac_on, "target": room.target, "preset": room.preset}
+        before: Restore = {"hvac_on": room.hvac_on, "target": room.target, "preset": room.preset}
         self.controller.set_room_state(room.room_id, hvac_on=hvac_on, target=target, preset=preset)
         if data is None:
             return
@@ -665,14 +669,13 @@ class Scheduler:
             room = self.controller.rooms.get(room_id)
             if room is not None:
                 _set_room_temperatures(new, room, values)
-        data.clear()
-        data.update(new)
+        data.update(new)  # every key is replaced
         for room_id, room in self.controller.rooms.items():
             room.preset_temps = self.loaded_store.temperatures(room_id)  # the rows were replaced
         await self.loaded_store.async_save()
         self.apply()
 
-    def _set_preset_list(self, data: dict[str, Any], new: dict[str, Any], presets: list[dict[str, Any]]) -> None:
+    def _set_preset_list(self, data: ScheduleData, new: ScheduleData, presets: list[dict[str, Any]]) -> None:
         """Put the new preset list in `new`; refuse if a preset still used in a schedule goes."""
         try:
             new["presets"] = validate_presets(_with_ids(presets))
@@ -684,7 +687,7 @@ class Scheduler:
             {
                 self.controller.rooms[rid].name
                 for rid, room in data["rooms"].items()
-                if rid in self.controller.rooms and room.get("week") and presets_in_week(room["week"]) & removed
+                if rid in self.controller.rooms and (week := room["week"]) and presets_in_week(week) & removed
             }
         )
         if in_use:
@@ -698,14 +701,14 @@ class Scheduler:
         data = self.data
         if data is None:
             raise _refuse("schedules_blocked", room=room.name)
-        current = data["rooms"].get(room.room_id) or {}
+        current = data["rooms"].get(room.room_id)
         if week is not None:
             try:
                 week = validate_week(week, preset_ids(data))
             except ScheduleError as err:
                 raise ServiceValidationError(str(err)) from err
         else:
-            week = current.get("week")
+            week = current["week"] if current else None
         if scheduling == SCHEDULING_ON and week is None:
             raise _refuse("no_week", room=room.name)
         data["rooms"][room.room_id] = {"scheduling": scheduling, "week": week}
@@ -747,7 +750,7 @@ def _fit_row(row: dict[str, float | None], ids: set[str]) -> None:
         row.setdefault(pid, None)
 
 
-def _set_room_temperatures(new: dict[str, Any], room: Room, values: dict[str, float | None]) -> None:
+def _set_room_temperatures(new: ScheduleData, room: Room, values: dict[str, float | None]) -> None:
     """Set a room's temperature per preset; presets left out keep their value."""
     row = new["temperatures"].setdefault(room.room_id, {})
     known = preset_ids(new)
@@ -775,3 +778,15 @@ def _preset_temperature(room: Room, pid: str, value: float | None) -> float | No
             high=f"{high:g}",
         )
     return value
+
+
+def _ended(until: str | None, now: datetime) -> bool:
+    """A stored end time that has passed; None never ends."""
+    if not until:
+        return False
+    return parse_dt(until) <= now
+
+
+def _local_iso(until: str | None) -> str | None:
+    """A stored end time in local time for the card, or None."""
+    return None if until is None else dt_util.as_local(parse_dt(until)).isoformat()

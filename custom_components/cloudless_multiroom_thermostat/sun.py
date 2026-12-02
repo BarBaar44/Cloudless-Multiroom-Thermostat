@@ -27,6 +27,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.util import dt as dt_util
 
 from .features import FEATURE_SUN
+from .schedule import SunRecord
 from .util import parse_dt
 
 if TYPE_CHECKING:
@@ -97,7 +98,7 @@ class SunAssist:
     def check_delay(self) -> timedelta:
         return timedelta(minutes=int(self._settings.get(CONF_SUN_CHECK_DELAY) or DEFAULT_SUN_CHECK_DELAY))
 
-    def _state(self) -> dict[str, Any]:
+    def _state(self) -> dict[str, SunRecord]:
         return self.scheduler.loaded.setdefault("sun", {})
 
     def _in_window(self, instant: datetime) -> bool:
@@ -130,11 +131,11 @@ class SunAssist:
             rec = {"point": key, "status": STARTED if late else PENDING, "check_at": None}
             state[room.room_id] = rec
             self.scheduler.loaded_store.async_delay_save()
-        retry_due = rec["status"] == STARTED and rec.get("retry_at") and parse_dt(rec["retry_at"]) <= now
+        retry_due = rec["status"] == STARTED and _due(rec.get("retry_at"), now)
         if (rec["status"] == PENDING or retry_due) and room.room_id not in self._tasks:
             self._tasks.add(room.room_id)
             self.hass.async_create_task(self._async_decide(room, instant), eager_start=False)
-        if rec["status"] == HOLDING and rec.get("check_at") and parse_dt(rec["check_at"]) <= now:
+        if rec["status"] == HOLDING and _due(rec["check_at"], now):
             rec["check_at"] = None  # one check only
             rec["status"] = STARTED if self._still_cold(room) or self._dark() else HOLDING
             self.scheduler.loaded_store.async_delay_save()
@@ -154,12 +155,14 @@ class SunAssist:
         now = dt_util.utcnow()
         retrying = rec["status"] == STARTED
         if sunny:
-            rec.update(status=HOLDING, check_at=((now if retrying else instant) + self.check_delay).isoformat())
+            rec.update({"status": HOLDING, "check_at": ((now if retrying else instant) + self.check_delay).isoformat()})
             rec.pop("retry_at", None)
         elif sunny is None:
             # Can't read the forecast: warm up as scheduled, try again in an hour (twice)
             left = (rec.get("retries", RETRIES + 1) if retrying else RETRIES + 1) - 1
-            rec.update(status=STARTED, retries=left, retry_at=(now + RETRY_AFTER).isoformat() if left > 0 else None)
+            rec.update(
+                {"status": STARTED, "retries": left, "retry_at": (now + RETRY_AFTER).isoformat() if left > 0 else None}
+            )
             _LOGGER.warning(
                 "Sun assist: forecast of %s couldn't be read; %s warms up as scheduled%s",
                 self._settings.get(CONF_SUN_FORECAST),
@@ -167,7 +170,7 @@ class SunAssist:
                 ", trying again in an hour" if left > 0 else "",
             )
         else:
-            rec.update(status=STARTED, retry_at=None)
+            rec.update({"status": STARTED, "retry_at": None})
         _LOGGER.debug("Sun assist %s: %s", room.name, rec)
         self.scheduler.loaded_store.async_delay_save()
         self.scheduler.apply()
@@ -244,7 +247,8 @@ class SunAssist:
 
     # ---------------------------------------------------------------- card
     def attributes(self, room: Room) -> dict[str, Any] | None:
-        rec = (self.scheduler.data or {}).get("sun", {}).get(room.room_id)
+        data = self.scheduler.data
+        rec = None if data is None else data["sun"].get(room.room_id)
         if not self.on or rec is None or rec["status"] == STARTED:
             return None
         check = rec.get("check_at")
@@ -257,9 +261,18 @@ class SunAssist:
     def moments(self) -> list[datetime]:
         """Check times the scheduler's timer must wake up for."""
         out = []
-        for rec in ((self.scheduler.data or {}).get("sun") or {}).values():
-            if rec.get("status") == HOLDING and rec.get("check_at"):
-                out.append(parse_dt(rec["check_at"]))
-            if rec.get("status") == STARTED and rec.get("retry_at"):
-                out.append(parse_dt(rec["retry_at"]))
+        data = self.scheduler.data
+        for rec in [] if data is None else data["sun"].values():
+            check, retry = rec["check_at"], rec.get("retry_at")
+            if rec["status"] == HOLDING and check:
+                out.append(parse_dt(check))
+            if rec["status"] == STARTED and retry:
+                out.append(parse_dt(retry))
         return out
+
+
+def _due(iso: str | None, now: datetime) -> bool:
+    """A stored time that has come; None or empty never does."""
+    if not iso:
+        return False
+    return parse_dt(iso) <= now
