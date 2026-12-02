@@ -1,4 +1,4 @@
-"""File storage for the experimental features (blocking: call from an executor).
+"""File storage for the learning features (blocking: call from an executor).
 
 *.jsonl files are append-only: one JSON object per line, never rewritten, so
 an interrupted write can at most lose the line being written. State files

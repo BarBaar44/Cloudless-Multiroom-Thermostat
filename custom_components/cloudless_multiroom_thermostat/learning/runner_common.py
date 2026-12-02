@@ -1,4 +1,4 @@
-"""Constants and helpers shared by the experimental runner modules."""
+"""Constants and helpers shared by the learning runner modules."""
 
 from __future__ import annotations
 
@@ -30,9 +30,9 @@ EPISODE_MAX_GAP_MIN = 15  # a longer gap (restart) drops the episode
 SPLIT_DAYS_BACK = 6  # complete days still fully in the recorder's 7-day history
 
 
-def signal_experimental(entry_id: str) -> str:
-    """Fired when an experimental sensor value changes."""
-    return f"{DOMAIN}_{entry_id}_experimental"
+def signal_learning(entry_id: str) -> str:
+    """Fired when an learning sensor value changes."""
+    return f"{DOMAIN}_{entry_id}_learning"
 
 
 def _parse_time(value: str | None, default: str) -> dt_time:

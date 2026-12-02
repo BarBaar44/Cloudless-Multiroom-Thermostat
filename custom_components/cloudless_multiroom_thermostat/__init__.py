@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Coroutine
+from collections.abc import Callable, Coroutine, Mapping
 from typing import Any
 
 import probatio as vol
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.core import HomeAssistant, ServiceCall, callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
@@ -20,8 +20,8 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_ECO_TEMP,
-    CONF_EXPERIMENTAL,
     CONF_INITIAL_SCHEDULE,
+    CONF_LEARNING,
     CONF_WARM_TEMP,
     DEFAULT_ECO_TEMP,
     DEFAULT_WARM_TEMP,
@@ -190,21 +190,56 @@ def _experimental_report_handler(hass: HomeAssistant) -> ServiceHandler:
     async def _experimental_report(call: ServiceCall) -> None:
         _LOGGER.warning("The experimental_report service is removed in v2.1.0 (deprecated)")
         for entry in _called_entries(hass, call):
-            runner = entry.runtime_data.experimental
+            runner = entry.runtime_data.learning
             if runner is not None:
                 await runner.async_report()
 
     return _experimental_report
 
 
+async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Bring a config entry made by an older version up to date."""
+    if entry.version > 1:
+        return False  # made by a newer version: leave it alone
+    if entry.minor_version < 2:
+        # 1.2: the experimental settings are the learning settings, and their sensors follow
+        hass.config_entries.async_update_entry(
+            entry,
+            data=_learning_keys(entry.data),
+            options=_learning_keys(entry.options),
+            minor_version=2,
+        )
+        old = f"{entry.entry_id}_exp_"
+
+        @callback
+        def _unique_id(reg: er.RegistryEntry) -> dict[str, Any] | None:
+            if not reg.unique_id.startswith(old):
+                return None
+            return {"new_unique_id": f"{entry.entry_id}_learn_{reg.unique_id.removeprefix(old)}"}
+
+        await er.async_migrate_entries(hass, entry.entry_id, _unique_id)
+    return True
+
+
+def _learning_keys(settings: Mapping[str, Any]) -> dict[str, Any]:
+    """Settings with the old experimental keys renamed to the learning ones."""
+
+    def renamed(key: str) -> str:
+        if key == "experimental":
+            return CONF_LEARNING
+        return f"learn_{key.removeprefix('exp_')}" if key.startswith("exp_") else key
+
+    return {renamed(key): value for key, value in settings.items()}
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: CMTConfigEntry) -> bool:
     controller = HeatingController(hass, entry)
     entry.runtime_data = controller
-    if controller.settings.get(CONF_EXPERIMENTAL):
+    if controller.settings.get(CONF_LEARNING):
         _log_v2_notice(V2_REPORT_NOTICE)
-        from .experimental.runner import ExperimentalRunner
+        from .learning.runner import LearningRunner
 
-        controller.experimental = ExperimentalRunner(hass, controller)
+        controller.learning = LearningRunner(hass, controller)
 
     system_device = dr.async_get(hass).async_get_or_create(
         config_entry_id=entry.entry_id,
@@ -219,7 +254,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: CMTConfigEntry) -> bool:
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     await controller.async_start()
-    if controller.experimental is not None:
+    if controller.learning is not None:
         await _async_start_learning(controller)
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     return True
@@ -271,7 +306,7 @@ async def _async_load_schedules(hass: HomeAssistant, entry: CMTConfigEntry, cont
 
 async def _async_start_learning(controller: HeatingController) -> None:
     """Start the learning features; a failure there must never stop the heating."""
-    runner = controller.experimental
+    runner = controller.learning
     try:
         await runner.async_start()
     except Exception:
@@ -285,8 +320,8 @@ async def _async_start_learning(controller: HeatingController) -> None:
 async def async_unload_entry(hass: HomeAssistant, entry: CMTConfigEntry) -> bool:
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:
-        if entry.runtime_data.experimental is not None:
-            await entry.runtime_data.experimental.async_stop()
+        if entry.runtime_data.learning is not None:
+            await entry.runtime_data.learning.async_stop()
         await entry.runtime_data.async_stop()
     return unloaded
 

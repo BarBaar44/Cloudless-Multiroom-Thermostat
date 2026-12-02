@@ -217,7 +217,7 @@ FEATURES_OFF = {
     "feature_windows": False,
     "feature_sun_assist": False,
     "feature_guest_mode": False,
-    "experimental": False,
+    "learning": False,
 }
 
 
@@ -315,29 +315,29 @@ def add_schedules(api: Api) -> None:
 
 # Learning features page: every field, pointed at the sim entities
 LEARNING_FIELDS = {
-    "exp_comfort_weekday": "07:30:00",
-    "exp_comfort_weekend": "08:00:00",
-    "exp_outdoor": "sensor.sim_outdoor_temperature",
-    "exp_weather": "weather.sim_weather",
-    "exp_people": "zone.home",
-    "exp_gas": "sensor.sim_gas_meter",
-    "exp_flame": "binary_sensor.sim_boiler_flame",
-    "exp_dhw": "binary_sensor.sim_hot_water_active",
-    "exp_ch_active": "binary_sensor.sim_central_heating_active",
-    "exp_water": "sensor.sim_boiler_water_temperature",
-    "exp_return": "sensor.sim_boiler_return_water_temperature",
+    "learn_comfort_weekday": "07:30:00",
+    "learn_comfort_weekend": "08:00:00",
+    "learn_outdoor": "sensor.sim_outdoor_temperature",
+    "learn_weather": "weather.sim_weather",
+    "learn_people": "zone.home",
+    "learn_gas": "sensor.sim_gas_meter",
+    "learn_flame": "binary_sensor.sim_boiler_flame",
+    "learn_dhw": "binary_sensor.sim_hot_water_active",
+    "learn_ch_active": "binary_sensor.sim_central_heating_active",
+    "learn_water": "sensor.sim_boiler_water_temperature",
+    "learn_return": "sensor.sim_boiler_return_water_temperature",
     # The number that sets the limit, as with thermostat.yaml
-    "exp_max_ch": "number.sim_central_heating_max_flow_temperature",
+    "learn_max_ch": "number.sim_central_heating_max_flow_temperature",
     # What the thermostat asks for, as thermostat.yaml's flow_request sensor
-    "exp_flow_request": "sensor.sim_boiler_flow_request",
+    "learn_flow_request": "sensor.sim_boiler_flow_request",
     # A sensor, never a writable number
-    "exp_dhw_setpoint": "sensor.sim_boiler_hot_water_setpoint",
-    "exp_kp": "number.sim_central_heating_kp",
-    "exp_ki": "number.sim_central_heating_ki",
-    "exp_kd": "number.sim_central_heating_kd",
-    "exp_integral": "sensor.sim_central_heating_pid_integral",
-    "exp_gas_price_before6": "sensor.sim_gas_price_tomorrow_before_6",
-    "exp_gas_price_after6": "sensor.sim_gas_price_tomorrow_after_6",
+    "learn_dhw_setpoint": "sensor.sim_boiler_hot_water_setpoint",
+    "learn_kp": "number.sim_central_heating_kp",
+    "learn_ki": "number.sim_central_heating_ki",
+    "learn_kd": "number.sim_central_heating_kd",
+    "learn_integral": "sensor.sim_central_heating_pid_integral",
+    "learn_gas_price_before6": "sensor.sim_gas_price_tomorrow_before_6",
+    "learn_gas_price_after6": "sensor.sim_gas_price_tomorrow_after_6",
 }
 
 
@@ -351,12 +351,12 @@ def enable_learning(api: Api, entry_id: str, source: str, auto_apply: bool, noti
     flow = "/api/config/config_entries/options/flow"
     fid, features = options(api, entry_id, "features")
     current = {f["name"]: f.get("description", {}).get("suggested_value") for f in features["data_schema"]}
-    step = api.step(flow, fid, {**FEATURES_OFF, **{k: bool(v) for k, v in current.items()}, "experimental": True})
+    step = api.step(flow, fid, {**FEATURES_OFF, **{k: bool(v) for k, v in current.items()}, "learning": True})
     start = {"flow_id": fid}
     living = next(
         o["value"]
         for f in step["data_schema"]
-        if f["name"] == "exp_room"
+        if f["name"] == "learn_room"
         for o in f["selector"]["select"]["options"]
         if o["label"] == "Living Room"
     )
@@ -364,10 +364,10 @@ def enable_learning(api: Api, entry_id: str, source: str, auto_apply: bool, noti
         flow,
         start["flow_id"],
         {
-            "exp_room": living,
+            "learn_room": living,
             **LEARNING_FIELDS,
-            "exp_auto_apply": auto_apply,
-            "exp_notify": notify,
+            "learn_auto_apply": auto_apply,
+            "learn_notify": notify,
         },
     )
     if done.get("type") != "create_entry":
@@ -387,7 +387,7 @@ def main() -> None:
     parser.add_argument("--source", choices=["climate", "switch"], default="climate")
     parser.add_argument(
         "--learning",
-        "--experimental",
+        "--learning",
         dest="learning",
         action="store_true",
         help="Switch on the learning features with every field pointed at the sim",

@@ -6,7 +6,7 @@ import math
 
 import pytest
 
-from custom_components.cloudless_multiroom_thermostat.experimental import gas_core, night_core
+from custom_components.cloudless_multiroom_thermostat.learning import gas_core, night_core
 
 # --------------------------------------------------------------------- gas
 

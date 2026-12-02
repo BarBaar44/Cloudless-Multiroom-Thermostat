@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from custom_components.cloudless_multiroom_thermostat.experimental import hold_core
+from custom_components.cloudless_multiroom_thermostat.learning import hold_core
 
 
 def _top_up(

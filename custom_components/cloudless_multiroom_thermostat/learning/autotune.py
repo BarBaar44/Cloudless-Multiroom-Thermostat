@@ -6,7 +6,7 @@ automatically" is on; without it the advice stays a suggestion. runner.py
 reads the PID numbers, calls decide() after each finished warm-up and writes
 the value it returns.
 
-Guardrails (see docs/experimental.md, "Applying the advice automatically"):
+Guardrails (see docs/learning.md, "Applying the advice automatically"):
 - one parameter per change, the advice's own 10% step, inside limits();
 - a change is only made when the episodes the advice is based on all ran on
   the current values, so the last change has had its own warm-ups;

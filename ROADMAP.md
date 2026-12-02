@@ -161,7 +161,7 @@ For houses without gas, and the house this integration ends up in once the boile
 
 ## How a feature gets in
 
-1. Observe only, with records and an exit criterion written down in [docs/experimental.md](docs/experimental.md).
+1. Observe only, with records and an exit criterion written down in [docs/learning.md](docs/learning.md).
 2. Shown on the card or in a sensor, so it can be checked in daily use.
 3. Acts only when switched on, one change at a time, with a check that keeps it or reverts it.
 4. Off by default until it has met its exit criterion in more than one house.

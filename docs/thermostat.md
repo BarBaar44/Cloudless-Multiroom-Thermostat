@@ -24,10 +24,10 @@ What the integration needs from the thermostat that drives your boiler, what eac
 
 | Capability | Direction | Level | Integration field or feature | Without it | In `thermostat.yaml` |
 |---|---|---|---|---|---|
-| Flow limit as a number entity | read | recommended | **Boiler maximum flow temperature**: warm-ups with another limit kept apart, PID advice limits scale with it, [heating curve data](experimental.md#heating-curve-data) | Warm-ups at different limits are compared as if equal | `number:` `max_flow` (Central heating max flow temperature) |
+| Flow limit as a number entity | read | recommended | **Boiler maximum flow temperature**: warm-ups with another limit kept apart, PID advice limits scale with it, [heating curve data](learning.md#heating-curve-data) | Warm-ups at different limits are compared as if equal | `number:` `max_flow` (Central heating max flow temperature) |
 | Kp, Ki and Kd as number entities, applied at boot and on change | read; write only with **Apply PID advice automatically** | recommended | **PID Kp / Ki / Kd**: PID advice | No PID advice | `number:` `main_kp`, `main_ki`, `main_kd` and the `apply_pid_params` script |
 | Integral never below 0 | inside the thermostat | recommended | Faster mornings | The integral sinks overnight and has to unwind every morning | `climate:` `min_integral: 0` |
-| Requested flow temperature sensor | read | recommended | **Requested flow temperature**: [heating curve data](experimental.md#heating-curve-data), [low-load detection](experimental.md#low-load-detection) | Low-load detection falls back to the flow limit and misses cycling below it | `sensor: platform: template` `flow_request`, published by `ch_flow_request` |
+| Requested flow temperature sensor | read | recommended | **Requested flow temperature**: [heating curve data](learning.md#heating-curve-data), [low-load detection](learning.md#low-load-detection) | Low-load detection falls back to the flow limit and misses cycling below it | `sensor: platform: template` `flow_request`, published by `ch_flow_request` |
 | PID integral sensor | read | optional | **PID integral** | Less detail in the report | `sensor: platform: pid` `INTEGRAL` |
 
 ### Boiler telemetry
@@ -36,11 +36,11 @@ What the integration needs from the thermostat that drives your boiler, what eac
 |---|---|---|---|---|---|
 | Flame on, hot water active, central heating active | read | recommended | **Burner flame**, **Hot water active**, **Central heating active**: hot water split, warm-up flame starts, low-load detection | No hot water split, no flame starts | `binary_sensor: platform: opentherm` `flame_on`, `dhw_active`, `ch_active` |
 | Flow water temperature | read | recommended | **Flow water temperature**: warm-up records, heating curve data | No flow data per warm-up | `sensor: platform: opentherm` `t_boiler` |
-| Return water temperature | read | recommended | **Return water temperature**: [condensing share](experimental.md#condensing-share) | No condensing share | `sensor: platform: opentherm` `t_ret` |
+| Return water temperature | read | recommended | **Return water temperature**: [condensing share](learning.md#condensing-share) | No condensing share | `sensor: platform: opentherm` `t_ret` |
 | Hot water setpoint as a **read only** sensor | read | optional | **Boiler hot water setpoint** | Setting changes don't show in the report | `sensor: platform: opentherm` `t_dhw_set` |
 | Modulation, CH pressure, fault indication | read (card) | optional | [Heating Control Card](card.md) | The card shows less | `rel_mod_level`, `ch_pressure`, `fault_indication` |
 | OpenTherm member ID (who made the boiler) | read | optional | **Boiler member ID**: evening report; later a boiler profile you confirm | You pick the boiler by hand when profiles arrive | `sensor: platform: opentherm` `device_id` |
-| Maximum capacity and minimum modulation | read | optional | **Boiler maximum capacity**, **Boiler minimum modulation**: [boiler minimum power](experimental.md#low-load-detection) | Minimum power is measured or set by hand | `max_capacity`, `min_mod_level` |
+| Maximum capacity and minimum modulation | read | optional | **Boiler maximum capacity**, **Boiler minimum modulation**: [boiler minimum power](learning.md#low-load-detection) | Minimum power is measured or set by hand | `max_capacity`, `min_mod_level` |
 
 ### Never
 
@@ -270,7 +270,7 @@ Which PID decides the flow temperature, and what it starts with, depends on the 
 | OpenTherm Gateway with its room thermostat | The room thermostat's own algorithm | Not visible to Home Assistant | No |
 | On/off relay | The integration switches the boiler on and off | None | No |
 
-**The starting values are a start, not a tuning.** They come from the reference house (an Atag combi boiler, radiators, a 40 °C limit). The PID output is a fraction of the flow limit, so with another limit the same values heat harder or more gently. To keep the response, scale Kp, Ki and Kd by 40 / your limit ([Hardware](hardware.md#esphome-opentherm-thermostat-thermostatyaml)). From there the [PID advice](experimental.md#warm-up-episodes-and-pid-advice) refines Kp and Ki from your own warm-ups. Kd is never written.
+**The starting values are a start, not a tuning.** They come from the reference house (an Atag combi boiler, radiators, a 40 °C limit). The PID output is a fraction of the flow limit, so with another limit the same values heat harder or more gently. To keep the response, scale Kp, Ki and Kd by 40 / your limit ([Hardware](hardware.md#esphome-opentherm-thermostat-thermostatyaml)). From there the [PID advice](learning.md#warm-up-episodes-and-pid-advice) refines Kp and Ki from your own warm-ups. Kd is never written.
 
 **The PID advice knows one scale.** Its limits (Kp 0.3 to 1.5, Ki 0.0005 to 0.01 on a 0 to 100 °C range) fit an ESPHome PID. Another firmware's values can be 100 times off, and an automatic change on the wrong scale goes straight to your boiler. With anything other than the first two rows, leave **PID Kp / Ki / Kd** empty.
 
@@ -315,4 +315,4 @@ What the stock firmware (v2.x, closed source, MQTT with Home Assistant discovery
 
 ---
 
-Related: [Learning features](experimental.md), [Heating Control Card](card.md), [`thermostat.yaml`](../thermostat.yaml).
+Related: [Learning features](learning.md), [Heating Control Card](card.md), [`thermostat.yaml`](../thermostat.yaml).

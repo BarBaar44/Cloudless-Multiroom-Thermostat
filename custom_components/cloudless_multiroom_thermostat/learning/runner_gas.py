@@ -1,4 +1,4 @@
-"""Experimental runner: gas split and gas per degree-day."""
+"""Learning runner: gas split and gas per degree-day."""
 
 from __future__ import annotations
 
@@ -9,17 +9,17 @@ from homeassistant.const import STATE_ON
 from homeassistant.util import dt as dt_util
 
 from ..const import (
-    CONF_EXP_CH_ACTIVE,
-    CONF_EXP_DHW,
-    CONF_EXP_DHW_RATE,
-    CONF_EXP_DHW_SETPOINT,
-    CONF_EXP_FLAME,
-    CONF_EXP_GAS,
-    CONF_EXP_GAS_AFTER6,
-    CONF_EXP_GAS_BEFORE6,
-    CONF_EXP_MAX_CH,
-    CONF_EXP_OUTDOOR,
-    CONF_EXP_PEOPLE,
+    CONF_LEARN_CH_ACTIVE,
+    CONF_LEARN_DHW,
+    CONF_LEARN_DHW_RATE,
+    CONF_LEARN_DHW_SETPOINT,
+    CONF_LEARN_FLAME,
+    CONF_LEARN_GAS,
+    CONF_LEARN_GAS_AFTER6,
+    CONF_LEARN_GAS_BEFORE6,
+    CONF_LEARN_MAX_CH,
+    CONF_LEARN_OUTDOOR,
+    CONF_LEARN_PEOPLE,
     DEFAULT_DHW_RATE,
     EXP_SUMMARY_HOUR,
 )
@@ -27,23 +27,23 @@ from . import gas_core, store
 from .runner_common import _LOGGER, SPLIT_DAYS_BACK, _day_start, _num, _stat_date, _stat_dt, _value_at
 
 if TYPE_CHECKING:
-    from .runner import ExperimentalRunner
+    from .runner import LearningRunner
 
 
 class GasMixin:
-    """Gas split and gas per degree-day (mixin of ExperimentalRunner)."""
+    """Gas split and gas per degree-day (mixin of LearningRunner)."""
 
     # ---------------------------------------------------- gas per degree-day
-    async def _async_read_gas_days(self: ExperimentalRunner) -> dict[str, dict[str, Any]]:
+    async def _async_read_gas_days(self: LearningRunner) -> dict[str, dict[str, Any]]:
         """Stored gas days by date; a later line for a date updates the earlier one."""
         days: dict[str, dict[str, Any]] = {}
         for d in await self._io(store.read_episodes, self.f_gas_days, 800):
             days.setdefault(d["date"], {}).update(d)
         return days
 
-    def _dhw_rate(self: ExperimentalRunner, stored: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    def _dhw_rate(self: LearningRunner, stored: dict[str, dict[str, Any]]) -> dict[str, Any]:
         """The hot water gas rate for the split: the setting, else measured, else the default."""
-        setting = _num(self._s.get(CONF_EXP_DHW_RATE))
+        setting = _num(self._s.get(CONF_LEARN_DHW_RATE))
         measured, minutes = gas_core.measured_rate(stored)
         if setting:
             return {"rate": setting, "source": "setting", "minutes": minutes}
@@ -52,7 +52,7 @@ class GasMixin:
         return {"rate": DEFAULT_DHW_RATE, "source": "default", "minutes": minutes}
 
     async def _async_statistics(
-        self: ExperimentalRunner, ids: set[str], start: datetime, end: datetime | None, period: str, types: set[str]
+        self: LearningRunner, ids: set[str], start: datetime, end: datetime | None, period: str, types: set[str]
     ) -> dict[str, list[Any]]:
         from homeassistant.components.recorder import get_instance
         from homeassistant.components.recorder.statistics import (
@@ -64,7 +64,7 @@ class GasMixin:
         )
 
     async def _async_history(
-        self: ExperimentalRunner, ids: list[str], start: datetime, end: datetime
+        self: LearningRunner, ids: list[str], start: datetime, end: datetime
     ) -> dict[str, list[Any]]:
         from homeassistant.components.recorder import get_instance, history
 
@@ -82,14 +82,14 @@ class GasMixin:
             )
         )
 
-    async def _async_prices(self: ExperimentalRunner, date: str) -> tuple[float, float] | None:
+    async def _async_prices(self: LearningRunner, date: str) -> tuple[float, float] | None:
         """
         Gas prices (before 06:00, after 06:00) that applied on `date`: the
         "tomorrow" price sensors as they were at EXP_SUMMARY_HOUR the evening
         before, when the night prediction reads them too. None unless both
         are set and known.
         """
-        before6, after6 = self._entity(CONF_EXP_GAS_BEFORE6), self._entity(CONF_EXP_GAS_AFTER6)
+        before6, after6 = self._entity(CONF_LEARN_GAS_BEFORE6), self._entity(CONF_LEARN_GAS_AFTER6)
         if not before6 or not after6:
             return None
         ids = [before6, after6]
@@ -103,26 +103,26 @@ class GasMixin:
         high = _value_at(states.get(after6, []), when)
         return None if low is None or high is None else (low, high)
 
-    def _away(self: ExperimentalRunner, people: list[tuple[datetime, Any]], date: str) -> bool:
+    def _away(self: LearningRunner, people: list[tuple[datetime, Any]], date: str) -> bool:
         """True if nobody was home the whole of `date`."""
-        if not self._entity(CONF_EXP_PEOPLE):
+        if not self._entity(CONF_LEARN_PEOPLE):
             return False
         d0 = _day_start(date)
         return gas_core.nobody_home(people, d0, d0 + timedelta(days=1))
 
-    async def _async_store_gas_splits(self: ExperimentalRunner, now: datetime) -> None:
+    async def _async_store_gas_splits(self: LearningRunner, now: datetime) -> None:
         """Split each complete recent day not stored yet; add the away flag where missing."""
-        gas_id = self._entity(CONF_EXP_GAS)
-        flame, dhw, ch = (self._entity(k) for k in (CONF_EXP_FLAME, CONF_EXP_DHW, CONF_EXP_CH_ACTIVE))
+        gas_id = self._entity(CONF_LEARN_GAS)
+        flame, dhw, ch = (self._entity(k) for k in (CONF_LEARN_FLAME, CONF_LEARN_DHW, CONF_LEARN_CH_ACTIVE))
         if not (gas_id and flame and dhw and ch):
             return
-        people_id = self._entity(CONF_EXP_PEOPLE)
+        people_id = self._entity(CONF_LEARN_PEOPLE)
         # Boiler settings stored with each day: the value in effect at its end
         settings = {
             key: eid
             for key, eid in (
-                ("dhw_setpoint", self._entity(CONF_EXP_DHW_SETPOINT)),
-                ("max_ch", self._entity(CONF_EXP_MAX_CH)),
+                ("dhw_setpoint", self._entity(CONF_LEARN_DHW_SETPOINT)),
+                ("max_ch", self._entity(CONF_LEARN_MAX_CH)),
             )
             if eid
         }
@@ -155,7 +155,7 @@ class GasMixin:
             await self._async_store_gas_split(date, hours, rate, people, settings, states)
 
     async def _async_store_gas_split(
-        self: ExperimentalRunner,
+        self: LearningRunner,
         date: str,
         hours: list[dict[str, Any]],
         rate: dict[str, Any],
@@ -186,9 +186,9 @@ class GasMixin:
             split[key] = _value_at(states.get(eid, []), day_end)
         await self._io(store.append_episode, self.f_gas_days, split)
 
-    async def _async_gas_summary(self: ExperimentalRunner) -> dict[str, Any] | None:
+    async def _async_gas_summary(self: LearningRunner) -> dict[str, Any] | None:
         """Heating gas per degree-day from up to a year of daily statistics."""
-        gas_id, outdoor_id = self._entity(CONF_EXP_GAS), self._entity(CONF_EXP_OUTDOOR)
+        gas_id, outdoor_id = self._entity(CONF_LEARN_GAS), self._entity(CONF_LEARN_OUTDOOR)
         if not (gas_id and outdoor_id):
             return None
         now = dt_util.now()
@@ -212,7 +212,7 @@ class GasMixin:
         outdoor = {_stat_date(r["start"]): r.get("mean") for r in stats.get(outdoor_id, [])}
         splits = await self._async_read_gas_days()
         s = gas_core.summary(gas_core.build_days(gas, outdoor, now.date().isoformat(), splits))
-        if all(self._entity(k) for k in (CONF_EXP_FLAME, CONF_EXP_DHW, CONF_EXP_CH_ACTIVE)):
+        if all(self._entity(k) for k in (CONF_LEARN_FLAME, CONF_LEARN_DHW, CONF_LEARN_CH_ACTIVE)):
             s["rate"] = self._dhw_rate(splits)
         w7, w28 = s["w7"] or {}, s["w28"] or {}
         self._set(
