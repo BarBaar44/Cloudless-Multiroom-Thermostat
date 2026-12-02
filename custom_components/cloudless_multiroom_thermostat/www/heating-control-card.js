@@ -210,22 +210,25 @@ const SNAP = 15;
 const hm = (m) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
 const snap = (m) => Math.round(m / SNAP) * SNAP;
 
-// A week of switch points -> per day blocks [start, end, preset] in minutes,
-// the point in force at midnight carried over from earlier days.
-function weekBlocks(week) {
-  const out = [];
-  for (let day = 0; day < 7; day++) {
-    let carry = null;
-    for (let back = 1; back <= 7 && !carry; back++) {
-      const pts = (week && week[(day - back + 7) % 7]) || [];
-      if (pts.length) carry = pts[pts.length - 1].preset;
-    }
-    const pts = ((week && week[day]) || []).map((p) => [minutes(p.time), p.preset]);
-    if (!pts.length || pts[0][0] > 0) pts.unshift([0, carry || (pts[0] ? pts[0][1] : "eco")]);
-    out.push(merge(pts.map(([start, preset], i) => [start, i + 1 < pts.length ? pts[i + 1][0] : 1440, preset])));
+// The preset in force at the start of `day`: the last point of an earlier day.
+function carriedPreset(week, day) {
+  for (let back = 1; back <= 7; back++) {
+    const pts = (week && week[(day - back + 7) % 7]) || [];
+    if (pts.length && pts[pts.length - 1].preset) return pts[pts.length - 1].preset;
   }
-  return out;
+  return null;
 }
+
+// One day's switch points -> blocks [start, end, preset] in minutes, the
+// point in force at midnight carried over from earlier days.
+function dayBlocks(week, day, fallback) {
+  const pts = ((week && week[day]) || []).map((p) => [minutes(p.time), p.preset]);
+  if (!pts.length || pts[0][0] > 0) pts.unshift([0, carriedPreset(week, day) || (pts[0] ? pts[0][1] : fallback)]);
+  return pts.map(([start, preset], i) => [start, i + 1 < pts.length ? pts[i + 1][0] : 1440, preset]);
+}
+
+// A week of switch points -> per day blocks, Eco where nothing is known.
+const weekBlocks = (week) => Array.from({ length: 7 }, (_, day) => merge(dayBlocks(week, day, "eco")));
 
 // Neighbouring blocks with the same preset become one.
 function merge(blocks) {
@@ -303,15 +306,294 @@ const toWeek = (days) => days.map((blocks) => merge(blocks).map(([a, , p]) => ({
 // with the point in force at midnight carried over from earlier days.
 function todayBlocks(week, now = new Date()) {
   if (!Array.isArray(week) || week.length !== 7) return [];
-  const day = (now.getDay() + 6) % 7;
-  let carry = null;
-  for (let back = 1; back <= 7 && !carry; back++) {
-    const pts = week[(day - back + 7) % 7] || [];
-    if (pts.length) carry = pts[pts.length - 1].preset;
+  return dayBlocks(week, (now.getDay() + 6) % 7, undefined);
+}
+
+const degrees = (v) => `${fmt(v, 1).replace(/\.0$/, "")}°`;
+
+const pick = (choices, fallback) => choices.find((c) => c.when) || fallback;
+
+// A room's role when it is held off, off or unavailable, or null.
+function stoppedRole(st) {
+  return pick(
+    [
+      { when: st.unavailable, role: "Unavailable", icon: "mdi:help-circle-outline" },
+      { when: st.paused && st.reason === "window", role: "Paused · window open", icon: "mdi:window-open-variant" },
+      // Away is the normal state of an empty house, not something to act on:
+      // a calm "Away", the header says "nobody home" for the whole house.
+      { when: st.paused && st.reason === "away", role: "Away", icon: "mdi:home-export-outline" },
+      { when: st.paused, role: "Paused", icon: "mdi:pause" },
+      { when: st.isOff, role: "Off", icon: "mdi:power" },
+    ],
+    null,
+  );
+}
+
+// A heating room's role: from the winner, the integration's role, or worked out here.
+function heatingRole(st, ctx) {
+  const winner = [
+    { when: st.isWinner && ctx.heating, role: "Heating", icon: "mdi:fire" },
+    { when: st.isWinner && ctx.pumping, role: "Pumping", icon: "mdi:pump" },
+    { when: st.isWinner, role: "Calls for heat", icon: "mdi:fire" },
+  ];
+  const own = [
+    { when: st.own === "waiting", role: "Waiting for heat", icon: "mdi:timer-sand" },
+    { when: st.own === "calls_for_heat", role: "Calls for heat", icon: "mdi:thermometer-chevron-up" },
+    { when: st.own === "reached", role: "Reached", icon: "mdi:check" },
+    // The heat source runs for another room; the boiler entities only say
+    // whether it fires or pumps (a switch heat source has neither: heating).
+    { when: st.own === "passenger" && ctx.pumping, role: "Pumping along", icon: "mdi:pump" },
+    { when: st.own === "passenger", role: "Heating along", icon: "mdi:radiator", along: true },
+  ];
+  return pick([...winner, ...own], null) || belowRole(st, ctx);
+}
+
+// Without a role from the integration: below target heats along or calls, else reached.
+function belowRole(st, ctx) {
+  return pick(
+    [
+      { when: st.below && ctx.heating, role: "Heating along", icon: "mdi:radiator", along: true },
+      { when: st.below && ctx.pumping, role: "Pumping along", icon: "mdi:pump" },
+      { when: st.below, role: "Calls for heat", icon: "mdi:thermometer-chevron-up" },
+    ],
+    { role: "Reached", icon: "mdi:check" },
+  );
+}
+
+// Role in the two-tier model: { role, icon, along }.
+function rowRole(st, ctx) {
+  const r = stoppedRole(st) || heatingRole(st, ctx);
+  return { role: r.role, icon: r.icon, along: !!r.along };
+}
+
+// Sun assist waits for the forecast or holds the preset back.
+function sunLine(a, name) {
+  const pending = a.sun_assist.status === "pending";
+  const check = a.sun_assist.check_at ? `, checks ${hhmm(a.sun_assist.check_at)}` : "";
+  return {
+    text: pending ? "Sun assist · reading the forecast" : `Sun assist · ${name(a.preset_mode)} waits${check}`,
+    icon: "mdi:white-balance-sunny",
+    cls: "sun",
+  };
+}
+
+// The preset now; a preset the room doesn't use means Off there.
+function currentPresetText(a, P, name) {
+  const now = a.preset_mode && a.preset_mode !== "none" ? a.preset_mode : null;
+  if (!now) return "";
+  if (now !== "off" && P[now] && P[now].temperature === null) return `${name(now)} → Off (not used here)`;
+  return name(now);
+}
+
+// The preset now and the next change.
+function presetLine(a, P, name) {
+  let text = currentPresetText(a, P, name);
+  if (a.next_change) text = `${text ? `${text} · ` : ""}${name(a.next_change.preset)} at ${hhmm(a.next_change.at)}`;
+  return { text: text || "Schedule", icon: "mdi:clock-outline", cls: "" };
+}
+
+const waterKind = (b) => (b.offline ? "Water" : b.dhw ? "Hot water" : "Cold water");
+
+// The integration reached the value set from the card: stop showing it as pending.
+function settlePending(r, a) {
+  if (r.pending !== null && !r.timer && num(a.temperature) === r.pending) {
+    r.pending = null;
+    clearTimeout(r.clear);
   }
-  const pts = (week[day] || []).map((p) => [minutes(p.time), p.preset]);
-  if (!pts.length || pts[0][0] > 0) pts.unshift([0, carry || (pts[0] && pts[0][1])]);
-  return pts.map(([start, preset], i) => [start, i + 1 < pts.length ? pts[i + 1][0] : 1440, preset]);
+}
+
+const isBelow = (a) => {
+  const temp = num(a.temperature);
+  const current = num(a.current_temperature);
+  return temp !== null && current !== null && current < temp;
+};
+
+const tempRange = (a) => ({ min: a.min_temp ?? 5, max: a.max_temp ?? 30 });
+
+const builtinPreset = (id) => id === "eco" || id === "warm";
+
+// One room's temperature for one preset in the presets grid.
+function presetCell(st, r, p) {
+  const pid = p.key || p.id;
+  const v = st.temps[r.entity][pid];
+  const unused = v === null || v === undefined;
+  const sel = st.cell && st.cell[0] === r.entity && st.cell[1] === pid;
+  return `<button class="cell${unused ? " nu" : ""}${sel ? " sel" : ""}" data-e="${esc(r.entity)}" data-p="${esc(pid)}" aria-label="${esc(r.label)} ${esc(p.name)}">${unused ? "not used" : `${fmt(v)}°`}</button>`;
+}
+
+// The editor of the selected cell: step, type or set not used.
+function presetCellEditor(st) {
+  const [e, pid] = st.cell;
+  const p = st.presets.find((x) => (x.key || x.id) === pid);
+  const v = st.temps[e][pid];
+  const label = st.rooms.find((r) => r.entity === e).label;
+  const off = v === null ? " disabled" : "";
+  const value =
+    v === null
+      ? "<b>--</b>"
+      : `<label class="cval"><input type="text" inputmode="decimal" enterkeyhint="done" value="${fmt(v)}" aria-label="Temperature"><span>°</span></label>`;
+  return `<div class="cedit"><div><b style="font-size:13px;min-width:0;text-align:left">${esc(label)} · ${esc(p.name)}</b></div>
+          ${builtinPreset(pid) ? "" : `<button class="btn nu" style="flex:none">${v === null ? "Use here" : "Not used"}</button>`}
+          <button class="adj cdown" aria-label="Lower"${off}>−</button>${value}<button class="adj cup" aria-label="Raise"${off}>+</button></div>`;
+}
+
+// The editor of the selected preset: name, colour, remove.
+function presetHeadEditor(p) {
+  const fixed = builtinPreset(p.id);
+  return `<div class="cedit" style="flex-direction:column;align-items:stretch"><div class="pform">
+          <input type="text" class="pname" value="${esc(p.name)}" aria-label="Preset name">
+          <input type="color" class="pcolor" value="${esc(p.color)}" aria-label="Preset colour">
+          ${fixed ? "" : `<button class="btn premove" style="flex:none">Remove</button>`}</div>
+          <div class="hint">${fixed ? "Eco and Warm are built in: rename or recolour them, they can't be removed." : "A preset still used in a schedule can't be removed."}</div></div>`;
+}
+
+// Ids for new presets from their names, as the integration makes them: { key: id }.
+function newPresetIds(presets) {
+  const taken = new Set(
+    presets
+      .filter((p) => !p.key)
+      .map((p) => p.id)
+      .concat(["off"]),
+  );
+  const ids = {};
+  presets
+    .filter((p) => p.key)
+    .forEach((p) => {
+      const base =
+        p.name
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "_")
+          .replace(/^_+|_+$/g, "")
+          .slice(0, 28) || "preset";
+      let id = base;
+      for (let n = 2; taken.has(id); n++) id = `${base}_${n}`;
+      taken.add(id);
+      ids[p.key] = id;
+    });
+  return ids;
+}
+
+// From and To of the selected block, with 15-minute steps; a whole-day block has none.
+function blockTimesHtml(b, firstBlock, lastBlock, whole) {
+  if (whole) return `<div class="hint">One block for the whole day: split it to get a switch point you can move.</div>`;
+  const from = firstBlock ? " disabled" : "";
+  const to = lastBlock ? " disabled" : "";
+  return `<div class="trow"><span class="hint">From</span><button class="adj" data-t="0" data-d="-1" aria-label="Start 15 minutes earlier"${from}>−</button><b>${hm(b[0])}</b><button class="adj" data-t="0" data-d="1" aria-label="Start 15 minutes later"${from}>+</button></div>
+          <div class="trow"><span class="hint">To</span><button class="adj" data-t="1" data-d="-1" aria-label="End 15 minutes earlier"${to}>−</button><b>${hm(b[1])}</b><button class="adj" data-t="1" data-d="1" aria-label="End 15 minutes later"${to}>+</button></div>`;
+}
+
+// The switch point (start of block k > 0) nearest to m0 within reach, or -1.
+function nearestPoint(blocks, m0, reach) {
+  let k = -1;
+  let best = reach;
+  blocks.forEach(([a], i) => {
+    if (i > 0 && Math.abs(a - m0) <= best) {
+      best = Math.abs(a - m0);
+      k = i;
+    }
+  });
+  return k;
+}
+
+// The lane nearest to screen height y.
+function laneIndexAt(lanes, y, fallback) {
+  let best = fallback;
+  let dist = Infinity;
+  lanes.forEach((l, i) => {
+    const r = l.getBoundingClientRect();
+    const dd = y < r.top ? r.top - y : y > r.top + r.height ? y - r.top - r.height : 0;
+    if (dd < dist) {
+      dist = dd;
+      best = i;
+    }
+  });
+  return best;
+}
+
+// Keep the pointer events on the element while dragging, where the browser allows it.
+function capturePointer(el, ev) {
+  if (!el.setPointerCapture || ev.pointerId === undefined) return;
+  try {
+    el.setPointerCapture(ev.pointerId);
+  } catch {
+    /* not capturable */
+  }
+}
+
+// The clock time h hours from now.
+function laterTime(h) {
+  const d = new Date(Date.now() + h * 3600e3);
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+const hoursText = (h) => `${fmt(h, 1).replace(/\.0$/, "")} ${h === 1 ? "hour" : "hours"}`;
+
+// What a room with scheduling off goes back to after a change by hand.
+function manualBack(m, P, isOff, a) {
+  if (!m) return isOff ? "off" : `${fmt(a.temperature)}°`;
+  if (!m.restore.on) return "off";
+  return m.restore.preset ? (P[m.restore.preset]?.name ?? m.restore.preset) : `${fmt(m.restore.target)}°`;
+}
+
+// One row per switch point: time, preset and remove; the 00:00 point stays.
+function listPointsHtml(blocks, options, P) {
+  return blocks
+    .map(
+      ([a, , p], i) => `<div class="pt" data-i="${i}">
+          <input type="time" step="900" aria-label="Time" value="${hm(a)}"${i === 0 ? " disabled" : ""}>
+          <select aria-label="Preset">${options.map((k) => `<option value="${esc(k)}"${k === p ? " selected" : ""}>${esc(P[k].name)}${k !== "off" && P[k].temperature === null ? " (not used: Off)" : ""}</option>`).join("")}</select>
+          <button class="rm" aria-label="Remove switch point"${i === 0 ? " disabled" : ""}><ha-icon icon="mdi:close"></ha-icon></button></div>`,
+    )
+    .join("");
+}
+
+// A room whose schedule the editor can open.
+const editable = (s) => !!s && s.attributes.schedule_state !== undefined && s.attributes.schedule_state !== "blocked";
+
+// Position in a day bar: minutes as a percentage of the day, clamped.
+const dayPct = (m) => `${(Math.max(0, Math.min(1440, m)) / 1440) * 100}%`;
+
+// The Coming up list: rooms that change at the same time to the same preset share one line.
+function comingHtml(coming) {
+  coming.sort((x, y) => x.at - y.at);
+  const grouped = [];
+  coming.forEach((c) => {
+    const same = grouped.find((g) => g.at === c.at && g.text === c.text);
+    if (same) same.room += `, ${c.room}`;
+    else grouped.push({ ...c });
+  });
+  if (!grouped.length) return `<div class="hint">Nothing more changes today.</div>`;
+  return grouped
+    .slice(0, 6)
+    .map(
+      (c) =>
+        `<div class="citem"><b>${hm(c.at)}</b><i style="background:${esc(c.color)}"></i><span>${esc(c.room)}<small>${esc(c.text)}</small></span></div>`,
+    )
+    .join("");
+}
+
+const isOnState = (state) => !!state && state.state === "on";
+const isOffState = (state) => !!state && state.state === "off";
+
+const isBad = (state) => !!state && BAD.includes(state.state);
+
+const roomsText = (list, one, many) => (list.length === 1 ? `${list[0].label} ${one}` : `${list.length} rooms ${many}`);
+
+// The status line when no room wins: the boiler's activity, and the rooms waiting for heat.
+function idleSub(h, activity) {
+  const note = !h.chOff && !h.calling.length && h.waiting.length ? roomsText(h.waiting, "waiting", "waiting") : "";
+  return [activity.charAt(0).toUpperCase() + activity.slice(1), note].filter(Boolean).join(" · ");
+}
+
+// The header line when no room wins: nothing set to heat, or every room at target.
+function idleHeadline(b, h) {
+  if (b.dhw) return "Hot water";
+  if (!h.anyHeat || h.chOff) return "Heating off";
+  if (h.awayAll) return "Heating off · nobody home";
+  if (h.allPaused) return "Heating paused";
+  if (h.calling.length) return roomsText(h.calling, "calls for heat", "call for heat");
+  // On, but nothing drives the boiler now; off is only for off (2.0.8)
+  return h.waiting.length ? "Not heating" : "All rooms at target";
 }
 
 const STYLE = `
@@ -840,37 +1122,76 @@ class HeatingControlCard extends HTMLElement {
 
   _update() {
     if (!this._el || !this._hass) return;
-    const c = this._config;
-    const e = this._el;
     const rooms = this._rooms();
     const house = this._houseRooms(rooms);
-
-    const boilerState = this._state(c.boiler);
-    const flameState = this._state(c.flame);
-    const offline =
-      (!!boilerState && BAD.includes(boilerState.state)) || (!!flameState && BAD.includes(flameState.state));
-    const chActive = !offline && !!boilerState && boilerState.state === "on";
-    const dhw = !offline && this._on(c.hot_water);
-    // Burner firing: the flame entity when there is one, else CH active.
-    const firing = !offline && (flameState ? flameState.state === "on" : chActive || dhw);
-    // On a combi a hot water run wins: the flame is then for the tap.
-    const heating = chActive && firing && !dhw;
-    const pumping = chActive && !firing && !dhw;
-    const modState = this._state(c.modulation);
-    const mod = firing && modState ? num(modState.state) : null;
-    const chEnabledState = this._state(c.ch_enabled);
-    const chDisabled = !!chEnabledState && chEnabledState.state === "off";
-    const pState = this._state(c.pressure);
-    const p = pState ? parseFloat(pState.state) : NaN;
-    const lowP = !isNaN(p) && p < Number(c.pressure_min);
-    const highP = !isNaN(p) && c.pressure_max != null && p > Number(c.pressure_max);
-    const fault = !offline && this._on(c.fault);
-
+    const b = this._boilerStatus();
     const w = this._winnerInfo(house);
     this._winnerEntity = w.entity;
+    const h = this._houseStatus(house, b.chDisabled);
 
-    // Header
-    e.title.textContent = c.title || "";
+    this._el.title.textContent = this._config.title || "";
+    this._headline(b, h, w);
+    const flowing = this._flowStatus(b, w);
+    const icon = this._headerIcon(b, flowing);
+    this._el.flame.setAttribute("icon", icon);
+    const coldIcon = icon === "mdi:water-pump";
+    this._iconTarget = this._iconTargetFor(b, coldIcon);
+
+    const scheduled = this._updatePills(house);
+    this._updateViews(house, scheduled);
+    this._updateNoSchedule(scheduled);
+    this._updateWarnings(b, h.chOff);
+    this._updateCardClasses(b, coldIcon);
+    this._updateRooms(rooms, b);
+  }
+
+  // Boiler state from the configured entities.
+  _boilerStatus() {
+    const c = this._config;
+    const x = this._burner();
+    return {
+      ...x,
+      // On a combi a hot water run wins: the flame is then for the tap.
+      heating: x.chActive && x.firing && !x.dhw,
+      pumping: x.chActive && !x.firing && !x.dhw,
+      mod: this._modulation(x.firing),
+      chDisabled: isOffState(this._state(c.ch_enabled)),
+      ...this._pressure(),
+      fault: !x.offline && this._on(c.fault),
+    };
+  }
+
+  _burner() {
+    const c = this._config;
+    const boilerState = this._state(c.boiler);
+    const flameState = this._state(c.flame);
+    const offline = isBad(boilerState) || isBad(flameState);
+    const chActive = !offline && isOnState(boilerState);
+    const dhw = !offline && this._on(c.hot_water);
+    // Burner firing: the flame entity when there is one, else CH active.
+    const firing = !offline && (flameState ? isOnState(flameState) : chActive || dhw);
+    return { offline, chActive, dhw, firing, flameState };
+  }
+
+  _modulation(firing) {
+    const modState = this._state(this._config.modulation);
+    return firing && modState ? num(modState.state) : null;
+  }
+
+  // CH pressure and whether it is outside the configured range.
+  _pressure() {
+    const c = this._config;
+    const pState = this._state(c.pressure);
+    const p = pState ? parseFloat(pState.state) : NaN;
+    return {
+      p,
+      lowP: !isNaN(p) && p < Number(c.pressure_min),
+      highP: !isNaN(p) && c.pressure_max != null && p > Number(c.pressure_max),
+    };
+  }
+
+  // What the rooms of the house ask for.
+  _houseStatus(house, chDisabled) {
     const inHeat = house.filter((r) => {
       const s = this._state(r.entity);
       return s && s.state !== "off" && !BAD.includes(s.state);
@@ -878,30 +1199,50 @@ class HeatingControlCard extends HTMLElement {
     const anyHeat = inHeat.length > 0;
     // Every room in heat held off by the integration (window, away, manual)
     const allPaused = anyHeat && inHeat.every((r) => this._pauseReason(r));
-    const awayAll = allPaused && inHeat.every((r) => this._pauseReason(r) === "away");
     // The integration turns the central heating enable switch off itself while
     // no room that drives the heat source is heating (all paused, or only rooms
     // that heat along). Only a switch that is off while such a room is heating
     // was turned off by something else, so only then say so.
     const drives = (r) => {
-      const s = this._state(r.entity);
-      return !(s && (s.attributes.drives_heat_source === false || s.attributes.role === "waiting"));
+      const a = this._attrs(r.entity);
+      return !(a.drives_heat_source === false || a.role === "waiting");
     };
-    const chOff = chDisabled && inHeat.some((r) => !this._pauseReason(r) && drives(r));
-    // Integration roles: a calling room asks for the heat source, a waiting
-    // room does not (it only heats along), so only the first counts as demand.
-    const calling = inHeat.filter((r) => this._roleOf(r) === "calls_for_heat");
-    const waiting = inHeat.filter((r) => this._roleOf(r) === "waiting");
-    const roomsText = (list, one, many) =>
-      list.length === 1 ? `${list[0].label} ${one}` : `${list.length} rooms ${many}`;
-    const modText = mod !== null ? ` · ${Math.round(mod)}%` : "";
-    let activity;
-    if (offline) activity = "thermostat offline";
-    else if (heating) activity = `boiler heating${modText}`;
-    else if (pumping) activity = "boiler pumping";
-    else if (dhw) activity = `boiler on for hot water${firing ? modText : ""}`;
-    else activity = "boiler idle";
-    if (offline) {
+    return {
+      anyHeat,
+      allPaused,
+      awayAll: allPaused && inHeat.every((r) => this._pauseReason(r) === "away"),
+      chOff: chDisabled && inHeat.some((r) => !this._pauseReason(r) && drives(r)),
+      // Integration roles: a calling room asks for the heat source, a waiting
+      // room does not (it only heats along), so only the first counts as demand.
+      calling: inHeat.filter((r) => this._roleOf(r) === "calls_for_heat"),
+      waiting: inHeat.filter((r) => this._roleOf(r) === "waiting"),
+    };
+  }
+
+  // A room's attributes, {} when it has no state.
+  _attrs(entityId) {
+    const s = this._state(entityId);
+    return s ? s.attributes : {};
+  }
+
+  // What the boiler is doing, for the status line.
+  _activity(b) {
+    const modText = b.mod !== null ? ` · ${Math.round(b.mod)}%` : "";
+    if (b.offline) return "thermostat offline";
+    if (b.heating) return `boiler heating${modText}`;
+    if (b.pumping) return "boiler pumping";
+    if (b.dhw) return `boiler on for hot water${b.firing ? modText : ""}`;
+    return "boiler idle";
+  }
+
+  // The header's two lines: who calls for heat and what the boiler does.
+  _headline(b, h, w) {
+    const e = this._el;
+    const activity = this._activity(b);
+    if (b.fault) {
+      e.winner.textContent = "Boiler fault";
+      e.sub.textContent = w.area ? `Heating for ${w.area} may not work` : "Heating may not work";
+    } else if (b.offline) {
       e.winner.textContent = "Thermostat offline";
       e.sub.textContent = w.area ? `${w.area} calls for heat · boiler status unknown` : "Boiler status unknown";
     } else if (w.area) {
@@ -910,71 +1251,65 @@ class HeatingControlCard extends HTMLElement {
       e.sub.textContent = [temps, activity].filter(Boolean).join(" · ");
     } else {
       // No winner: either nothing is set to heat, or every room is at target.
-      e.winner.textContent = dhw
-        ? "Hot water"
-        : !anyHeat || chOff
-          ? "Heating off"
-          : awayAll
-            ? "Heating off · nobody home"
-            : allPaused
-              ? "Heating paused"
-              : calling.length
-                ? roomsText(calling, "calls for heat", "call for heat")
-                : waiting.length
-                  ? "Not heating" // on, but nothing drives the boiler now; off is only for off (2.0.8)
-                  : "All rooms at target";
-      const note = !chOff && !calling.length && waiting.length ? roomsText(waiting, "waiting", "waiting") : "";
-      e.sub.textContent = [activity.charAt(0).toUpperCase() + activity.slice(1), note].filter(Boolean).join(" · ");
+      e.winner.textContent = idleHeadline(b, h);
+      e.sub.textContent = idleSub(h, activity);
     }
-    if (fault) {
-      e.winner.textContent = "Boiler fault";
-      e.sub.textContent = w.area ? `Heating for ${w.area} may not work` : "Heating may not work";
-    }
-    // Water flow: nothing at 0, unavailable or without the option.
-    const flowState = this._state(c.water_flow);
+  }
+
+  // Water flow: nothing at 0, unavailable or without the option. Returns whether water flows.
+  _flowStatus(b, w) {
+    const e = this._el;
+    const flowState = this._state(this._config.water_flow);
     const flow = flowState ? num(flowState.state) : null;
     const flowing = flow !== null && flow > 0;
     // Hot during a hot water run, else cold; offline we cannot tell. With no
     // winning room (and no offline or fault text) the flow takes the status
     // line, else it is a small line under the temperatures.
-    const flowText = flowing
-      ? `${offline ? "Water" : dhw ? "Hot water" : "Cold water"} at ${flow.toFixed(1)} L/min`
-      : "";
-    this._flowHead = flowing && !offline && !fault && !w.area;
+    const flowText = flowing ? `${waterKind(b)} at ${flow.toFixed(1)} L/min` : "";
+    // The flow takes the status line only when nothing else says something there
+    this._flowHead = flowing && !(b.offline || b.fault || w.area);
     if (this._flowHead) e.winner.textContent = flowText;
-    const flowLine = flowing && !this._flowHead;
-    e.flowline.classList.toggle("show", flowLine);
-    e.flowline.classList.toggle("hot", flowLine && dhw);
-    e.flowText.textContent = flowLine ? flowText : "";
+    this._flowLine(flowing && !this._flowHead, b.dhw, flowText);
+    return flowing;
+  }
 
-    let icon = "mdi:fire-off";
-    if (offline) icon = "mdi:lan-disconnect";
-    else if (fault) icon = "mdi:alert-octagon";
-    else if (lowP || highP) icon = "mdi:fire-alert";
-    else if (heating) icon = "mdi:fire";
-    else if (pumping) icon = "mdi:pump";
-    else if (dhw) icon = "mdi:shower-head";
-    else if (flowing) icon = "mdi:water-pump";
-    e.flame.setAttribute("icon", icon);
-    const coldIcon = icon === "mdi:water-pump";
-    this._iconTarget = offline
-      ? c.boiler
-      : fault
-        ? c.fault
-        : dhw
-          ? c.hot_water
-          : coldIcon
-            ? c.water_flow
-            : c.flame && flameState
-              ? c.flame
-              : c.boiler;
+  // The small flow line under the temperatures.
+  _flowLine(show, hot, text) {
+    const e = this._el;
+    e.flowline.classList.toggle("show", show);
+    e.flowline.classList.toggle("hot", show && hot);
+    e.flowText.textContent = show ? text : "";
+  }
 
-    // Schedules (v2): pills and rooms without a schedule
-    const scheduled = house.filter((r) => {
-      const s = this._state(r.entity);
-      return s && s.attributes.schedule_state !== undefined;
-    });
-    const suspended = scheduled.some((r) => this._state(r.entity).attributes.schedules_suspended === true);
+  _headerIcon(b, flowing) {
+    const icons = [
+      [b.offline, "mdi:lan-disconnect"],
+      [b.fault, "mdi:alert-octagon"],
+      [b.lowP || b.highP, "mdi:fire-alert"],
+      [b.heating, "mdi:fire"],
+      [b.pumping, "mdi:pump"],
+      [b.dhw, "mdi:shower-head"],
+      [flowing, "mdi:water-pump"],
+    ];
+    const hit = icons.find(([when]) => when);
+    return hit ? hit[1] : "mdi:fire-off";
+  }
+
+  // The entity the header icon opens.
+  _iconTargetFor(b, coldIcon) {
+    const c = this._config;
+    if (b.offline) return c.boiler;
+    if (b.fault) return c.fault;
+    if (b.dhw) return c.hot_water;
+    if (coldIcon) return c.water_flow;
+    return c.flame && b.flameState ? c.flame : c.boiler;
+  }
+
+  // Schedules (v2) and guest pills. Returns the rooms with a schedule state.
+  _updatePills(house) {
+    const e = this._el;
+    const scheduled = house.filter((r) => this._attrs(r.entity).schedule_state !== undefined);
+    const suspended = scheduled.some((r) => this._attrs(r.entity).schedules_suspended === true);
     e.spill.style.display = scheduled.length ? "" : "none";
     e.spill.classList.toggle("susp", suspended);
     e.spill.querySelector("ha-icon").setAttribute("icon", suspended ? "mdi:pause" : "mdi:clock-outline");
@@ -988,13 +1323,19 @@ class HeatingControlCard extends HTMLElement {
     e.gpill.style.display = gs ? "" : "none";
     const guestOn = !!gs && gs.state === "on";
     e.gpill.classList.toggle("on", guestOn);
-    e.gpillText.textContent = guestOn
-      ? gs.attributes.until
-        ? `Guest · until ${this._when(gs.attributes.until)}`
-        : "Guest · on"
-      : "Guest mode";
+    e.gpillText.textContent = this._guestText(gs, guestOn);
     e.pills.style.display = scheduled.length || gs ? "" : "none";
-    // Views: Rooms, and Week once a room has schedules
+    return scheduled;
+  }
+
+  _guestText(gs, guestOn) {
+    if (!guestOn) return "Guest mode";
+    return gs.attributes.until ? `Guest · until ${this._when(gs.attributes.until)}` : "Guest · on";
+  }
+
+  // Views: Rooms, and Week and Today once a room has schedules.
+  _updateViews(house, scheduled) {
+    const e = this._el;
     e.tabs.style.display = scheduled.length ? "" : "none";
     if (!scheduled.length) this._view = "rooms";
     this.shadowRoot.querySelectorAll(".tab").forEach((t) => {
@@ -1009,52 +1350,67 @@ class HeatingControlCard extends HTMLElement {
       this._renderToday(
         house.filter((r) => this._state(r.entity) && this._state(r.entity).attributes.schedule_state !== undefined),
       );
+  }
+
+  _updateNoSchedule(scheduled) {
+    const e = this._el;
     const none = scheduled.filter((r) => this._state(r.entity).attributes.schedule_state === "none");
     e.nosched.classList.toggle("show", none.length > 0);
     e.noschedText.textContent = none.length
       ? `${none.length === 1 ? "1 room" : `${none.length} rooms`} without a schedule · holds ${fmt(num(this._state(none[0].entity).attributes.temperature) ?? 15, 0)}°`
       : "";
+  }
 
+  _updateWarnings(b, chOff) {
+    const e = this._el;
+    const c = this._config;
     e.sched.classList.toggle("show", chOff);
-    e.warn.classList.toggle("show", lowP || highP);
-    e.warnText.textContent = lowP
-      ? `Low CH pressure: ${fmt(p)} bar (min ${fmt(c.pressure_min)})`
-      : highP
-        ? `High CH pressure: ${fmt(p)} bar (max ${fmt(c.pressure_max)})`
+    e.warn.classList.toggle("show", b.lowP || b.highP);
+    e.warnText.textContent = b.lowP
+      ? `Low CH pressure: ${fmt(b.p)} bar (min ${fmt(c.pressure_min)})`
+      : b.highP
+        ? `High CH pressure: ${fmt(b.p)} bar (max ${fmt(c.pressure_max)})`
         : "";
+  }
 
-    const cls = e.card.classList;
-    cls.toggle("burning", heating);
-    cls.toggle("dhw", dhw);
-    cls.toggle("pumping", pumping);
-    cls.toggle("alert", lowP || highP);
-    cls.toggle("offline", offline);
-    cls.toggle("fault", fault);
+  _updateCardClasses(b, coldIcon) {
+    const cls = this._el.card.classList;
+    cls.toggle("burning", b.heating);
+    cls.toggle("dhw", b.dhw);
+    cls.toggle("pumping", b.pumping);
+    cls.toggle("alert", b.lowP || b.highP);
+    cls.toggle("offline", b.offline);
+    cls.toggle("fault", b.fault);
     cls.toggle("flowhead", this._flowHead);
     cls.toggle("coldwater", coldIcon);
+  }
 
-    // Rows: rebuild only when the set of rooms changes, else update in place.
+  // Rows: rebuild only when the set of rooms changes, else update in place.
+  _updateRooms(rooms, b) {
     const visible = rooms.filter((r) => {
-      if (c.show_off !== false) return true;
+      if (this._config.show_off !== false) return true;
       const s = this._state(r.entity);
       return !s || s.state !== "off" || r.entity === this._winnerEntity;
     });
     const key = visible.map((r) => `${r.entity}|${r.label}`).join(",");
     if (key !== this._rowKey) this._buildRows(visible, key);
-    visible.forEach((r) => this._updateRow(r, { heating, pumping, offline, winner: this._winnerEntity }));
-
-    // One room: mirror its Heat/Off button into the header.
+    const ctx = { heating: b.heating, pumping: b.pumping, offline: b.offline, winner: this._winnerEntity };
+    visible.forEach((r) => this._updateRow(r, ctx));
     this._single = visible.length === 1 ? visible[0].entity : null;
-    cls.toggle("single", !!this._single);
-    if (this._single) {
-      const f = this._rows.get(this._single).refs;
-      e.hmicon.setAttribute("icon", f.micon.getAttribute("icon"));
-      e.hmode.title = f.mode.title;
-      e.hmode.disabled = f.mode.disabled;
-      e.hmode.classList.toggle("heat", f.row.classList.contains("heat"));
-      e.hmode.classList.toggle("paused", f.row.classList.contains("paused"));
-      e.hmode.classList.toggle("follows", f.row.classList.contains("follows"));
-    }
+    this._el.card.classList.toggle("single", !!this._single);
+    if (this._single) this._mirrorSingle();
+  }
+
+  // One room: mirror its Heat/Off button into the header.
+  _mirrorSingle() {
+    const e = this._el;
+    const f = this._rows.get(this._single).refs;
+    e.hmicon.setAttribute("icon", f.micon.getAttribute("icon"));
+    e.hmode.title = f.mode.title;
+    e.hmode.disabled = f.mode.disabled;
+    e.hmode.classList.toggle("heat", f.row.classList.contains("heat"));
+    e.hmode.classList.toggle("paused", f.row.classList.contains("paused"));
+    e.hmode.classList.toggle("follows", f.row.classList.contains("follows"));
   }
 
   _buildRows(rooms, key) {
@@ -1139,112 +1495,64 @@ class HeatingControlCard extends HTMLElement {
     const r = this._rows.get(room.entity);
     if (!r) return;
     r.room = room;
-    const f = r.refs;
+    const st = this._rowState(r, room, ctx);
+    const { role, icon, along } = rowRole(st, ctx);
+    // Heats along only: on, but it never starts the boiler itself (2.0.8)
+    const shown = st.follows && role === "Reached" ? "Reached · heats along only" : role;
+    this._rowText(r.refs, st, shown, icon);
+    this._rowSchedule(r.refs, st);
+    this._rowButtons(r.refs, st);
+    this._rowClasses(r, st, { along, waiting: role === "Waiting for heat" });
+  }
+
+  // Everything a room row shows, worked out from the room's state.
+  _rowState(r, room, ctx) {
     const s = this._state(room.entity);
-    const unavailable = !s || BAD.includes(s.state);
+    const unavailable = isBad(s) || !s;
     const a = s ? s.attributes : {};
     const isOff = !unavailable && s.state === "off";
     // A paused room stays editable: the integration keeps its target.
     const reason = this._pauseReason(room);
     const paused = !!reason && !isOff;
+    settlePending(r, a);
+    return {
+      a,
+      unavailable,
+      isOff,
+      reason,
+      paused,
+      target: this._rowTarget(r, a, isOff),
+      ...tempRange(a),
+      below: isBelow(a),
+      isWinner: ctx.winner === room.entity,
+      // The integration's role when it sends one, else worked out here.
+      own: this._roleOf(room),
+      follows: !unavailable && !isOff && !paused && a.drives_heat_source === false,
+    };
+  }
 
-    if (r.pending !== null && !r.timer && num(a.temperature) === r.pending) {
-      r.pending = null;
-      clearTimeout(r.clear);
-    }
-    const target = r.pending !== null ? r.pending : isOff ? this._offTarget(r.room, a) : a.temperature;
-    const min = a.min_temp ?? 5;
-    const max = a.max_temp ?? 30;
-    const below =
-      num(a.temperature) !== null &&
-      num(a.current_temperature) !== null &&
-      num(a.current_temperature) < num(a.temperature);
-    const isWinner = ctx.winner === room.entity;
-    // The integration's role when it sends one, else worked out here.
-    const own = this._roleOf(room);
+  // An off room shows where + starts (2.0.6): its room temperature, or with a schedule what that says.
+  _rowTarget(r, a, isOff) {
+    if (r.pending !== null) return r.pending;
+    return isOff ? this._offTarget(r.room, a) : a.temperature;
+  }
 
-    // Role in the two-tier model
-    let role,
-      roleIcon,
-      along = false;
-    if (unavailable) {
-      role = "Unavailable";
-      roleIcon = "mdi:help-circle-outline";
-    } else if (paused && reason === "window") {
-      role = "Paused · window open";
-      roleIcon = "mdi:window-open-variant";
-    }
-    // Away is the normal state of an empty house, not something to act on:
-    // a calm "Away", the header says "nobody home" for the whole house.
-    else if (paused && reason === "away") {
-      role = "Away";
-      roleIcon = "mdi:home-export-outline";
-    } else if (paused) {
-      role = "Paused";
-      roleIcon = "mdi:pause";
-    } else if (isOff) {
-      role = "Off";
-      roleIcon = "mdi:power";
-    } else if (isWinner && ctx.heating) {
-      role = "Heating";
-      roleIcon = "mdi:fire";
-    } else if (isWinner && ctx.pumping) {
-      role = "Pumping";
-      roleIcon = "mdi:pump";
-    } else if (isWinner) {
-      role = "Calls for heat";
-      roleIcon = "mdi:fire";
-    } else if (own === "waiting") {
-      role = "Waiting for heat";
-      roleIcon = "mdi:timer-sand";
-    } else if (own === "calls_for_heat") {
-      role = "Calls for heat";
-      roleIcon = "mdi:thermometer-chevron-up";
-    } else if (own === "reached") {
-      role = "Reached";
-      roleIcon = "mdi:check";
-    }
-    // The heat source runs for another room; the boiler entities only say
-    // whether it fires or pumps (a switch heat source has neither: heating).
-    else if (own === "passenger" && ctx.pumping) {
-      role = "Pumping along";
-      roleIcon = "mdi:pump";
-    } else if (own === "passenger") {
-      role = "Heating along";
-      roleIcon = "mdi:radiator";
-      along = true;
-    } else if (below && ctx.heating) {
-      role = "Heating along";
-      roleIcon = "mdi:radiator";
-      along = true;
-    } else if (below && ctx.pumping) {
-      role = "Pumping along";
-      roleIcon = "mdi:pump";
-    } else if (below) {
-      role = "Calls for heat";
-      roleIcon = "mdi:thermometer-chevron-up";
-    } else {
-      role = "Reached";
-      roleIcon = "mdi:check";
-    }
-    // Heats along only: on, but it never starts the boiler itself (2.0.8)
-    const follows = !unavailable && !isOff && !paused && a.drives_heat_source === false;
-    if (follows && role === "Reached") role = "Reached · heats along only";
-
+  _rowText(f, st, role, icon) {
     f.rtext.textContent = role;
-    f.ricon.setAttribute("icon", roleIcon);
-    f.cur.textContent = `${fmt(a.current_temperature)}°`;
-    // An off room shows where + starts (2.0.6): its room temperature, or with a schedule what that says
-    f.tgt.textContent = `${fmt(target)}°`;
-
-    f.micon.setAttribute("icon", isOff ? "mdi:radiator-off" : "mdi:radiator");
-    f.mode.title = isOff
+    f.ricon.setAttribute("icon", icon);
+    f.cur.textContent = `${fmt(st.a.current_temperature)}°`;
+    f.tgt.textContent = `${fmt(st.target)}°`;
+    f.micon.setAttribute("icon", st.isOff ? "mdi:radiator-off" : "mdi:radiator");
+    f.mode.title = st.isOff
       ? "Turn heating on"
-      : follows
+      : st.follows
         ? "Heats along only: never starts the boiler. Tap to turn heating off"
         : "Turn heating off";
+  }
 
-    const sched = this._schedLine(a, !isOff);
+  _rowSchedule(f, st) {
+    const a = st.a;
+    const sched = this._schedLine(a, !st.isOff);
     f.sched.classList.toggle("show", !!sched);
     f.sched.className = `rsched${sched ? ` show ${sched.cls}` : ""}`;
     f.stext.textContent = sched ? sched.text : "";
@@ -1252,28 +1560,34 @@ class HeatingControlCard extends HTMLElement {
     this._strip(f.strip, a);
     const noSchedule = ["none", "blocked"].includes(a.schedule_state);
     const scheduledRoom = a.schedule_state === "active" || a.schedule_state === "suspended";
-    f.tgt.classList.toggle("tap", !noSchedule && !unavailable);
+    f.tgt.classList.toggle("tap", !noSchedule && !st.unavailable);
     f.tgt.title = noSchedule ? "" : scheduledRoom ? "Keep this until…" : "Set the temperature and for how long";
+  }
 
-    // An off room can always be raised: above the room temperature turns it on (2.0.6)
-    const locked = unavailable || noSchedule;
-    f.down.disabled = locked || isOff || num(target) === null || num(target) <= min;
-    f.up.disabled = locked || num(target) === null || num(target) >= max;
-    f.mode.disabled = unavailable;
+  // An off room can always be raised: above the room temperature turns it on (2.0.6)
+  _rowButtons(f, st) {
+    const locked = st.unavailable || ["none", "blocked"].includes(st.a.schedule_state);
+    const target = num(st.target);
+    f.down.disabled = locked || st.isOff || target === null || target <= st.min;
+    f.up.disabled = locked || target === null || target >= st.max;
+    f.mode.disabled = st.unavailable;
+  }
 
-    const cls = f.row.classList;
-    cls.toggle("win", isWinner && !paused && !isOff && !unavailable);
+  _rowClasses(r, st, { along, waiting }) {
+    const cls = r.refs.row.classList;
+    const on = !st.isOff && !st.unavailable;
+    cls.toggle("win", st.isWinner && !st.paused && on);
     cls.toggle("along", along);
-    cls.toggle("waiting", role === "Waiting for heat");
-    cls.toggle("heat", !isOff && !unavailable);
-    cls.toggle("follows", follows);
-    cls.toggle("off", isOff);
-    cls.toggle("paused", paused);
-    cls.toggle("away", paused && reason === "away");
+    cls.toggle("waiting", waiting);
+    cls.toggle("heat", on);
+    cls.toggle("follows", st.follows);
+    cls.toggle("off", st.isOff);
+    cls.toggle("paused", st.paused);
+    cls.toggle("away", st.paused && st.reason === "away");
     cls.toggle("pending", r.pending !== null);
-    cls.toggle("unavailable", unavailable);
-    cls.toggle("nosched", a.schedule_state === "none");
-    cls.toggle("manual", !!a.override || !!a.manual);
+    cls.toggle("unavailable", st.unavailable);
+    cls.toggle("nosched", st.a.schedule_state === "none");
+    cls.toggle("manual", !!st.a.override || !!st.a.manual);
   }
 
   // The schedule line under a room's role: { text, icon, cls } or null (v1 room).
@@ -1282,46 +1596,37 @@ class HeatingControlCard extends HTMLElement {
     if (st === undefined) return null;
     const P = presetMap(a);
     const name = (id) => (P[id] ? P[id].name : id);
-    const temp = (v) => `${fmt(v, 1).replace(/\.0$/, "")}°`;
-    if (st === "none") return { text: `No schedule · holds ${temp(a.temperature)}`, icon: "mdi:alert", cls: "none" };
+    if (st === "none") return { text: `No schedule · holds ${degrees(a.temperature)}`, icon: "mdi:alert", cls: "none" };
     if (st === "blocked")
-      return { text: `Schedules can't be read · holds ${temp(a.temperature)}`, icon: "mdi:alert", cls: "none" };
-    if (st === "off") {
-      const m = a.manual;
-      if (!m) return { text: "Scheduling off · you control it", icon: "mdi:account-cog-outline", cls: "mine" };
-      // A change by hand ends and the room goes back to how it was (2.0.6)
-      // Short enough for a phone row: the hand icon says by hand, the target shows the value (2.0.7)
-      const back = m.restore.on ? (m.restore.preset ? name(m.restore.preset) : temp(m.restore.target)) : "Off";
-      const text = m.until
-        ? `${on ? "Until" : "Off until"} ${this._when(m.until)}, then ${back}`
-        : `${on ? "By hand" : "Off"} until you change it`;
-      return { text, icon: "mdi:hand-back-right-outline", cls: "manual" };
-    }
-    if (st === "suspended") return { text: `Suspended · holds ${temp(a.temperature)}`, icon: "mdi:pause", cls: "susp" };
-    const o = a.override;
-    if (o) {
-      const what = o.preset ? name(o.preset) : `Manual ${temp(o.target)}`;
-      const until = o.until ? `until ${this._when(o.until)}` : "until you change it";
-      return {
-        text: `${what} ${until}${o.keep_when_away ? " · stays when away" : ""}`,
-        icon: "mdi:hand-back-right-outline",
-        cls: "manual",
-      };
-    }
-    if (a.sun_assist) {
-      const pending = a.sun_assist.status === "pending";
-      const check = a.sun_assist.check_at ? `, checks ${hhmm(a.sun_assist.check_at)}` : "";
-      return {
-        text: pending ? "Sun assist · reading the forecast" : `Sun assist · ${name(a.preset_mode)} waits${check}`,
-        icon: "mdi:white-balance-sunny",
-        cls: "sun",
-      };
-    }
-    const now = a.preset_mode && a.preset_mode !== "none" ? a.preset_mode : null;
-    let text = now ? name(now) : "";
-    if (now && now !== "off" && P[now] && P[now].temperature === null) text = `${name(now)} → Off (not used here)`;
-    if (a.next_change) text = `${text ? `${text} · ` : ""}${name(a.next_change.preset)} at ${hhmm(a.next_change.at)}`;
-    return { text: text || "Schedule", icon: "mdi:clock-outline", cls: "" };
+      return { text: `Schedules can't be read · holds ${degrees(a.temperature)}`, icon: "mdi:alert", cls: "none" };
+    if (st === "off") return this._manualLine(a.manual, on, name);
+    if (st === "suspended")
+      return { text: `Suspended · holds ${degrees(a.temperature)}`, icon: "mdi:pause", cls: "susp" };
+    if (a.override) return this._overrideLine(a.override, name);
+    if (a.sun_assist) return sunLine(a, name);
+    return presetLine(a, P, name);
+  }
+
+  // Scheduling off: the room is the user's, maybe with a change by hand that ends.
+  _manualLine(m, on, name) {
+    if (!m) return { text: "Scheduling off · you control it", icon: "mdi:account-cog-outline", cls: "mine" };
+    // A change by hand ends and the room goes back to how it was (2.0.6)
+    // Short enough for a phone row: the hand icon says by hand, the target shows the value (2.0.7)
+    const back = m.restore.on ? (m.restore.preset ? name(m.restore.preset) : degrees(m.restore.target)) : "Off";
+    const text = m.until
+      ? `${on ? "Until" : "Off until"} ${this._when(m.until)}, then ${back}`
+      : `${on ? "By hand" : "Off"} until you change it`;
+    return { text, icon: "mdi:hand-back-right-outline", cls: "manual" };
+  }
+
+  _overrideLine(o, name) {
+    const what = o.preset ? name(o.preset) : `Manual ${degrees(o.target)}`;
+    const until = o.until ? `until ${this._when(o.until)}` : "until you change it";
+    return {
+      text: `${what} ${until}${o.keep_when_away ? " · stays when away" : ""}`,
+      icon: "mdi:hand-back-right-outline",
+      cls: "manual",
+    };
   }
 
   // Today strip: the schedule's blocks in preset colours, the change by hand
@@ -1490,71 +1795,14 @@ class HeatingControlCard extends HTMLElement {
     ]);
     if (key === this._todayKey) return;
     this._todayKey = key;
-    const pct = (m) => `${(Math.max(0, Math.min(1440, m)) / 1440) * 100}%`;
     const coming = [];
-    const lanes = rooms.map((r) => {
-      const a = this._state(r.entity).attributes;
-      const P = presetMap(a);
-      const name = (p) => (P[p] ? P[p].name : p);
-      const label = (p) =>
-        `${name(p)}${P[p] && P[p].temperature !== null && p !== "off" ? ` ${fmt(P[p].temperature)}°` : ""}`;
-      if (a.schedule_state === "none" || a.schedule_state === "blocked") {
-        return `<div class="tlane" role="button" data-e="${esc(r.entity)}" data-act="make"><span>${esc(r.label)}</span><div class="tbar"><div class="nosch">No schedule · holds ${fmt(a.temperature)}°</div></div></div>`;
-      }
-      if (a.schedule_state === "off" || !Array.isArray(a.schedule)) {
-        return `<div class="tlane"><span>${esc(r.label)}</span><div class="tbar"><div class="nosch" style="color:var(--secondary-text-color);background:none">Scheduling off</div></div></div>`;
-      }
-      const blocks = todayBlocks(a.schedule, now);
-      blocks.forEach(([from, , p], i) => {
-        if (from > nowMin && i > 0 && a.schedule_state === "active")
-          coming.push({
-            at: from,
-            room: r.label,
-            text: `${name(blocks[i - 1][2])} → ${label(p)}`,
-            color: this._presetColor(P, p),
-          });
-      });
-      let over = "";
-      if (a.override) {
-        const until = a.override.until ? new Date(a.override.until) : null;
-        const end =
-          until && until.toDateString() === now.toDateString() ? until.getHours() * 60 + until.getMinutes() : 1440;
-        over = `<div class="over" style="left:${pct(nowMin)};width:${pct(end - nowMin)}"></div>`;
-        if (until && end < 1440)
-          coming.push({ at: end, room: r.label, text: "Change by hand ends", color: "var(--hc-override)" });
-      }
-      const bars = blocks
-        .map(
-          ([a1, e1, p]) =>
-            `<b style="left:${pct(a1)};width:${pct(e1 - a1)};background:${esc(this._presetColor(P, p))}"></b>`,
-        )
-        .join("");
-      return `<div class="tlane" role="button" aria-label="Edit ${esc(r.label)}" data-e="${esc(r.entity)}" data-act="edit"><span>${esc(r.label)}</span><div class="tbar">${bars}${over}<div class="now" style="left:${pct(nowMin)}"></div></div></div>`;
-    });
-    coming.sort((x, y) => x.at - y.at);
-    // Rooms that change at the same time to the same preset share one line
-    const grouped = [];
-    coming.forEach((c) => {
-      const same = grouped.find((g) => g.at === c.at && g.text === c.text);
-      if (same) same.room += `, ${c.room}`;
-      else grouped.push({ ...c });
-    });
+    const lanes = rooms.map((r) => this._todayLane(r, now, coming));
     const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
     box.innerHTML = `
       <div class="dsub">Today · ${days[now.getDay()]}</div>
       <div class="ticks tticks"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
       <div class="lanes">${lanes.join("")}</div>
-      <div class="coming"><h4>Coming up</h4>${
-        grouped.length
-          ? grouped
-              .slice(0, 6)
-              .map(
-                (c) =>
-                  `<div class="citem"><b>${hm(c.at)}</b><i style="background:${esc(c.color)}"></i><span>${esc(c.room)}<small>${esc(c.text)}</small></span></div>`,
-              )
-              .join("")
-          : `<div class="hint">Nothing more changes today.</div>`
-      }</div>`;
+      <div class="coming"><h4>Coming up</h4>${comingHtml(coming)}</div>`;
     // Tap a room: its schedule opens on today (2.0.1)
     box.querySelectorAll(".tlane[data-e]").forEach((l) =>
       l.addEventListener("click", () => {
@@ -1562,6 +1810,55 @@ class HeatingControlCard extends HTMLElement {
         else this._editor(l.dataset.e, (new Date().getDay() + 6) % 7);
       }),
     );
+  }
+
+  // One room's lane in the Today view; its changes still to come go to `coming`.
+  _todayLane(r, now, coming) {
+    const a = this._state(r.entity).attributes;
+    if (a.schedule_state === "none" || a.schedule_state === "blocked") {
+      return `<div class="tlane" role="button" data-e="${esc(r.entity)}" data-act="make"><span>${esc(r.label)}</span><div class="tbar"><div class="nosch">No schedule · holds ${fmt(a.temperature)}°</div></div></div>`;
+    }
+    if (a.schedule_state === "off" || !Array.isArray(a.schedule)) {
+      return `<div class="tlane"><span>${esc(r.label)}</span><div class="tbar"><div class="nosch" style="color:var(--secondary-text-color);background:none">Scheduling off</div></div></div>`;
+    }
+    const nowMin = now.getHours() * 60 + now.getMinutes();
+    const P = presetMap(a);
+    const blocks = todayBlocks(a.schedule, now);
+    if (a.schedule_state === "active") coming.push(...this._todayChanges(blocks, nowMin, r.label, P));
+    const over = a.override ? this._todayOverride(a.override, r.label, now, coming) : "";
+    const bars = blocks
+      .map(
+        ([a1, e1, p]) =>
+          `<b style="left:${dayPct(a1)};width:${dayPct(e1 - a1)};background:${esc(this._presetColor(P, p))}"></b>`,
+      )
+      .join("");
+    return `<div class="tlane" role="button" aria-label="Edit ${esc(r.label)}" data-e="${esc(r.entity)}" data-act="edit"><span>${esc(r.label)}</span><div class="tbar">${bars}${over}<div class="now" style="left:${dayPct(nowMin)}"></div></div></div>`;
+  }
+
+  // The switches still to come today.
+  _todayChanges(blocks, nowMin, room, P) {
+    const name = (p) => (P[p] ? P[p].name : p);
+    const label = (p) =>
+      `${name(p)}${P[p] && P[p].temperature !== null && p !== "off" ? ` ${fmt(P[p].temperature)}°` : ""}`;
+    return blocks
+      .map(([from, , p], i) => ({ from, p, i }))
+      .filter(({ from, i }) => from > nowMin && i > 0)
+      .map(({ from, p, i }) => ({
+        at: from,
+        room,
+        text: `${name(blocks[i - 1][2])} → ${label(p)}`,
+        color: this._presetColor(P, p),
+      }));
+  }
+
+  // The hatched change by hand from now; its end today goes to `coming`.
+  _todayOverride(override, room, now, coming) {
+    const nowMin = now.getHours() * 60 + now.getMinutes();
+    const until = override.until ? new Date(override.until) : null;
+    const today = until && until.toDateString() === now.toDateString();
+    const end = today ? until.getHours() * 60 + until.getMinutes() : 1440;
+    if (until && end < 1440) coming.push({ at: end, room, text: "Change by hand ends", color: "var(--hc-override)" });
+    return `<div class="over" style="left:${dayPct(nowMin)};width:${dayPct(end - nowMin)}"></div>`;
   }
 
   // -------------------------------------------------------- presets dialog
@@ -1575,6 +1872,7 @@ class HeatingControlCard extends HTMLElement {
     if (!rooms.length) return;
     const first = this._state(rooms[0].entity).attributes;
     const st = {
+      rooms,
       presets: first.presets.map((p, i) => ({
         id: p.id,
         name: p.name,
@@ -1589,175 +1887,157 @@ class HeatingControlCard extends HTMLElement {
       cell: null,
       head: null,
     };
-    const builtin = (id) => id === "eco" || id === "warm";
-    const render = () => {
-      const cols = st.presets.length;
-      const cellHtml = (r, p) => {
-        const v = st.temps[r.entity][p.key || p.id];
-        const sel = st.cell && st.cell[0] === r.entity && st.cell[1] === (p.key || p.id);
-        return `<button class="cell${v === null || v === undefined ? " nu" : ""}${sel ? " sel" : ""}" data-e="${esc(r.entity)}" data-p="${esc(p.key || p.id)}" aria-label="${esc(r.label)} ${esc(p.name)}">${v === null || v === undefined ? "not used" : `${fmt(v)}°`}</button>`;
-      };
-      let editor = "";
-      if (st.cell) {
-        const [e, pid] = st.cell;
-        const p = st.presets.find((x) => (x.key || x.id) === pid);
-        const v = st.temps[e][pid];
-        const label = rooms.find((r) => r.entity === e).label;
-        editor = `<div class="cedit"><div><b style="font-size:13px;min-width:0;text-align:left">${esc(label)} · ${esc(p.name)}</b></div>
-          ${builtin(pid) ? "" : `<button class="btn nu" style="flex:none">${v === null ? "Use here" : "Not used"}</button>`}
-          <button class="adj cdown" aria-label="Lower"${v === null ? " disabled" : ""}>−</button>${v === null ? "<b>--</b>" : `<label class="cval"><input type="text" inputmode="decimal" enterkeyhint="done" value="${fmt(v)}" aria-label="Temperature"><span>°</span></label>`}<button class="adj cup" aria-label="Raise"${v === null ? " disabled" : ""}>+</button></div>`;
-      }
-      if (st.head !== null) {
-        const p = st.presets[st.head];
-        editor = `<div class="cedit" style="flex-direction:column;align-items:stretch"><div class="pform">
-          <input type="text" class="pname" value="${esc(p.name)}" aria-label="Preset name"${builtin(p.id) ? "" : ""}>
-          <input type="color" class="pcolor" value="${esc(p.color)}" aria-label="Preset colour">
-          ${builtin(p.id) ? "" : `<button class="btn premove" style="flex:none">Remove</button>`}</div>
-          <div class="hint">${builtin(p.id) ? "Eco and Warm are built in: rename or recolour them, they can't be removed." : "A preset still used in a schedule can't be removed."}</div></div>`;
-      }
-      const html = `${this._head("Presets", "Heating system")}
-        <div class="pgrid" style="grid-template-columns: minmax(90px,1.4fr) repeat(${cols}, minmax(64px,1fr))">
+    this._pd = st;
+    this._renderPresets();
+  }
+
+  _renderPresets() {
+    const st = this._pd;
+    const rooms = st.rooms;
+    const editor = st.head !== null ? presetHeadEditor(st.presets[st.head]) : st.cell ? presetCellEditor(st) : "";
+    const html = `${this._head("Presets", "Heating system")}
+        <div class="pgrid" style="grid-template-columns: minmax(90px,1.4fr) repeat(${st.presets.length}, minmax(64px,1fr))">
           <span></span>${st.presets.map((p, i) => `<button class="ph" data-h="${i}"><i style="background:${esc(p.color)}"></i>${esc(p.name)}</button>`).join("")}
-          ${rooms.map((r) => `<span class="rn">${esc(r.label)}</span>${st.presets.map((p) => cellHtml(r, p)).join("")}`).join("")}
+          ${rooms.map((r) => `<span class="rn">${esc(r.label)}</span>${st.presets.map((p) => presetCell(st, r, p)).join("")}`).join("")}
         </div>
         <div class="hint">Tap a temperature to change it, or a preset to rename it, pick its colour or remove it. Not used means Off in that room.</div>
         ${editor}
         <div class="opt" style="cursor:default"><span><b>Off</b><small>uses the system off temperature for every room</small></span></div>
         <div class="dbtns"><button class="btn addp"${st.presets.length >= 10 ? " disabled" : ""}>+ Add preset</button><button class="btn primary save">Save</button></div>`;
-      this._openDialog(html, (d) => {
-        d.querySelectorAll(".cell").forEach((c) =>
-          c.addEventListener("click", () => {
-            st.cell = [c.dataset.e, c.dataset.p];
-            st.head = null;
-            render();
-          }),
-        );
-        d.querySelectorAll(".ph").forEach((c) =>
-          c.addEventListener("click", () => {
-            st.head = Number(c.dataset.h);
-            st.cell = null;
-            render();
-          }),
-        );
-        // Clamp to the room's range and snap to its step
-        const clamp = (e, v) => {
-          const s = this._state(e).attributes;
-          const inc = s.target_temp_step || 0.5;
-          const snapped = Math.round(v / inc) * inc;
-          return Math.round(Math.min(s.max_temp ?? 30, Math.max(s.min_temp ?? 5, snapped)) * 100) / 100;
-        };
-        // Update the value in place, so a held button keeps its pointer
-        const paint = () => {
-          const [e, pid] = st.cell;
-          const v = st.temps[e][pid];
-          const inp = d.querySelector(".cval input");
-          if (inp) inp.value = fmt(v);
-          d.querySelectorAll(".cell.sel").forEach((c) => {
-            c.textContent = `${fmt(v)}°`;
-          });
-        };
-        const step = (dir) => {
-          const [e, pid] = st.cell;
-          const s = this._state(e).attributes;
-          st.temps[e][pid] = clamp(e, st.temps[e][pid] + dir * (s.target_temp_step || 0.5));
-          paint();
-        };
-        holdRepeat(d.querySelector(".cdown"), () => step(-1));
-        holdRepeat(d.querySelector(".cup"), () => step(1));
-        const typed = d.querySelector(".cval input");
-        if (typed) {
-          typed.addEventListener("focus", () => typed.select());
-          typed.addEventListener("keydown", (ev) => {
-            if (ev.key === "Enter") typed.blur();
-          });
-          typed.addEventListener("change", () => {
-            const [e, pid] = st.cell;
-            const v = typedTemp(typed.value);
-            if (v !== null) st.temps[e][pid] = clamp(e, v);
-            paint();
-          });
-        }
-        const nu = d.querySelector(".cedit .nu");
-        if (nu)
-          nu.addEventListener("click", () => {
-            const [e, pid] = st.cell;
-            st.temps[e][pid] =
-              st.temps[e][pid] === null
-                ? (num(this._state(e).attributes.presets.find((p) => p.id === "eco").temperature) ?? 18)
-                : null;
-            render();
-          });
-        const name = d.querySelector(".pname");
-        if (name)
-          name.addEventListener("change", () => {
-            st.presets[st.head].name = name.value.trim() || st.presets[st.head].name;
-            render();
-          });
-        const color = d.querySelector(".pcolor");
-        if (color)
-          color.addEventListener("change", () => {
-            st.presets[st.head].color = color.value;
-            render();
-          });
-        const rm = d.querySelector(".premove");
-        if (rm)
-          rm.addEventListener("click", () => {
-            const p = st.presets.splice(st.head, 1)[0];
-            Object.values(st.temps).forEach((t) => delete t[p.key || p.id]);
-            st.head = null;
-            render();
-          });
-        d.querySelector(".addp").addEventListener("click", () => {
-          const key = `new${Date.now()}`;
-          st.presets.push({
-            key,
-            name: `Preset ${st.presets.length + 1}`,
-            color: PALETTE[st.presets.length % PALETTE.length],
-          });
-          Object.values(st.temps).forEach((t) => {
-            t[key] = null;
-          });
-          st.head = st.presets.length - 1;
-          st.cell = null;
-          render();
-        });
-        d.querySelector(".save").addEventListener("click", async () => {
-          // A new preset gets its id here (as the integration would from its name), so its
-          // temperatures go in the same call
-          const taken = new Set(
-            st.presets
-              .filter((p) => !p.key)
-              .map((p) => p.id)
-              .concat(["off"]),
-          );
-          const ids = {};
-          st.presets
-            .filter((p) => p.key)
-            .forEach((p) => {
-              const base =
-                p.name
-                  .toLowerCase()
-                  .replace(/[^a-z0-9]+/g, "_")
-                  .replace(/^_+|_+$/g, "")
-                  .slice(0, 28) || "preset";
-              let id = base;
-              for (let n = 2; taken.has(id); n++) id = `${base}_${n}`;
-              taken.add(id);
-              ids[p.key] = id;
-            });
-          const presets = st.presets.map((p) => ({ id: p.key ? ids[p.key] : p.id, name: p.name, color: p.color }));
-          const temperatures = Object.fromEntries(
-            Object.entries(st.temps).map(([e, t]) => [
-              e,
-              Object.fromEntries(Object.entries(t).map(([k, v]) => [ids[k] || k, v])),
-            ]),
-          );
-          if (!(await this._call(INTEGRATION, "set_presets", { presets, temperatures }))) return;
-          this._closeDialog();
-        });
+    this._openDialog(html, (d) => this._wirePresets(d));
+  }
+
+  _wirePresets(d) {
+    const st = this._pd;
+    d.querySelectorAll(".cell").forEach((c) =>
+      c.addEventListener("click", () => {
+        st.cell = [c.dataset.e, c.dataset.p];
+        st.head = null;
+        this._renderPresets();
+      }),
+    );
+    d.querySelectorAll(".ph").forEach((c) =>
+      c.addEventListener("click", () => {
+        st.head = Number(c.dataset.h);
+        st.cell = null;
+        this._renderPresets();
+      }),
+    );
+    this._wirePresetCell(d);
+    this._wirePresetHead(d);
+    d.querySelector(".addp").addEventListener("click", () => this._addPreset());
+    d.querySelector(".save").addEventListener("click", () => this._savePresets());
+  }
+
+  // Clamp to the room's range and snap to its step
+  _presetClamp(e, v) {
+    const s = this._state(e).attributes;
+    const inc = s.target_temp_step || 0.5;
+    const snapped = Math.round(v / inc) * inc;
+    return Math.round(Math.min(s.max_temp ?? 30, Math.max(s.min_temp ?? 5, snapped)) * 100) / 100;
+  }
+
+  // The selected cell's editor: step, type, or not used.
+  _wirePresetCell(d) {
+    const st = this._pd;
+    // Update the value in place, so a held button keeps its pointer
+    const paint = () => {
+      const [e, pid] = st.cell;
+      const v = st.temps[e][pid];
+      const inp = d.querySelector(".cval input");
+      if (inp) inp.value = fmt(v);
+      d.querySelectorAll(".cell.sel").forEach((c) => {
+        c.textContent = `${fmt(v)}°`;
       });
     };
-    render();
+    const step = (dir) => {
+      const [e, pid] = st.cell;
+      const s = this._state(e).attributes;
+      st.temps[e][pid] = this._presetClamp(e, st.temps[e][pid] + dir * (s.target_temp_step || 0.5));
+      paint();
+    };
+    holdRepeat(d.querySelector(".cdown"), () => step(-1));
+    holdRepeat(d.querySelector(".cup"), () => step(1));
+    const typed = d.querySelector(".cval input");
+    if (typed) {
+      typed.addEventListener("focus", () => typed.select());
+      typed.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter") typed.blur();
+      });
+      typed.addEventListener("change", () => {
+        const [e, pid] = st.cell;
+        const v = typedTemp(typed.value);
+        if (v !== null) st.temps[e][pid] = this._presetClamp(e, v);
+        paint();
+      });
+    }
+    const nu = d.querySelector(".cedit .nu");
+    if (nu)
+      nu.addEventListener("click", () => {
+        const [e, pid] = st.cell;
+        st.temps[e][pid] =
+          st.temps[e][pid] === null
+            ? (num(this._state(e).attributes.presets.find((p) => p.id === "eco").temperature) ?? 18)
+            : null;
+        this._renderPresets();
+      });
+  }
+
+  // The selected preset's editor: name, colour, remove.
+  _wirePresetHead(d) {
+    const st = this._pd;
+    const name = d.querySelector(".pname");
+    if (name)
+      name.addEventListener("change", () => {
+        st.presets[st.head].name = name.value.trim() || st.presets[st.head].name;
+        this._renderPresets();
+      });
+    const color = d.querySelector(".pcolor");
+    if (color)
+      color.addEventListener("change", () => {
+        st.presets[st.head].color = color.value;
+        this._renderPresets();
+      });
+    const rm = d.querySelector(".premove");
+    if (rm)
+      rm.addEventListener("click", () => {
+        const p = st.presets.splice(st.head, 1)[0];
+        Object.values(st.temps).forEach((t) => delete t[p.key || p.id]);
+        st.head = null;
+        this._renderPresets();
+      });
+  }
+
+  _addPreset() {
+    const st = this._pd;
+    const key = `new${Date.now()}`;
+    st.presets.push({
+      key,
+      name: `Preset ${st.presets.length + 1}`,
+      color: PALETTE[st.presets.length % PALETTE.length],
+    });
+    Object.values(st.temps).forEach((t) => {
+      t[key] = null;
+    });
+    st.head = st.presets.length - 1;
+    st.cell = null;
+    this._renderPresets();
+  }
+
+  async _savePresets() {
+    const st = this._pd;
+    // A new preset gets its id here (as the integration would from its name), so its
+    // temperatures go in the same call
+    const ids = newPresetIds(st.presets);
+    const presets = st.presets.map((p) => ({ id: p.key ? ids[p.key] : p.id, name: p.name, color: p.color }));
+    const temperatures = Object.fromEntries(
+      Object.entries(st.temps).map(([e, t]) => [
+        e,
+        Object.fromEntries(Object.entries(t).map(([k, v]) => [ids[k] || k, v])),
+      ]),
+    );
+    if (!(await this._call(INTEGRATION, "set_presets", { presets, temperatures }))) return;
+    this._closeDialog();
   }
 
   // --------------------------------------------------------------- editor
@@ -1767,14 +2047,14 @@ class HeatingControlCard extends HTMLElement {
   // opens on the default week, unsaved; Save turns its schedule on (2.0.2).
   _editor(entityId, day = null) {
     const s = this._state(entityId);
-    if (!s || s.attributes.schedule_state === undefined || s.attributes.schedule_state === "blocked") return;
+    if (!editable(s)) return;
     const a = s.attributes;
     const r = this._rows.get(entityId);
     const label = r ? r.room.label : this._roomLabel(entityId);
     const fresh = !Array.isArray(a.schedule);
     const days = weekBlocks(fresh ? defaultWeek() : a.schedule);
     const wide = (window.innerWidth || 1024) >= 900;
-    const first = day === null ? (new Date().getDay() + 6) % 7 : day;
+    const first = day ?? (new Date().getDay() + 6) % 7;
     this._ed = {
       entity: entityId,
       label,
@@ -1789,7 +2069,7 @@ class HeatingControlCard extends HTMLElement {
       switchTo: null,
       fresh,
       wasOff: a.schedule_state === "off",
-      empty: fresh || a.schedule_state === "off" || a.schedule_state === "none",
+      empty: fresh || ["off", "none"].includes(a.schedule_state),
     };
     this._renderEd();
   }
@@ -2008,120 +2288,147 @@ class HeatingControlCard extends HTMLElement {
       ed.alsoFrom = undefined;
     }
     const [sd, si] = ed.sel;
-    const b = ed.days[sd][si] || ed.days[sd][0];
-    const P = ed.P;
-    const palette = Object.keys(P)
+    const palette = Object.keys(ed.P)
       .filter((k) => k !== "off")
       .concat(["off"]);
-    const tooMany = this._tooMany();
-    const whole = ed.days[sd].length === 1;
     const html = `${this._head("Edit schedule", ed.label)}
       <div style="display:flex;gap:10px;align-items:flex-start;margin-top:-6px"><div style="flex:1">${this._roomChipsHtml()}</div>${this._undoHtml()}<button class="btn openpresets" style="flex:none">Presets</button></div>
       <div class="edgrid">
-        <div>
-          <div class="chips" style="margin-bottom:10px"><span class="hint" style="align-self:center">${ed.tool ? `Painting ${esc(P[ed.tool].name)}: drag over a day, or down over more days` : "Drag a preset onto a day, or tap it and drag over the days"}</span>
-            ${palette.map((k) => `<button class="chip${ed.tool === k ? " pick" : ""}" data-tool="${esc(k)}" aria-pressed="${ed.tool === k}"><i style="display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;background:${esc(this._presetColor(P, k))}"></i>${esc(P[k].name)}</button>`).join("")}</div>
-          <div class="ticks"><span>00</span><span>03</span><span>06</span><span>09</span><span>12</span><span>15</span><span>18</span><span>21</span><span>24</span></div>
-          <div class="lanes">${ed.days.map((blocks, d) => `<div class="lane" data-d="${d}"><span class="dl" data-d="${d}" title="Drag onto other days to copy">${DAY_NAMES[d]}</span><div class="bar ed" data-d="${d}">${this._edBar(blocks, d)}</div></div>`).join("")}</div>
-          <div class="hint" style="margin-top:8px">Drag a white switch point to change its time, or drag a block to move it. Tap a block to select it; tap it again to split it there. Drag a day's name onto other days to copy it. Everything snaps to 15 minutes.</div>
-        </div>
-        <div class="panel">
-          <div class="dsub">Selected block</div>
-          <div class="dtitle" style="font-size:16px">${DAY_NAMES[sd]} · ${hm(b[0])} to ${hm(b[1])}</div>
-          ${
-            whole
-              ? `<div class="hint">One block for the whole day: split it to get a switch point you can move.</div>`
-              : `<div class="trow"><span class="hint">From</span><button class="adj" data-t="0" data-d="-1" aria-label="Start 15 minutes earlier"${si === 0 ? " disabled" : ""}>−</button><b>${hm(b[0])}</b><button class="adj" data-t="0" data-d="1" aria-label="Start 15 minutes later"${si === 0 ? " disabled" : ""}>+</button></div>
-          <div class="trow"><span class="hint">To</span><button class="adj" data-t="1" data-d="-1" aria-label="End 15 minutes earlier"${si === ed.days[sd].length - 1 ? " disabled" : ""}>−</button><b>${hm(b[1])}</b><button class="adj" data-t="1" data-d="1" aria-label="End 15 minutes later"${si === ed.days[sd].length - 1 ? " disabled" : ""}>+</button></div>`
-          }
-          <div class="choices">${this._choicesHtml(b[2])}</div>
-          <div class="dbtns"><button class="btn split"${b[1] - b[0] < 2 * SNAP ? " disabled" : ""}>Split block</button><button class="btn rmblock"${ed.days[sd].length < 2 ? " disabled" : ""}>Remove block</button></div>
-          <div class="dbtns"><button class="btn copyday">Copy day to…</button></div>
-          <div class="chips copyto" style="display:none">${DAY_NAMES.map((n, d) => (d === sd ? "" : `<button class="chip${ed.also.has(d) ? " pick" : ""}" data-also="${d}">${n}</button>`)).join("")}</div>
-          ${tooMany ? `<div class="warnline">${esc(tooMany)}</div>` : ""}
-          <div class="dbtns" style="margin-top:auto"><button class="btn cancel">Cancel</button><button class="btn primary save"${tooMany ? " disabled" : ""}>Save</button></div>
-        </div>
+        ${this._wideWeekHtml(palette)}
+        ${this._widePanelHtml(sd, si)}
       </div>`;
     const keepCopy =
       this._dlg && this._dlg.querySelector(".copyto") && this._dlg.querySelector(".copyto").style.display !== "none";
     this._openDialog(html, (d) => {
       d.querySelector(".dbox").classList.add("wide");
       if (keepCopy) d.querySelector(".copyto").style.display = "";
-      d.querySelectorAll("[data-tool], .choice").forEach((c) => {
-        c.addEventListener("pointerdown", (ev) => this._presetDown(ev, c, c.dataset.tool || c.dataset.p));
-      });
-      d.querySelectorAll(".lane .dl").forEach((lab) => {
-        lab.addEventListener("pointerdown", (ev) => this._dayDown(ev, lab, Number(lab.dataset.d)));
-      });
-      d.querySelectorAll(".bar.ed").forEach((bar) => {
-        bar.addEventListener("pointerdown", (ev) => this._barDown(ev, bar, Number(bar.dataset.d)));
-      });
-      d.querySelectorAll("[data-tool]").forEach((c) =>
-        c.addEventListener("click", () => {
-          if (this._dragged()) return;
-          ed.tool = ed.tool === c.dataset.tool ? null : c.dataset.tool;
-          this._renderWide();
-        }),
-      );
-      d.querySelectorAll(".trow .adj").forEach((btn) =>
-        btn.addEventListener("click", () => {
-          this._shift(Number(btn.dataset.t), Number(btn.dataset.d) * SNAP);
-          this._renderWide();
-        }),
-      );
-      d.querySelectorAll(".choice").forEach((c) =>
-        c.addEventListener("click", () => {
-          if (this._dragged()) return;
-          ed.days[sd][si][2] = c.dataset.p;
-          ed.days[sd] = merge(ed.days[sd]);
-          ed.sel = [sd, Math.min(si, ed.days[sd].length - 1)];
-          this._renderWide();
-        }),
-      );
+      this._wireWideDrag(d);
+      this._wireWideBlock(d, sd, si, palette);
+      this._wireCopyDay(d, sd);
       this._wireRoomChips(d);
-      d.querySelector(".split").addEventListener("click", () => {
-        const bl = ed.days[sd];
-        const [a, e, p] = bl[si];
-        const at = Math.min(e - SNAP, Math.max(a + SNAP, snap((a + e) / 2)));
-        const other = palette.find((k) => k !== p && k !== "off") || "off";
-        ed.days[sd] = splitAt(bl, si, (a + e) / 2, other);
-        ed.sel = [sd, ed.days[sd].findIndex(([x, y]) => x <= at && at < y)];
-        this._renderWide();
-      });
-      d.querySelector(".rmblock").addEventListener("click", () => {
-        const bl = ed.days[sd];
-        bl[si][2] = si > 0 ? bl[si - 1][2] : bl[si + 1][2];
-        ed.days[sd] = merge(bl);
-        ed.sel = [sd, Math.max(0, si - 1)];
-        this._renderWide();
-      });
-      d.querySelector(".copyday").addEventListener("click", () => {
-        const box = d.querySelector(".copyto");
-        box.style.display = box.style.display === "none" ? "" : "none";
-      });
-      // Copy day to: tap a day to copy, tap it again to undo that copy (2.0.2)
-      d.querySelectorAll("[data-also]").forEach((c) =>
-        c.addEventListener("click", () => {
-          const day = Number(c.dataset.also);
-          ed.before = ed.before || {};
-          if (ed.also.has(day)) {
-            if (ed.before[day]) ed.days[day] = ed.before[day];
-            delete ed.before[day];
-            ed.also.delete(day);
-          } else {
-            ed.before[day] = ed.days[day].map((x) => x.slice());
-            ed.days[day] = ed.days[sd].map((x) => x.slice());
-            ed.also.add(day);
-          }
-          ed.alsoFrom = sd;
-          this._renderWide();
-        }),
-      );
       d.querySelector(".cancel").addEventListener("click", () => this._closeDialog());
       d.querySelector(".save").addEventListener("click", () => this._saveWeek());
       d.querySelector(".openpresets").addEventListener("click", () => this._presetsDialog());
       this._wireUndo(d);
     });
+  }
+
+  // The palette and the week's lanes.
+  _wideWeekHtml(palette) {
+    const ed = this._ed;
+    const P = ed.P;
+    const hint = ed.tool
+      ? `Painting ${esc(P[ed.tool].name)}: drag over a day, or down over more days`
+      : "Drag a preset onto a day, or tap it and drag over the days";
+    return `<div>
+          <div class="chips" style="margin-bottom:10px"><span class="hint" style="align-self:center">${hint}</span>
+            ${palette.map((k) => `<button class="chip${ed.tool === k ? " pick" : ""}" data-tool="${esc(k)}" aria-pressed="${ed.tool === k}"><i style="display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;background:${esc(this._presetColor(P, k))}"></i>${esc(P[k].name)}</button>`).join("")}</div>
+          <div class="ticks"><span>00</span><span>03</span><span>06</span><span>09</span><span>12</span><span>15</span><span>18</span><span>21</span><span>24</span></div>
+          <div class="lanes">${ed.days.map((blocks, d) => `<div class="lane" data-d="${d}"><span class="dl" data-d="${d}" title="Drag onto other days to copy">${DAY_NAMES[d]}</span><div class="bar ed" data-d="${d}">${this._edBar(blocks, d)}</div></div>`).join("")}</div>
+          <div class="hint" style="margin-top:8px">Drag a white switch point to change its time, or drag a block to move it. Tap a block to select it; tap it again to split it there. Drag a day's name onto other days to copy it. Everything snaps to 15 minutes.</div>
+        </div>`;
+  }
+
+  // The side panel of the selected block.
+  _widePanelHtml(sd, si) {
+    const ed = this._ed;
+    const day = ed.days[sd];
+    const b = day[si] || day[0];
+    const tooMany = this._tooMany();
+    return `<div class="panel">
+          <div class="dsub">Selected block</div>
+          <div class="dtitle" style="font-size:16px">${DAY_NAMES[sd]} · ${hm(b[0])} to ${hm(b[1])}</div>
+          ${blockTimesHtml(b, si === 0, si === day.length - 1, day.length === 1)}
+          <div class="choices">${this._choicesHtml(b[2])}</div>
+          <div class="dbtns"><button class="btn split"${b[1] - b[0] < 2 * SNAP ? " disabled" : ""}>Split block</button><button class="btn rmblock"${day.length < 2 ? " disabled" : ""}>Remove block</button></div>
+          <div class="dbtns"><button class="btn copyday">Copy day to…</button></div>
+          <div class="chips copyto" style="display:none">${DAY_NAMES.map((n, d) => (d === sd ? "" : `<button class="chip${ed.also.has(d) ? " pick" : ""}" data-also="${d}">${n}</button>`)).join("")}</div>
+          ${tooMany ? `<div class="warnline">${esc(tooMany)}</div>` : ""}
+          <div class="dbtns" style="margin-top:auto"><button class="btn cancel">Cancel</button><button class="btn primary save"${tooMany ? " disabled" : ""}>Save</button></div>
+        </div>`;
+  }
+
+  // Drag a preset, a day's name or a bar.
+  _wireWideDrag(d) {
+    const ed = this._ed;
+    d.querySelectorAll("[data-tool], .choice").forEach((c) => {
+      c.addEventListener("pointerdown", (ev) => this._presetDown(ev, c, c.dataset.tool || c.dataset.p));
+    });
+    d.querySelectorAll(".lane .dl").forEach((lab) => {
+      lab.addEventListener("pointerdown", (ev) => this._dayDown(ev, lab, Number(lab.dataset.d)));
+    });
+    d.querySelectorAll(".bar.ed").forEach((bar) => {
+      bar.addEventListener("pointerdown", (ev) => this._barDown(ev, bar, Number(bar.dataset.d)));
+    });
+    d.querySelectorAll("[data-tool]").forEach((c) =>
+      c.addEventListener("click", () => {
+        if (this._dragged()) return;
+        ed.tool = ed.tool === c.dataset.tool ? null : c.dataset.tool;
+        this._renderWide();
+      }),
+    );
+  }
+
+  // The selected block's times, preset, split and remove.
+  _wireWideBlock(d, sd, si, palette) {
+    const ed = this._ed;
+    d.querySelectorAll(".trow .adj").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        this._shift(Number(btn.dataset.t), Number(btn.dataset.d) * SNAP);
+        this._renderWide();
+      }),
+    );
+    d.querySelectorAll(".choice").forEach((c) =>
+      c.addEventListener("click", () => {
+        if (this._dragged()) return;
+        ed.days[sd][si][2] = c.dataset.p;
+        ed.days[sd] = merge(ed.days[sd]);
+        ed.sel = [sd, Math.min(si, ed.days[sd].length - 1)];
+        this._renderWide();
+      }),
+    );
+    d.querySelector(".split").addEventListener("click", () => {
+      const bl = ed.days[sd];
+      const [a, e, p] = bl[si];
+      const at = Math.min(e - SNAP, Math.max(a + SNAP, snap((a + e) / 2)));
+      const other = palette.find((k) => k !== p && k !== "off") || "off";
+      ed.days[sd] = splitAt(bl, si, (a + e) / 2, other);
+      ed.sel = [sd, ed.days[sd].findIndex(([x, y]) => x <= at && at < y)];
+      this._renderWide();
+    });
+    d.querySelector(".rmblock").addEventListener("click", () => {
+      const bl = ed.days[sd];
+      bl[si][2] = si > 0 ? bl[si - 1][2] : bl[si + 1][2];
+      ed.days[sd] = merge(bl);
+      ed.sel = [sd, Math.max(0, si - 1)];
+      this._renderWide();
+    });
+  }
+
+  // Copy day to: tap a day to copy, tap it again to undo that copy (2.0.2)
+  _wireCopyDay(d, sd) {
+    const ed = this._ed;
+    d.querySelector(".copyday").addEventListener("click", () => {
+      const box = d.querySelector(".copyto");
+      box.style.display = box.style.display === "none" ? "" : "none";
+    });
+    d.querySelectorAll("[data-also]").forEach((c) =>
+      c.addEventListener("click", () => {
+        const day = Number(c.dataset.also);
+        ed.before = ed.before || {};
+        if (ed.also.has(day)) {
+          if (ed.before[day]) ed.days[day] = ed.before[day];
+          delete ed.before[day];
+          ed.also.delete(day);
+        } else {
+          ed.before[day] = ed.days[day].map((x) => x.slice());
+          ed.days[day] = ed.days[sd].map((x) => x.slice());
+          ed.also.add(day);
+        }
+        ed.alsoFrom = sd;
+        this._renderWide();
+      }),
+    );
   }
 
   _minuteAt(bar, x) {
@@ -2172,113 +2479,105 @@ class HeatingControlCard extends HTMLElement {
   _barDown(ev, bar, day) {
     if (ev.button !== undefined && ev.button > 0) return;
     const ed = this._ed;
-    const rect = bar.getBoundingClientRect();
-    const width = rect.width || 1;
-    const perPx = 1440 / width;
+    const perPx = 1440 / (bar.getBoundingClientRect().width || 1);
     const m0 = this._minuteAt(bar, ev.clientX);
     const start = ed.days[day].map((b) => b.slice());
     // Nearest switch point within reach (16 px either side)
-    let k = -1;
-    let best = 16 * perPx;
-    start.forEach(([a], i) => {
-      if (i > 0 && Math.abs(a - m0) <= best) {
-        best = Math.abs(a - m0);
-        k = i;
-      }
-    });
-    const i0 = Math.max(
-      0,
-      start.findIndex(([a, e]) => a <= m0 && m0 < e),
-    );
-    const mode = ed.tool ? "tool" : k > 0 ? "point" : "block";
-    const x0 = ev.clientX;
-    const y0 = ev.clientY || 0;
-    const all = ed.days.map((bl) => bl.map((b) => b.slice()));
-    const lanes = this._dlg ? [...this._dlg.querySelectorAll(".bar.ed")] : [bar];
-    const laneAt = (y) => {
-      let best = day;
-      let dist = Infinity;
-      lanes.forEach((l, i) => {
-        const r = l.getBoundingClientRect();
-        const dd = y < r.top ? r.top - y : y > r.top + r.height ? y - r.top - r.height : 0;
-        if (dd < dist) {
-          dist = dd;
-          best = i;
-        }
-      });
-      return best;
+    const k = nearestPoint(start, m0, 16 * perPx);
+    const g = {
+      bar,
+      day,
+      m0,
+      start,
+      k,
+      i0: Math.max(
+        0,
+        start.findIndex(([a, e]) => a <= m0 && m0 < e),
+      ),
+      mode: ed.tool ? "tool" : k > 0 ? "point" : "block",
+      x0: ev.clientX,
+      y0: ev.clientY || 0,
+      all: ed.days.map((bl) => bl.map((b) => b.slice())),
+      lanes: this._dlg ? [...this._dlg.querySelectorAll(".bar.ed")] : [bar],
+      moved: false,
     };
-    let moved = false;
-    let bubble = null;
     if (ev.preventDefault) ev.preventDefault();
-    if (bar.setPointerCapture && ev.pointerId !== undefined) {
-      try {
-        bar.setPointerCapture(ev.pointerId);
-      } catch {
-        /* not capturable */
-      }
-    }
-    const show = (blocks, at) => {
-      bar.innerHTML = this._edBar(blocks, day);
-      bubble = document.createElement("div");
-      bubble.className = "bubble";
-      bubble.style.left = `${(at / 1440) * 100}%`;
-      bubble.textContent = hm(at);
-      bar.appendChild(bubble);
-    };
-    const move = (e) => {
-      if (!moved && Math.abs(e.clientX - x0) < 6 && Math.abs((e.clientY || 0) - y0) < 6) return;
-      moved = true;
-      bar.classList.add("dragging");
-      const m = this._minuteAt(bar, e.clientX);
-      if (mode === "tool") {
-        // Paint the range under the pointer, on every day from the first to this one
-        const lo = snap(Math.min(m0, m));
-        const hi = Math.max(lo + SNAP, snap(Math.max(m0, m)));
-        const d1 = laneAt(e.clientY || 0);
-        const [da, db] = [Math.min(day, d1), Math.max(day, d1)];
-        all.forEach((bl, d) => {
-          ed.days[d] = d >= da && d <= db ? paint(bl, lo, Math.min(hi, 1440), ed.tool) : bl.map((b) => b.slice());
-          if (lanes[d] && d !== day) lanes[d].innerHTML = this._edBar(ed.days[d], d);
-        });
-        ed.sel = [
-          day,
-          Math.max(
-            0,
-            ed.days[day].findIndex(([a, x]) => a <= lo && lo < x),
-          ),
-        ];
-        show(ed.days[day], Math.abs(m - m0) < 1 ? lo : m < m0 ? lo : hi);
-      } else if (mode === "point") {
-        const v = snap(m);
-        ed.days[day] = moveBoundary(start, k, v);
-        show(ed.days[day], Math.min(Math.max(v, start[k - 1][0]), start[k][1]));
-      } else if (mode === "block") {
-        const [a, , p] = start[i0];
-        const to = Math.min(Math.max(snap(a + (m - m0)), 0), 1440 - (start[i0][1] - a));
-        ed.days[day] = moveBlock(start, i0, to);
-        ed.sel = [
-          day,
-          Math.max(
-            0,
-            ed.days[day].findIndex(([x, y, q]) => x <= to && to < y && q === p),
-          ),
-        ];
-        show(ed.days[day], to);
-      }
-    };
+    capturePointer(bar, ev);
+    const move = (e) => this._barMove(g, e);
     const up = (e) => {
       bar.removeEventListener("pointermove", move);
       bar.removeEventListener("pointerup", up);
       bar.removeEventListener("pointercancel", up);
       bar.classList.remove("dragging");
-      if (!moved && e.type === "pointerup") this._barTap(day, m0, i0);
-      else if (moved && mode === "tool") ed.tool = null; // one stroke per tap on a preset
+      if (!g.moved && e.type === "pointerup") this._barTap(day, m0, g.i0);
+      else if (g.moved && g.mode === "tool") ed.tool = null; // one stroke per tap on a preset
       this._renderWide();
     };
     bar.addEventListener("pointermove", move);
     bar.addEventListener("pointerup", up);
     bar.addEventListener("pointercancel", up);
+  }
+
+  _barMove(g, e) {
+    if (!g.moved && Math.abs(e.clientX - g.x0) < 6 && Math.abs((e.clientY || 0) - g.y0) < 6) return;
+    g.moved = true;
+    g.bar.classList.add("dragging");
+    const m = this._minuteAt(g.bar, e.clientX);
+    if (g.mode === "tool") this._dragPaint(g, m, e.clientY || 0);
+    else if (g.mode === "point") this._dragPoint(g, m);
+    else this._dragBlock(g, m);
+  }
+
+  // Paint the range under the pointer, on every day from the first to this one
+  _dragPaint(g, m, y) {
+    const ed = this._ed;
+    const lo = snap(Math.min(g.m0, m));
+    const hi = Math.max(lo + SNAP, snap(Math.max(g.m0, m)));
+    const d1 = laneIndexAt(g.lanes, y, g.day);
+    const [da, db] = [Math.min(g.day, d1), Math.max(g.day, d1)];
+    g.all.forEach((bl, d) => {
+      ed.days[d] = d >= da && d <= db ? paint(bl, lo, Math.min(hi, 1440), ed.tool) : bl.map((b) => b.slice());
+      if (g.lanes[d] && d !== g.day) g.lanes[d].innerHTML = this._edBar(ed.days[d], d);
+    });
+    ed.sel = [
+      g.day,
+      Math.max(
+        0,
+        ed.days[g.day].findIndex(([a, x]) => a <= lo && lo < x),
+      ),
+    ];
+    this._dragShow(g, m < g.m0 || Math.abs(m - g.m0) < 1 ? lo : hi);
+  }
+
+  _dragPoint(g, m) {
+    const v = snap(m);
+    this._ed.days[g.day] = moveBoundary(g.start, g.k, v);
+    this._dragShow(g, Math.min(Math.max(v, g.start[g.k - 1][0]), g.start[g.k][1]));
+  }
+
+  _dragBlock(g, m) {
+    const ed = this._ed;
+    const [a, e, p] = g.start[g.i0];
+    const to = Math.min(Math.max(snap(a + (m - g.m0)), 0), 1440 - (e - a));
+    ed.days[g.day] = moveBlock(g.start, g.i0, to);
+    ed.sel = [
+      g.day,
+      Math.max(
+        0,
+        ed.days[g.day].findIndex(([x, y, q]) => x <= to && to < y && q === p),
+      ),
+    ];
+    this._dragShow(g, to);
+  }
+
+  // Redraw the dragged day with a bubble that shows the time.
+  _dragShow(g, at) {
+    g.bar.innerHTML = this._edBar(this._ed.days[g.day], g.day);
+    const bubble = document.createElement("div");
+    bubble.className = "bubble";
+    bubble.style.left = `${(at / 1440) * 100}%`;
+    bubble.textContent = hm(at);
+    g.bar.appendChild(bubble);
   }
 
   // A click that ends a preset drag is not a tap.
@@ -2300,13 +2599,7 @@ class HeatingControlCard extends HTMLElement {
     let moved = false;
     let ghost = null;
     let drop = null;
-    if (el.setPointerCapture && ev.pointerId !== undefined) {
-      try {
-        el.setPointerCapture(ev.pointerId);
-      } catch {
-        /* not capturable */
-      }
-    }
+    capturePointer(el, ev);
     const barAt = (x, y) =>
       bars.findIndex((b) => {
         const r = b.getBoundingClientRect();
@@ -2375,26 +2668,8 @@ class HeatingControlCard extends HTMLElement {
     const y0 = ev.clientY || 0;
     let moved = false;
     if (ev.preventDefault) ev.preventDefault();
-    if (lab.setPointerCapture && ev.pointerId !== undefined) {
-      try {
-        lab.setPointerCapture(ev.pointerId);
-      } catch {
-        /* not capturable */
-      }
-    }
-    const laneAt = (y) => {
-      let best = day;
-      let dist = Infinity;
-      lanes.forEach((l, i) => {
-        const r = l.getBoundingClientRect();
-        const dd = y < r.top ? r.top - y : y > r.top + r.height ? y - r.top - r.height : 0;
-        if (dd < dist) {
-          dist = dd;
-          best = i;
-        }
-      });
-      return best;
-    };
+    capturePointer(lab, ev);
+    const laneAt = (y) => laneIndexAt(lanes, y, day);
     const move = (e) => {
       if (!moved && Math.abs((e.clientY || 0) - y0) < 6) return;
       moved = true;
@@ -2468,14 +2743,7 @@ class HeatingControlCard extends HTMLElement {
       <div><div class="bar" style="height:22px;cursor:default">${this._bars(blocks, P, false)}</div>
         <div class="ticks" style="margin-left:0"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div></div>
       <fieldset><legend>Switch points</legend><div class="pts">
-        ${blocks
-          .map(
-            ([a, , p], i) => `<div class="pt" data-i="${i}">
-          <input type="time" step="900" aria-label="Time" value="${hm(a)}"${i === 0 ? " disabled" : ""}>
-          <select aria-label="Preset">${options.map((k) => `<option value="${esc(k)}"${k === p ? " selected" : ""}>${esc(P[k].name)}${k !== "off" && P[k].temperature === null ? " (not used: Off)" : ""}</option>`).join("")}</select>
-          <button class="rm" aria-label="Remove switch point"${i === 0 ? " disabled" : ""}><ha-icon icon="mdi:close"></ha-icon></button></div>`,
-          )
-          .join("")}
+        ${listPointsHtml(blocks, options, P)}
       </div><button class="btn addpt" style="margin-top:6px">+ Add switch point</button></fieldset>
       <fieldset><legend>Also use for</legend><div class="chips">${DAY_NAMES.map((n, d) => (d === day ? "" : `<button class="chip${ed.also.has(d) ? " pick" : ""}" data-also="${d}">${n}</button>`)).join("")}</div></fieldset>
       ${tooMany ? `<div class="warnline">${esc(tooMany)}</div>` : ""}
@@ -2488,10 +2756,7 @@ class HeatingControlCard extends HTMLElement {
           : ""
       }</button></div>`;
     this._openDialog(html, (d) => {
-      const copyAlso = () =>
-        ed.also.forEach((o) => {
-          ed.days[o] = ed.days[day].map((x) => x.slice());
-        });
+      const copyAlso = () => this._copyAlso(day);
       this._wireUndo(d);
       this._wireRoomChips(d);
       d.querySelectorAll("[data-day]").forEach((c) =>
@@ -2502,45 +2767,7 @@ class HeatingControlCard extends HTMLElement {
           this._renderList();
         }),
       );
-      d.querySelectorAll(".pt").forEach((row) => {
-        const i = Number(row.dataset.i);
-        row.querySelector("select").addEventListener("change", (ev) => {
-          ed.days[day][i][2] = ev.target.value;
-          ed.days[day] = merge(ed.days[day]);
-          copyAlso();
-          this._renderList();
-        });
-        row.querySelector("input").addEventListener("change", (ev) => {
-          const m = snap(minutes(ev.target.value || "00:00"));
-          const bl = ed.days[day];
-          const lo = bl[i - 1][0] + SNAP;
-          const hi = i + 1 < bl.length ? bl[i + 1][0] - SNAP : 1440 - SNAP;
-          const v = Math.min(Math.max(m, lo), hi);
-          bl[i][0] = v;
-          bl[i - 1][1] = v;
-          copyAlso();
-          this._renderList();
-        });
-        row.querySelector(".rm").addEventListener("click", () => {
-          const bl = ed.days[day];
-          bl[i - 1][1] = bl[i][1];
-          bl.splice(i, 1);
-          ed.days[day] = merge(bl);
-          copyAlso();
-          this._renderList();
-        });
-      });
-      d.querySelector(".addpt").addEventListener("click", () => {
-        const bl = ed.days[day];
-        const last = bl[bl.length - 1];
-        const at = Math.min(1440 - SNAP, snap(last[0] + Math.max(SNAP, (last[1] - last[0]) / 2)));
-        if (at > last[0]) {
-          const other = options.find((k) => k !== last[2]) || last[2];
-          ed.days[day] = paint(bl, at, last[1], other);
-        }
-        copyAlso();
-        this._renderList();
-      });
+      this._wireListPoints(d, day, options, copyAlso);
       d.querySelectorAll("[data-also]").forEach((c) =>
         c.addEventListener("click", () => {
           const o = Number(c.dataset.also);
@@ -2555,6 +2782,58 @@ class HeatingControlCard extends HTMLElement {
         copyAlso();
         this._saveWeek();
       });
+    });
+  }
+
+  // The switch points of the day: preset, time, remove, add.
+  _wireListPoints(d, day, options, copyAlso) {
+    const ed = this._ed;
+    d.querySelectorAll(".pt").forEach((row) => {
+      const i = Number(row.dataset.i);
+      row.querySelector("select").addEventListener("change", (ev) => {
+        ed.days[day][i][2] = ev.target.value;
+        ed.days[day] = merge(ed.days[day]);
+        copyAlso();
+        this._renderList();
+      });
+      row.querySelector("input").addEventListener("change", (ev) => {
+        const m = snap(minutes(ev.target.value || "00:00"));
+        const bl = ed.days[day];
+        const lo = bl[i - 1][0] + SNAP;
+        const hi = i + 1 < bl.length ? bl[i + 1][0] - SNAP : 1440 - SNAP;
+        const v = Math.min(Math.max(m, lo), hi);
+        bl[i][0] = v;
+        bl[i - 1][1] = v;
+        copyAlso();
+        this._renderList();
+      });
+      row.querySelector(".rm").addEventListener("click", () => {
+        const bl = ed.days[day];
+        bl[i - 1][1] = bl[i][1];
+        bl.splice(i, 1);
+        ed.days[day] = merge(bl);
+        copyAlso();
+        this._renderList();
+      });
+    });
+    d.querySelector(".addpt").addEventListener("click", () => {
+      const bl = ed.days[day];
+      const last = bl[bl.length - 1];
+      const at = Math.min(1440 - SNAP, snap(last[0] + Math.max(SNAP, (last[1] - last[0]) / 2)));
+      if (at > last[0]) {
+        const other = options.find((k) => k !== last[2]) || last[2];
+        ed.days[day] = paint(bl, at, last[1], other);
+      }
+      copyAlso();
+      this._renderList();
+    });
+  }
+
+  // "Also use for": the other days get a copy of this one.
+  _copyAlso(day) {
+    const ed = this._ed;
+    ed.also.forEach((o) => {
+      ed.days[o] = ed.days[day].map((x) => x.slice());
     });
   }
 
@@ -2659,106 +2938,110 @@ class HeatingControlCard extends HTMLElement {
     const scheduled = ["active", "suspended"].includes(a.schedule_state);
     const mine = ["off", undefined].includes(a.schedule_state);
     if (!scheduled && !mine) return;
-    const P = presetMap(a);
     const isOff = s.state === "off";
-    const step = this._step(r.room, a);
-    let value = num(r.pending !== null ? r.pending : isOff ? this._offTarget(r.room, a) : a.temperature) ?? 20;
-    const later = (h) => {
-      const d = new Date(Date.now() + h * 3600e3);
-      return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    const t = {
+      entityId,
+      r,
+      a,
+      isOff,
+      step: this._step(r.room, a),
+      value: num(this._rowTarget(r, a, isOff)) ?? 20,
+      ...tempRange(a),
     };
-    const hours = (h) => `${fmt(h, 1).replace(/\.0$/, "")} ${h === 1 ? "hour" : "hours"}`;
-    let html;
-    if (scheduled) {
-      const nc = a.next_change;
-      const past = (h) =>
-        nc && new Date(nc.at) < new Date(Date.now() + h * 3600e3) ? `, past the ${hhmm(nc.at)} change` : "";
-      const o = a.override;
-      const says = nc
-        ? `Schedule says ${P[a.preset_mode] ? P[a.preset_mode].name : ""} until ${hhmm(nc.at)}`
-        : "Follows its schedule";
-      html = `${this._head(r.room.label, says)}${this._dset(a)}
+    const html = scheduled ? this._keepUntilHtml(r, a) : this._keepForHtml(r, a, isOff);
+    this._openDialog(html, (d) => this._wireTarget(d, t));
+  }
+
+  // A scheduled room: keep the value until the next change, for hours, or until changed.
+  _keepUntilHtml(r, a) {
+    const P = presetMap(a);
+    const nc = a.next_change;
+    const past = (h) =>
+      nc && new Date(nc.at) < new Date(Date.now() + h * 3600e3) ? `, past the ${hhmm(nc.at)} change` : "";
+    const o = a.override;
+    const says = nc
+      ? `Schedule says ${P[a.preset_mode] ? P[a.preset_mode].name : ""} until ${hhmm(nc.at)}`
+      : "Follows its schedule";
+    const next = nc ? `${P[nc.preset] ? P[nc.preset].name : nc.preset} at ${hhmm(nc.at)}` : "";
+    return `${this._head(r.room.label, says)}${this._dset(a)}
         <fieldset><legend>Keep this until</legend>
-          ${this._opt("until", "next_change", "Next schedule change", nc ? `${P[nc.preset] ? P[nc.preset].name : nc.preset} at ${hhmm(nc.at)}` : "", !o || !!o.until)}
-          ${this._opt("until", "1", "1 hour", `until ${later(1)}${past(1)}`, false)}
-          ${this._opt("until", "3", "3 hours", `until ${later(3)}${past(3)}`, false)}
+          ${this._opt("until", "next_change", "Next schedule change", next, !o || !!o.until)}
+          ${this._opt("until", "1", "1 hour", `until ${laterTime(1)}${past(1)}`, false)}
+          ${this._opt("until", "3", "3 hours", `until ${laterTime(3)}${past(3)}`, false)}
           ${this._opt("until", "permanent", "Until I change it", "schedule off for this room until Back to schedule", !!o && !o.until)}
         </fieldset>
         <label class="opt"><input type="checkbox" class="keep"${o && o.keep_when_away ? " checked" : ""}><span><b>Keep when everyone is away</b>
           <small>Off: this change ends when the house goes away. On: for a visitor Home Assistant doesn't track.</small></span></label>
         <div class="dbtns"><button class="btn back">Back to schedule</button><button class="btn primary set"></button></div>`;
-    } else {
-      // Scheduling off: the change ends after the room's own time, then the room goes back
-      const m = a.manual;
-      const own = num(a.manual_change_hours) ?? 3;
-      const back = m
-        ? m.restore.on
-          ? m.restore.preset
-            ? (P[m.restore.preset]?.name ?? m.restore.preset)
-            : `${fmt(m.restore.target)}°`
-          : "off"
-        : isOff
-          ? "off"
-          : `${fmt(a.temperature)}°`;
-      const sub =
-        m && m.until ? `Changed by hand until ${this._when(m.until)}, then ${back}` : "Scheduling off · you control it";
-      const choices = own > 0 ? [["next_change", `${hours(own)}`, `the room setting · until ${later(own)}`]] : [];
-      [1, 3].filter((h) => h !== own).forEach((h) => choices.push([String(h), hours(h), `until ${later(h)}`]));
-      html = `${this._head(r.room.label, sub)}${this._dset(a)}
+  }
+
+  // Scheduling off: the change ends after the room's own time, then the room goes back
+  _keepForHtml(r, a, isOff) {
+    const m = a.manual;
+    const own = num(a.manual_change_hours) ?? 3;
+    const back = manualBack(m, presetMap(a), isOff, a);
+    const sub =
+      m && m.until ? `Changed by hand until ${this._when(m.until)}, then ${back}` : "Scheduling off · you control it";
+    const choices = own > 0 ? [["next_change", `${hoursText(own)}`, `the room setting · until ${laterTime(own)}`]] : [];
+    [1, 3].filter((h) => h !== own).forEach((h) => choices.push([String(h), hoursText(h), `until ${laterTime(h)}`]));
+    const untilChanged = !!m && !m.until;
+    return `${this._head(r.room.label, sub)}${this._dset(a)}
         <fieldset><legend>Keep this for</legend>
-          ${choices.map(([v, t, small], i) => this._opt("until", v, t, small, i === 0 && !(m && !m.until))).join("")}
-          ${this._opt("until", "permanent", "Until I change it", "no end: the room keeps this", own <= 0 || (!!m && !m.until))}
+          ${choices.map(([v, t, small], i) => this._opt("until", v, t, small, i === 0 && !untilChanged)).join("")}
+          ${this._opt("until", "permanent", "Until I change it", "no end: the room keeps this", own <= 0 || untilChanged)}
         </fieldset>
         <div class="hint">Then the room goes back to ${esc(back)}. Above the room temperature turns the room on.</div>
         <div class="dbtns">${m ? '<button class="btn back">Back now</button>' : ""}<button class="btn primary set"></button></div>`;
-    }
-    this._openDialog(html, (d) => {
-      const min = a.min_temp ?? 5;
-      const max = a.max_temp ?? 30;
-      const input = d.querySelector(".dv input");
-      const show = () => {
-        if (document.activeElement !== input) input.value = fmt(value);
-        d.querySelector(".set").textContent =
-          isOff && value > num(a.current_temperature) ? `Heat to ${fmt(value)}°` : `Set ${fmt(value)}°`;
-      };
-      const clamp = (v) => Math.round(Math.min(max, Math.max(min, Math.round(v / step) * step)) * 100) / 100;
-      const move = (dir) => {
-        value = clamp(value + dir * step);
-        show();
-      };
-      holdRepeat(d.querySelector(".ddown"), () => move(-1));
-      holdRepeat(d.querySelector(".dup"), () => move(1));
-      input.addEventListener("focus", () => input.select());
-      input.addEventListener("keydown", (ev) => {
-        if (ev.key === "Enter") input.blur();
-      });
-      input.addEventListener("change", () => {
-        const v = typedTemp(input.value);
-        if (v !== null) value = clamp(v);
-        input.value = fmt(value);
-        show();
-      });
-      const back = d.querySelector(".back");
-      if (back)
-        back.addEventListener("click", () => {
-          this._call(INTEGRATION, "resume_schedule", { entity_id: entityId });
-          this._closeDialog();
-        });
-      d.querySelector(".set").addEventListener("click", () => {
-        const typed = typedTemp(input.value);
-        if (typed !== null) value = clamp(typed);
-        const until = d.querySelector('input[name="until"]:checked').value;
-        const data = { entity_id: entityId, temperature: value };
-        const keep = d.querySelector(".keep");
-        if (keep) data.keep_when_away = keep.checked;
-        if (/^\d+(\.\d+)?$/.test(until)) data.duration = { hours: Number(until) };
-        else data.until = until;
-        r.pending = null;
-        this._call(INTEGRATION, "set_override", data);
-        this._closeDialog();
-      });
+  }
+
+  _wireTarget(d, t) {
+    const input = d.querySelector(".dv input");
+    const clamp = (v) => Math.round(Math.min(t.max, Math.max(t.min, Math.round(v / t.step) * t.step)) * 100) / 100;
+    const show = () => {
+      if (document.activeElement !== input) input.value = fmt(t.value);
+      d.querySelector(".set").textContent =
+        t.isOff && t.value > num(t.a.current_temperature) ? `Heat to ${fmt(t.value)}°` : `Set ${fmt(t.value)}°`;
+    };
+    const move = (dir) => {
+      t.value = clamp(t.value + dir * t.step);
+      show();
+    };
+    holdRepeat(d.querySelector(".ddown"), () => move(-1));
+    holdRepeat(d.querySelector(".dup"), () => move(1));
+    input.addEventListener("focus", () => input.select());
+    input.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") input.blur();
+    });
+    input.addEventListener("change", () => {
+      const v = typedTemp(input.value);
+      if (v !== null) t.value = clamp(v);
+      input.value = fmt(t.value);
       show();
     });
+    const back = d.querySelector(".back");
+    if (back)
+      back.addEventListener("click", () => {
+        this._call(INTEGRATION, "resume_schedule", { entity_id: t.entityId });
+        this._closeDialog();
+      });
+    d.querySelector(".set").addEventListener("click", () => {
+      const typed = typedTemp(input.value);
+      if (typed !== null) t.value = clamp(typed);
+      this._setOverride(d, t);
+    });
+    show();
+  }
+
+  _setOverride(d, t) {
+    const until = d.querySelector('input[name="until"]:checked').value;
+    const data = { entity_id: t.entityId, temperature: t.value };
+    const keep = d.querySelector(".keep");
+    if (keep) data.keep_when_away = keep.checked;
+    if (/^\d+(\.\d+)?$/.test(until)) data.duration = { hours: Number(until) };
+    else data.until = until;
+    t.r.pending = null;
+    this._call(INTEGRATION, "set_override", data);
+    this._closeDialog();
   }
 
   // The value of the target dialog: − or + (hold repeats) around a value you can type

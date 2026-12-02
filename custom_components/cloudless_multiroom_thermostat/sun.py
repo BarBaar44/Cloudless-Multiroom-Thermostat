@@ -63,7 +63,6 @@ SUNNY_SHARE: Final = 0.5  # at least half of the forecast hours up to the check
 PENDING: Final = "pending"  # reading the forecast; the room holds meanwhile
 HOLDING: Final = "holding"
 STARTED: Final = "started"  # not sunny, or still dark at the check: the preset runs
-STATUSES: Final = (PENDING, HOLDING, STARTED)
 
 
 def _time(value: Any, default: str) -> time:
