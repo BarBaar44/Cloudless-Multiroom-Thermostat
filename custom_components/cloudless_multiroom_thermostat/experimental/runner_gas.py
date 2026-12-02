@@ -148,45 +148,43 @@ class GasMixin:
 
         rate = self._dhw_rate(stored)
         for date in dates:
-            hours = []
-            for r in stats.get(gas_id, []):
-                if _stat_date(r["start"]) != date:
-                    continue
-                h0 = _stat_dt(r["start"])
-                h1 = h0 + timedelta(hours=1)
-                hours.append(
-                    {
-                        "hour": dt_util.as_local(h0).hour,
-                        "gas": r.get("change"),
-                        "ch": gas_core.on_minutes(changes[ch], h0, h1),
-                        "dhw": gas_core.on_minutes(changes[dhw], h0, h1),
-                        "flame": gas_core.on_minutes(changes[flame], h0, h1),
-                    }
-                )
+            hours = _gas_hours(stats.get(gas_id, []), date, changes[ch], changes[dhw], changes[flame])
             if len(hours) < 23:  # 23 on the spring DST day
                 _LOGGER.debug("%d gas hours for %s, not split", len(hours), date)
                 continue
-            split = gas_core.split_day(hours, rate["rate"])
-            split["dhw_rate_source"] = rate["source"]
-            gas = sum(max(h["gas"] or 0.0, 0.0) for h in hours)
-            if split["flame_min"] == 0 and gas > 0.05:
-                # Retried on every run while the day is in the window: warn once
-                log = _LOGGER.debug if date in self._warned_no_burner else _LOGGER.warning
-                self._warned_no_burner.add(date)
-                log("No burner history for %s, gas not split", date)
-                continue
-            split["date"] = date
-            split["gas"] = round(gas, 3)
-            split["away"] = self._away(people, date)
-            # Cost per day (#109): the prices read the evening before, like the night prediction
-            prices = await self._async_prices(date)
-            if prices:
-                split["gas_price_before6"], split["gas_price_after6"] = prices
-                split["cost"] = gas_core.day_cost(hours, prices)
-            day_end = _day_start(date) + timedelta(days=1)
-            for key, eid in settings.items():
-                split[key] = _value_at(states.get(eid, []), day_end)
-            await self._io(store.append_episode, self.f_gas_days, split)
+            await self._async_store_gas_split(date, hours, rate, people, settings, states)
+
+    async def _async_store_gas_split(
+        self: ExperimentalRunner,
+        date: str,
+        hours: list[dict[str, Any]],
+        rate: dict[str, Any],
+        people: list[tuple[datetime, Any]],
+        settings: dict[str, str],
+        states: dict[str, list[Any]],
+    ) -> None:
+        """Split one day's gas over heating and hot water and store it."""
+        split = gas_core.split_day(hours, rate["rate"])
+        split["dhw_rate_source"] = rate["source"]
+        gas = sum(max(h["gas"] or 0.0, 0.0) for h in hours)
+        if split["flame_min"] == 0 and gas > 0.05:
+            # Retried on every run while the day is in the window: warn once
+            log = _LOGGER.debug if date in self._warned_no_burner else _LOGGER.warning
+            self._warned_no_burner.add(date)
+            log("No burner history for %s, gas not split", date)
+            return
+        split["date"] = date
+        split["gas"] = round(gas, 3)
+        split["away"] = self._away(people, date)
+        # Cost per day (#109): the prices read the evening before, like the night prediction
+        prices = await self._async_prices(date)
+        if prices:
+            split["gas_price_before6"], split["gas_price_after6"] = prices
+            split["cost"] = gas_core.day_cost(hours, prices)
+        day_end = _day_start(date) + timedelta(days=1)
+        for key, eid in settings.items():
+            split[key] = _value_at(states.get(eid, []), day_end)
+        await self._io(store.append_episode, self.f_gas_days, split)
 
     async def _async_gas_summary(self: ExperimentalRunner) -> dict[str, Any] | None:
         """Heating gas per degree-day from up to a year of daily statistics."""
@@ -236,3 +234,29 @@ class GasMixin:
             },
         )
         return s
+
+
+def _gas_hours(
+    rows: list[dict[str, Any]],
+    date: str,
+    ch: list[tuple[datetime, bool]],
+    dhw: list[tuple[datetime, bool]],
+    flame: list[tuple[datetime, bool]],
+) -> list[dict[str, Any]]:
+    """The hourly gas of one day with the minutes heating, hot water and flame were on."""
+    hours = []
+    for r in rows:
+        if _stat_date(r["start"]) != date:
+            continue
+        h0 = _stat_dt(r["start"])
+        h1 = h0 + timedelta(hours=1)
+        hours.append(
+            {
+                "hour": dt_util.as_local(h0).hour,
+                "gas": r.get("change"),
+                "ch": gas_core.on_minutes(ch, h0, h1),
+                "dhw": gas_core.on_minutes(dhw, h0, h1),
+                "flame": gas_core.on_minutes(flame, h0, h1),
+            }
+        )
+    return hours

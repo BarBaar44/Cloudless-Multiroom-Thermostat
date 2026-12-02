@@ -13,10 +13,14 @@ target-version = "py314"
 line-length = 120
 
 [tool.ruff.lint]
-select = ["F", "E", "W", "B", "UP", "I", "SIM", "C4", "PIE", "PT", "ASYNC", "RUF"]
+select = ["F", "E", "W", "B", "UP", "I", "SIM", "C4", "PIE", "PT", "ASYNC", "RUF", "C90"]
 # The formatter sets the line length; long strings and comments it can't wrap are fine.
 # RUF012: Home Assistant entities set _attr_* lists as class attributes by design.
 ignore = ["E501", "RUF012"]
+
+[tool.ruff.lint.mccabe]
+# Keep every function small enough to read in one go. Split a function rather than raise this.
+max-complexity = 10
 
 [tool.ruff.lint.per-file-ignores]
 # Tests read and write small fixture files in async tests; blocking there is harmless.

@@ -67,135 +67,134 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 type CMTConfigEntry = ConfigEntry[HeatingController]
 
 
+ENTRY_IDS_SCHEMA = {vol.Optional("config_entry_id"): vol.All(cv.ensure_list, [cv.string])}
+
+SET_PRESETS_SCHEMA = vol.Schema(
+    {
+        **ENTRY_IDS_SCHEMA,
+        vol.Optional("presets"): [
+            vol.Schema(
+                {
+                    vol.Optional("id"): cv.string,
+                    vol.Required("name"): cv.string,
+                    vol.Optional("color"): vol.Any(None, cv.string),
+                },
+                extra=vol.REMOVE_EXTRA,
+            )
+        ],
+        vol.Optional("temperatures"): {cv.entity_id: {cv.string: vol.Any(None, vol.Coerce(float))}},
+    }
+)
+
+SET_GUEST_MODE_SCHEMA = vol.Schema(
+    {
+        **ENTRY_IDS_SCHEMA,
+        vol.Optional("on", default=True): cv.boolean,
+        vol.Exclusive("until", "end"): cv.datetime,
+        vol.Exclusive("duration", "end"): vol.All(cv.time_period, cv.positive_timedelta),
+    }
+)
+
+type ServiceHandler = Callable[[ServiceCall], Coroutine[Any, Any, None]]
+
+
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Register domain services and the bundled dashboard card."""
     await async_setup_frontend(hass)
+    services: list[tuple[str, ServiceHandler, vol.Schema]] = [
+        (SERVICE_SET_ALL_OFF, _set_all_off_handler(hass), vol.Schema(ENTRY_IDS_SCHEMA)),
+        (SERVICE_SUSPEND_SCHEDULES, _suspend_handler(hass, True), vol.Schema(ENTRY_IDS_SCHEMA)),
+        (SERVICE_RESUME_SCHEDULES, _suspend_handler(hass, False), vol.Schema(ENTRY_IDS_SCHEMA)),
+        (SERVICE_SET_PRESETS, _set_presets_handler(hass), SET_PRESETS_SCHEMA),
+        (SERVICE_SET_GUEST_MODE, _set_guest_mode_handler(hass), SET_GUEST_MODE_SCHEMA),
+        (SERVICE_EXPERIMENTAL_REPORT, _experimental_report_handler(hass), vol.Schema(ENTRY_IDS_SCHEMA)),
+    ]
+    for service, handler, schema in services:
+        hass.services.async_register(DOMAIN, service, handler, schema=schema)
+    return True
 
+
+def _called_entries(hass: HomeAssistant, call: ServiceCall) -> list[CMTConfigEntry]:
+    """The loaded heating systems a call is for: those in config_entry_id, or all of them."""
+    entry_ids = call.data.get("config_entry_id")
+    loaded: list[CMTConfigEntry] = hass.config_entries.async_loaded_entries(DOMAIN)
+    return [e for e in loaded if not entry_ids or e.entry_id in entry_ids]
+
+
+def _set_all_off_handler(hass: HomeAssistant) -> ServiceHandler:
     async def _set_all_off(call: ServiceCall) -> None:
-        entry_ids = call.data.get("config_entry_id")
-        for entry in hass.config_entries.async_loaded_entries(DOMAIN):
-            if entry_ids and entry.entry_id not in entry_ids:
-                continue
+        for entry in _called_entries(hass, call):
             controller: HeatingController = entry.runtime_data
             for room_id in controller.rooms:
                 controller.set_room_state(room_id, hvac_on=False)
             # All off is final: no change by hand turns a room back on later (2.0.6)
             await controller.scheduler.async_clear_manual()
 
-    hass.services.async_register(
-        DOMAIN,
-        SERVICE_SET_ALL_OFF,
-        _set_all_off,
-        schema=vol.Schema({vol.Optional("config_entry_id"): vol.All(cv.ensure_list, [cv.string])}),
-    )
+    return _set_all_off
 
-    def _suspend(suspended: bool) -> Callable[[ServiceCall], Coroutine[Any, Any, None]]:
-        async def _handler(call: ServiceCall) -> None:
-            entry_ids = call.data.get("config_entry_id")
-            for entry in hass.config_entries.async_loaded_entries(DOMAIN):
-                if entry_ids and entry.entry_id not in entry_ids:
-                    continue
-                await entry.runtime_data.scheduler.async_suspend(suspended)
 
-        return _handler
+def _suspend_handler(hass: HomeAssistant, suspended: bool) -> ServiceHandler:
+    async def _handler(call: ServiceCall) -> None:
+        for entry in _called_entries(hass, call):
+            await entry.runtime_data.scheduler.async_suspend(suspended)
 
-    for service, suspended in ((SERVICE_SUSPEND_SCHEDULES, True), (SERVICE_RESUME_SCHEDULES, False)):
-        hass.services.async_register(
-            DOMAIN,
-            service,
-            _suspend(suspended),
-            schema=vol.Schema({vol.Optional("config_entry_id"): vol.All(cv.ensure_list, [cv.string])}),
+    return _handler
+
+
+def _system(hass: HomeAssistant, call: ServiceCall) -> CMTConfigEntry:
+    """The heating system a call is for: config_entry_id, or the only one there is."""
+    loaded = _called_entries(hass, call)
+    if len(loaded) != 1:
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="which_system")
+    return loaded[0]
+
+
+def _room_id(registry: er.EntityRegistry, entry: CMTConfigEntry, entity_id: str) -> str:
+    """The room of a climate entity of this heating system."""
+    reg = registry.async_get(entity_id)
+    room_id = reg.unique_id.removesuffix("_climate") if reg and reg.config_entry_id == entry.entry_id else None
+    if room_id is None or room_id not in entry.runtime_data.rooms:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="not_a_room",
+            translation_placeholders={"entity": entity_id},
         )
+    return room_id
 
-    def _system(call: ServiceCall) -> CMTConfigEntry:
-        """The heating system a call is for: config_entry_id, or the only one there is."""
-        loaded = hass.config_entries.async_loaded_entries(DOMAIN)
-        wanted = call.data.get("config_entry_id")
-        if wanted:
-            loaded = [e for e in loaded if e.entry_id in wanted]
-        if len(loaded) != 1:
-            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="which_system")
-        return loaded[0]
 
+def _set_presets_handler(hass: HomeAssistant) -> ServiceHandler:
     async def _set_presets(call: ServiceCall) -> None:
-        entry = _system(call)
+        entry = _system(hass, call)
         registry = er.async_get(hass)
-        temperatures: dict[str, Any] = {}
-        for entity_id, values in (call.data.get("temperatures") or {}).items():
-            reg = registry.async_get(entity_id)
-            room_id = reg.unique_id.removesuffix("_climate") if reg and reg.config_entry_id == entry.entry_id else None
-            if room_id is None or room_id not in entry.runtime_data.rooms:
-                raise ServiceValidationError(
-                    translation_domain=DOMAIN,
-                    translation_key="not_a_room",
-                    translation_placeholders={"entity": entity_id},
-                )
-            temperatures[room_id] = values
+        temperatures: dict[str, Any] = {
+            _room_id(registry, entry, entity_id): values
+            for entity_id, values in (call.data.get("temperatures") or {}).items()
+        }
         await entry.runtime_data.scheduler.async_set_presets(call.data.get("presets"), temperatures)
 
-    hass.services.async_register(
-        DOMAIN,
-        SERVICE_SET_PRESETS,
-        _set_presets,
-        schema=vol.Schema(
-            {
-                vol.Optional("config_entry_id"): vol.All(cv.ensure_list, [cv.string]),
-                vol.Optional("presets"): [
-                    vol.Schema(
-                        {
-                            vol.Optional("id"): cv.string,
-                            vol.Required("name"): cv.string,
-                            vol.Optional("color"): vol.Any(None, cv.string),
-                        },
-                        extra=vol.REMOVE_EXTRA,
-                    )
-                ],
-                vol.Optional("temperatures"): {cv.entity_id: {cv.string: vol.Any(None, vol.Coerce(float))}},
-            }
-        ),
-    )
+    return _set_presets
 
+
+def _set_guest_mode_handler(hass: HomeAssistant) -> ServiceHandler:
     async def _set_guest_mode(call: ServiceCall) -> None:
-        entry_ids = call.data.get("config_entry_id")
         until = call.data.get("until")
         if (duration := call.data.get("duration")) is not None:
             until = dt_util.utcnow() + duration
-        for entry in hass.config_entries.async_loaded_entries(DOMAIN):
-            if entry_ids and entry.entry_id not in entry_ids:
-                continue
+        for entry in _called_entries(hass, call):
             await entry.runtime_data.scheduler.async_set_guest(call.data["on"], until)
 
-    hass.services.async_register(
-        DOMAIN,
-        SERVICE_SET_GUEST_MODE,
-        _set_guest_mode,
-        schema=vol.Schema(
-            {
-                vol.Optional("config_entry_id"): vol.All(cv.ensure_list, [cv.string]),
-                vol.Optional("on", default=True): cv.boolean,
-                vol.Exclusive("until", "end"): cv.datetime,
-                vol.Exclusive("duration", "end"): vol.All(cv.time_period, cv.positive_timedelta),
-            }
-        ),
-    )
+    return _set_guest_mode
 
+
+def _experimental_report_handler(hass: HomeAssistant) -> ServiceHandler:
     async def _experimental_report(call: ServiceCall) -> None:
         _LOGGER.warning("The experimental_report service is removed in v2.1.0 (deprecated)")
-        entry_ids = call.data.get("config_entry_id")
-        for entry in hass.config_entries.async_loaded_entries(DOMAIN):
-            if entry_ids and entry.entry_id not in entry_ids:
-                continue
+        for entry in _called_entries(hass, call):
             runner = entry.runtime_data.experimental
             if runner is not None:
                 await runner.async_report()
 
-    hass.services.async_register(
-        DOMAIN,
-        SERVICE_EXPERIMENTAL_REPORT,
-        _experimental_report,
-        schema=vol.Schema({vol.Optional("config_entry_id"): vol.All(cv.ensure_list, [cv.string])}),
-    )
-    return True
+    return _experimental_report
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: CMTConfigEntry) -> bool:

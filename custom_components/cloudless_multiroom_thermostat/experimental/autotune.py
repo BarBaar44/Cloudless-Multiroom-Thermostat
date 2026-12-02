@@ -161,67 +161,101 @@ def decide(
 
     pending = state["pending"]
     if pending:
-        if not same_params(params, pending["params_after"]):
-            state["pending"] = None
-            state["log"].append(
-                _entry(
-                    "dropped",
-                    now,
-                    pending["param"],
-                    pending["old"],
-                    pending["new"],
-                    "values changed outside the integration",
-                )
-            )
-            return done(None)
-        if pending.get("probe"):
-            return done(_judge_probe(state, pending, history, now, room_id, room_name))
-        after = _after(history, pending, room_id, room_name)
-        if len(after) < EPISODES_AFTER:
-            if datetime.fromisoformat(now) - datetime.fromisoformat(pending["at"]) < timedelta(days=CHECK_MAX_DAYS):
-                return done(None)
-            state["pending"] = None
-            state["log"].append(
-                _entry(
-                    "inconclusive",
-                    now,
-                    pending["param"],
-                    pending["old"],
-                    pending["new"],
-                    f"{len(after)} of {EPISODES_AFTER} warm-ups in {CHECK_MAX_DAYS} days, change kept",
-                )
-            )
-            return done(None)
-        state["pending"] = None
-        if improved(pending["verdict"], pending["before"], means(after, pending["verdict"])):
-            state["log"].append(
-                _entry("kept", now, pending["param"], pending["old"], pending["new"], "better after the change")
-            )
-        else:
-            state["reverted"].append({"param": pending["param"], "old": pending["old"], "new": pending["new"]})
-            state["log"].append(
-                _entry("reverted", now, pending["param"], pending["new"], pending["old"], "not better after the change")
-            )
-            return done(
-                {
-                    "action": "revert",
-                    "param": pending["param"],
-                    "value": pending["old"],
-                    "old": pending["new"],
-                    "why": "not better after the change",
-                }
-            )
+        finished, action = _judge_pending(state, pending, history, params, now, room_id, room_name)
+        if finished:
+            return done(action)
 
     if not usable(rec):
         if probe:
             return done(_maybe_probe(state, history, params, now, room_id, room_name, round_value))
         return done(None)
     state["probe_next"] = None  # advice comes first
+    if _advice_blocked(state, rec, params):
+        return done(None)
+    state["pending"] = _pending_for(rec, history, params, now, room_id, room_name)
+    state["log"].append(_entry("applied", now, rec["param"], rec["old"], rec["new"], rec["why"]))
+    return done({"action": "apply", "param": rec["param"], "value": rec["new"], "old": rec["old"], "why": rec["why"]})
+
+
+def _judge_pending(
+    state: dict[str, Any],
+    pending: dict[str, Any],
+    history: list[dict[str, Any]],
+    params: dict[str, Any],
+    now: str,
+    room_id: str | None,
+    room_name: str | None,
+) -> tuple[bool, dict[str, Any] | None]:
+    """Judge the change waiting for its result: (finished, action). Not finished means look at the advice next."""
+    if not same_params(params, pending["params_after"]):
+        state["pending"] = None
+        state["log"].append(
+            _entry(
+                "dropped",
+                now,
+                pending["param"],
+                pending["old"],
+                pending["new"],
+                "values changed outside the integration",
+            )
+        )
+        return True, None
+    if pending.get("probe"):
+        return True, _judge_probe(state, pending, history, now, room_id, room_name)
+    after = _after(history, pending, room_id, room_name)
+    if len(after) < EPISODES_AFTER:
+        if datetime.fromisoformat(now) - datetime.fromisoformat(pending["at"]) < timedelta(days=CHECK_MAX_DAYS):
+            return True, None
+        state["pending"] = None
+        state["log"].append(
+            _entry(
+                "inconclusive",
+                now,
+                pending["param"],
+                pending["old"],
+                pending["new"],
+                f"{len(after)} of {EPISODES_AFTER} warm-ups in {CHECK_MAX_DAYS} days, change kept",
+            )
+        )
+        return True, None
+    state["pending"] = None
+    if improved(pending["verdict"], pending["before"], means(after, pending["verdict"])):
+        state["log"].append(
+            _entry("kept", now, pending["param"], pending["old"], pending["new"], "better after the change")
+        )
+        return False, None
+    state["reverted"].append({"param": pending["param"], "old": pending["old"], "new": pending["new"]})
+    state["log"].append(
+        _entry("reverted", now, pending["param"], pending["new"], pending["old"], "not better after the change")
+    )
+    return True, {
+        "action": "revert",
+        "param": pending["param"],
+        "value": pending["old"],
+        "old": pending["new"],
+        "why": "not better after the change",
+    }
+
+
+def _advice_blocked(state: dict[str, Any], rec: dict[str, Any], params: dict[str, Any]) -> bool:
+    """Advice based on older values, or a change tried before that made it worse."""
     if not all(same_params(p, params) for p in rec.get("group_params", [])):
-        return done(None)  # the advice is (partly) based on older values
-    for r in state["reverted"]:
-        if r["param"] == rec["param"] and same(r["old"], rec["old"]) and same(r["new"], rec["new"]):
-            return done(None)  # tried before and made it worse
+        return True  # the advice is (partly) based on older values
+    return any(
+        r["param"] == rec["param"] and same(r["old"], rec["old"]) and same(r["new"], rec["new"])
+        for r in state["reverted"]
+    )  # tried before and made it worse
+
+
+def _pending_for(
+    rec: dict[str, Any],
+    history: list[dict[str, Any]],
+    params: dict[str, Any],
+    now: str,
+    room_id: str | None,
+    room_name: str | None,
+) -> dict[str, Any]:
+    """The change to judge after the next warm-ups, with the averages before it."""
     group = [e for e in history if tuner_core.for_advice(e, room_id, room_name)]
     group = [
         e
@@ -230,7 +264,7 @@ def decide(
         and e.get("max_ch") == rec["max_ch"]
         and tuner_core.schema_of(e) == rec["schema"]
     ][-tuner_core.CONSISTENT_EPISODES :]
-    state["pending"] = {
+    return {
         "param": rec["param"],
         "old": rec["old"],
         "new": rec["new"],
@@ -242,8 +276,6 @@ def decide(
         "before": means(group, rec["verdict"]),
         "at": now,
     }
-    state["log"].append(_entry("applied", now, rec["param"], rec["old"], rec["new"], rec["why"]))
-    return done({"action": "apply", "param": rec["param"], "value": rec["new"], "old": rec["old"], "why": rec["why"]})
 
 
 def _probe_means(episodes: list[dict[str, Any]]) -> dict[str, float | None]:

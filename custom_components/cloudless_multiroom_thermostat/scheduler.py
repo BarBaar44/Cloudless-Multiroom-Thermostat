@@ -660,68 +660,39 @@ class Scheduler:
             raise _refuse("schedules_blocked", room=self.controller.entry.title)
         new = copy.deepcopy(data)
         if presets is not None:
-            taken = {p["id"] for p in presets if p.get("id")}
-            given = []
-            for preset in presets:
-                preset = dict(preset)
-                if not preset.get("id"):
-                    preset["id"] = slug(str(preset.get("name", "")), taken)
-                    taken.add(preset["id"])
-                given.append(preset)
-            try:
-                new["presets"] = validate_presets(given)
-            except ScheduleError as err:
-                raise ServiceValidationError(str(err)) from err
-            ids = set(preset_ids(new))
-            removed = set(preset_ids(data)) - ids
-            in_use = sorted(
-                {
-                    self.controller.rooms[rid].name
-                    for rid, room in data["rooms"].items()
-                    if rid in self.controller.rooms and room.get("week") and presets_in_week(room["week"]) & removed
-                }
-            )
-            if in_use:
-                raise _refuse("preset_in_use", rooms=", ".join(in_use))
-            for row in new["temperatures"].values():
-                for pid in list(row):
-                    if pid not in ids:
-                        del row[pid]
-                for pid in ids:
-                    row.setdefault(pid, None)
-            for rid in [r for r, o in new["overrides"].items() if o.get("preset") in removed]:
-                del new["overrides"][rid]
+            self._set_preset_list(data, new, presets)
         for room_id, values in (temperatures or {}).items():
             room = self.controller.rooms.get(room_id)
-            if room is None:
-                continue
-            row = new["temperatures"].setdefault(room_id, {})
-            for pid, value in values.items():
-                if pid not in preset_ids(new):
-                    raise _refuse("unknown_preset", preset=pid)
-                if value is None:
-                    if pid in ("eco", "warm"):
-                        raise _refuse("builtin_needs_temperature", room=room.name, preset=pid)
-                    row[pid] = None
-                    continue
-                value = float(value)
-                low = float(room.config.get(CONF_MIN_TEMP, DEFAULT_MIN_TEMP))
-                high = float(room.config.get(CONF_MAX_TEMP, DEFAULT_MAX_TEMP))
-                if not low <= value <= high:
-                    raise _refuse(
-                        "temperature_out_of_range",
-                        room=room.name,
-                        temperature=f"{value:g}",
-                        low=f"{low:g}",
-                        high=f"{high:g}",
-                    )
-                row[pid] = value
+            if room is not None:
+                _set_room_temperatures(new, room, values)
         data.clear()
         data.update(new)
         for room_id, room in self.controller.rooms.items():
             room.preset_temps = self.loaded_store.temperatures(room_id)  # the rows were replaced
         await self.loaded_store.async_save()
         self.apply()
+
+    def _set_preset_list(self, data: dict[str, Any], new: dict[str, Any], presets: list[dict[str, Any]]) -> None:
+        """Put the new preset list in `new`; refuse if a preset still used in a schedule goes."""
+        try:
+            new["presets"] = validate_presets(_with_ids(presets))
+        except ScheduleError as err:
+            raise ServiceValidationError(str(err)) from err
+        ids = set(preset_ids(new))
+        removed = set(preset_ids(data)) - ids
+        in_use = sorted(
+            {
+                self.controller.rooms[rid].name
+                for rid, room in data["rooms"].items()
+                if rid in self.controller.rooms and room.get("week") and presets_in_week(room["week"]) & removed
+            }
+        )
+        if in_use:
+            raise _refuse("preset_in_use", rooms=", ".join(in_use))
+        for row in new["temperatures"].values():
+            _fit_row(row, ids)
+        for rid in [r for r, o in new["overrides"].items() if o.get("preset") in removed]:
+            del new["overrides"][rid]
 
     async def async_set_schedule(self, room: Room, week: list[Any] | None, scheduling: str = SCHEDULING_ON) -> None:
         data = self.data
@@ -752,3 +723,55 @@ class Scheduler:
             data["unsuspended"] = []
             await self.loaded_store.async_save()
         self.apply()
+
+
+def _with_ids(presets: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The presets in order; a preset without an id gets one from its name."""
+    taken = {p["id"] for p in presets if p.get("id")}
+    given = []
+    for preset in presets:
+        preset = dict(preset)
+        if not preset.get("id"):
+            preset["id"] = slug(str(preset.get("name", "")), taken)
+            taken.add(preset["id"])
+        given.append(preset)
+    return given
+
+
+def _fit_row(row: dict[str, float | None], ids: set[str]) -> None:
+    """A room's temperature row with exactly these presets; a new one starts unused."""
+    for pid in list(row):
+        if pid not in ids:
+            del row[pid]
+    for pid in ids:
+        row.setdefault(pid, None)
+
+
+def _set_room_temperatures(new: dict[str, Any], room: Room, values: dict[str, float | None]) -> None:
+    """Set a room's temperature per preset; presets left out keep their value."""
+    row = new["temperatures"].setdefault(room.room_id, {})
+    known = preset_ids(new)
+    for pid, value in values.items():
+        if pid not in known:
+            raise _refuse("unknown_preset", preset=pid)
+        row[pid] = _preset_temperature(room, pid, value)
+
+
+def _preset_temperature(room: Room, pid: str, value: float | None) -> float | None:
+    """A checked temperature: in the room's range, and Eco and Warm always need one."""
+    if value is None:
+        if pid in ("eco", "warm"):
+            raise _refuse("builtin_needs_temperature", room=room.name, preset=pid)
+        return None
+    value = float(value)
+    low = float(room.config.get(CONF_MIN_TEMP, DEFAULT_MIN_TEMP))
+    high = float(room.config.get(CONF_MAX_TEMP, DEFAULT_MAX_TEMP))
+    if not low <= value <= high:
+        raise _refuse(
+            "temperature_out_of_range",
+            room=room.name,
+            temperature=f"{value:g}",
+            low=f"{low:g}",
+            high=f"{high:g}",
+        )
+    return value
