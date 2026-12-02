@@ -108,8 +108,8 @@ class ReportMixin:
         lines = [tuner_core.summary_line(e) for e in todays] or ["- no complete warm-up episodes today"]
         nights, night_lines = await self._async_report_night_lines(today, predict)
         rooms = [(r.room_id, r.name) for r in self.ctl.rooms.values()]
-        heatup = heatup_core.summary(await self._async_update_heatup(), rooms)
-        hold = hold_core.summary(await self._async_update_hold(), rooms)
+        heatup = heatup_core.summary(await self._async_extra(self._update_heatup, "the heat-up model"), rooms)
+        hold = hold_core.summary(await self._async_extra(self._update_hold, "the hold profile"), rooms)
         curve = await self._async_report_curve(episodes)
         gas = await self._async_gas_summary()
         pid_lines, auto_lines, changes_today, rec_text = self._report_pid(p, tuner_state, episodes, today)
@@ -233,7 +233,9 @@ class ReportMixin:
         followed = self.room
         if not followed:
             return None
-        return curve_core.summary(await self._async_update_curve(), episodes, followed.room_id, followed.name)
+        return curve_core.summary(
+            await self._async_extra(self._update_curve, "the heating curve"), episodes, followed.room_id, followed.name
+        )
 
     def _report_pid(
         self: ExperimentalRunner,
