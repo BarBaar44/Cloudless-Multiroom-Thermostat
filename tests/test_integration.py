@@ -734,3 +734,19 @@ async def test_room_added_during_setup_waits_for_the_next_one(hass: HomeAssistan
         entry.runtime_data.rooms[office] = room
     assert added
     assert all(e._room.room_id != office for e in added if hasattr(e, "_room"))
+
+
+async def test_config_flow_refuses_a_heat_source_already_in_use(hass: HomeAssistant) -> None:
+    """One heating system per heat source: a second would fight the first over it."""
+    MockConfigEntry(domain=DOMAIN, title="House", data={**SYSTEM, "heat_source_entity": "switch.boiler"}).add_to_hass(
+        hass
+    )
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"name": "House 2", "heat_source_type": "switch"}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"heat_source_entity": "switch.boiler", "hysteresis": 0.3}
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"

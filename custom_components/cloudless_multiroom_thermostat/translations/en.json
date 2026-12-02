@@ -64,6 +64,9 @@
           "initial_schedule": "Start with"
         }
       }
+    },
+    "abort": {
+      "already_configured": "This heat source already belongs to a heating system. Add the rooms there instead."
     }
   },
   "options": {
