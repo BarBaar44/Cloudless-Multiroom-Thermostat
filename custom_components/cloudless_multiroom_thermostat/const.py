@@ -18,7 +18,7 @@ CONF_PRESENCE: Final = "presence_entity"
 CONF_AWAY_MODE: Final = "away_mode"
 CONF_SKIP_UNCHANGED: Final = "skip_unchanged_writes"
 CONF_HEARTBEAT_MIN: Final = "external_temp_heartbeat"
-CONF_NO_SCHEDULE_TEMP: Final = "temperature_without_schedule"  # v2 (#115)
+CONF_NO_SCHEDULE_TEMP: Final = "temperature_without_schedule"
 
 HEAT_SOURCE_SWITCH: Final = "switch"
 HEAT_SOURCE_CLIMATE: Final = "climate"
@@ -34,7 +34,7 @@ CONF_ROOM_NAME: Final = "name"
 CONF_TEMP_SENSOR: Final = "temperature_sensor"
 CONF_TRVS: Final = "trvs"
 CONF_EXT_TEMP: Final = "external_temperature_inputs"
-CONF_EXT_SELECT: Final = "external_sensor_selects"  # TRV "use external sensor" selects (#160)
+CONF_EXT_SELECT: Final = "external_sensor_selects"  # TRV "use external sensor" selects
 CONF_WINDOWS: Final = "window_sensors"
 CONF_WINDOW_OPEN_DELAY: Final = "window_open_delay"
 CONF_WINDOW_CLOSE_DELAY: Final = "window_close_delay"
@@ -47,8 +47,8 @@ CONF_STEP: Final = "target_temp_step"
 CONF_MANUAL_HOURS: Final = "manual_change_hours"
 CONF_ECO_TEMP: Final = "eco_temperature"
 CONF_WARM_TEMP: Final = "warm_temperature"
-# Handed over by Add room and moved into the schedule file on load (#115):
-# DEFAULT_WEEK_CHOICE, SCHEDULING_OFF_CHOICE, or (rooms added before 2.0.1)
+# Handed over by Add room and moved into the schedule file on load:
+# DEFAULT_WEEK_CHOICE, SCHEDULING_OFF_CHOICE, or (older rooms)
 # a preset id for one block all day
 CONF_INITIAL_SCHEDULE: Final = "initial_schedule"
 DEFAULT_WEEK_CHOICE: Final = "default_week"
@@ -73,7 +73,7 @@ DEFAULT_WARM_TEMP: Final = 19.0
 DEFAULT_NO_SCHEDULE_TEMP: Final = 15.0
 DEFAULT_INITIAL_SCHEDULE: Final = "default_week"
 
-# Schedule state of a room (#114, #115), attribute schedule_state
+# Schedule state of a room, attribute schedule_state
 SCHEDULE_ACTIVE: Final = "active"
 SCHEDULE_NONE: Final = "none"  # no schedule: holds the temperature without schedule
 SCHEDULE_OFF: Final = "off"  # scheduling off: the room is the user's
@@ -95,11 +95,11 @@ CONF_LEARN_DHW_RATE: Final = "learn_dhw_rate"  # m³ of gas per burner minute on
 CONF_LEARN_WATER: Final = "learn_water"
 CONF_LEARN_RETURN: Final = "learn_return"
 CONF_LEARN_MAX_CH: Final = "learn_max_ch"  # boiler maximum CH (flow) setpoint, read only
-CONF_LEARN_MIN_POWER: Final = "learn_min_power"  # kW, boiler minimum burner power; measured when empty (#103)
-CONF_LEARN_MEMBER_ID: Final = "learn_member_id"  # boiler OpenTherm member ID (ID 3), read only (#107)
-CONF_LEARN_MAX_CAPACITY: Final = "learn_max_capacity"  # boiler maximum capacity in kW (ID 15), read only (#107)
-CONF_LEARN_MIN_MODULATION: Final = "learn_min_modulation"  # boiler minimum modulation in % (ID 15), read only (#107)
-CONF_LEARN_FLOW_REQUEST: Final = "learn_flow_request"  # flow temperature the thermostat asks for (#104)
+CONF_LEARN_MIN_POWER: Final = "learn_min_power"  # kW, boiler minimum burner power; measured when empty
+CONF_LEARN_MEMBER_ID: Final = "learn_member_id"  # boiler OpenTherm member ID (ID 3), read only
+CONF_LEARN_MAX_CAPACITY: Final = "learn_max_capacity"  # boiler maximum capacity in kW (ID 15), read only
+CONF_LEARN_MIN_MODULATION: Final = "learn_min_modulation"  # boiler minimum modulation in % (ID 15), read only
+CONF_LEARN_FLOW_REQUEST: Final = "learn_flow_request"  # flow temperature the thermostat asks for
 CONF_LEARN_DHW_SETPOINT: Final = "learn_dhw_setpoint"  # boiler hot water setpoint, read only
 CONF_LEARN_PEOPLE: Final = "learn_people"
 CONF_LEARN_KP: Final = "learn_kp"
@@ -111,7 +111,7 @@ CONF_LEARN_NOTIFY: Final = "learn_notify"  # what the 21:00 report posts as a no
 NOTIFY_OFF: Final = "off"
 NOTIFY_EVENTS: Final = "events"  # only when something happened: PID change, boiler setting, maturity, file
 NOTIFY_SUMMARY: Final = "summary"  # three lines, plus events
-NOTIFY_FULL: Final = "full"  # the whole report, as before 1.7.0
+NOTIFY_FULL: Final = "full"
 NOTIFY_MODES: Final = [NOTIFY_OFF, NOTIFY_EVENTS, NOTIFY_SUMMARY, NOTIFY_FULL]
 DEFAULT_NOTIFY: Final = NOTIFY_EVENTS
 CONF_LEARN_GAS_BEFORE6: Final = "learn_gas_price_before6"

@@ -1,6 +1,5 @@
 """Learning features: the HA glue around the analysis modules.
 
-Port of the pyscript heating_tuner app (BarBaar44/Cloudless-Multiroom-Thermostat v1.1.0, pyscript/apps).
 Observe only, with one exception: with "Apply PID advice automatically" on,
 the PID advice is written to the Kp/Ki numbers (autotune). It
 
@@ -221,7 +220,7 @@ class LearningRunner(NightMixin, GasMixin, ReportMixin):
         return {**rec, "new": new}
 
     async def _async_keep_samples(self, record: Episode, ep: dict[str, Any]) -> None:
-        """Keep the episode's minute samples next to its record, for a model of how rooms heat up (#135).
+        """Keep the episode's minute samples next to its record, for a model of how rooms heat up.
 
         The record in episodes.jsonl only holds a summary; Home Assistant's
         recorder keeps the raw history for about 10 days. Never blocks the
@@ -255,7 +254,7 @@ class LearningRunner(NightMixin, GasMixin, ReportMixin):
 
     def _update_heatup(self) -> list[dict[str, Any]]:
         """
-        Heat-up records (#152) for every warm-up that has none yet, oldest
+        Heat-up records for every warm-up that has none yet, oldest
         first, so each is predicted from the ones before it. Also picks up
         the samples kept before this existed. Runs in the executor.
         """
@@ -271,7 +270,7 @@ class LearningRunner(NightMixin, GasMixin, ReportMixin):
 
     def _update_hold(self) -> list[dict[str, Any]]:
         """
-        Hold records (#163) for every top-up that has none yet, oldest first,
+        Hold records for every top-up that has none yet, oldest first,
         so each is predicted from the ones before it. Also picks up the
         samples kept before this existed. Runs in the executor.
         """
@@ -287,7 +286,7 @@ class LearningRunner(NightMixin, GasMixin, ReportMixin):
 
     def _update_curve(self) -> list[dict[str, Any]]:
         """
-        Heating curve records (#167) for every hold interval that has none
+        Heating curve records for every hold interval that has none
         yet, oldest first, so each is predicted from the ones before it. Uses
         the hold records, so it runs after _update_hold. Runs in the executor.
         """
@@ -392,7 +391,7 @@ class LearningRunner(NightMixin, GasMixin, ReportMixin):
             # so records match older ones; it means any window of the followed room
             "garden_paused": bool(room and self.ctl.pause_reason(room) == PAUSE_WINDOW),
             "gas": self._float(CONF_LEARN_GAS),
-            # Every room, for a model of rooms that heat along (#135); not used by analyse()
+            # Every room, for a model of rooms that heat along; not used by analyse()
             "rooms": {rid: [r.current, self.ctl.effective_target(r)] for rid, r in self.ctl.rooms.items()},
         }
 
@@ -409,7 +408,7 @@ class LearningRunner(NightMixin, GasMixin, ReportMixin):
             "garden_open": bool(room and room.window_open),
             "sun_up": sun is not None and sun.state == "above_horizon",
             "people": self._float(CONF_LEARN_PEOPLE),
-            # Every room, for cooling per room (#102)
+            # Every room, for cooling per room
             "rooms": {rid: {"t": r.current, "open": r.window_open} for rid, r in self.ctl.rooms.items()},
         }
 
@@ -560,7 +559,7 @@ class LearningRunner(NightMixin, GasMixin, ReportMixin):
             room_id=ep.get("room_id"),
             followed_room_id=self.room.room_id if self.room else None,
         )
-        # Cost per warm-up (#109): its gas at the price of its start
+        # Cost per warm-up: its gas at the price of its start
         prices = await self._async_prices(record["start"][:10])
         price = gas_core.price_at(prices, int(record["start"][11:13]))
         record["gas_price"] = price
@@ -647,7 +646,7 @@ class LearningRunner(NightMixin, GasMixin, ReportMixin):
         self._publish_advice(rec, auto_state)
 
     def _advice_per_room(self, history: list[Episode]) -> list[dict[str, Any]]:
-        """Advice for every room with enough warm-ups (#101); observe only, never applied."""
+        """Advice for every room with enough warm-ups; observe only, never applied."""
         params = self._params()
         if not all(v is not None for v in params.values()):
             return []

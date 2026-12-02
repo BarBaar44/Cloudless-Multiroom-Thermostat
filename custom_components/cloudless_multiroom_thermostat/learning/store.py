@@ -57,7 +57,7 @@ def samples_path(directory: str, start: str) -> str:
 
 
 def write_samples(directory: str, start: str, record: dict[str, Any]) -> None:
-    """The minute samples of one episode, gzipped, one file per episode (#135).
+    """The minute samples of one episode, gzipped, one file per episode.
 
     One file each, written atomically, so a crash can only lose the episode
     being written. A file already there (a restart finishing the same

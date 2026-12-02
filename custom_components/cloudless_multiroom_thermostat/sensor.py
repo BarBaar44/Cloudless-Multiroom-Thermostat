@@ -123,7 +123,7 @@ class LearningSensorDescription(SensorEntityDescription):
     """Learning sensor: value comes from the runner's values[key].
 
     With `source` set, the value is attribute `key` of values[source] instead:
-    a number promoted from an attribute so it gets long-term statistics (#106).
+    a number promoted from an attribute so it gets long-term statistics.
     """
 
     source: str | None = None
@@ -183,9 +183,9 @@ def _stat(source: str, key: str, unit: str | None, precision: int, icon: str) ->
 
 
 # Numbers kept as attributes of the sensors above, promoted to their own
-# sensors because Home Assistant keeps no long-term statistics for attributes
-# (#106). The attributes stay: the card and the report use them. Temperature
-# values are differences, so no temperature device class.
+# sensors because Home Assistant keeps no long-term statistics for attributes.
+# The attributes stay: the card and the report use them. Temperature values
+# are differences, so no temperature device class.
 LEARNING_STAT_SENSORS: tuple[LearningSensorDescription, ...] = (
     _stat("last_overshoot", "rise_min", UnitOfTime.MINUTES, 0, "mdi:timer-sand"),
     _stat("last_overshoot", "undershoot", UnitOfTemperature.CELSIUS, 2, "mdi:thermometer-chevron-down"),

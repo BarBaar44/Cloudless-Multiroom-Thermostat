@@ -1,4 +1,4 @@
-"""Features (#120): everything beyond the core is a switch on one options page.
+"""Features: everything beyond the core is a switch on one options page.
 
 The core is always on: heat source, rooms, schedules. A feature that is off has
 no options page, no entities and no card section, and the integration ignores

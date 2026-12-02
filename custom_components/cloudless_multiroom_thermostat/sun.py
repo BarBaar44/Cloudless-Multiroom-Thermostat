@@ -1,4 +1,4 @@
-"""Sun assist (#118): rooms that get sun hold a lower temperature on a sunny morning.
+"""Sun assist: rooms that get sun hold a lower temperature on a sunny morning.
 
 A switch point inside the morning window to a preset warmer than the hold
 temperature, in a room that gets sun: when the forecast is sunny (and mild,

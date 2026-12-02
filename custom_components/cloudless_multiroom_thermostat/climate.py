@@ -99,10 +99,10 @@ class RoomClimate(ClimateEntity, RestoreEntity):
     _attr_translation_key = "room"
     _attr_should_poll = False
     # Home Assistant 2026.11 renamed the climate temperature API to native_*
-    # (the old names stop working in 2027.11); 2026.10, the minimum here, only
-    # has the old names. Both are provided: when a class has both, 2026.11 uses
-    # the native one and logs no deprecation. Drop the old names once the
-    # minimum Home Assistant version is 2026.11 or later (#91).
+    # (the old names stop working in 2027.11). The tests still run on 2026.10,
+    # which only has the old names, so both are provided: when a class has both,
+    # 2026.11 uses the native one and logs no deprecation. Drop the old names
+    # once the tests run on 2026.11.
     _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_hvac_modes = [HVACMode.HEAT, HVACMode.OFF]

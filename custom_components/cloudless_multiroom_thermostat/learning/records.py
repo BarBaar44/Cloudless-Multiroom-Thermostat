@@ -61,7 +61,7 @@ class Episode(TypedDict, total=False):
     invalid_reasons: list[str]
     kind: str  # warm_up or top_up
     low_load: bool | None
-    gas_price: float | None  # at the start (#109)
+    gas_price: float | None  # at the start
     cost: float | None
 
 

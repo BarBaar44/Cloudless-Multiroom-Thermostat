@@ -43,8 +43,7 @@ from .scheduler import issue_ids
 
 _LOGGER = logging.getLogger(__name__)
 
-# What a coming version changes or removes (#111). Logged once per Home Assistant run.
-# The schedule notice went with v2.0.0 itself; the report moves to v2.1 (2026-11-23).
+# What a coming version changes or removes. Logged once per Home Assistant run.
 V2_REPORT_NOTICE = (
     "Cloudless Multiroom Thermostat v2.1.0 removes the 21:00 evening report, the Learning features "
     "report sensor, the Evening notification option and the experimental_report service; "
@@ -127,7 +126,7 @@ def _set_all_off_handler(hass: HomeAssistant) -> ServiceHandler:
             controller: HeatingController = entry.runtime_data
             for room_id in controller.rooms:
                 controller.set_room_state(room_id, hvac_on=False)
-            # All off is final: no change by hand turns a room back on later (2.0.6)
+            # All off is final: no change by hand turns a room back on later
             await controller.scheduler.async_clear_manual()
 
     return _set_all_off
@@ -261,10 +260,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: CMTConfigEntry) -> bool:
 
 
 async def _async_load_schedules(hass: HomeAssistant, entry: CMTConfigEntry, controller: HeatingController) -> None:
-    """Load the v2 schedule data (#112) and make it the only home of the preset temperatures.
+    """Load the schedule data and make it the only home of the preset temperatures.
 
     Eco and Warm handed over by the room form (Add room, Edit room) or left by
-    v1, and the schedule chosen in Add room, move into the schedule file and are
+    a room from before schedules, and the schedule chosen in Add room, move into the schedule file and are
     then removed from the room. This runs before the update listener is added,
     so removing them doesn't reload.
     A problem here stops scheduling, never the

@@ -19,7 +19,7 @@ GAS_DAYS = 365  # a full year of data holds a whole heating season
 
 # Night cooldown model
 NIGHTS = 30  # predicted nights judged
-NIGHT_BAND_MIN = 5  # nights among them for an outdoor band to need confirming (#139)
+NIGHT_BAND_MIN = 5  # nights among them for an outdoor band to need confirming
 NIGHT_MEAN_ERROR = 0.3  # degC, average absolute error
 NIGHT_MAX_ERROR = 0.6  # degC, worst night
 
@@ -61,7 +61,7 @@ def night_bands(nights: list[Night]) -> dict[str, dict[str, Any]]:
     """
     Per outdoor band over the last NIGHTS valid nights with a prediction:
     {band: {nights, mean, worst, ok}}. ok: the band has NIGHT_BAND_MIN
-    nights and its errors hold (#139). A band with fewer nights has
+    nights and its errors hold. A band with fewer nights has
     occurred but isn't confirmed: optimum start must not act in it yet.
     """
     judged = [(n, error) for n in nights if n.get("valid") and (error := n.get("prediction_error")) is not None][
@@ -88,7 +88,7 @@ def night_progress(nights: list[Night]) -> dict[str, Any]:
     """
     Proven after NIGHTS predicted nights, when the errors hold in every
     outdoor band that occurs (NIGHT_BAND_MIN of them), with at least one.
-    Bands that don't occur aren't waited for (#139).
+    Bands that don't occur aren't waited for.
     """
     judged = [n for n in nights if n.get("valid") and n.get("prediction_error") is not None][-NIGHTS:]
     if not judged:
@@ -170,9 +170,9 @@ def effective_gains(record: Episode) -> dict[str, float | None]:
     """
     Kp, Ki and Kd times the output scale: degC of flow request per degC of error.
 
-    A firmware change that rescales the PID output (thermostat.yaml 2026-11-07:
+    A firmware change that rescales the PID output (thermostat.yaml:
     output times the flow limit instead of 0 to 100, Kp and Ki times 2.5) keeps
-    these the same, so it is no PID change (#132).
+    these the same, so it is no PID change.
     """
     scale = output_scale(record)
     return {k: None if v is None else round(v * scale, 6) for k, v in sorted(record["params"].items())}
@@ -324,7 +324,7 @@ def bands_seen(episodes: list[Episode], room_id: str | None = None, room_name: s
     """
     Outdoor bands with at least PID_BAND_MIN of the last PID_RECENT warm-ups of
     the followed room: the weather the house actually gets. A band that doesn't
-    occur isn't waited for (#132); one that comes back with the season needs
+    occur isn't waited for; one that comes back with the season needs
     confirming again.
     """
     recent = [e for e in episodes if tuner_core.for_advice(e, room_id, room_name)][-PID_RECENT:]
