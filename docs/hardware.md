@@ -6,7 +6,7 @@ What the integration talks to, and the hardware it was built and tested on. Any 
 
 | Heat source | Type in the setup | Multi-room | Notes |
 |---|---|---|---|
-| OpenTherm controller you run yourself: a [DIYLess OpenTherm thermostat](https://diyless.com/product/opentherm-thermostat) or any OpenTherm adapter with an ESP32, with [`thermostat.yaml`](#esphome-opentherm-thermostat-thermostatyaml) | Climate entity | Full | Recommended. Modulates the flow temperature for the winning room; what the learning features and the PID advice are made for |
+| OpenTherm controller you run yourself: a [DIYLess Master OpenTherm Shield](https://diyless.com/product/master-opentherm-shield) on a D1 mini ESP32, the [DIYLess OpenTherm thermostat](https://diyless.com/product/opentherm-thermostat) (not always in stock) or any OpenTherm adapter with an ESP32, with [`thermostat.yaml`](#esphome-opentherm-thermostat-thermostatyaml) | Climate entity | Full | Recommended. Modulates the flow temperature for the winning room; what the learning features and the PID advice are made for |
 | On/off relay | On/off switch | Full | The boiler only knows on and off, so no gentle low flow heating |
 | Smart room thermostat with its own sensor | Climate entity | Target only | The boiler follows the room where the thermostat hangs |
 | OpenTherm Gateway (OTGW) with its room thermostat | OpenTherm Gateway | Target only | Same: the room thermostat decides |
@@ -15,9 +15,24 @@ What the integration talks to, and the hardware it was built and tested on. Any 
 
 **What the thermostat must offer**, required, recommended and never, and how to add it to your own ESPHome config: [Thermostat requirements](thermostat.md). That page also covers DIYLess boards with their stock firmware: they can follow the winning room through an automation, but give no PID advice. ESPHome with `thermostat.yaml` is the tested path.
 
+## OpenTherm hardware for ESPHome
+
+Any of these runs the ESPHome OpenTherm component, so [`thermostat.yaml`](../thermostat.yaml) works on it with your board's pins in `opentherm:`. Only the DIYLess thermostat is tested with this integration; the others use the same component and are listed so you have a choice when one is out of stock.
+
+| Hardware | What you get | Notes |
+|---|---|---|
+| [DIYLess Master OpenTherm Shield](https://diyless.com/product/master-opentherm-shield) | Shield for a WeMos D1 mini ESP32 (board not included) | Set the pins for your board |
+| [DIYLess OpenTherm thermostat](https://diyless.com/product/opentherm-thermostat) | Ready built | Tested: `thermostat.yaml` uses its pins (GPIO 21 in, 22 out). Not always in stock |
+| [Metriot OpenTherm thermostat shield](https://www.tindie.com/products/28861) | Shield for an ESP32-S2 mini or ESP32-C3 mini | Designed in the Netherlands |
+| [HomeMaster OpenTherm gateway](https://www.tindie.com/products/homemaster/homemaster-opentherm-gateway-esp32-din-rail/) | Ready built ESP32 on DIN rail | Check that you can flash your own ESPHome config |
+| [xyzroe OpenTherm TTL adapter](https://www.lectronz.com/products/opentherm-ttl-adapter) | Adapter for any ESP32 | |
+| [Ihor Melnyk OpenTherm adapter](http://ihormelnyk.com/opentherm_adapter) | Adapter for any ESP32 | Open design, can also be ordered as a PCB |
+
+Using one of the untested boards? A note in an issue with the pins that worked helps the next person.
+
 ## ESPHome OpenTherm thermostat (`thermostat.yaml`)
 
-[`thermostat.yaml`](../thermostat.yaml) is the ESPHome config for the DIYLess OpenTherm thermostat, from `opentherm:` on. Building your own config instead: [Thermostat requirements](thermostat.md) lists what each part is for and the minimal YAML. Use it with the **Climate entity** heat source: the integration sets the PID climate's target to the winner's target, and the firmware reads the winner's temperature as its process value.
+[`thermostat.yaml`](../thermostat.yaml) is the ESPHome config for the DIYLess OpenTherm thermostat, from `opentherm:` on. On a Master OpenTherm Shield or another adapter, set your board's pins in `opentherm:`; the rest stays the same. Building your own config instead: [Thermostat requirements](thermostat.md) lists what each part is for and the minimal YAML. Use it with the **Climate entity** heat source: the integration sets the PID climate's target to the winner's target, and the firmware reads the winner's temperature as its process value.
 
 - **`opentherm:`** OpenTherm master on GPIO 21 (in) and 22 (out), central heating enabled. The hot water enable flag is sent as off; this combi boiler still makes hot water on demand, at the setpoint set on its own panel.
 - **`output:`** `t_set` is the boiler's target flow temperature on a fixed 0 to 100 °C range (`zero_means_zero`, so 0 means boiler off). The PID drives `ch_flow_request`, which writes its output times the flow limit to `t_set`. The limit is the **Central heating max flow temperature** number (default 40 °C), set from Home Assistant without reflashing. Don't rely on the boiler's panel maximum or `auto_max_value` instead: on the ATAG here `auto_max_value` left the range at 0 to 100, and the boiler followed requests up to its own bound of 50 °C with its panel maximum at 40. Point the learning features' **Boiler maximum flow temperature** field at this number.
