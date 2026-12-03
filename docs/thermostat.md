@@ -9,7 +9,7 @@ What the integration needs from the thermostat that drives your boiler, what eac
 - a [DIYLess Master OpenTherm Shield](https://diyless.com/product/master-opentherm-shield) on a WeMos D1 mini ESP32, with your own pins in `opentherm:`;
 - a [DIYLess OpenTherm thermostat](https://diyless.com/product/opentherm-thermostat), ready built. The integration is built and tested on it, but it is not always in stock.
 
-Any other OpenTherm adapter with an ESP32 works the same way. Other thermostats are welcome; [Other thermostats](#other-thermostats) says what each one can and can't do.
+Any other OpenTherm adapter with an ESP32 works the same way; [OpenTherm hardware for ESPHome](hardware.md#opentherm-hardware-for-esphome) lists a few. Other thermostats are welcome; [Other thermostats](#other-thermostats) says what each one can and can't do.
 
 ## Capabilities
 
