@@ -4,7 +4,12 @@ What the integration needs from the thermostat that drives your boiler, what eac
 
 **In one sentence:** for full multi-room control the thermostat must regulate on the integration's **Winning room temperature** and accept the winner's target; everything else on this page makes the learning features work, or makes the heating safer.
 
-**Preferred:** a [DIYLess OpenTherm thermostat](https://diyless.com/product/opentherm-thermostat) running ESPHome with [`thermostat.yaml`](../thermostat.yaml). It is what the integration is built and tested on, and it covers every row below. Other thermostats are welcome; [Other thermostats](#other-thermostats) says what each one can and can't do.
+**Preferred:** an ESPHome OpenTherm thermostat with [`thermostat.yaml`](../thermostat.yaml). It covers every row below. Two ways to get the hardware:
+
+- a [DIYLess Master OpenTherm Shield](https://diyless.com/product/master-opentherm-shield) on a WeMos D1 mini ESP32, with your own pins in `opentherm:`;
+- a [DIYLess OpenTherm thermostat](https://diyless.com/product/opentherm-thermostat), ready built. The integration is built and tested on it, but it is not always in stock.
+
+Any other OpenTherm adapter with an ESP32 works the same way. Other thermostats are welcome; [Other thermostats](#other-thermostats) says what each one can and can't do.
 
 ## Capabilities
 
