@@ -273,6 +273,7 @@ Which PID decides the flow temperature, and what it starts with, depends on the 
 | ESPHome with your own config | Your PID | Your values | Only on the same scale: `climate: platform: pid`, output a fraction of the flow limit, Kp, Ki and Kd as number entities ([section 4](#4-flow-limit-and-pid-values-from-home-assistant)) |
 | DIYLess with its stock firmware | Its own PI loop | Kp 30, Ki 0.01 (DIYLess defaults, another scale) | No |
 | OpenTherm Gateway with its room thermostat | The room thermostat's own algorithm | Not visible to Home Assistant | No |
+| EMS-ESP with its EMS room thermostat | The room thermostat and boiler | Not visible to Home Assistant | No |
 | On/off relay | The integration switches the boiler on and off | None | No |
 
 **The starting values are a start, not a tuning.** They come from the reference house (an Atag combi boiler, radiators, a 40 °C limit). The PID output is a fraction of the flow limit, so with another limit the same values heat harder or more gently. To keep the response, scale Kp, Ki and Kd by 40 / your limit ([Hardware](hardware.md#esphome-opentherm-thermostat-thermostatyaml)). From there the [PID advice](learning.md#warm-up-episodes-and-pid-advice) refines Kp and Ki from your own warm-ups. Kd is never written.
@@ -302,6 +303,7 @@ Existing installs keep the firmware PID until you switch.
 | On/off relay | Full (the integration switches on and off) | Gas, night model; no PID, no flow data | No gentle low flow heating |
 | Smart room thermostat with its own sensor | Target only | Gas, night model | A cold bedroom can't start the boiler while the room with the thermostat is warm |
 | OpenTherm Gateway with its room thermostat | Target only | Gas, night model, telemetry | Same: the room thermostat decides |
+| EMS-ESP with its EMS room thermostat | Target only | Gas, night model, telemetry (untested) | Same: the room thermostat decides. Not tested yet ([below](#ems-esp-nefit-bosch-buderus-junkers)) |
 
 ### DIYLess with its stock firmware
 
@@ -317,6 +319,16 @@ What the stock firmware (v2.x, closed source, MQTT with Home Assistant discovery
 - **Boiler sensors for the learning features:** not available as entities, as far as the documentation goes. Only the gas meter and outdoor based features work.
 
 **Recommendation:** for anything beyond heating, flash ESPHome. The board is the same; the config above is all it needs.
+
+### EMS-ESP (Nefit, Bosch, Buderus, Junkers)
+
+Boilers on the EMS bus don't speak OpenTherm. [EMS-ESP](https://emsesp.org) on a [BBQKees gateway](https://bbqkees-electronics.nl) brings them into Home Assistant locally over MQTT. **Not tested with this integration yet**; what follows is from the EMS-ESP documentation and its maintainer.
+
+- **Target only, today:** pick the EMS-ESP climate entity of your heating circuit (one per circuit, usually hc1) as the **Heat source** (Climate entity). The integration sets its target to the winner's target; the EMS room thermostat and the boiler work out the flow temperature. The boiler follows the room where the EMS thermostat hangs.
+- **Don't write the flow temperature yourself:** `selflowtemp` is writable, but with a room controller present the controller recalculates it and writes it back.
+- **Flow limit:** `maxflowtemp` is writable; point the learning features' flow limit field at it.
+- **Write limits:** EMS-ESP skips the same value to the same entity within 55 seconds and warns above 10 writes a minute to one entity or 120 in total. The integration stays well under that.
+- **Full multi-room control** (the EMS thermostat regulating on the Winning room temperature through its remote room temperature) is being looked into in [#255](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/255). Running EMS-ESP? The questions there tell what we need from you.
 
 ---
 
