@@ -40,6 +40,7 @@ What you get depends on the thermostat that drives your boiler. [Thermostat requ
 | On/off relay | Full (the integration switches) | Gas, night model | No (no PID) | No gentle low flow heating |
 | Smart room thermostat with its own sensor | Target only | Gas, night model | No | A cold bedroom can't start the boiler while the room with the thermostat is warm |
 | OpenTherm Gateway with its room thermostat | Target only | Gas, night model, boiler telemetry | No | Same: the room thermostat decides |
+| EMS-ESP (Nefit, Bosch, Buderus, Junkers) with its EMS room thermostat | Target only | Gas, night model, boiler telemetry (untested) | No | Same: the room thermostat decides. Not tested yet; full control is being looked into in [#255](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/255) |
 
 Coming in v2.2 ([#82](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/82)): the PID moves into the integration, so stock DIYLess and the OpenTherm Gateway get full multi-room control and PID learning out of the box. [PID values by thermostat](docs/thermostat.md#pid-values-by-thermostat) explains the starting values and the known limits.
 
