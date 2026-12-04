@@ -36,7 +36,7 @@ What you get depends on the thermostat that drives your boiler. [Thermostat requ
 | Thermostat | Multi-room control | Learning features | PID advice | In practice |
 |---|---|---|---|---|
 | ESPHome with [`thermostat.yaml`](thermostat.yaml) (DIYLess or any ESP32 OpenTherm adapter) | Full | All | Yes, optionally applied automatically | The tested path. Turns the boiler off 5 minutes after losing Home Assistant |
-| DIYLess with its stock firmware | Full, with a Home Assistant automation | Gas, night model | No (another PID scale) | Works for heating |
+| DIYLess with its stock firmware | Full, with a Home Assistant automation | Gas, night model, boiler telemetry through MQTT sensors | No (another PID scale) | Works for heating |
 | On/off relay | Full (the integration switches) | Gas, night model | No (no PID) | No gentle low flow heating |
 | Smart room thermostat with its own sensor | Target only | Gas, night model | No | A cold bedroom can't start the boiler while the room with the thermostat is warm |
 | OpenTherm Gateway with its room thermostat | Target only | Gas, night model, boiler telemetry | No | Same: the room thermostat decides |
