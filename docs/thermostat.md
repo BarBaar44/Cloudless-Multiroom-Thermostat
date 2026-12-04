@@ -299,7 +299,7 @@ Existing installs keep the firmware PID until you switch.
 | Thermostat | Heat source covered | Learning features | In practice |
 |---|---|---|---|
 | ESPHome with `thermostat.yaml` (DIYLess or any ESP32 OpenTherm adapter) | Full | All | The tested path |
-| DIYLess with its stock firmware | Full, with a Home Assistant automation (below) | Gas, night model; no boiler sensors, no PID | Works for heating; no PID advice |
+| DIYLess with its stock firmware | Full, with a Home Assistant automation (below) | Gas, night model, boiler telemetry through MQTT sensors (below); no PID advice | Works for heating; no PID advice |
 | On/off relay | Full (the integration switches on and off) | Gas, night model; no PID, no flow data | No gentle low flow heating |
 | Smart room thermostat with its own sensor | Target only | Gas, night model | A cold bedroom can't start the boiler while the room with the thermostat is warm |
 | OpenTherm Gateway with its room thermostat | Target only | Gas, night model, telemetry | Same: the room thermostat decides |
@@ -309,14 +309,107 @@ Existing installs keep the firmware PID until you switch.
 
 What the stock firmware (v2.x, closed source, MQTT with Home Assistant discovery) offers against the table above, from DIYLess's own [configuration overview](https://diyless.com/blog/opentherm-thermostat-cfg-overview) ([#108](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/108)):
 
-- **Entities in Home Assistant:** climate entities only. Discovery creates two devices, *Diyless Thermostat* and *Diyless DHW*, with climates for heating, hot water and manual mode. No sensor entities for flame, flow, return or modulation are documented; the thermostat publishes its state as one JSON message whose fields aren't documented ([#157](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/157)).
-- **Regulating on the winning room:** possible. Set its temperature source to *MQTT sensor* and publish the **Winning room temperature** to its `.../properties/temperature` topic from an automation, at least every minute. It is the only way the stock firmware can follow the winning room. It ignores a single change of more than 50 %.
+- **Entities in Home Assistant:** climate entities only. Discovery creates two devices, *Diyless Thermostat* and *Diyless DHW*, with climates for heating, hot water and manual mode. The boiler telemetry is in one JSON state message; you add MQTT sensors for it yourself ([below](#boiler-telemetry-from-the-stock-firmware)).
+- **MQTT topics:** every topic starts with `diyless_thermostat_` and the board's MAC address, for example `diyless_thermostat_CCDBA79784CC`. Find yours with MQTT Explorer or `mosquitto_sub -t 'diyless_thermostat_+/#' -v`.
+- **Regulating on the winning room:** possible. Set its temperature source to *MQTT sensor* and publish the **Winning room temperature** to its `diyless_thermostat_<MAC>/.../properties/temperature` topic from an automation, at least every minute. It is the only way the stock firmware can follow the winning room. It ignores a single change of more than 50 %.
 - **Target:** its heating climate entity accepts the target; pick it as the **Heat source**.
 - **Fail safe:** built in. Without a valid MQTT temperature for 2 minutes it goes into sensor failure mode and, by default, shuts the boiler down (*Heat on sensor failure* off).
-- **Flow limit:** *CH Max* (0 to 80 °C, through the `chmax` MQTT command or its web page). Not an entity the integration can read. DIYLess's own advice matches ours: with another limit in place (a boiler service menu maximum, for example), set CH Max to the same value.
-- **PID:** a PI loop with its own gains (Kp default 30, Ki default 0.01) on a different scale than ESPHome's. They can be set through its web page or a JSON `config` message over MQTT, but not as number entities, so there is **no PID advice** and no automatic apply.
-- **Boiler identity:** its *Member ID* setting emulates a vendor code for the thermostat itself, to fix compatibility; reading the boiler's own member ID isn't documented.
-- **Boiler sensors for the learning features:** not available as entities, as far as the documentation goes. Only the gas meter and outdoor based features work.
+- **Flow limit:** *CH Max* (0 to 80 °C, through the `chmax` MQTT command or its web page). DIYLess's own advice matches ours: with another limit in place (a boiler service menu maximum, for example), set CH Max to the same value. The state message carries `chMax`; see the note under the sensors.
+- **PID:** a PI loop with its own gains (Kp default 30, Ki default 0.01) on a different scale than ESPHome's. They can be set through its web page or a JSON `config` message over MQTT, but not as number entities, so there is **no PID advice** and no automatic apply. The state message carries `IntegralTerm`, on the same other scale.
+- **Boiler identity:** its *Member ID* setting emulates a vendor code for the thermostat itself, to fix compatibility. The state message has no boiler member ID, maximum capacity or minimum modulation: set the **boiler minimum power** by hand, or let it be measured.
+
+#### Boiler telemetry from the stock firmware
+
+The thermostat publishes its state as one JSON message on `diyless_thermostat_<MAC>/stat/things/thermostat/properties`, and whether it is online on `diyless_thermostat_<MAC>/avail` ([#157](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/157), with a sample from DIYLess). Add MQTT sensors for the fields below to `configuration.yaml`, with your own MAC, and point the learning features' fields at them.
+
+| JSON field | Integration field | Entity |
+|---|---|---|
+| `FlameState` | **Burner flame** | binary sensor |
+| `DHWState` | **Hot water active** | binary sensor |
+| `CHState` | **Central heating active** | binary sensor |
+| `CHTemperature` | **Flow water temperature** | sensor |
+| `CHRetTemp` | **Return water temperature** | sensor |
+| `CHSetpoint` | **Requested flow temperature** | sensor |
+| `FlameLevel`, `CHPressure`, `FaultState` | [Heating Control Card](card.md) | sensor, sensor, binary sensor |
+
+```yaml
+mqtt:
+  binary_sensor:
+    - name: "DIYLess flame on"
+      unique_id: diyless_flame_on
+      state_topic: &state diyless_thermostat_CCDBA79784CC/stat/things/thermostat/properties
+      value_template: "{{ 'ON' if value_json.FlameState else 'OFF' }}"
+      availability: &avail
+        - topic: diyless_thermostat_CCDBA79784CC/avail
+          value_template: "{{ value_json.ot }}"
+          payload_available: "online"
+          payload_not_available: "offline"
+    - name: "DIYLess hot water active"
+      unique_id: diyless_dhw_active
+      state_topic: *state
+      value_template: "{{ 'ON' if value_json.DHWState else 'OFF' }}"
+      availability: *avail
+    - name: "DIYLess central heating active"
+      unique_id: diyless_ch_active
+      state_topic: *state
+      value_template: "{{ 'ON' if value_json.CHState else 'OFF' }}"
+      availability: *avail
+    - name: "DIYLess fault indication"
+      unique_id: diyless_fault
+      state_topic: *state
+      device_class: problem
+      value_template: "{{ 'ON' if value_json.FaultState else 'OFF' }}"
+      availability: *avail
+  sensor:
+    - name: "DIYLess flow water temperature"
+      unique_id: diyless_flow_temperature
+      state_topic: *state
+      unit_of_measurement: "°C"
+      device_class: temperature
+      state_class: measurement
+      value_template: "{{ value_json.CHTemperature }}"
+      availability: *avail
+    - name: "DIYLess return water temperature"
+      unique_id: diyless_return_temperature
+      state_topic: *state
+      unit_of_measurement: "°C"
+      device_class: temperature
+      state_class: measurement
+      # 0 means the boiler doesn't report it
+      value_template: "{{ value_json.CHRetTemp if value_json.CHRetTemp else none }}"
+      availability: *avail
+    - name: "DIYLess requested flow temperature"
+      unique_id: diyless_flow_request
+      state_topic: *state
+      unit_of_measurement: "°C"
+      device_class: temperature
+      state_class: measurement
+      value_template: "{{ value_json.CHSetpoint }}"
+      availability: *avail
+    - name: "DIYLess relative modulation level"
+      unique_id: diyless_modulation
+      state_topic: *state
+      unit_of_measurement: "%"
+      state_class: measurement
+      value_template: "{{ value_json.FlameLevel }}"
+      availability: *avail
+    - name: "DIYLess water pressure"
+      unique_id: diyless_ch_pressure
+      state_topic: *state
+      unit_of_measurement: "bar"
+      device_class: pressure
+      state_class: measurement
+      value_template: "{{ value_json.CHPressure | round(2) }}"
+      availability: *avail
+```
+
+**Not verified on a running boiler yet.** The field names come from DIYLess; the sample was taken without a boiler heating, so check the values against the boiler's display once:
+
+- `CHRetTemp` reads 0 on boilers that don't report the return temperature over OpenTherm; the sensor above then stays unknown and there is no condensing share.
+- `chMax` (CH Max, the flow limit) read 0 in the sample, next to `chBoilerMax` (the boiler's own maximum). Point **Boiler maximum flow temperature** at it only when it shows the CH Max you set.
+- `DHWSetpoint` and `DHWTemperature` both exist; which one is the boiler's own hot water setpoint is not confirmed, so **Boiler hot water setpoint** is left out above.
+
+Running a DIYLess on its stock firmware with a boiler that heats? A copy of the state message during a warm-up and during hot water use settles these in [#157](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/157).
 
 **Recommendation:** for anything beyond heating, flash ESPHome. The board is the same; the config above is all it needs.
 

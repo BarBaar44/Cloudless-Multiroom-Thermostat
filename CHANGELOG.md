@@ -6,6 +6,7 @@
 - **Docs: how to remove it,** in [Getting started](docs/getting-started.md#removing-it): what goes with the integration, what to do with the heat source, and where the learning files stay.
 - **One heating system per heat source.** Setting up a second heating system on a heat source that already has one now stops with a clear message: two systems would fight over it. Existing setups are not touched.
 - **Docs: EMS boilers (Nefit, Bosch, Buderus, Junkers) through EMS-ESP,** target only, in [Thermostat requirements](docs/thermostat.md#ems-esp-nefit-bosch-buderus-junkers). Not tested yet; full multi-room control is being looked into in [#255](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/255).
+- **Docs: boiler telemetry from DIYLess on its stock firmware** ([#157](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/157)). Its MQTT state message carries flame, hot water and central heating active, flow, return and requested flow temperature, modulation and pressure. [Thermostat requirements](docs/thermostat.md#boiler-telemetry-from-the-stock-firmware) has the MQTT sensors to add, so the learning features work on the stock firmware too. Also fixed: its MQTT topics start with `diyless_thermostat_` and the board's MAC address.
 - **Under the hood: Home Assistant's quality scale, Bronze met.** `quality_scale.yaml` records, rule by rule, where the integration stands against Home Assistant's own standard for integrations: every Bronze rule is met (or doesn't apply), with what is still to do for Silver and Gold.
 
 ## 2.0.8
