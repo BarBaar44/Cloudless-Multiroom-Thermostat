@@ -19,6 +19,11 @@ CONF_AWAY_MODE: Final = "away_mode"
 CONF_SKIP_UNCHANGED: Final = "skip_unchanged_writes"
 CONF_HEARTBEAT_MIN: Final = "external_temp_heartbeat"
 CONF_NO_SCHEDULE_TEMP: Final = "temperature_without_schedule"
+# Climate heat source only (beta, #255): a number on the thermostat that takes the
+# room temperature it regulates on (EMS-ESP remotetemp), and the select that puts
+# the thermostat on that remote temperature (EMS-ESP control)
+CONF_SOURCE_ROOM_TEMP: Final = "heat_source_room_temperature"
+CONF_SOURCE_CONTROL: Final = "heat_source_control"
 
 HEAT_SOURCE_SWITCH: Final = "switch"
 HEAT_SOURCE_CLIMATE: Final = "climate"
@@ -168,6 +173,11 @@ UNTIL_NEXT_CHANGE: Final = "next_change"
 UNTIL_PERMANENT: Final = "permanent"  # until I change it: Back to schedule ends it
 SERVICE_SUSPEND_SCHEDULES: Final = "suspend_schedules"
 SERVICE_RESUME_SCHEDULES: Final = "resume_schedules"
+
+# Remote room temperature on the heat source: at most one write a minute, and
+# the value that hands the thermostat back to its own sensor (EMS-ESP: outside 0 to 100)
+REMOTE_TEMP_MIN_INTERVAL_S: Final = 60
+REMOTE_TEMP_RELEASE: Final = -1
 
 # Seconds an issued write counts as "in flight" before it may be resent
 WRITE_GRACE_S: Final = 120

@@ -303,7 +303,7 @@ Existing installs keep the firmware PID until you switch.
 | On/off relay | Full (the integration switches on and off) | Gas, night model; no PID, no flow data | No gentle low flow heating |
 | Smart room thermostat with its own sensor | Target only | Gas, night model | A cold bedroom can't start the boiler while the room with the thermostat is warm |
 | OpenTherm Gateway with its room thermostat | Target only | Gas, night model, telemetry | Same: the room thermostat decides |
-| EMS-ESP with its EMS room thermostat | Target only | Gas, night model, telemetry (untested) | Same: the room thermostat decides. Not tested yet ([below](#ems-esp-nefit-bosch-buderus-junkers)) |
+| EMS-ESP with its EMS room thermostat | Full (beta), with the room temperature input | Gas, night model, telemetry | Beta: the EMS thermostat regulates on the winning room ([below](#ems-esp-nefit-bosch-buderus-junkers)) |
 
 ### DIYLess with its stock firmware
 
@@ -415,16 +415,17 @@ Running a DIYLess on its stock firmware with a boiler that heats? A copy of the 
 
 ### EMS-ESP (Nefit, Bosch, Buderus, Junkers)
 
-Boilers on the EMS bus don't speak OpenTherm. [EMS-ESP](https://emsesp.org) on a [BBQKees gateway](https://bbqkees-electronics.nl) brings them into Home Assistant locally over MQTT. **Not tested with this integration yet**; what follows is from the EMS-ESP documentation and its maintainer.
+Boilers on the EMS bus don't speak OpenTherm. [EMS-ESP](https://emsesp.org) on a [BBQKees gateway](https://bbqkees-electronics.nl) brings them into Home Assistant locally over MQTT. **Beta:** built from the EMS-ESP documentation and its maintainer's answers, and fine tuned as EMS-ESP users report back in [#255](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/255).
 
-- **Target only, today:** pick the EMS-ESP climate entity of your heating circuit (one per circuit, usually hc1) as the **Heat source** (Climate entity). The integration sets its target to the winner's target; the EMS room thermostat and the boiler work out the flow temperature. The boiler follows the room where the EMS thermostat hangs.
+- **Heat source:** pick the EMS-ESP climate entity of your heating circuit (one per circuit, usually hc1) as the **Heat source** (Climate entity). The integration sets its target to the winner's target; the EMS room thermostat and the boiler work out the flow temperature. On its own that is target only: the boiler follows the room where the EMS thermostat hangs. The room temperature input below makes it full multi-room control.
 - **Don't write the flow temperature yourself:** `selflowtemp` is writable and stays until something else writes it, but with a room controller present the controller recalculates it and overwrites it.
 - **Flow limit:** `maxflowtemp` is writable; point the learning features' flow limit field at it.
 - **Write limits:** EMS-ESP skips the same value to the same entity within 55 seconds and warns above 10 writes a minute to one entity or 120 in total. The integration stays well under that.
 
-**Full multi-room control: the remote room temperature.** EMS-ESP can act as a remote room sensor for the EMS thermostat. The thermostat then regulates on a temperature from Home Assistant instead of its own sensor, so it can follow the **Winning room temperature** (`sensor.<system>_winning_room_temperature`) and the boiler follows whichever room wins. This is the route being worked out in [#255](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/255); the integration doesn't send it yet.
+**Full multi-room control: the room temperature input (beta).** EMS-ESP can act as a remote room sensor for the EMS thermostat. The thermostat then regulates on a temperature from Home Assistant instead of its own sensor: the integration sends it the **Winning room temperature**, so the boiler follows whichever room wins.
 
-- **Set up in EMS-ESP:** set the heating circuit's `control` (select `thermostat/hc1/control`) to a remote type your thermostat family supports, then write the room temperature to `remotetemp` (a number entity).
+- **Set up in EMS-ESP:** set the heating circuit's `control` (select `thermostat/hc1/control`) to a remote type your thermostat family supports.
+- **Set up in the integration:** in the heat source settings (at setup, or **Configure → System settings**), pick the `remotetemp` number as **Room temperature input** and the `control` select as **Room temperature mode**. While that select is off, a repair says the temperature sent is ignored.
 
   | Thermostat family | Remote types |
   |---|---|
@@ -434,11 +435,11 @@ Boilers on the EMS bus don't speak OpenTherm. [EMS-ESP](https://emsesp.org) on a
   | RC35, RC30_N | RC20 style remote |
   | Junkers (not the old models) | FB10 style remote |
 
-- **How often:** EMS-ESP repeats the last value to the thermostat about every 15 seconds, so Home Assistant only has to write on a change, at most once a minute.
-- **Turning it off:** a value outside 0 to 100 (usually -1) stops the emulation; the thermostat goes back to its own sensor.
+- **How often:** the integration writes on a change, at most once a minute, and again at every heartbeat. EMS-ESP repeats the last value to the thermostat about every 15 seconds. With no winner it sends the temperature of the room closest to its target, while the thermostat's target goes to the off temperature.
+- **Turning it off:** a value outside 0 to 100 (usually -1) stops the emulation; the thermostat goes back to its own sensor. The integration writes -1 when the heating system is disabled or removed (and briefly when it reloads after a settings change).
 - **When Home Assistant stops:** by default EMS-ESP keeps replaying the last room temperature with no end, so the thermostat keeps heating against a temperature that no longer changes. **Turn on "Disable remote on missing room temperature"** in EMS-ESP and set `remote_timeout` (hours, default 24) as short as you can live with: after that the emulation stops and the thermostat falls back, usually to outdoor compensation. If the gateway itself goes offline, the emulation stops at once and the thermostat's own firmware decides, usually an error and outdoor compensation.
 
-All of this comes from the EMS-ESP code and its maintainer, not from a running install. Running EMS-ESP with a room thermostat? A copy of your EMS-ESP entities and a test of this setup settle it in [#255](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/255).
+Running EMS-ESP with a room thermostat? Try it and tell us how your thermostat follows the winning room in [#255](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/255), with a copy of your EMS-ESP entities. That is how this leaves beta.
 
 ---
 

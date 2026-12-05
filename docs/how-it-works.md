@@ -16,6 +16,7 @@ That is the way forward, and it decides which heat source gives you real multi-r
 |---|---|---|
 | **On/off switch** (relay) | The integration, from the room temperatures | Full |
 | **Climate entity** with an ESPHome or DIYLess PID fed the [Winning room temperature](reference.md#system-entities) (like [`thermostat.yaml`](hardware.md#esphome-opentherm-thermostat-thermostatyaml)) | The controller, on the winning room's temperature | Full |
+| **Climate entity** with a **Room temperature input** that takes the Winning room temperature (EMS-ESP `remotetemp`, [beta](thermostat.md#ems-esp-nefit-bosch-buderus-junkers)) | The thermostat, on the winning room's temperature | Full (beta) |
 | **Climate entity** of a thermostat with its own built-in sensor | That thermostat, on the temperature where it hangs | Target only |
 | **OpenTherm Gateway** with a room thermostat connected | That room thermostat, on its own sensor | Target only |
 

@@ -69,6 +69,8 @@ The Climate and OTGW types only send a *target*. For real multi-room control the
 |---|---|---|
 | Heat source | | The relay, thermostat or OTGW climate entity |
 | Central heating enable switch | none | Optional. On while a room that drives the heat source is heating; off while none is (rooms off or paused, or only rooms that heat along) |
+| Room temperature input | none | Climate only, beta. A number on the thermostat that takes the room temperature it regulates on (`remotetemp` on [EMS-ESP](thermostat.md#ems-esp-nefit-bosch-buderus-junkers)); it gets the Winning room temperature |
+| Room temperature mode | none | With the input above: the select that puts the thermostat on it (`control` on EMS-ESP). A repair warns while it is off |
 | Hysteresis | 0.3 °C | On/off switch only: start when a room is this far below its target, stop when it reaches it |
 
 **3. Your first room,** in three short steps: name and temperatures, the temperature sensor and TRVs, and how it starts (Warm from 07:00 to 22:00 and Eco the rest of the day, every day, or scheduling off; see [Schedules](schedules.md)). [Rooms](rooms.md) explains every field; for a first room only the name and the temperature sensor matter.

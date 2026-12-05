@@ -14,12 +14,16 @@
         "data": {
           "heat_source_entity": "Heat source",
           "ch_switch": "Central heating enable switch",
-          "hysteresis": "Hysteresis"
+          "hysteresis": "Hysteresis",
+          "heat_source_room_temperature": "Room temperature input (beta)",
+          "heat_source_control": "Room temperature mode (beta)"
         },
         "data_description": {
           "heat_source_entity": "Switch: the boiler relay. Climate: the ESPHome / DIYLess thermostat climate entity. OTGW: the OpenTherm Gateway climate entity. It receives the winning room target. Climate and OTGW regulate on their own room temperature unless they read the Winning room temperature sensor (the ESPHome PID in thermostat.yaml does); see How it works in the docs (docs/how-it-works.md). What the thermostat must offer: Thermostat requirements (docs/thermostat.md).",
           "ch_switch": "Optional. On while a room that drives the heat source is heating; off while none is (rooms off or paused, or only rooms that heat along).",
-          "hysteresis": "Switch only: start when a room is this far below its target, stop when it reaches it."
+          "hysteresis": "Switch only: start when a room is this far below its target, stop when it reaches it.",
+          "heat_source_room_temperature": "Optional, climate only. A number on the thermostat that takes the room temperature it regulates on, such as remotetemp on EMS-ESP. It gets the Winning room temperature on every change, at most once a minute, so the thermostat follows whichever room wins. Disabling or removing the system sets it to -1, which hands the thermostat back to its own sensor. Beta: see EMS-ESP in Thermostat requirements (docs/thermostat.md).",
+          "heat_source_control": "Optional, with the room temperature input. The select that puts the thermostat on that input, such as control on EMS-ESP. Set it to a remote type yourself; while it is off a repair tells you the temperature sent is ignored."
         }
       },
       "room": {
@@ -146,7 +150,9 @@
           "off_temperature": "Off temperature",
           "temperature_without_schedule": "Temperature without schedule",
           "skip_unchanged_writes": "Skip unchanged TRV writes",
-          "external_temp_heartbeat": "Heartbeat"
+          "external_temp_heartbeat": "Heartbeat",
+          "heat_source_room_temperature": "Room temperature input (beta)",
+          "heat_source_control": "Room temperature mode (beta)"
         },
         "data_description": {
           "heat_source_entity": "Switch: the boiler relay. Climate: the ESPHome / DIYLess thermostat climate entity. OTGW: the OpenTherm Gateway climate entity. It receives the winning room target. Climate and OTGW regulate on their own room temperature unless they read the Winning room temperature sensor (the ESPHome PID in thermostat.yaml does); see How it works in the docs (docs/how-it-works.md). What the thermostat must offer: Thermostat requirements (docs/thermostat.md).",
@@ -155,7 +161,9 @@
           "off_temperature": "Sent to the heat source and TRVs when nothing should heat (frost protection).",
           "temperature_without_schedule": "Held by a room that has no schedule yet, and by every room with a schedule while schedules are suspended (a change by hand starts that room's schedule again). Make a schedule or turn scheduling off for each room.",
           "skip_unchanged_writes": "Saves TRV batteries. When off, the heartbeat also resends every TRV target.",
-          "external_temp_heartbeat": "How often room temperatures are resent to TRV external inputs, even when unchanged (Sonoff TRVZB falls back to its own sensor after 2 hours)."
+          "external_temp_heartbeat": "How often room temperatures are resent to TRV external inputs, even when unchanged (Sonoff TRVZB falls back to its own sensor after 2 hours).",
+          "heat_source_room_temperature": "Optional, climate only. A number on the thermostat that takes the room temperature it regulates on, such as remotetemp on EMS-ESP. It gets the Winning room temperature on every change, at most once a minute, so the thermostat follows whichever room wins. Disabling or removing the system sets it to -1, which hands the thermostat back to its own sensor. Beta: see EMS-ESP in Thermostat requirements (docs/thermostat.md).",
+          "heat_source_control": "Optional, with the room temperature input. The select that puts the thermostat on that input, such as control on EMS-ESP. Set it to a remote type yourself; while it is off a repair tells you the temperature sent is ignored."
         }
       },
       "presence": {
@@ -613,6 +621,10 @@
     "schedules_blocked": {
       "title": "Schedules of {system} can't be used",
       "description": "{reason}. Every room holds the temperature without schedule, and the schedule file is left as it is. Restore a backup or install the version that wrote it."
+    },
+    "remote_control_off": {
+      "title": "Thermostat of {system} ignores the room temperature",
+      "description": "{entity} is off, so the thermostat regulates on its own sensor and the Winning room temperature sent to it is ignored. Set it to a remote type your thermostat supports (see EMS-ESP in Thermostat requirements, docs/thermostat.md)."
     }
   }
 }
