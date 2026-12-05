@@ -68,6 +68,8 @@ from .const import (
     CONF_PRESENCE,
     CONF_ROOM_NAME,
     CONF_SKIP_UNCHANGED,
+    CONF_SOURCE_CONTROL,
+    CONF_SOURCE_ROOM_TEMP,
     CONF_STEP,
     CONF_TEMP_SENSOR,
     CONF_TRVS,
@@ -181,12 +183,14 @@ def heat_source_schema(source_type: str) -> vol.Schema:
     source = (
         _entities("climate", integration="opentherm_gw") if source_type == HEAT_SOURCE_OTGW else _entities("climate")
     )
-    return vol.Schema(
-        {
-            vol.Required(CONF_HEAT_SOURCE_ENTITY): source,
-            vol.Optional(CONF_CH_SWITCH): _entities(["switch", "input_boolean"]),
-        }
-    )
+    fields: dict[Any, Any] = {
+        vol.Required(CONF_HEAT_SOURCE_ENTITY): source,
+        vol.Optional(CONF_CH_SWITCH): _entities(["switch", "input_boolean"]),
+    }
+    if source_type == HEAT_SOURCE_CLIMATE:
+        fields[vol.Optional(CONF_SOURCE_ROOM_TEMP)] = _entities("number")
+        fields[vol.Optional(CONF_SOURCE_CONTROL)] = _entities("select")
+    return vol.Schema(fields)
 
 
 PRESENCE_SCHEMA = vol.Schema(
@@ -371,9 +375,9 @@ def learning_schema(rooms: dict[str, str]) -> vol.Schema:
                 )
             ),
             vol.Optional(CONF_LEARN_DHW_SETPOINT): _entities("sensor"),
-            vol.Optional(CONF_LEARN_KP): _entities(["number", "input_number"]),
-            vol.Optional(CONF_LEARN_KI): _entities(["number", "input_number"]),
-            vol.Optional(CONF_LEARN_KD): _entities(["number", "input_number"]),
+            vol.Optional(CONF_LEARN_KP): _entities("number"),
+            vol.Optional(CONF_LEARN_KI): _entities("number"),
+            vol.Optional(CONF_LEARN_KD): _entities("number"),
             vol.Optional(CONF_LEARN_INTEGRAL): _entities("sensor"),
             vol.Required(CONF_LEARN_AUTO_APPLY, default=False): selector.BooleanSelector(),
             vol.Required(CONF_LEARN_NOTIFY, default=DEFAULT_NOTIFY): selector.SelectSelector(
@@ -426,8 +430,9 @@ class SettingsOptionsFlow(OptionsFlow):
         schema = vol.Schema({**heat_source_schema(current[CONF_HEAT_SOURCE_TYPE]).schema, **SETTINGS_SCHEMA.schema})
         if user_input is not None:
             changes = dict(user_input)
-            if any(str(key) == CONF_CH_SWITCH for key in schema.schema):
-                changes.setdefault(CONF_CH_SWITCH, None)  # cleared really clears
+            for optional in (CONF_CH_SWITCH, CONF_SOURCE_ROOM_TEMP, CONF_SOURCE_CONTROL):
+                if any(str(key) == optional for key in schema.schema):
+                    changes.setdefault(optional, None)  # cleared really clears
             return await self._save(changes)
         return self.async_show_form(
             step_id="settings",

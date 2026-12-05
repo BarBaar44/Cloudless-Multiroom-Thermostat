@@ -10,7 +10,7 @@ What the integration talks to, and the hardware it was built and tested on. Any 
 | On/off relay | On/off switch | Full | The boiler only knows on and off, so no gentle low flow heating |
 | Smart room thermostat with its own sensor | Climate entity | Target only | The boiler follows the room where the thermostat hangs |
 | OpenTherm Gateway (OTGW) with its room thermostat | OpenTherm Gateway | Target only | Same: the room thermostat decides |
-| EMS-ESP with its EMS room thermostat (Nefit, Bosch, Buderus, Junkers) | Climate entity | Target only | Same. Not tested yet, see [EMS-ESP](thermostat.md#ems-esp-nefit-bosch-buderus-junkers) |
+| EMS-ESP with its EMS room thermostat (Nefit, Bosch, Buderus, Junkers) | Climate entity | Full (beta), with the room temperature input | Beta. The EMS thermostat regulates on the winning room, see [EMS-ESP](thermostat.md#ems-esp-nefit-bosch-buderus-junkers) |
 
 *Target only* means the integration still runs every room's TRVs, but a cold bedroom can't start the boiler while the room with the thermostat is warm. [How it works](how-it-works.md#which-heat-source-gives-full-multi-room-control) explains why. The recommended path from an OTGW or a smart thermostat is to replace the room thermostat with an OpenTherm controller and let the virtual thermostats take over.
 

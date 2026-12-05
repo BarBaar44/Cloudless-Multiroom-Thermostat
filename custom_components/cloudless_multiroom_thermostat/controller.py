@@ -46,6 +46,7 @@ from homeassistant.core import (
 )
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.debounce import Debouncer
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import (
@@ -73,6 +74,8 @@ from .const import (
     CONF_PRESENCE,
     CONF_ROOM_NAME,
     CONF_SKIP_UNCHANGED,
+    CONF_SOURCE_CONTROL,
+    CONF_SOURCE_ROOM_TEMP,
     CONF_TEMP_SENSOR,
     CONF_TRVS,
     CONF_WARM_TEMP,
@@ -91,6 +94,7 @@ from .const import (
     DEFAULT_WINDOW_CLOSE_DELAY,
     DEFAULT_WINDOW_OPEN_DELAY,
     DOMAIN,
+    HEAT_SOURCE_CLIMATE,
     HEAT_SOURCE_SWITCH,
     PAUSE_AWAY,
     PAUSE_MANUAL,
@@ -98,6 +102,8 @@ from .const import (
     PRESET_ECO,
     PRESET_WARM,
     RECOMPUTE_COOLDOWN_S,
+    REMOTE_TEMP_MIN_INTERVAL_S,
+    REMOTE_TEMP_RELEASE,
     SUBENTRY_ROOM,
     WINNER_OFF,
     WRITE_GRACE_S,
@@ -107,6 +113,7 @@ from .features import FEATURE_PRESENCE, FEATURE_WINDOWS, feature_on
 from .logic import (
     RoomDemand,
     Winner,
+    clamp,
     remote_option,
     round_to_step,
     select_winner,
@@ -127,6 +134,22 @@ def _float(value: Any) -> float | None:
         return float(value)
     except TypeError, ValueError:
         return None
+
+
+def _number_value(state: Any, value: float) -> float:
+    """A value rounded to a number entity's step and kept within its limits."""
+    attrs = state.attributes
+    return clamp(round_to_step(value, _float(attrs.get("step"))), _float(attrs.get("min")), _float(attrs.get("max")))
+
+
+def _clock() -> float:
+    """Monotonic seconds for the remote temperature write limit."""
+    return time.monotonic()
+
+
+def remote_issue_id(entry_id: str) -> str:
+    """Repairs issue: the thermostat is not on the remote room temperature."""
+    return f"remote_control_off_{entry_id}"
 
 
 @dataclass
@@ -195,6 +218,9 @@ class HeatingController:
         self._sent: dict[str, tuple[Any, float]] = {}
         self._started = False
         self._warned_selects: set[str] = set()
+        self._remote_sent_at = float("-inf")
+        self._remote_timer: CALLBACK_TYPE | None = None
+        self._remote_last: float | None = None
         self._debouncer = Debouncer(
             hass,
             _LOGGER,
@@ -378,9 +404,7 @@ class HeatingController:
             self.presence_home = self._read_presence()
             self._was_home = self.present
             watched[presence] = self._on_presence_change
-        for key in (CONF_HEAT_SOURCE_ENTITY, CONF_CH_SWITCH):
-            if self.settings.get(key):
-                watched.setdefault(self.settings[key], self._on_device_change)
+        self._watch_heat_source(watched)
 
         for entity_id, listener in watched.items():
             self._unsubs.append(async_track_state_change_event(self.hass, [entity_id], listener))
@@ -392,8 +416,17 @@ class HeatingController:
         self._unsubs.append(async_at_started(self.hass, self._async_on_started))
         self.scheduler.async_start()
 
+    def _watch_heat_source(self, watched: dict[str, Callable[[Event[EventStateChangedData]], None]]) -> None:
+        for key in (CONF_HEAT_SOURCE_ENTITY, CONF_CH_SWITCH):
+            if self.settings.get(key):
+                watched.setdefault(self.settings[key], self._on_device_change)
+        control = self.remote_control_entity
+        if control:
+            watched[control] = self._on_remote_control_change
+
     async def _async_on_started(self, _hass: HomeAssistant) -> None:
         self._started = True
+        self._update_remote_repair()
         for room in self.rooms.values():
             self._push_external(room, force=True)
             self._enforce_external_sensor(room)
@@ -409,6 +442,10 @@ class HeatingController:
                 room._window_timer()
                 room._window_timer = None
         self._debouncer.async_cancel()
+        if self._remote_timer:
+            self._remote_timer()
+            self._remote_timer = None
+        await self._release_remote_temperature()
 
     # ------------------------------------------------------------ listeners
     def _make_temp_listener(self, room_id: str) -> Callable[[Event[EventStateChangedData]], None]:
@@ -484,6 +521,11 @@ class HeatingController:
     def _on_device_change(self, _event: Event[EventStateChangedData]) -> None:
         self.request_recompute()
 
+    @callback
+    def _on_remote_control_change(self, _event: Event[EventStateChangedData]) -> None:
+        self._update_remote_repair()
+        self._notify()
+
     async def _async_heartbeat(self, _now: Any) -> None:
         for room in self.rooms.values():
             self._push_external(room, force=True)
@@ -543,13 +585,7 @@ class HeatingController:
             # "unknown" is a fresh input without a value yet: it needs its first write
             if state is None or state.state == STATE_UNAVAILABLE:
                 continue
-            attrs = state.attributes
-            value = round_to_step(room.current, _float(attrs.get("step")))
-            low, high = _float(attrs.get("min")), _float(attrs.get("max"))
-            if low is not None:
-                value = max(value, low)
-            if high is not None:
-                value = min(value, high)
+            value = _number_value(state, room.current)
             if not force and _float(state.state) == value:
                 continue
             self.hass.async_create_task(self._call("number", "set_value", {ATTR_ENTITY_ID: entity_id, "value": value}))
@@ -631,6 +667,7 @@ class HeatingController:
                 await self._sync_trv(trv, target, is_winner, room.buffer, force)
 
         await self._sync_heat_source(demands, force)
+        self._sync_remote_temperature(force)
         self._notify()
 
     async def _sync_trv(self, entity_id: str, target: float, is_winner: bool, buffer: float, force: bool) -> None:
@@ -712,3 +749,78 @@ class HeatingController:
             SERVICE_SET_TEMPERATURE,
             {ATTR_ENTITY_ID: source, ATTR_TEMPERATURE: desired},
         )
+
+    # ------------------------------------------- remote room temperature (beta)
+    @property
+    def remote_temp_entity(self) -> str | None:
+        """Number on a climate heat source that takes the Winning room temperature."""
+        if self.settings.get(CONF_HEAT_SOURCE_TYPE) != HEAT_SOURCE_CLIMATE:
+            return None
+        return self.settings.get(CONF_SOURCE_ROOM_TEMP) or None
+
+    @property
+    def remote_control_entity(self) -> str | None:
+        """Select that puts the thermostat on the remote room temperature."""
+        if self.remote_temp_entity is None:
+            return None
+        return self.settings.get(CONF_SOURCE_CONTROL) or None
+
+    def remote_control_off(self) -> bool:
+        """The thermostat regulates on its own sensor: what is sent is ignored."""
+        entity_id = self.remote_control_entity
+        state = self.hass.states.get(entity_id) if entity_id else None
+        return state is not None and state.state.lower() == STATE_OFF
+
+    @callback
+    def _update_remote_repair(self) -> None:
+        issue_id = remote_issue_id(self.entry.entry_id)
+        if not self.remote_control_off():
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+            return
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            issue_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="remote_control_off",
+            translation_placeholders={"system": self.entry.title, "entity": str(self.remote_control_entity)},
+        )
+
+    def _sync_remote_temperature(self, force: bool) -> None:
+        """Send the Winning room temperature to the thermostat, at most once a minute.
+
+        With no winner it is the temperature of the room closest to its target,
+        so the thermostat sees no demand against the off temperature it gets.
+        """
+        entity_id = self.remote_temp_entity
+        current = self.winner.current
+        if entity_id is None or current is None:
+            return
+        state = self.hass.states.get(entity_id)
+        if state is None or state.state == STATE_UNAVAILABLE:
+            return
+        value = _number_value(state, current)
+        if not force and value in (_float(state.state), self._remote_last):
+            return
+        wait = REMOTE_TEMP_MIN_INTERVAL_S - (_clock() - self._remote_sent_at)
+        if wait > 0:
+            if self._remote_timer is None:
+                self._remote_timer = async_call_later(self.hass, wait, self._remote_due)
+            return
+        self._remote_sent_at = _clock()
+        self._remote_last = value
+        self.hass.async_create_task(self._call("number", "set_value", {ATTR_ENTITY_ID: entity_id, "value": value}))
+
+    @callback
+    def _remote_due(self, _now: Any) -> None:
+        self._remote_timer = None
+        self._sync_remote_temperature(force=False)
+
+    async def _release_remote_temperature(self) -> None:
+        """Hand the thermostat back to its own sensor when the system stops."""
+        entity_id = self.remote_temp_entity
+        state = self.hass.states.get(entity_id) if entity_id else None
+        if entity_id is None or state is None or state.state == STATE_UNAVAILABLE:
+            return
+        await self._call("number", "set_value", {ATTR_ENTITY_ID: entity_id, "value": REMOTE_TEMP_RELEASE})
