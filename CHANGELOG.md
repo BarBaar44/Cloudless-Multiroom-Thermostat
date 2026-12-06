@@ -4,11 +4,15 @@
 
 - **In Dutch** ([#236](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/236)). Setup, options, room forms, entities, services, errors and repairs show in Dutch when Home Assistant is set to Dutch. A test keeps every Dutch text matched to the English one, with the same placeholders. The Heating Control Card stays English for now.
 
-- **Download diagnostics.** *Settings → Devices & services → Cloudless Multiroom Thermostat → ⋮ → Download diagnostics* saves the heating system's settings, every room's state, the winner, the schedule file and the size of each learning file in one file, to attach to an issue. See [Troubleshooting](docs/troubleshooting.md#download-diagnostics).
-- **Docs: how to remove it,** in [Getting started](docs/getting-started.md#removing-it): what goes with the integration, what to do with the heat source, and where the learning files stay.
-- **One heating system per heat source.** Setting up a second heating system on a heat source that already has one now stops with a clear message: two systems would fight over it. Existing setups are not touched.
+## 2.0.9
+
+Nefit, Bosch, Buderus and Junkers boilers get full multi-room control through EMS-ESP (beta), plus diagnostics to attach to an issue and a guard against two heating systems on one heat source.
+
 - **EMS boilers (Nefit, Bosch, Buderus, Junkers) through EMS-ESP, with full multi-room control (beta).** A climate heat source takes a new optional **Room temperature input**: the integration sends it the Winning room temperature (at most once a minute), so the EMS room thermostat regulates on whichever room wins instead of its own sensor. **Room temperature mode** points at the select that switches the thermostat to that input; a repair warns while it is off. Disabling or removing the heating system hands the thermostat back to its own sensor. Setup, the remote types per thermostat and the fail safe to turn on in EMS-ESP: [Thermostat requirements](docs/thermostat.md#ems-esp-nefit-bosch-buderus-junkers). Beta: feedback in [#255](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/255).
+- **Download diagnostics.** *Settings → Devices & services → Cloudless Multiroom Thermostat → ⋮ → Download diagnostics* saves the heating system's settings, every room's state, the winner, the schedule file and the size of each learning file in one file, to attach to an issue. See [Troubleshooting](docs/troubleshooting.md#download-diagnostics).
+- **One heating system per heat source.** Setting up a second heating system on a heat source that already has one now stops with a clear message: two systems would fight over it. Existing setups are not touched.
 - **Docs: boiler telemetry from DIYLess on its stock firmware** ([#157](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/157)). Its MQTT state message carries flame, hot water and central heating active, flow, return and requested flow temperature, modulation and pressure. [Thermostat requirements](docs/thermostat.md#boiler-telemetry-from-the-stock-firmware) has the MQTT sensors to add, so the learning features work on the stock firmware too. Also fixed: its MQTT topics start with `diyless_thermostat_` and the board's MAC address.
+- **Docs: how to remove it,** in [Getting started](docs/getting-started.md#removing-it): what goes with the integration, what to do with the heat source, and where the learning files stay.
 - **Under the hood: Home Assistant's quality scale, Bronze met.** `quality_scale.yaml` records, rule by rule, where the integration stands against Home Assistant's own standard for integrations: every Bronze rule is met (or doesn't apply), with what is still to do for Silver and Gold.
 
 ## 2.0.8
