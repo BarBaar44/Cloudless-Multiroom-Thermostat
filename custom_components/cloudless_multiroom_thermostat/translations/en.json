@@ -158,7 +158,8 @@
           "heat_source_room_temperature": "Room temperature input (beta)",
           "heat_source_control": "Room temperature mode (beta)",
           "closed_valve_guard": "Stop heating into closed valves",
-          "closed_valve_delay": "Closed valves delay"
+          "closed_valve_delay": "Closed valves delay",
+          "valve_exercise": "Exercise the TRV valves"
         },
         "data_description": {
           "heat_source_entity": "Switch: the boiler relay. Climate: the ESPHome / DIYLess thermostat climate entity. OTGW: the OpenTherm Gateway climate entity. It receives the winning room target. Climate and OTGW regulate on their own room temperature unless they read the Winning room temperature sensor (the ESPHome PID in thermostat.yaml does); see How it works in the docs (docs/how-it-works.md). What the thermostat must offer: Thermostat requirements (docs/thermostat.md).",
@@ -171,7 +172,8 @@
           "heat_source_room_temperature": "Optional, climate only. A number on the thermostat that takes the room temperature it regulates on, such as remotetemp on EMS-ESP. It gets the Winning room temperature on every change, at most once a minute, so the thermostat follows whichever room wins. Disabling or removing the system sets it to -1, which hands the thermostat back to its own sensor. Beta: see EMS-ESP in Thermostat requirements (docs/thermostat.md).",
           "heat_source_control": "Optional, with the room temperature input. The select that puts the thermostat on that input, such as control on EMS-ESP. Set it to a remote type yourself; while it is off a repair tells you the temperature sent is ignored.",
           "closed_valve_guard": "While heat is asked and every TRV has been closed longer than the delay, the heat request stops, so the boiler doesn't fire into a closed circuit. A room without TRVs, or a TRV that can't say, always counts as open.",
-          "closed_valve_delay": "How long every TRV must be closed before the heat request stops."
+          "closed_valve_delay": "How long every TRV must be closed before the heat request stops.",
+          "valve_exercise": "Off by default. About once a week each TRV is opened fully for a few minutes, one room at a time, at a quiet moment the integration picks (daytime, no heat asked, no schedule change soon), so valves don't stick with limescale. The boiler never fires for it. Leave it off when your TRVs do this themselves."
         }
       },
       "presence": {

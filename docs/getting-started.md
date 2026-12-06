@@ -93,6 +93,7 @@ More rooms: **Add room** on the integration page; the gear next to a room edits 
   | Heartbeat | 60 min | How often room temperatures are resent to TRV external inputs, even when unchanged |
   | Stop heating into closed valves | on | Stops the heat request while every TRV has been closed longer than the delay. See [Closed valves](how-it-works.md#closed-valves) |
   | Closed valves delay | 5 min | How long every TRV must be closed first |
+  | Exercise the TRV valves | off | About once a week each TRV opens fully for a few minutes, so it doesn't stick. See [Exercising the valves](how-it-works.md#exercising-the-valves) |
 
 - **Features:** one switch per feature, all off on a new system. A feature that is off has no settings page, no entities and no card section; its settings are kept for when you switch it back on.
 

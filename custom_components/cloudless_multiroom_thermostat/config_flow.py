@@ -76,6 +76,7 @@ from .const import (
     CONF_TRV_BY_HAND,
     CONF_TRVS,
     CONF_VALVE_DELAY_MIN,
+    CONF_VALVE_EXERCISE,
     CONF_VALVE_GUARD,
     CONF_WARM_TEMP,
     CONF_WINDOW_CLOSE_DELAY,
@@ -222,6 +223,7 @@ SETTINGS_SCHEMA = vol.Schema(
             )
         ),
         vol.Required(CONF_VALVE_GUARD, default=DEFAULT_VALVE_GUARD): selector.BooleanSelector(),
+        vol.Required(CONF_VALVE_EXERCISE, default=False): selector.BooleanSelector(),
         vol.Required(CONF_VALVE_DELAY_MIN, default=DEFAULT_VALVE_DELAY_MIN): selector.NumberSelector(
             selector.NumberSelectorConfig(
                 min=1, max=60, step=1, mode=selector.NumberSelectorMode.BOX, unit_of_measurement="min"
