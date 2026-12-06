@@ -84,7 +84,7 @@ Released 2026-11-27, and in the Marketplace catalog. Milestone [v2.0.0](https://
 
 ### v2.0.x: a scheduler that is easy to use
 
-Small updates on v2.0 before v2.1, mostly the schedule editor: more drag and drop, fewer taps. v2.0.1 to v2.0.8 are done, milestones [v2.0.3](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/8?closed=1) and [v2.0.4](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/10?closed=1); what comes next is in milestone [v2.0.x](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/9).
+Small updates on v2.0 before v2.1, mostly the schedule editor: more drag and drop, fewer taps. v2.0.1 to v2.0.9 are done, milestones [v2.0.3](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/8?closed=1) and [v2.0.4](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/10?closed=1); what comes next is in milestone [v2.0.x](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/9).
 
 - **Easier to start** (v2.0.1, v2.0.2): a new schedule starts with Eco, Warm from 07:00 to 22:00, Eco; switch rooms inside the editor with a room dropdown; tap a room in the Today view to open its schedule; tap a copied day again to undo; rooms that only heat along are labelled so.
 - **Drag to edit** (v2.0.3, [#191](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/pull/191), [#192](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/pull/192)): grips on every switch point, drag a whole block, tap twice to split, and paint a preset by dragging, also down over more days.
@@ -97,6 +97,7 @@ Small updates on v2.0 before v2.1, mostly the schedule editor: more drag and dro
 - **Changes by hand end by themselves** (v2.0.6, [#214](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/pull/214)): with scheduling off a change lasts the room's own time, then the room goes back to how it was; a target above the room temperature turns a room on; type a target or hold − or + on every room.
 - **Switching on asks for a little heat** (v2.0.7, [#216](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/pull/216)): with scheduling off a room switched on starts one step above the room temperature; the change by hand line fits on a phone.
 - **Maintenance** (v2.0.8): code quality under the hood (complexity limits, typed records, clean comments), the learning features no longer called experimental, and small card fixes.
+- **EMS boilers through EMS-ESP, beta** (v2.0.9, [#255](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/255)): the EMS room thermostat regulates on the Winning room temperature; plus diagnostics to download, one heating system per heat source, and Bronze on Home Assistant's quality scale.
 
 ### v2.1: warm when you need it, live learning data
 
@@ -112,7 +113,7 @@ The step from "switch on at" to "be warm at". Built on the per room cooling and 
 - **Exercise the valves** ([#217](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/217)): an option, off by default, that fully opens each TRV for a couple of minutes about once a week, one room at a time, at a moment the integration picks when nothing is heating. Keeps valves from sticking with limescale; the boiler never fires for it. Many TRVs can do this themselves, and the docs explain how.
 - **Why this temperature** ([#219](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/219)): a sensor per room that says which rule set its target (schedule, override, away, window, sun assist, frost guard) and what was added on top, shown as one line in the card.
 - **TRV commands checked** ([#220](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/220)): late or double reports from sleepy TRVs and values limited by the TRV itself are no longer resent over and over; a failed command is resent once, then reported; turning the knob on a TRV counts as a manual change on the room.
-- **EMS boilers through EMS-ESP, beta** ([#255](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/255)): the EMS room thermostat regulates on the Winning room temperature through its remote room temperature, so Nefit, Bosch, Buderus and Junkers boilers get full multi-room control. Fine tuned with the first EMS-ESP users.
+- **EMS boilers through EMS-ESP, out of beta** ([#255](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/255)): released as a beta in v2.0.9; fine tuned with the first EMS-ESP users.
 - **In Dutch** ([#236](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/236)): the integration's setup, options, entities, services and messages in Dutch, with a test that keeps every English text matched.
 
 ### v2.2: a controller per room, cooler water, a safe boiler
