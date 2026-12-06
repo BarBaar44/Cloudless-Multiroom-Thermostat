@@ -54,13 +54,15 @@
           "trvs": "Radiatorkranen (TRV's)",
           "external_temperature_inputs": "Externe temperatuurinvoer van TRV's",
           "external_sensor_selects": "Keuze externe sensor van TRV's",
-          "trv_changes_by_hand": "Wijzigingen op de TRV tellen als met de hand"
+          "trv_changes_by_hand": "Wijzigingen op de TRV tellen als met de hand",
+          "bypass": "Altijd open (bypass)"
         },
         "data_description": {
           "trvs": "Optioneel. Een ruimte zonder TRV's voegt alleen warmtevraag toe.",
           "external_temperature_inputs": "Optioneel. Getalentiteiten die de kamertemperatuur ontvangen (bijvoorbeeld Sonoff TRVZB of Shelly BLU TRV).",
           "external_sensor_selects": "Optioneel. Select-entiteiten die een TRV de externe temperatuur laten gebruiken (Sonoff TRVZB: de select temperatuursensor). Blijft op de externe optie zolang de kamersensor werkt.",
-          "trv_changes_by_hand": "Aan: een doel dat op de TRV zelf is ingesteld (de knop of de eigen app) wordt een wijziging met de hand op de ruimte, alsof het van de kaart kwam. Uit: de TRV krijgt het doel van de ruimte terug."
+          "trv_changes_by_hand": "Aan: een doel dat op de TRV zelf is ingesteld (de knop of de eigen app) wordt een wijziging met de hand op de ruimte, alsof het van de kaart kwam. Uit: de TRV krijgt het doel van de ruimte terug.",
+          "bypass": "Houdt de TRV's van deze ruimte altijd helemaal open, wat de ruimte ook doet, zodat het water altijd een weg heeft: voor een huis waar elke radiator een TRV heeft en er geen bypass is. De ruimte stuurt de warmtebron nooit aan; ze verwarmt mee zodra een andere ruimte dat doet. Op een Sonoff TRVZB wordt de kraan ook vast open gezet (openen 100, sluiten 0)."
         }
       },
       "room_schedule": {
@@ -288,13 +290,15 @@
             "trvs": "Radiatorkranen (TRV's)",
             "external_temperature_inputs": "Externe temperatuurinvoer van TRV's",
             "external_sensor_selects": "Keuze externe sensor van TRV's",
-            "trv_changes_by_hand": "Wijzigingen op de TRV tellen als met de hand"
+            "trv_changes_by_hand": "Wijzigingen op de TRV tellen als met de hand",
+            "bypass": "Altijd open (bypass)"
           },
           "data_description": {
             "trvs": "Optioneel. Een ruimte zonder TRV's voegt alleen warmtevraag toe.",
             "external_temperature_inputs": "Optioneel. Getalentiteiten die de kamertemperatuur ontvangen (bijvoorbeeld Sonoff TRVZB of Shelly BLU TRV).",
             "external_sensor_selects": "Optioneel. Select-entiteiten die een TRV de externe temperatuur laten gebruiken (Sonoff TRVZB: de select temperatuursensor). Blijft op de externe optie zolang de kamersensor werkt.",
-            "trv_changes_by_hand": "Aan: een doel dat op de TRV zelf is ingesteld (de knop of de eigen app) wordt een wijziging met de hand op de ruimte, alsof het van de kaart kwam. Uit: de TRV krijgt het doel van de ruimte terug."
+            "trv_changes_by_hand": "Aan: een doel dat op de TRV zelf is ingesteld (de knop of de eigen app) wordt een wijziging met de hand op de ruimte, alsof het van de kaart kwam. Uit: de TRV krijgt het doel van de ruimte terug.",
+            "bypass": "Houdt de TRV's van deze ruimte altijd helemaal open, wat de ruimte ook doet, zodat het water altijd een weg heeft: voor een huis waar elke radiator een TRV heeft en er geen bypass is. De ruimte stuurt de warmtebron nooit aan; ze verwarmt mee zodra een andere ruimte dat doet. Op een Sonoff TRVZB wordt de kraan ook vast open gezet (openen 100, sluiten 0)."
           }
         },
         "schedule": {
@@ -375,6 +379,7 @@
       "decision": {
         "name": "Waarom dit doel",
         "state": {
+          "bypass": "Altijd open (bypass)",
           "off": "Uitgezet",
           "window": "Raam open",
           "paused": "Gepauzeerd",
@@ -660,7 +665,7 @@
     },
     "valves_closed": {
       "title": "Warmtevraag van {system} gestopt: alle kranen zijn dicht",
-      "description": "Ruimtes vragen om warmte, maar elke TRV meldt al een tijdje dat hij dicht is: {trvs}. De warmtevraag is gestopt zodat de ketel niet stookt op een dicht circuit, en komt terug zodra een kraan opengaat.\n\nVeelvoorkomende oorzaken: een TRV die terugviel op zijn eigen sensor (een Sonoff TRVZB doet dat na 2 uur zonder externe temperatuur), een vastzittende kraan, of een huis waar elke radiator een TRV heeft en er geen bypass is."
+      "description": "Ruimtes vragen om warmte, maar elke TRV meldt al een tijdje dat hij dicht is: {trvs}. De warmtevraag is gestopt zodat de ketel niet stookt op een dicht circuit, en komt terug zodra een kraan opengaat.\n\nVeelvoorkomende oorzaken: een TRV die terugviel op zijn eigen sensor (een Sonoff TRVZB doet dat na 2 uur zonder externe temperatuur), een vastzittende kraan, of een huis waar elke radiator een TRV heeft en er geen bypass is. Eén ruimte op Altijd open (bypass) houdt een weg open."
     }
   }
 }

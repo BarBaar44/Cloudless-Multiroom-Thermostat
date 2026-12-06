@@ -48,6 +48,8 @@ CONF_EXT_SELECT: Final = "external_sensor_selects"  # TRV "use external sensor" 
 # A target set on the TRV itself (knob, its own app) counts as a change by hand on the room (#220)
 CONF_TRV_BY_HAND: Final = "trv_changes_by_hand"
 DEFAULT_TRV_BY_HAND: Final = True
+# Always open (bypass, #188): the room's TRVs are held fully open, the room never drives
+CONF_BYPASS: Final = "bypass"
 CONF_WINDOWS: Final = "window_sensors"
 CONF_WINDOW_OPEN_DELAY: Final = "window_open_delay"
 CONF_WINDOW_CLOSE_DELAY: Final = "window_close_delay"
