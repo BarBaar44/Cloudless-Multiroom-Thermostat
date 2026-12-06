@@ -53,12 +53,14 @@
           "temperature_sensor": "Room temperature sensor",
           "trvs": "Radiator valves (TRVs)",
           "external_temperature_inputs": "TRV external temperature inputs",
-          "external_sensor_selects": "TRV external sensor selects"
+          "external_sensor_selects": "TRV external sensor selects",
+          "trv_changes_by_hand": "Changes on the TRV count as by hand"
         },
         "data_description": {
           "trvs": "Optional. A room without TRVs only adds heat demand.",
           "external_temperature_inputs": "Optional. Number entities that receive the room temperature (for example Sonoff TRVZB or Shelly BLU TRV).",
-          "external_sensor_selects": "Optional. Select entities that tell a TRV to use the external temperature (Sonoff TRVZB: temperature sensor select). Kept on the remote option while the room sensor works."
+          "external_sensor_selects": "Optional. Select entities that tell a TRV to use the external temperature (Sonoff TRVZB: temperature sensor select). Kept on the remote option while the room sensor works.",
+          "trv_changes_by_hand": "On: a target set on the TRV itself (its knob or its own app) becomes a change by hand on the room, as if it came from the card. Off: the TRV gets the room's target back."
         }
       },
       "room_schedule": {
@@ -281,12 +283,14 @@
             "temperature_sensor": "Room temperature sensor",
             "trvs": "Radiator valves (TRVs)",
             "external_temperature_inputs": "TRV external temperature inputs",
-            "external_sensor_selects": "TRV external sensor selects"
+            "external_sensor_selects": "TRV external sensor selects",
+            "trv_changes_by_hand": "Changes on the TRV count as by hand"
           },
           "data_description": {
             "trvs": "Optional. A room without TRVs only adds heat demand.",
             "external_temperature_inputs": "Optional. Number entities that receive the room temperature (for example Sonoff TRVZB or Shelly BLU TRV).",
-            "external_sensor_selects": "Optional. Select entities that tell a TRV to use the external temperature (Sonoff TRVZB: temperature sensor select). Kept on the remote option while the room sensor works."
+            "external_sensor_selects": "Optional. Select entities that tell a TRV to use the external temperature (Sonoff TRVZB: temperature sensor select). Kept on the remote option while the room sensor works.",
+            "trv_changes_by_hand": "On: a target set on the TRV itself (its knob or its own app) becomes a change by hand on the room, as if it came from the card. Off: the TRV gets the room's target back."
           }
         },
         "schedule": {
@@ -645,6 +649,10 @@
     "remote_control_off": {
       "title": "Thermostat of {system} ignores the room temperature",
       "description": "{entity} is off, so the thermostat regulates on its own sensor and the Winning room temperature sent to it is ignored. Set it to a remote type your thermostat supports (see EMS-ESP in Thermostat requirements, docs/thermostat.md)."
+    },
+    "trv_not_confirming": {
+      "title": "TRVs of {system} don't confirm their target",
+      "description": "These TRVs did not report the target that was sent, also not after it was sent once more: {trvs}.\n\nCheck that they are awake and in range (a sleepy Zigbee TRV can take minutes), have batteries, and are not limited by a setting on the TRV itself. The repair goes once they report it."
     }
   }
 }
