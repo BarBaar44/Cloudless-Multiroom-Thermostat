@@ -12,6 +12,8 @@ Common problems, roughly in the order people run into them. Not listed? See [Fin
 
 ## Rooms
 
+**Why is a room at this temperature?** Its **Why this target** sensor (`sensor.<room>_why_this_target`, under the room's device, Diagnostic) names the rule that set it: the schedule, a change by hand, away, a window, sun assist, frost guard and so on. Its attributes have the details. See [Reference](reference.md#per-room).
+
 **A room is below target but the boiler doesn't run.** Look at the room's `role` on the card or in its attributes:
 
 - `paused`: a window, a manual pause or away holds it off. `paused_reason` says which.

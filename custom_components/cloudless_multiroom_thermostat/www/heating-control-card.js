@@ -16,8 +16,8 @@
  *    the single source of truth per room, the card only ever writes here.
  *    Their attributes say which room is the winner (is_winner), each room's
  *    role (role: winner, passenger, calls_for_heat, waiting, reached,
- *    paused, off) and why a room is paused (paused_reason: window, away,
- *    manual). A waiting room is below target but does not drive the heat
+ *    paused, off), why a room is paused (paused_reason: window, away,
+ *    manual) and why it has its target (decision: reason, params). A waiting room is below target but does not drive the heat
  *    source: it only heats along while another room drives, so it is never
  *    shown as demand.
  *  - binary_sensor.main_thermostat_central_heating_active / ..._domestic_hot_
@@ -364,6 +364,19 @@ function belowRole(st, ctx) {
 function rowRole(st, ctx) {
   const r = stoppedRole(st) || heatingRole(st, ctx);
   return { role: r.role, icon: r.icon, along: !!r.along };
+}
+
+// A rule above the schedule that changes the target the row shows: away lowers it to
+// eco, or Off still heats to the off temperature against frost. Null otherwise (the
+// role and the schedule line already say the rest).
+function decisionLine(a) {
+  const d = a.decision;
+  if (!d) return null;
+  if (d.reason === "away_eco")
+    return { text: `Away · lowered to ${degrees(d.target)}`, icon: "mdi:home-export-outline", cls: "away" };
+  if (d.reason === "frost_guard")
+    return { text: `Frost guard · heats to ${degrees(d.target)}`, icon: "mdi:snowflake-thermometer", cls: "frost" };
+  return null;
 }
 
 // Sun assist waits for the forecast or holds the preset back.
@@ -1552,7 +1565,7 @@ class HeatingControlCard extends HTMLElement {
 
   _rowSchedule(f, st) {
     const a = st.a;
-    const sched = this._schedLine(a, !st.isOff);
+    const sched = decisionLine(a) || this._schedLine(a, !st.isOff);
     f.sched.classList.toggle("show", !!sched);
     f.sched.className = `rsched${sched ? ` show ${sched.cls}` : ""}`;
     f.stext.textContent = sched ? sched.text : "";

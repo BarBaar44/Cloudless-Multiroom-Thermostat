@@ -1,4 +1,4 @@
-"""System sensors: winning room, process value, legacy delta JSON."""
+"""System sensors (winning room, process value, legacy delta JSON) and each room's decision."""
 
 from __future__ import annotations
 
@@ -17,9 +17,10 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import CMTConfigEntry
-from .const import signal_update
-from .controller import HeatingController
-from .entity import system_device_info
+from .const import SUBENTRY_ROOM, signal_update
+from .controller import HeatingController, Room
+from .decision import REASONS, room_decision
+from .entity import room_device_info, system_device_info
 
 # Entities only change the integration's own state; nothing to throttle
 PARALLEL_UPDATES = 0
@@ -38,6 +39,10 @@ async def async_setup_entry(
             LegacyDeltaSensor(controller),
         ]
     )
+    for sub_id, sub in entry.subentries.items():
+        # A room added while this setup was running is in the next one (the add reloads)
+        if sub.subentry_type == SUBENTRY_ROOM and sub_id in controller.rooms:
+            async_add_entities([DecisionSensor(controller, controller.rooms[sub_id])], config_subentry_id=sub_id)
     if controller.learning is not None:
         async_add_entities([LearningSensor(controller, desc) for desc in LEARNING_SENSORS + LEARNING_STAT_SENSORS])
 
@@ -119,6 +124,43 @@ class LegacyDeltaSensor(_SystemSensor):
     @property
     def native_value(self) -> str:
         return self._controller.legacy_json()
+
+
+class DecisionSensor(SensorEntity):
+    """Why a room has its target: the rule that won, as a reason key, with its parameters."""
+
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+    _attr_translation_key = "decision"
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = REASONS
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_icon = "mdi:help-rhombus-outline"
+
+    def __init__(self, controller: HeatingController, room: Room) -> None:
+        self._controller = controller
+        self._room = room
+        self._attr_unique_id = f"{room.room_id}_decision"
+        self._attr_device_info = room_device_info(controller, room)
+
+    async def async_added_to_hass(self) -> None:
+        self.async_on_remove(
+            async_dispatcher_connect(self.hass, signal_update(self._controller.entry.entry_id), self._refresh)
+        )
+
+    @callback
+    def _refresh(self) -> None:
+        self.async_write_ha_state()
+
+    @property
+    def native_value(self) -> str:
+        return room_decision(self._controller, self._room).reason
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        found = room_decision(self._controller, self._room).as_dict()
+        found.pop("reason")
+        return found
 
 
 @dataclass(frozen=True, kw_only=True)
