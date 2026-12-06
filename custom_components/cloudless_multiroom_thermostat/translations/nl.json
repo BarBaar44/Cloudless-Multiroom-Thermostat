@@ -53,12 +53,14 @@
           "temperature_sensor": "Sensor kamertemperatuur",
           "trvs": "Radiatorkranen (TRV's)",
           "external_temperature_inputs": "Externe temperatuurinvoer van TRV's",
-          "external_sensor_selects": "Keuze externe sensor van TRV's"
+          "external_sensor_selects": "Keuze externe sensor van TRV's",
+          "trv_changes_by_hand": "Wijzigingen op de TRV tellen als met de hand"
         },
         "data_description": {
           "trvs": "Optioneel. Een ruimte zonder TRV's voegt alleen warmtevraag toe.",
           "external_temperature_inputs": "Optioneel. Getalentiteiten die de kamertemperatuur ontvangen (bijvoorbeeld Sonoff TRVZB of Shelly BLU TRV).",
-          "external_sensor_selects": "Optioneel. Select-entiteiten die een TRV de externe temperatuur laten gebruiken (Sonoff TRVZB: de select temperatuursensor). Blijft op de externe optie zolang de kamersensor werkt."
+          "external_sensor_selects": "Optioneel. Select-entiteiten die een TRV de externe temperatuur laten gebruiken (Sonoff TRVZB: de select temperatuursensor). Blijft op de externe optie zolang de kamersensor werkt.",
+          "trv_changes_by_hand": "Aan: een doel dat op de TRV zelf is ingesteld (de knop of de eigen app) wordt een wijziging met de hand op de ruimte, alsof het van de kaart kwam. Uit: de TRV krijgt het doel van de ruimte terug."
         }
       },
       "room_schedule": {
@@ -281,12 +283,14 @@
             "temperature_sensor": "Sensor kamertemperatuur",
             "trvs": "Radiatorkranen (TRV's)",
             "external_temperature_inputs": "Externe temperatuurinvoer van TRV's",
-            "external_sensor_selects": "Keuze externe sensor van TRV's"
+            "external_sensor_selects": "Keuze externe sensor van TRV's",
+            "trv_changes_by_hand": "Wijzigingen op de TRV tellen als met de hand"
           },
           "data_description": {
             "trvs": "Optioneel. Een ruimte zonder TRV's voegt alleen warmtevraag toe.",
             "external_temperature_inputs": "Optioneel. Getalentiteiten die de kamertemperatuur ontvangen (bijvoorbeeld Sonoff TRVZB of Shelly BLU TRV).",
-            "external_sensor_selects": "Optioneel. Select-entiteiten die een TRV de externe temperatuur laten gebruiken (Sonoff TRVZB: de select temperatuursensor). Blijft op de externe optie zolang de kamersensor werkt."
+            "external_sensor_selects": "Optioneel. Select-entiteiten die een TRV de externe temperatuur laten gebruiken (Sonoff TRVZB: de select temperatuursensor). Blijft op de externe optie zolang de kamersensor werkt.",
+            "trv_changes_by_hand": "Aan: een doel dat op de TRV zelf is ingesteld (de knop of de eigen app) wordt een wijziging met de hand op de ruimte, alsof het van de kaart kwam. Uit: de TRV krijgt het doel van de ruimte terug."
           }
         },
         "schedule": {
@@ -645,6 +649,10 @@
     "remote_control_off": {
       "title": "Thermostaat van {system} negeert de kamertemperatuur",
       "description": "{entity} staat uit, dus de thermostaat regelt op zijn eigen sensor en de Temperatuur winnende ruimte die hij krijgt wordt genegeerd. Zet hem op een type afstandsbediening dat je thermostaat ondersteunt (zie EMS-ESP in Eisen aan de thermostaat, docs/thermostat.md)."
+    },
+    "trv_not_confirming": {
+      "title": "TRV's van {system} bevestigen hun doel niet",
+      "description": "Deze TRV's meldden het verstuurde doel niet, ook niet nadat het nog een keer verstuurd werd: {trvs}.\n\nControleer of ze wakker zijn en binnen bereik (een slapende Zigbee-TRV kan er minuten over doen), batterijen hebben en niet begrensd worden door een instelling op de TRV zelf. De reparatie verdwijnt zodra ze het melden."
     }
   }
 }

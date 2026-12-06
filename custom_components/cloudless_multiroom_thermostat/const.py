@@ -40,6 +40,9 @@ CONF_TEMP_SENSOR: Final = "temperature_sensor"
 CONF_TRVS: Final = "trvs"
 CONF_EXT_TEMP: Final = "external_temperature_inputs"
 CONF_EXT_SELECT: Final = "external_sensor_selects"  # TRV "use external sensor" selects
+# A target set on the TRV itself (knob, its own app) counts as a change by hand on the room (#220)
+CONF_TRV_BY_HAND: Final = "trv_changes_by_hand"
+DEFAULT_TRV_BY_HAND: Final = True
 CONF_WINDOWS: Final = "window_sensors"
 CONF_WINDOW_OPEN_DELAY: Final = "window_open_delay"
 CONF_WINDOW_CLOSE_DELAY: Final = "window_close_delay"
