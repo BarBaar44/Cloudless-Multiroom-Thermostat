@@ -43,7 +43,7 @@
         "data_description": {
           "overshoot_buffer": "Alleen bij de doelen van de radiatorkranen opgeteld zolang deze ruimte de warmtebron aanstuurt.",
           "drives_heat_source": "Zet uit voor een ruimte die mag meeverwarmen maar de warmtebron nooit mag laten draaien, zoals een hal die veel sneller afkoelt dan de rest van het huis. De radiatorkranen krijgen nog steeds haar doel en gaan open zolang een andere ruimte de warmtebron aanstuurt.",
-          "manual_change_hours": "Alleen met planning uit. Een wijziging met de hand (kaart, Home Assistant, een automatisering) eindigt na zoveel uur en de ruimte gaat terug naar hoe ze was, uit inbegrepen. 0: de wijziging blijft tot je weer iets verandert. Ruimtes met een planning beëindigen een wijziging bij het volgende schakelmoment."
+          "manual_change_hours": "Alleen met schema uit. Een wijziging met de hand (kaart, Home Assistant, een automatisering) eindigt na zoveel uur en de ruimte gaat terug naar hoe ze was, uit inbegrepen. 0: de wijziging blijft tot je weer iets verandert. Ruimtes met een schema beëindigen een wijziging bij het volgende schakelmoment."
         }
       },
       "room_sensors": {
@@ -62,8 +62,8 @@
         }
       },
       "room_schedule": {
-        "title": "Planning",
-        "description": "Laatste stap voor {room}. Een ruimte begint altijd met een planning: Warm van 07:00 tot 22:00 en Eco de rest van de dag, elke dag, die je later op de kaart aanpast. Of zet planning uit: dan is de ruimte van jou. Zet daarna onder Configureren > Functies aan wat je verder wilt.",
+        "title": "Schema",
+        "description": "Laatste stap voor {room}. Een ruimte begint altijd met een schema: Warm van 07:00 tot 22:00 en Eco de rest van de dag, elke dag, dat je later op de kaart aanpast. Of zet schema uit: dan is de ruimte van jou. Zet daarna onder Configureren > Functies aan wat je verder wilt.",
         "data": {
           "initial_schedule": "Begin met"
         }
@@ -148,7 +148,7 @@
           "ch_switch": "Schakelaar centrale verwarming",
           "hysteresis": "Hysterese",
           "off_temperature": "Uit-temperatuur",
-          "temperature_without_schedule": "Temperatuur zonder planning",
+          "temperature_without_schedule": "Temperatuur zonder schema",
           "skip_unchanged_writes": "Ongewijzigde TRV-opdrachten overslaan",
           "external_temp_heartbeat": "Hartslag",
           "heat_source_room_temperature": "Invoer kamertemperatuur (bèta)",
@@ -159,7 +159,7 @@
           "ch_switch": "Optioneel. Aan zolang een ruimte die de warmtebron aanstuurt verwarmt; uit zolang geen enkele dat doet (ruimtes uit of gepauzeerd, of alleen ruimtes die meeverwarmen).",
           "hysteresis": "Alleen schakelaar: start als een ruimte zoveel onder haar doel zit, stop als ze het bereikt.",
           "off_temperature": "Naar de warmtebron en de TRV's gestuurd als er niets hoeft te verwarmen (vorstbeveiliging).",
-          "temperature_without_schedule": "Aangehouden door een ruimte die nog geen planning heeft, en door elke ruimte met een planning zolang planningen opgeschort zijn (een wijziging met de hand start de planning van die ruimte weer). Maak een planning of zet planning uit voor elke ruimte.",
+          "temperature_without_schedule": "Aangehouden door een ruimte die nog geen schema heeft, en door elke ruimte met een schema zolang schema's opgeschort zijn (een wijziging met de hand start het schema van die ruimte weer). Maak een schema of zet schema uit voor elke ruimte.",
           "skip_unchanged_writes": "Spaart de batterijen van de TRV's. Als dit uit staat, stuurt de hartslag ook elk TRV-doel opnieuw.",
           "external_temp_heartbeat": "Hoe vaak kamertemperaturen opnieuw naar de externe invoer van TRV's gaan, ook als ze niet veranderd zijn (een Sonoff TRVZB valt na 2 uur terug op zijn eigen sensor).",
           "heat_source_room_temperature": "Optioneel, alleen klimaat. Een getal op de thermostaat dat de kamertemperatuur ontvangt waarop hij regelt, zoals remotetemp op EMS-ESP. Het krijgt de Temperatuur winnende ruimte bij elke verandering, hooguit eens per minuut, zodat de thermostaat de winnende ruimte volgt. Het systeem uitschakelen of verwijderen zet het op -1, waarmee de thermostaat terug op zijn eigen sensor gaat. Bèta: zie EMS-ESP in Eisen aan de thermostaat (docs/thermostat.md).",
@@ -251,7 +251,7 @@
           "data_description": {
             "overshoot_buffer": "Alleen bij de doelen van de radiatorkranen opgeteld zolang deze ruimte de warmtebron aanstuurt.",
             "drives_heat_source": "Zet uit voor een ruimte die mag meeverwarmen maar de warmtebron nooit mag laten draaien, zoals een hal die veel sneller afkoelt dan de rest van het huis. De radiatorkranen krijgen nog steeds haar doel en gaan open zolang een andere ruimte de warmtebron aanstuurt.",
-            "manual_change_hours": "Alleen met planning uit. Een wijziging met de hand (kaart, Home Assistant, een automatisering) eindigt na zoveel uur en de ruimte gaat terug naar hoe ze was, uit inbegrepen. 0: de wijziging blijft tot je weer iets verandert. Ruimtes met een planning beëindigen een wijziging bij het volgende schakelmoment."
+            "manual_change_hours": "Alleen met schema uit. Een wijziging met de hand (kaart, Home Assistant, een automatisering) eindigt na zoveel uur en de ruimte gaat terug naar hoe ze was, uit inbegrepen. 0: de wijziging blijft tot je weer iets verandert. Ruimtes met een schema beëindigen een wijziging bij het volgende schakelmoment."
           }
         },
         "reconfigure": {
@@ -271,7 +271,7 @@
           "data_description": {
             "overshoot_buffer": "Alleen bij de doelen van de radiatorkranen opgeteld zolang deze ruimte de warmtebron aanstuurt.",
             "drives_heat_source": "Zet uit voor een ruimte die mag meeverwarmen maar de warmtebron nooit mag laten draaien, zoals een hal die veel sneller afkoelt dan de rest van het huis. De radiatorkranen krijgen nog steeds haar doel en gaan open zolang een andere ruimte de warmtebron aanstuurt.",
-            "manual_change_hours": "Alleen met planning uit. Een wijziging met de hand (kaart, Home Assistant, een automatisering) eindigt na zoveel uur en de ruimte gaat terug naar hoe ze was, uit inbegrepen. 0: de wijziging blijft tot je weer iets verandert. Ruimtes met een planning beëindigen een wijziging bij het volgende schakelmoment."
+            "manual_change_hours": "Alleen met schema uit. Een wijziging met de hand (kaart, Home Assistant, een automatisering) eindigt na zoveel uur en de ruimte gaat terug naar hoe ze was, uit inbegrepen. 0: de wijziging blijft tot je weer iets verandert. Ruimtes met een schema beëindigen een wijziging bij het volgende schakelmoment."
           }
         },
         "sensors": {
@@ -290,8 +290,8 @@
           }
         },
         "schedule": {
-          "title": "Planning",
-          "description": "Stap 3 van 3 voor {room}. Een ruimte begint altijd met een planning: Warm van 07:00 tot 22:00 en Eco de rest van de dag, elke dag, die je later op de kaart aanpast. Of zet planning uit: dan is de ruimte van jou, met voorinstellingen, doelen en je eigen automatiseringen zoals voorheen.",
+          "title": "Schema",
+          "description": "Stap 3 van 3 voor {room}. Een ruimte begint altijd met een schema: Warm van 07:00 tot 22:00 en Eco de rest van de dag, elke dag, dat je later op de kaart aanpast. Of zet schema uit: dan is de ruimte van jou, met voorinstellingen, doelen en je eigen automatiseringen zoals voorheen.",
           "data": {
             "initial_schedule": "Begin met"
           }
@@ -333,7 +333,7 @@
     "initial_schedule": {
       "options": {
         "default_week": "Warm 07:00 tot 22:00, Eco de rest van de dag",
-        "scheduling_off": "Planning uit: ik regel deze ruimte zelf"
+        "scheduling_off": "Schema uit: ik regel deze ruimte zelf"
       }
     },
     "sun_conditions": {
@@ -468,26 +468,26 @@
       }
     },
     "set_schedule": {
-      "name": "Planning instellen",
-      "description": "Sla de weekplanning van een ruimte op, of zet planning aan of uit voor de ruimte.",
+      "name": "Schema instellen",
+      "description": "Sla het weekschema van een ruimte op, of zet schema aan of uit voor de ruimte.",
       "fields": {
         "week": {
           "name": "Week",
-          "description": "Zeven dagen, maandag eerst; elke dag een lijst schakelmomenten {time: HH:MM in stappen van 15 minuten, preset}. Optioneel bij planning uitzetten, of weer aanzetten met de planning die de ruimte al heeft."
+          "description": "Zeven dagen, maandag eerst; elke dag een lijst schakelmomenten {time: HH:MM in stappen van 15 minuten, preset}. Optioneel bij schema uitzetten, of weer aanzetten met het schema die de ruimte al heeft."
         },
         "scheduling": {
-          "name": "Planning",
-          "description": "on: de ruimte volgt de planning. off: de ruimte is van jou, zoals voor v2."
+          "name": "Schema",
+          "description": "on: de ruimte volgt het schema. off: de ruimte is van jou, zoals voor v2."
         }
       }
     },
     "resume_schedule": {
-      "name": "Terug naar planning",
-      "description": "Beëindig een handmatige wijziging op een ruimte, zodat ze haar planning weer volgt."
+      "name": "Terug naar schema",
+      "description": "Beëindig een handmatige wijziging op een ruimte, zodat ze haar schema weer volgt."
     },
     "suspend_schedules": {
-      "name": "Planningen opschorten",
-      "description": "Elke ruimte met een planning houdt de temperatuur zonder planning aan tot planningen hervat worden. Een wijziging met de hand start de planning van die ruimte weer.",
+      "name": "Schema's opschorten",
+      "description": "Elke ruimte met een schema houdt de temperatuur zonder schema aan tot schema's hervat worden. Een wijziging met de hand start het schema van die ruimte weer.",
       "fields": {
         "config_entry_id": {
           "name": "Verwarmingssysteem",
@@ -496,8 +496,8 @@
       }
     },
     "resume_schedules": {
-      "name": "Planningen hervatten",
-      "description": "Ruimtes met een planning volgen die weer.",
+      "name": "Schema's hervatten",
+      "description": "Ruimtes met een schema volgen dat weer.",
       "fields": {
         "config_entry_id": {
           "name": "Verwarmingssysteem",
@@ -507,7 +507,7 @@
     },
     "set_override": {
       "name": "Handmatige wijziging instellen",
-      "description": "Wijzig een ruimte met een planning met de hand: een temperatuur of een voorinstelling, voor hoe lang, en of die blijft als iedereen weggaat.",
+      "description": "Wijzig een ruimte met een schema met de hand: een temperatuur of een voorinstelling, voor hoe lang, en of die blijft als iedereen weggaat.",
       "fields": {
         "temperature": {
           "name": "Temperatuur",
@@ -519,7 +519,7 @@
         },
         "until": {
           "name": "Tot",
-          "description": "next_change (standaard): tot het volgende schakelmoment. permanent: tot Terug naar planning."
+          "description": "next_change (standaard): tot het volgende schakelmoment. permanent: tot Terug naar schema."
         },
         "duration": {
           "name": "Voor",
@@ -533,7 +533,7 @@
     },
     "set_guest_mode": {
       "name": "Gastmodus instellen",
-      "description": "Behandel het huis als bewoond, wat aanwezigheid ook zegt, zodat elke ruimte haar planning volgt (voor bezoek dat Home Assistant niet volgt).",
+      "description": "Behandel het huis als bewoond, wat aanwezigheid ook zegt, zodat elke ruimte haar schema volgt (voor bezoek dat Home Assistant niet volgt).",
       "fields": {
         "config_entry_id": {
           "name": "Verwarmingssysteem",
@@ -563,7 +563,7 @@
         },
         "presets": {
           "name": "Voorinstellingen",
-          "description": "De hele lijst op volgorde, elk met een id, een naam en een optionele kleur. Een voorinstelling zonder id is nieuw. Een weggelaten voorinstelling wordt verwijderd (niet zolang een planning haar gebruikt)."
+          "description": "De hele lijst op volgorde, elk met een id, een naam en een optionele kleur. Een voorinstelling zonder id is nieuw. Een weggelaten voorinstelling wordt verwijderd (niet zolang een schema haar gebruikt)."
         },
         "temperatures": {
           "name": "Temperaturen",
@@ -574,22 +574,22 @@
   },
   "exceptions": {
     "no_schedule": {
-      "message": "{room} heeft geen planning: maak er een of zet planning uit"
+      "message": "{room} heeft geen schema: maak er een of zet schema uit"
     },
     "schedules_blocked": {
-      "message": "Planningen kunnen nu niet gebruikt worden (zie Reparaties), dus {room} kan niet gewijzigd worden"
+      "message": "Schema's kunnen nu niet gebruikt worden (zie Reparaties), dus {room} kan niet gewijzigd worden"
     },
     "unknown_preset": {
       "message": "Onbekende voorinstelling {preset}"
     },
     "no_week": {
-      "message": "{room} heeft geen planning om aan te zetten: stuur een week mee"
+      "message": "{room} heeft geen schema om aan te zetten: stuur een week mee"
     },
     "override_target_or_preset": {
       "message": "Geef een temperatuur of een voorinstelling, niet allebei"
     },
     "scheduling_off": {
-      "message": "{room} heeft planning uit: stel het doel of de voorinstelling direct in"
+      "message": "{room} heeft schema uit: stel het doel of de voorinstelling direct in"
     },
     "guest_end_in_past": {
       "message": "De eindtijd van gastmodus ligt in het verleden"
@@ -604,7 +604,7 @@
       "message": "{entity} is geen ruimte van dit verwarmingssysteem"
     },
     "preset_in_use": {
-      "message": "Een voorinstelling die je verwijderde wordt nog gebruikt in de planning van {rooms}: pas die planningen eerst aan"
+      "message": "Een voorinstelling die je verwijderde wordt nog gebruikt in het schema van {rooms}: pas die schema's eerst aan"
     },
     "builtin_needs_temperature": {
       "message": "{room}: Eco en Warm hebben altijd een temperatuur nodig"
@@ -615,12 +615,12 @@
   },
   "issues": {
     "rooms_without_schedule": {
-      "title": "Ruimtes zonder planning in {system}",
-      "description": "Deze ruimtes hebben geen planning en houden {temperature} °C aan: {rooms}.\n\nMaak voor elk een planning (de standaardweek is genoeg om te beginnen), of zet planning uit voor een ruimte die je zelf regelt."
+      "title": "Ruimtes zonder schema in {system}",
+      "description": "Deze ruimtes hebben geen schema en houden {temperature} °C aan: {rooms}.\n\nMaak voor elk een schema (de standaardweek is genoeg om te beginnen), of zet schema uit voor een ruimte die je zelf regelt."
     },
     "schedules_blocked": {
-      "title": "Planningen van {system} kunnen niet gebruikt worden",
-      "description": "{reason}. Elke ruimte houdt de temperatuur zonder planning aan, en het planningsbestand blijft zoals het is. Zet een back-up terug of installeer de versie die het schreef."
+      "title": "Schema's van {system} kunnen niet gebruikt worden",
+      "description": "{reason}. Elke ruimte houdt de temperatuur zonder schema aan, en het schemabestand blijft zoals het is. Zet een back-up terug of installeer de versie die het schreef."
     },
     "remote_control_off": {
       "title": "Thermostaat van {system} negeert de kamertemperatuur",
