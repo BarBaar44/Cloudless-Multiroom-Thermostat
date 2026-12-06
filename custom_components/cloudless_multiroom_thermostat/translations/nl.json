@@ -158,7 +158,8 @@
           "heat_source_room_temperature": "Invoer kamertemperatuur (bèta)",
           "heat_source_control": "Modus kamertemperatuur (bèta)",
           "closed_valve_guard": "Niet stoken op dichte kranen",
-          "closed_valve_delay": "Wachttijd dichte kranen"
+          "closed_valve_delay": "Wachttijd dichte kranen",
+          "valve_exercise": "Radiatorkranen bewegen"
         },
         "data_description": {
           "heat_source_entity": "Schakelaar: het relais van de ketel. Klimaat: de klimaatentiteit van de ESPHome- of DIYLess-thermostaat. OTGW: de klimaatentiteit van de OpenTherm Gateway. Deze krijgt het doel van de winnende ruimte. Klimaat en OTGW regelen op hun eigen kamertemperatuur, tenzij ze de sensor Temperatuur winnende ruimte lezen (de ESPHome-PID in thermostat.yaml doet dat); zie Hoe het werkt in de documentatie (docs/how-it-works.md). Wat de thermostaat moet kunnen: Eisen aan de thermostaat (docs/thermostat.md).",
@@ -171,7 +172,8 @@
           "heat_source_room_temperature": "Optioneel, alleen klimaat. Een getal op de thermostaat dat de kamertemperatuur ontvangt waarop hij regelt, zoals remotetemp op EMS-ESP. Het krijgt de Temperatuur winnende ruimte bij elke verandering, hooguit eens per minuut, zodat de thermostaat de winnende ruimte volgt. Het systeem uitschakelen of verwijderen zet het op -1, waarmee de thermostaat terug op zijn eigen sensor gaat. Bèta: zie EMS-ESP in Eisen aan de thermostaat (docs/thermostat.md).",
           "heat_source_control": "Optioneel, samen met de invoer kamertemperatuur. De select die de thermostaat op die invoer zet, zoals control op EMS-ESP. Zet die zelf op een type afstandsbediening; zolang hij uit staat meldt een reparatie dat de verstuurde temperatuur genegeerd wordt.",
           "closed_valve_guard": "Zolang er warmte gevraagd wordt en elke TRV langer dan de wachttijd dicht is, stopt de warmtevraag, zodat de ketel niet stookt op een dicht circuit. Een ruimte zonder TRV's, of een TRV die het niet kan melden, telt altijd als open.",
-          "closed_valve_delay": "Hoe lang elke TRV dicht moet zijn voordat de warmtevraag stopt."
+          "closed_valve_delay": "Hoe lang elke TRV dicht moet zijn voordat de warmtevraag stopt.",
+          "valve_exercise": "Standaard uit. Ongeveer eens per week gaat elke TRV een paar minuten helemaal open, één ruimte tegelijk, op een rustig moment dat de integratie kiest (overdag, geen warmtevraag, geen schakelmoment binnenkort), zodat kranen niet vastzitten door kalk. De ketel stookt er nooit voor. Laat het uit als je TRV's dit zelf doen."
         }
       },
       "presence": {

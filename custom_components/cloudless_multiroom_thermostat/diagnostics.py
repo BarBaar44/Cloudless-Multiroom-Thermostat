@@ -40,6 +40,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: CMTConf
                 "delta": controller.winner.delta,
             },
         },
+        "valve_exercise": {"room_id": controller.exercise.room_id, "last": controller.exercise.last},
         "rooms": {room_id: _room(controller, room) for room_id, room in controller.rooms.items()},
         "schedules": _schedules(controller),
         "learning": await _learning(hass, controller),
