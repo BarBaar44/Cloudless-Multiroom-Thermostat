@@ -364,6 +364,26 @@
       }
     },
     "sensor": {
+      "decision": {
+        "name": "Why this target",
+        "state": {
+          "off": "Switched off",
+          "window": "Window open",
+          "paused": "Paused",
+          "away": "Away: rooms off",
+          "preset_off": "Preset means off",
+          "frost_guard": "Frost guard",
+          "away_eco": "Away: lowered to eco",
+          "override": "Changed by hand",
+          "sun_assist": "Waiting for the sun",
+          "schedule": "Schedule",
+          "manual": "Changed by hand, ends by itself",
+          "scheduling_off": "Scheduling off",
+          "no_schedule": "No schedule",
+          "suspended": "Schedules suspended",
+          "schedules_blocked": "Schedules can't be used"
+        }
+      },
       "winner": {
         "name": "Winning room"
       },

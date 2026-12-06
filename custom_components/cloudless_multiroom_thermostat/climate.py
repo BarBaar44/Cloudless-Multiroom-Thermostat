@@ -42,6 +42,7 @@ from .const import (
     signal_update,
 )
 from .controller import HeatingController, Room
+from .decision import room_decision
 from .entity import room_device_info
 from .schedule import PRESET_OFF, SCHEDULING_OFF, SCHEDULING_ON
 
@@ -211,6 +212,8 @@ class RoomClimate(ClimateEntity, RestoreEntity):
             "is_winner": ctl.winner.room_id == room.room_id,
             "drives_heat_source": room.drives,
             "external_sensor_ignored": bool(ctl.external_sensor_ignored(room)),
+            # Why this target: the rule that won and what was added on top (#219)
+            "decision": room_decision(ctl, room).as_dict(),
             **ctl.scheduler.attributes(room),
         }
 

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Why this target** ([#219](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/219)). Every room gets a diagnostic sensor that says which rule set its target: the schedule, a change by hand, away, a window, a pause, sun assist, frost guard, a preset that means Off, or no schedule. Its attributes give the details (until when, the next change, the eco temperature) and what applies on top (the winner's overshoot buffer, heats along only, guest mode). The room climate has the same as a `decision` attribute. The card shows the two that were hidden: *Away · lowered to 15°* and *Frost guard · heats to 10°*. All reasons: [Reference](docs/reference.md#per-room).
 - **In Dutch** ([#236](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/236)). Setup, options, room forms, entities, services, errors and repairs show in Dutch when Home Assistant is set to Dutch. A test keeps every Dutch text matched to the English one, with the same placeholders. The Heating Control Card stays English for now.
 
 ## 2.0.9

@@ -364,6 +364,26 @@
       }
     },
     "sensor": {
+      "decision": {
+        "name": "Waarom dit doel",
+        "state": {
+          "off": "Uitgezet",
+          "window": "Raam open",
+          "paused": "Gepauzeerd",
+          "away": "Afwezig: ruimtes uit",
+          "preset_off": "Voorinstelling betekent uit",
+          "frost_guard": "Vorstbeveiliging",
+          "away_eco": "Afwezig: omlaag naar eco",
+          "override": "Met de hand gewijzigd",
+          "sun_assist": "Wacht op de zon",
+          "schedule": "Schema",
+          "manual": "Met de hand gewijzigd, eindigt vanzelf",
+          "scheduling_off": "Schema uit",
+          "no_schedule": "Geen schema",
+          "suspended": "Schema's opgeschort",
+          "schedules_blocked": "Schema's niet bruikbaar"
+        }
+      },
       "winner": {
         "name": "Winnende ruimte"
       },
