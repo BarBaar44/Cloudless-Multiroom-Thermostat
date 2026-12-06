@@ -45,7 +45,7 @@ _LOGGER = logging.getLogger(__name__)
 
 # What a coming version changes or removes. Logged once per Home Assistant run.
 V2_REPORT_NOTICE = (
-    "Cloudless Multiroom Thermostat v2.1.0 removes the 21:00 evening report, the Learning features "
+    "Cloudless Multiroom Thermostat v2.1.1 removes the 21:00 evening report, the Learning features "
     "report sensor, the Evening notification option and the experimental_report service; "
     "the learning features move to live sensors and a learning view in the card. "
     "See the upgrading docs (docs/upgrading.md)"
@@ -187,7 +187,7 @@ def _set_guest_mode_handler(hass: HomeAssistant) -> ServiceHandler:
 
 def _experimental_report_handler(hass: HomeAssistant) -> ServiceHandler:
     async def _experimental_report(call: ServiceCall) -> None:
-        _LOGGER.warning("The experimental_report service is removed in v2.1.0 (deprecated)")
+        _LOGGER.warning("The experimental_report service is removed in v2.1.1 (deprecated)")
         for entry in _called_entries(hass, call):
             runner = entry.runtime_data.learning
             if runner is not None:
