@@ -54,13 +54,15 @@
           "trvs": "Radiator valves (TRVs)",
           "external_temperature_inputs": "TRV external temperature inputs",
           "external_sensor_selects": "TRV external sensor selects",
-          "trv_changes_by_hand": "Changes on the TRV count as by hand"
+          "trv_changes_by_hand": "Changes on the TRV count as by hand",
+          "bypass": "Always open (bypass)"
         },
         "data_description": {
           "trvs": "Optional. A room without TRVs only adds heat demand.",
           "external_temperature_inputs": "Optional. Number entities that receive the room temperature (for example Sonoff TRVZB or Shelly BLU TRV).",
           "external_sensor_selects": "Optional. Select entities that tell a TRV to use the external temperature (Sonoff TRVZB: temperature sensor select). Kept on the remote option while the room sensor works.",
-          "trv_changes_by_hand": "On: a target set on the TRV itself (its knob or its own app) becomes a change by hand on the room, as if it came from the card. Off: the TRV gets the room's target back."
+          "trv_changes_by_hand": "On: a target set on the TRV itself (its knob or its own app) becomes a change by hand on the room, as if it came from the card. Off: the TRV gets the room's target back.",
+          "bypass": "Holds this room's TRVs fully open at all times, whatever the room's state, so water always has a way through: for a house where every radiator has a TRV and there is no bypass. The room never drives the heat source; it heats along whenever another room does. On a Sonoff TRVZB the valve is also fixed open (valve opening 100, closing 0)."
         }
       },
       "room_schedule": {
@@ -288,13 +290,15 @@
             "trvs": "Radiator valves (TRVs)",
             "external_temperature_inputs": "TRV external temperature inputs",
             "external_sensor_selects": "TRV external sensor selects",
-            "trv_changes_by_hand": "Changes on the TRV count as by hand"
+            "trv_changes_by_hand": "Changes on the TRV count as by hand",
+            "bypass": "Always open (bypass)"
           },
           "data_description": {
             "trvs": "Optional. A room without TRVs only adds heat demand.",
             "external_temperature_inputs": "Optional. Number entities that receive the room temperature (for example Sonoff TRVZB or Shelly BLU TRV).",
             "external_sensor_selects": "Optional. Select entities that tell a TRV to use the external temperature (Sonoff TRVZB: temperature sensor select). Kept on the remote option while the room sensor works.",
-            "trv_changes_by_hand": "On: a target set on the TRV itself (its knob or its own app) becomes a change by hand on the room, as if it came from the card. Off: the TRV gets the room's target back."
+            "trv_changes_by_hand": "On: a target set on the TRV itself (its knob or its own app) becomes a change by hand on the room, as if it came from the card. Off: the TRV gets the room's target back.",
+            "bypass": "Holds this room's TRVs fully open at all times, whatever the room's state, so water always has a way through: for a house where every radiator has a TRV and there is no bypass. The room never drives the heat source; it heats along whenever another room does. On a Sonoff TRVZB the valve is also fixed open (valve opening 100, closing 0)."
           }
         },
         "schedule": {
@@ -375,6 +379,7 @@
       "decision": {
         "name": "Why this target",
         "state": {
+          "bypass": "Always open (bypass)",
           "off": "Switched off",
           "window": "Window open",
           "paused": "Paused",
@@ -660,7 +665,7 @@
     },
     "valves_closed": {
       "title": "Heat request of {system} stopped: every valve is closed",
-      "description": "Rooms ask for heat, but every TRV has said it is closed for a while: {trvs}. The heat request is stopped so the boiler doesn't fire into a closed circuit, and comes back as soon as a valve opens.\n\nCommon causes: a TRV that fell back to its own sensor (a Sonoff TRVZB does after 2 hours without an external temperature), a stuck valve, or a house where every radiator has a TRV and there is no bypass."
+      "description": "Rooms ask for heat, but every TRV has said it is closed for a while: {trvs}. The heat request is stopped so the boiler doesn't fire into a closed circuit, and comes back as soon as a valve opens.\n\nCommon causes: a TRV that fell back to its own sensor (a Sonoff TRVZB does after 2 hours without an external temperature), a stuck valve, or a house where every radiator has a TRV and there is no bypass. One room set to Always open (bypass) keeps a way through."
     }
   }
 }

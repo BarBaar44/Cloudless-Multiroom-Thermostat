@@ -589,8 +589,10 @@ test("decision line: away lowered to eco, frost guard; other reasons keep the sc
       [LIVING]: room("Living Room", 18, 19, sched({ decision: { reason: "away_eco", target: 15, params: {} } })),
       [OFFICE]: room("Office", 9, 10, sched({ decision: { reason: "frost_guard", target: 10, params: {} } })),
       [HALL]: room("Hallway", 17, 15, sched({ schedule_state: "suspended", decision: { reason: "suspended" } })),
+      "climate.gang": room("Gang", 17, 15, sched({ decision: { reason: "bypass", target: 15, params: {} } })),
     }),
   );
+  assert.strictEqual(schedLine(c, "Gang").text, "Bypass · always open");
   assert.strictEqual(schedLine(c, "Living Room").text, "Away · lowered to 15°");
   assert.strictEqual(schedLine(c, "Office").text, "Frost guard · heats to 10°");
   assert.strictEqual(schedLine(c, "Hallway").text, "Suspended · holds 15°");

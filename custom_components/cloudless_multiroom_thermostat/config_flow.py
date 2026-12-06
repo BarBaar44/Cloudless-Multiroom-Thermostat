@@ -22,6 +22,7 @@ from .const import (
     AWAY_MODES,
     CONF_AWAY_MODE,
     CONF_BUFFER,
+    CONF_BYPASS,
     CONF_CH_SWITCH,
     CONF_DRIVES_SOURCE,
     CONF_ECO_TEMP,
@@ -590,6 +591,7 @@ def sensors_schema(windows: bool) -> vol.Schema:
         vol.Optional(CONF_EXT_TEMP, default=[]): _entities("number", multiple=True),
         vol.Optional(CONF_EXT_SELECT, default=[]): _entities("select", multiple=True),
         vol.Required(CONF_TRV_BY_HAND, default=DEFAULT_TRV_BY_HAND): selector.BooleanSelector(),
+        vol.Required(CONF_BYPASS, default=False): selector.BooleanSelector(),
     }
     if windows:
         fields.update(

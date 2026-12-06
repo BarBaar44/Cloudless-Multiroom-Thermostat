@@ -211,6 +211,7 @@ class RoomClimate(ClimateEntity, RestoreEntity):
             "effective_target": ctl.effective_target(room),
             "is_winner": ctl.winner.room_id == room.room_id,
             "drives_heat_source": room.drives,
+            "bypass": room.bypass,
             "external_sensor_ignored": bool(ctl.external_sensor_ignored(room)),
             # Why this target: the rule that won and what was added on top (#219)
             "decision": room_decision(ctl, room).as_dict(),

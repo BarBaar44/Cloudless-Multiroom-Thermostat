@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from typing import Any
 from unittest.mock import patch
 
@@ -47,7 +48,7 @@ def _trvs(hass: HomeAssistant, action: str) -> None:
 
 async def test_every_valve_closed_stops_the_heat_request(hass: HomeAssistant, setup) -> None:
     entry, calls = setup
-    clock: dict[str, Any] = {"now": 1000.0}
+    clock: dict[str, Any] = {"now": time.monotonic()}  # after the sends the setup made
     with patch("custom_components.cloudless_multiroom_thermostat.controller._clock", lambda: clock["now"]):
         await _heat(hass, "climate.living")
         hass.states.async_set("climate.boiler", "heat", {"temperature": 19})
@@ -79,7 +80,7 @@ async def test_guard_off_in_the_settings(hass: HomeAssistant, setup) -> None:
     hass.config_entries.async_update_entry(entry, options={**entry.options, "closed_valve_guard": False})
     await hass.config_entries.async_reload(entry.entry_id)
     await _tick(hass)
-    clock: dict[str, Any] = {"now": 1000.0}
+    clock: dict[str, Any] = {"now": time.monotonic()}  # after the sends the setup made
     with patch("custom_components.cloudless_multiroom_thermostat.controller._clock", lambda: clock["now"]):
         await _heat(hass, "climate.living")
         _trvs(hass, "idle")
@@ -95,7 +96,7 @@ async def test_a_room_without_trvs_is_always_an_open_path(hass: HomeAssistant, s
     hass.config_entries.async_update_subentry(entry, sub, data={**sub.data, "trvs": []})
     await hass.config_entries.async_reload(entry.entry_id)
     await _tick(hass)
-    clock: dict[str, Any] = {"now": 1000.0}
+    clock: dict[str, Any] = {"now": time.monotonic()}  # after the sends the setup made
     with patch("custom_components.cloudless_multiroom_thermostat.controller._clock", lambda: clock["now"]):
         await _heat(hass, "climate.living")
         for trv in TRVS[:2]:

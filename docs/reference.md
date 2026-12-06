@@ -24,7 +24,8 @@ Each room is a device with these entities.
 | `window_open` | `true` while a window counts as open |
 | `effective_target` | The target actually sent to the TRVs and the heat source: the room's target, its eco temperature when away lowers rooms, or the off temperature while off or paused. The winner's TRVs get this plus the overshoot buffer |
 | `is_winner` | `true` while this room drives the heat source |
-| `drives_heat_source` | The room's **Drives the heat source** setting. See [Rooms](rooms.md#drives-the-heat-source) |
+| `drives_heat_source` | The room's **Drives the heat source** setting (always `false` for a bypass room). See [Rooms](rooms.md#drives-the-heat-source) |
+| `bypass` | `true` for a room set to **Always open (bypass)**. See [Rooms](rooms.md#always-open-bypass) |
 | `external_sensor_ignored` | `true` while a TRV external sensor select is not on its remote option and the room sensor works. See [Rooms](rooms.md#trv-external-sensor-selects) |
 | `schedule_state` | `active` (follows its schedule), `none` (no schedule: holds the Temperature without schedule), `off` (scheduling off), `suspended`, `blocked` (schedule file can't be used). See [Schedules](schedules.md) |
 | `next_change` | Next schedule change: `at` (local time) and `preset`, or none |
@@ -41,6 +42,7 @@ The room's `hvac_action` is heating while it is the winner or a passenger and th
 
 | Reason | The target comes from |
 |---|---|
+| `bypass` | Always open (bypass): its TRVs get their highest target, whatever the room does |
 | `off` | The room is switched off: the off temperature |
 | `window` | A window or door is open: the off temperature |
 | `paused` | Paused with `pause_room`: the off temperature |

@@ -30,6 +30,7 @@ if TYPE_CHECKING:
     from .controller import HeatingController, Room
 
 # Reason keys, in the order they win. The sensor's states; translated in en.json and nl.json.
+BYPASS: Final = "bypass"  # always open: the TRVs are held fully open
 OFF: Final = "off"  # the room is switched off
 WINDOW: Final = "window"  # a window or door is open
 PAUSED: Final = "paused"  # paused by hand (pause_room)
@@ -47,6 +48,7 @@ SUSPENDED: Final = "suspended"  # schedules suspended: the temperature without s
 SCHEDULES_BLOCKED: Final = "schedules_blocked"  # the schedule file can't be used
 
 REASONS: Final = [
+    BYPASS,
     OFF,
     WINDOW,
     PAUSED,
@@ -97,6 +99,8 @@ def _local(iso: str | None) -> str | None:
 
 def room_decision(ctl: HeatingController, room: Room) -> Decision:
     """Why the room has the target the controller sends now."""
+    if room.bypass:
+        return Decision(BYPASS, ctl.effective_target(room), room.preset, {}, _adjustments(ctl, room))
     target = ctl.effective_target(room)
     reason, params = _held(ctl, room) or _own(ctl, room)
     return Decision(reason, target, room.preset, params, _adjustments(ctl, room))
