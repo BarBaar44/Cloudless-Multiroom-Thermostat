@@ -609,7 +609,7 @@ def test_v2_notices_logged_once(caplog) -> None:
     _NOTICES_LOGGED.clear()
     for _ in range(2):
         _log_v2_notice(V2_REPORT_NOTICE)
-    assert caplog.text.count("v2.1.0 removes the 21:00 evening report") == 1
+    assert caplog.text.count("v2.1.1 removes the 21:00 evening report") == 1
 
 
 SELECT_OPTS = {"options": ["local_temperature", "remote_temperature", "remote_source_offline"]}

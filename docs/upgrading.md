@@ -25,6 +25,6 @@ Every release on the [releases page](https://github.com/BarBaar44/Cloudless-Mult
 
 v2.0 runs a week schedule per room inside the integration. **Every room you already had starts without a schedule and holds 15 °C** until you make one or turn scheduling off for it. Read [Upgrading to v2.0](upgrade-v2.md) before you install it: the steps, every behaviour change and what to do with your own automations.
 
-## Coming: v2.1
+## Coming: v2.1.1
 
-v2.1 replaces the 21:00 evening report with live learning data: the report, the Learning features report sensor, the Evening notification option and the `experimental_report` service go, and the same information becomes live sensors with long-term statistics, events you can notify from in an automation, and a learning view in the card. Home Assistant's log says so once per start. If a dashboard or automation uses the report sensor or the service, plan to replace it. What else is planned: the [roadmap](../ROADMAP.md).
+v2.1.1 replaces the 21:00 evening report with live learning data: the report, the Learning features report sensor, the Evening notification option and the `experimental_report` service go, and the same information becomes live sensors with long-term statistics, events you can notify from in an automation, and a learning view in the card. Home Assistant's log says so once per start. If a dashboard or automation uses the report sensor or the service, plan to replace it. What else is planned: the [roadmap](../ROADMAP.md).
