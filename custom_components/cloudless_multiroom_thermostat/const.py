@@ -18,6 +18,11 @@ CONF_PRESENCE: Final = "presence_entity"
 CONF_AWAY_MODE: Final = "away_mode"
 CONF_SKIP_UNCHANGED: Final = "skip_unchanged_writes"
 CONF_HEARTBEAT_MIN: Final = "external_temp_heartbeat"
+# No heat request into closed valves (#186)
+CONF_VALVE_GUARD: Final = "closed_valve_guard"
+CONF_VALVE_DELAY_MIN: Final = "closed_valve_delay"
+DEFAULT_VALVE_GUARD: Final = True
+DEFAULT_VALVE_DELAY_MIN: Final = 5
 CONF_NO_SCHEDULE_TEMP: Final = "temperature_without_schedule"
 # Climate heat source only (beta, #255): a number on the thermostat that takes the
 # room temperature it regulates on (EMS-ESP remotetemp), and the select that puts

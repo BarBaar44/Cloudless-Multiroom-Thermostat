@@ -74,6 +74,8 @@ from .const import (
     CONF_TEMP_SENSOR,
     CONF_TRV_BY_HAND,
     CONF_TRVS,
+    CONF_VALVE_DELAY_MIN,
+    CONF_VALVE_GUARD,
     CONF_WARM_TEMP,
     CONF_WINDOW_CLOSE_DELAY,
     CONF_WINDOW_OPEN_DELAY,
@@ -96,6 +98,8 @@ from .const import (
     DEFAULT_SKIP_UNCHANGED,
     DEFAULT_STEP,
     DEFAULT_TRV_BY_HAND,
+    DEFAULT_VALVE_DELAY_MIN,
+    DEFAULT_VALVE_GUARD,
     DEFAULT_WARM_TEMP,
     DEFAULT_WEEK_CHOICE,
     DEFAULT_WINDOW_CLOSE_DELAY,
@@ -214,6 +218,12 @@ SETTINGS_SCHEMA = vol.Schema(
         vol.Required(CONF_HEARTBEAT_MIN, default=DEFAULT_HEARTBEAT_MIN): selector.NumberSelector(
             selector.NumberSelectorConfig(
                 min=5, max=240, step=5, mode=selector.NumberSelectorMode.BOX, unit_of_measurement="min"
+            )
+        ),
+        vol.Required(CONF_VALVE_GUARD, default=DEFAULT_VALVE_GUARD): selector.BooleanSelector(),
+        vol.Required(CONF_VALVE_DELAY_MIN, default=DEFAULT_VALVE_DELAY_MIN): selector.NumberSelector(
+            selector.NumberSelectorConfig(
+                min=1, max=60, step=1, mode=selector.NumberSelectorMode.BOX, unit_of_measurement="min"
             )
         ),
     }

@@ -174,6 +174,8 @@ def _adjustments(ctl: HeatingController, room: Room) -> list[str]:
             out.append("overshoot_buffer")
     if not room.drives:
         out.append("heats_along")
+    if ctl.valve_guard.stopped and ctl.is_heating(room):
+        out.append("valves_closed")
     if ctl.feature(FEATURE_PRESENCE) and not ctl.presence_home and ctl.scheduler.guest_active():
         out.append("guest_mode")
     if not ctl.present and ctl.scheduler.keeps_when_away(room):

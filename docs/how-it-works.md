@@ -42,6 +42,14 @@ Turn off **Drives the heat source** for a room that may be heated but must never
 
 The room sensor's reading is also pushed to the TRVs' external temperature inputs, with a heartbeat (some TRVs, like the Sonoff TRVZB, fall back to their own sensor after 2 hours without an update). A TRV's own sensor sits on the radiator and reads warm; this way the room climate, the winner choice and the TRV all work from the same number. TRV writes are skipped when nothing changed, to save batteries.
 
+## Closed valves
+
+The heat request comes from the room temperatures, not from the valves. If every TRV is closed while a room asks for heat, the boiler fires into a closed circuit: it short cycles, the return comes back too hot, some boilers report a fault. That happens when a TRV falls back to its own sensor (a Sonoff TRVZB does after 2 hours without an external temperature) and thinks the room is warm, when a valve sticks, or in a house where every radiator has a TRV and there is no bypass.
+
+So while heat is asked, the integration watches the TRVs. A TRV counts as closed when it says it isn't heating (`hvac_action` idle or off) or reports a valve opening of 10 % or less. When every TRV has been closed for the **Closed valves delay** (5 minutes by default), the heat request stops: the heat source gets the off temperature, the central heating switch goes off. The TRVs keep their targets, and as soon as one opens the heat request is back. A repair names the TRVs meanwhile, the winning room sensor's `valves_closed` attribute is `true`, and the rooms' **Why this target** shows `valves_closed`.
+
+It never stops on an unknown: a room without TRVs (its radiator is always open) or a TRV that doesn't report whether it heats counts as open. Turn it off in the system settings with **Stop heating into closed valves**. A house where every radiator has a TRV is better off with a bypass, or one radiator kept fully open.
+
 ## Windows and presence
 
 An open window (after its open delay) holds its room off and sets its TRVs to the off temperature; when it closes, the room returns to its own mode and target. When everybody is away, rooms go off or to eco; they return when someone is home. Window has priority over a manual pause, which has priority over away. Details: [Windows](windows.md) and [Away](away.md).
