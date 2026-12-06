@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **In Dutch** ([#236](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/236)). Setup, options, room forms, entities, services, errors and repairs show in Dutch when Home Assistant is set to Dutch. A test keeps every Dutch text matched to the English one, with the same placeholders. The Heating Control Card stays English for now.
+
 - **Download diagnostics.** *Settings → Devices & services → Cloudless Multiroom Thermostat → ⋮ → Download diagnostics* saves the heating system's settings, every room's state, the winner, the schedule file and the size of each learning file in one file, to attach to an issue. See [Troubleshooting](docs/troubleshooting.md#download-diagnostics).
 - **Docs: how to remove it,** in [Getting started](docs/getting-started.md#removing-it): what goes with the integration, what to do with the heat source, and where the learning files stay.
 - **One heating system per heat source.** Setting up a second heating system on a heat source that already has one now stops with a clear message: two systems would fight over it. Existing setups are not touched.
