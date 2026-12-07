@@ -86,6 +86,7 @@
           "learn_room": "Room to follow",
           "learn_comfort_weekday": "Comfort time on weekdays",
           "learn_comfort_weekend": "Comfort time at weekends",
+          "learn_diyless": "Read boiler telemetry from the DIYLess thermostat",
           "learn_outdoor": "Outdoor temperature",
           "learn_weather": "Weather forecast",
           "learn_people": "People at home",
@@ -132,7 +133,8 @@
           "learn_integral": "Optional PID integral sensor (ESPHome reports it x100).",
           "learn_auto_apply": "Off by default. On: after each warm-up the advice is written to the Kp or Ki number (one value, 10% at most, within the limits); after 2 more warm-ups in the same outdoor band the change stays only when the problem got smaller, otherwise it is reverted and never tried again. Every change shows in the evening report. Needs all three PID numbers.",
           "learn_notify": "The 21:00 report always goes to the Learning features report sensor (show it with a Markdown card). Events only: a notification only when something happened that day (a PID change applied, kept or reverted, a boiler setting changed, a feature proved itself or needs more data again, an unreadable file moved aside). Summary: three lines every evening, plus events. Full report: the whole report, as before 1.7.0.",
-          "learn_gas_price_before6": "Optional, shown next to the night prediction (for example Frank Energie)."
+          "learn_gas_price_before6": "Optional, shown next to the night prediction (for example Frank Energie).",
+          "learn_diyless": "Your heat source is a DIYLess thermostat. On: the integration reads its state over MQTT and adds sensors for the burner flame, hot water, central heating, flow temperature, requested flow temperature, modulation, water pressure and fault. They feed the fields below that you leave empty; a field you fill in wins. Needs the MQTT integration."
         }
       },
       "init": {
@@ -452,6 +454,18 @@
       },
       "learn_base_per_day": {
         "name": "Base gas use per day"
+      },
+      "diyless_flow": {
+        "name": "Boiler flow temperature"
+      },
+      "diyless_flow_request": {
+        "name": "Boiler requested flow temperature"
+      },
+      "diyless_modulation": {
+        "name": "Boiler modulation"
+      },
+      "diyless_pressure": {
+        "name": "Boiler water pressure"
       }
     },
     "binary_sensor": {
@@ -460,6 +474,18 @@
       },
       "paused": {
         "name": "Paused"
+      },
+      "diyless_flame": {
+        "name": "Boiler flame"
+      },
+      "diyless_dhw": {
+        "name": "Boiler hot water"
+      },
+      "diyless_ch_active": {
+        "name": "Boiler central heating"
+      },
+      "diyless_fault": {
+        "name": "Boiler fault"
       }
     },
     "switch": {

@@ -123,6 +123,7 @@ CONF_LEARN_KP: Final = "learn_kp"
 CONF_LEARN_KI: Final = "learn_ki"
 CONF_LEARN_KD: Final = "learn_kd"
 CONF_LEARN_INTEGRAL: Final = "learn_integral"
+CONF_LEARN_DIYLESS: Final = "learn_diyless"  # read boiler telemetry from a DIYLess on stock firmware
 CONF_LEARN_AUTO_APPLY: Final = "learn_auto_apply"  # write the PID advice to the Kp/Ki numbers
 CONF_LEARN_NOTIFY: Final = "learn_notify"  # what the 21:00 report posts as a notification
 NOTIFY_OFF: Final = "off"

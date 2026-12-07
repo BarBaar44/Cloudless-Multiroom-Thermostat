@@ -84,6 +84,8 @@ The heating system is a device with these entities.
 
 **Learning features** add five sensors to the heating system when they are switched on: gas per degree-day, night prediction, last warm-up overshoot, PID advice and the learning features report. Their states and attributes are in [Learning features](learning.md#where-each-feature-stands). They also add diagnostic sensors with long-term statistics for the numbers worth following over a season (see [Long-term statistics](learning.md#long-term-statistics)).
 
+**DIYLess boiler telemetry**, when switched on, adds `binary_sensor.<system>_boiler_flame`, `_boiler_hot_water`, `_boiler_central_heating`, `_boiler_fault` and `sensor.<system>_boiler_flow_temperature`, `_boiler_requested_flow_temperature`, `_boiler_modulation`, `_boiler_water_pressure`, read from the thermostat over MQTT (see [Thermostat](thermostat.md#boiler-telemetry-from-the-stock-firmware)).
+
 Attributes added since v1.9:
 
 | Sensor | Attribute | Meaning |

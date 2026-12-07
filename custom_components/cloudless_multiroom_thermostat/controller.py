@@ -234,6 +234,7 @@ class HeatingController:
         self.presence_home = True  # what the presence entity says
         self._was_home = True  # effective, guest mode included: away starts when it turns False
         self.learning: Any = None  # LearningRunner when enabled in options
+        self.diyless: Any = None  # DiylessTelemetry when its learning option is on
         self.schedules: ScheduleStore | None = None  # loaded in async_setup_entry
         from .scheduler import Scheduler
 

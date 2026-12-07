@@ -1,4 +1,4 @@
-"""System sensors (winning room, process value, legacy delta JSON) and each room's decision."""
+"""System sensors (winning room, process value, legacy delta JSON, DIYLess telemetry) and each room's decision."""
 
 from __future__ import annotations
 
@@ -11,7 +11,14 @@ from homeassistant.components.sensor import (
     SensorEntityDescription,
     SensorStateClass,
 )
-from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfTemperature, UnitOfTime, UnitOfVolume
+from homeassistant.const import (
+    PERCENTAGE,
+    EntityCategory,
+    UnitOfPressure,
+    UnitOfTemperature,
+    UnitOfTime,
+    UnitOfVolume,
+)
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
@@ -20,7 +27,8 @@ from . import CMTConfigEntry
 from .const import SUBENTRY_ROOM, signal_update
 from .controller import HeatingController, Room
 from .decision import REASONS, room_decision
-from .entity import room_device_info, system_device_info
+from .diyless import SENSOR_FIELDS, signal_diyless, unique_id
+from .entity import remove_entity, room_device_info, system_device_info
 
 # Entities only change the integration's own state; nothing to throttle
 PARALLEL_UPDATES = 0
@@ -45,6 +53,11 @@ async def async_setup_entry(
             async_add_entities([DecisionSensor(controller, controller.rooms[sub_id])], config_subentry_id=sub_id)
     if controller.learning is not None:
         async_add_entities([LearningSensor(controller, desc) for desc in LEARNING_SENSORS + LEARNING_STAT_SENSORS])
+    if controller.diyless is not None:
+        async_add_entities([DiylessSensor(controller, desc) for desc in DIYLESS_SENSORS])
+    else:
+        for key in SENSOR_FIELDS:
+            remove_entity(hass, "sensor", unique_id(controller.entry.entry_id, key))
 
 
 class _SystemSensor(SensorEntity):
@@ -284,3 +297,59 @@ class LearningSensor(SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         return {**self._value[1], "learning": True}
+
+
+def _temp(key: str) -> SensorEntityDescription:
+    return SensorEntityDescription(
+        key=key,
+        translation_key=f"diyless_{key}",
+        device_class=SensorDeviceClass.TEMPERATURE,
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        state_class=SensorStateClass.MEASUREMENT,
+    )
+
+
+DIYLESS_SENSORS: tuple[SensorEntityDescription, ...] = (
+    _temp("flow"),
+    _temp("flow_request"),
+    SensorEntityDescription(
+        key="modulation",
+        translation_key="diyless_modulation",
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+    ),
+    SensorEntityDescription(
+        key="pressure",
+        translation_key="diyless_pressure",
+        device_class=SensorDeviceClass.PRESSURE,
+        native_unit_of_measurement=UnitOfPressure.BAR,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
+    ),
+)
+
+
+class DiylessSensor(SensorEntity):
+    """Boiler telemetry read from a DIYLess thermostat over MQTT."""
+
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+
+    def __init__(self, controller: HeatingController, description: SensorEntityDescription) -> None:
+        self._telemetry = controller.diyless
+        self.entity_description = description
+        self._attr_unique_id = unique_id(controller.entry.entry_id, description.key)
+        self._attr_device_info = system_device_info(controller)
+
+    async def async_added_to_hass(self) -> None:
+        self.async_on_remove(
+            async_dispatcher_connect(self.hass, signal_diyless(self._telemetry.entry_id), self.async_write_ha_state)
+        )
+
+    @property
+    def available(self) -> bool:
+        return bool(self._telemetry.available)
+
+    @property
+    def native_value(self) -> Any:
+        return self._telemetry.values.get(self.entity_description.key)
