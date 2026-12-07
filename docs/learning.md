@@ -152,6 +152,8 @@ The settings page asks for a lot of entities. You do not need all of them: each 
 
 ### Burner flame, Hot water active, Central heating active
 
+With a DIYLess on its stock firmware as the heat source, **Read boiler telemetry from the DIYLess thermostat** fills these three, the flow water temperature and the requested flow temperature for you ([Thermostat](thermostat.md#boiler-telemetry-from-the-stock-firmware)).
+
 - **What:** three on/off sensors from the boiler: is the flame burning, is the boiler making hot water for a tap or shower, and is it heating the house.
 - **Why:**
   - Together they split each day's gas into **hot water** and **heating**. Only the heating part depends on the weather, so without the split a long shower can look like a cold day. All three are needed for the split.

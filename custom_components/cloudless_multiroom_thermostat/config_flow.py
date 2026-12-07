@@ -40,6 +40,7 @@ from .const import (
     CONF_LEARN_DHW,
     CONF_LEARN_DHW_RATE,
     CONF_LEARN_DHW_SETPOINT,
+    CONF_LEARN_DIYLESS,
     CONF_LEARN_FLAME,
     CONF_LEARN_FLOW_REQUEST,
     CONF_LEARN_GAS,
@@ -119,6 +120,7 @@ from .const import (
     SCHEDULING_OFF_CHOICE,
     SUBENTRY_ROOM,
 )
+from .diyless import diyless_mac
 from .features import (
     FEATURE_LEARNING,
     FEATURE_PRESENCE,
@@ -345,8 +347,12 @@ def initial_schedule_schema() -> vol.Schema:
     )
 
 
-def learning_schema(rooms: dict[str, str]) -> vol.Schema:
-    """Entities for the learning features; everything optional."""
+def learning_schema(rooms: dict[str, str], diyless: bool = False) -> vol.Schema:
+    """Entities for the learning features; everything optional.
+
+    With a DIYLess thermostat as the heat source, one switch reads its boiler
+    telemetry over MQTT and feeds the fields left empty.
+    """
     room_options = [selector.SelectOptionDict(value=k, label=v) for k, v in rooms.items()]
     fields: dict[Any, Any] = {}
     if room_options:
@@ -357,6 +363,12 @@ def learning_schema(rooms: dict[str, str]) -> vol.Schema:
         {
             vol.Required(CONF_LEARN_COMFORT_WEEKDAY, default=DEFAULT_COMFORT_WEEKDAY): selector.TimeSelector(),
             vol.Required(CONF_LEARN_COMFORT_WEEKEND, default=DEFAULT_COMFORT_WEEKEND): selector.TimeSelector(),
+        }
+    )
+    if diyless:
+        fields[vol.Required(CONF_LEARN_DIYLESS, default=True)] = selector.BooleanSelector()
+    fields.update(
+        {
             vol.Optional(CONF_LEARN_OUTDOOR): _entities("sensor", device_class="temperature"),
             vol.Optional(CONF_LEARN_WEATHER): _entities("weather"),
             vol.Optional(CONF_LEARN_PEOPLE): _entities(["zone", "sensor"]),
@@ -558,7 +570,10 @@ class SettingsOptionsFlow(OptionsFlow):
             suggested.pop(CONF_LEARN_ROOM, None)
         return self.async_show_form(
             step_id="learning",
-            data_schema=self.add_suggested_values_to_schema(learning_schema(rooms), suggested),
+            data_schema=self.add_suggested_values_to_schema(
+                learning_schema(rooms, diyless_mac(self.hass, current.get(CONF_HEAT_SOURCE_ENTITY)) is not None),
+                suggested,
+            ),
             description_placeholders={"docs_url": DOCS_LEARNING_URL},
         )
 

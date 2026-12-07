@@ -127,7 +127,11 @@ class LearningRunner(NightMixin, GasMixin, ReportMixin):
         return self.ctl.settings
 
     def _entity(self, key: str) -> str | None:
-        return self._s.get(key) or None
+        """The entity set in the options; an empty field falls back to the DIYLess telemetry."""
+        if entity_id := self._s.get(key):
+            return str(entity_id)
+        telemetry = self.ctl.diyless
+        return telemetry.entity_for(key) if telemetry is not None else None
 
     @property
     def room(self) -> Room | None:

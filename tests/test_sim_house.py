@@ -19,6 +19,7 @@ does the boiler stop for an open window), not on single writes.
 from __future__ import annotations
 
 import importlib.util
+import json
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -30,7 +31,11 @@ from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigSubentryData
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_mqtt_message,
+    async_fire_time_changed,
+)
 
 from custom_components.cloudless_multiroom_thermostat.const import DOMAIN
 from custom_components.cloudless_multiroom_thermostat.learning import store
@@ -73,6 +78,9 @@ class SimHouse:
         self.max_flow = 0.0
         self.minute = 0
         self.gas = 1000.0
+        # A DIYLess on stock firmware publishes the boiler state as JSON over MQTT instead
+        self.diyless_topic: str | None = None
+        self.request = 0.0
 
     # --------------------------------------------------- fake device writes
     async def call(self, domain: str, service: str, data: dict[str, Any], key: str | None = None) -> None:
@@ -130,9 +138,22 @@ class SimHouse:
 
     def publish_boiler(self) -> None:
         b = self.house.boiler
-        self.hass.states.async_set("binary_sensor.flame", "on" if b.burner_on else "off")
-        self.hass.states.async_set("binary_sensor.ch_active", "on" if b.ch_demand else "off")
-        self.hass.states.async_set("binary_sensor.dhw", "off")
+        if self.diyless_topic:
+            message = {
+                "FlameState": b.burner_on,
+                "CHState": b.ch_demand,
+                "DHWState": False,
+                "CHTemperature": round(b.water, 1),
+                "CHSetpoint": round(self.request, 1),
+                "FlameLevel": b.modulation,
+                "CHPressure": 1.8,
+                "FaultState": False,
+            }
+            async_fire_mqtt_message(self.hass, self.diyless_topic, json.dumps(message))
+        else:
+            self.hass.states.async_set("binary_sensor.flame", "on" if b.burner_on else "off")
+            self.hass.states.async_set("binary_sensor.ch_active", "on" if b.ch_demand else "off")
+            self.hass.states.async_set("binary_sensor.dhw", "off")
         self.hass.states.async_set("sensor.outdoor", str(OUTDOOR))
         self.gas += b.burner_kw / 60 / 9.3  # m3 per sim minute at 9.3 kWh per m3
         self.hass.states.async_set("sensor.gas", f"{self.gas:.3f}")
@@ -146,6 +167,7 @@ class SimHouse:
             await self.hass.async_block_till_done()
             output = self.house.pid.update(self.boiler_target, self.process_value(), 60)
             request = output * FLOW_LIMIT if self.ch_enabled else 0.0
+            self.request = request
             self.house.step(1 / 60, request, False, 0.0, self.windows)
             self.max_flow = max(self.max_flow, self.house.boiler.water)
             self.minute += 1
@@ -171,6 +193,7 @@ async def _start_sim(
 ) -> tuple[SimHouse, MockConfigEntry]:
     house = SimHouse(hass)
     fake_devices["house"] = house
+    house.diyless_topic = fake_devices.get("diyless_topic")
     house.publish_rooms()
     house.publish_boiler()
     for key in house.rooms:
@@ -466,3 +489,32 @@ async def test_a_scheduled_warm_up_is_recorded_and_judged(
     assert record["overshoot"] < 1.0
     assert record["outdoor_band"] == "0_8"
     assert not record["invalid_reasons"], record["invalid_reasons"]
+
+
+@pytest.mark.parametrize("expected_lingering_timers", [True])  # the MQTT client of mqtt_mock
+async def test_learning_reads_the_boiler_from_a_fake_diyless(
+    hass: HomeAssistant, fake_devices, freezer: FrozenDateTimeFactory, mqtt_mock
+) -> None:
+    """The warm-up is recorded from what a stock DIYLess publishes, with no boiler fields set by hand (#258)."""
+    from .test_diyless import STATE_TOPIC, register_diyless_boiler
+
+    register_diyless_boiler(hass)
+    options = {
+        "learning": True,
+        "learn_diyless": True,
+        "learn_outdoor": "sensor.outdoor",
+        "learn_gas": "sensor.gas",
+        "learn_people": "zone.home",
+    }
+    fake_devices["diyless_topic"] = STATE_TOPIC
+    sim, entry = await _scheduled_sim(hass, fake_devices, freezer, options)
+    assert entry.runtime_data.diyless is not None
+    runner = entry.runtime_data.learning
+    await sim.run(freezer, 7 * 60)
+    records = store.read_episodes(runner.f_episodes)
+    assert len(records) == 1
+    assert records[0]["kind"] == "warm_up"
+    assert records[0]["flame_starts"] >= 1
+    assert not records[0]["invalid_reasons"], records[0]["invalid_reasons"]
+    assert hass.states.get("sensor.heating_boiler_water_pressure").state == "1.8"
+    assert hass.states.get("binary_sensor.heating_boiler_flame").state in ("on", "off")

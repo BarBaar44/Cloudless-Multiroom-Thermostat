@@ -20,7 +20,9 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_ECO_TEMP,
+    CONF_HEAT_SOURCE_ENTITY,
     CONF_INITIAL_SCHEDULE,
+    CONF_LEARN_DIYLESS,
     CONF_LEARNING,
     CONF_WARM_TEMP,
     DEFAULT_ECO_TEMP,
@@ -36,6 +38,7 @@ from .const import (
     SERVICE_SUSPEND_SCHEDULES,
 )
 from .controller import HeatingController, remote_issue_id
+from .diyless import DiylessTelemetry, diyless_mac
 from .exercise import ValveExercise
 from .frontend import async_remove_frontend, async_setup_frontend
 from .schedule import SCHEDULING_OFF, SCHEDULING_ON, default_week, one_block_week
@@ -240,6 +243,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: CMTConfigEntry) -> bool:
         from .learning.runner import LearningRunner
 
         controller.learning = LearningRunner(hass, controller)
+        if controller.settings.get(CONF_LEARN_DIYLESS) and (
+            mac := diyless_mac(hass, controller.settings.get(CONF_HEAT_SOURCE_ENTITY))
+        ):
+            controller.diyless = DiylessTelemetry(hass, entry.entry_id, mac)
 
     system_device = dr.async_get(hass).async_get_or_create(
         config_entry_id=entry.entry_id,
@@ -254,6 +261,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: CMTConfigEntry) -> bool:
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     await controller.async_start()
+    if controller.diyless is not None:
+        await _async_start_diyless(controller)
     if controller.learning is not None:
         await _async_start_learning(controller)
     entry.async_on_unload(entry.add_update_listener(_async_reload))
@@ -305,6 +314,15 @@ async def _async_load_schedules(hass: HomeAssistant, entry: CMTConfigEntry, cont
         await store.async_save()
 
 
+async def _async_start_diyless(controller: HeatingController) -> None:
+    """Subscribe to the DIYLess telemetry; like the learning features, never in the way of the heating."""
+    try:
+        await controller.diyless.async_start()
+    except Exception:
+        _LOGGER.exception("DIYLess boiler telemetry failed to start; the heating runs without it")
+        controller.diyless.async_stop()
+
+
 async def _async_start_learning(controller: HeatingController) -> None:
     """Start the learning features; a failure there must never stop the heating."""
     runner = controller.learning
@@ -321,6 +339,8 @@ async def _async_start_learning(controller: HeatingController) -> None:
 async def async_unload_entry(hass: HomeAssistant, entry: CMTConfigEntry) -> bool:
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:
+        if entry.runtime_data.diyless is not None:
+            entry.runtime_data.diyless.async_stop()
         if entry.runtime_data.learning is not None:
             await entry.runtime_data.learning.async_stop()
         await entry.runtime_data.async_stop()

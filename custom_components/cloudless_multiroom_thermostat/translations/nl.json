@@ -86,6 +86,7 @@
           "learn_room": "Te volgen ruimte",
           "learn_comfort_weekday": "Comforttijd op werkdagen",
           "learn_comfort_weekend": "Comforttijd in het weekend",
+          "learn_diyless": "Keteldata van de DIYLess-thermostaat lezen",
           "learn_outdoor": "Buitentemperatuur",
           "learn_weather": "Weersverwachting",
           "learn_people": "Mensen thuis",
@@ -132,7 +133,8 @@
           "learn_integral": "Optionele sensor PID-integraal (ESPHome meldt die x100).",
           "learn_auto_apply": "Standaard uit. Aan: na elke opwarming wordt het advies naar het getal Kp of Ki geschreven (één waarde, hooguit 10%, binnen de grenzen); na nog 2 opwarmingen in dezelfde buitentemperatuurband blijft de wijziging alleen als het probleem kleiner werd, anders wordt ze teruggedraaid en nooit opnieuw geprobeerd. Elke wijziging staat in het avondrapport. Heeft alle drie de PID-getallen nodig.",
           "learn_notify": "Het rapport van 21:00 gaat altijd naar de sensor Rapport leerfuncties (toon het met een Markdown-kaart). Alleen gebeurtenissen: alleen een melding als er die dag iets gebeurde (een PID-wijziging toegepast, behouden of teruggedraaid, een ketelinstelling veranderd, een functie bewezen of weer meer data nodig, een onleesbaar bestand opzijgezet). Samenvatting: elke avond drie regels, plus gebeurtenissen. Volledig rapport: het hele rapport, zoals voor 1.7.0.",
-          "learn_gas_price_before6": "Optioneel, getoond naast de nachtvoorspelling (bijvoorbeeld Frank Energie)."
+          "learn_gas_price_before6": "Optioneel, getoond naast de nachtvoorspelling (bijvoorbeeld Frank Energie).",
+          "learn_diyless": "Je warmtebron is een DIYLess-thermostaat. Aan: de integratie leest zijn status via MQTT en maakt sensoren voor brandervlam, warm water, centrale verwarming, aanvoertemperatuur, gevraagde aanvoertemperatuur, modulatie, waterdruk en storing. Die vullen de velden hieronder die je leeg laat; een veld dat je zelf invult gaat voor. Vereist de MQTT-integratie."
         }
       },
       "init": {
@@ -452,6 +454,18 @@
       },
       "learn_base_per_day": {
         "name": "Basisgasverbruik per dag"
+      },
+      "diyless_flow": {
+        "name": "Ketel aanvoertemperatuur"
+      },
+      "diyless_flow_request": {
+        "name": "Ketel gevraagde aanvoertemperatuur"
+      },
+      "diyless_modulation": {
+        "name": "Ketel modulatie"
+      },
+      "diyless_pressure": {
+        "name": "Ketel waterdruk"
       }
     },
     "binary_sensor": {
@@ -460,6 +474,18 @@
       },
       "paused": {
         "name": "Gepauzeerd"
+      },
+      "diyless_flame": {
+        "name": "Ketel brandervlam"
+      },
+      "diyless_dhw": {
+        "name": "Ketel warm water"
+      },
+      "diyless_ch_active": {
+        "name": "Ketel centrale verwarming"
+      },
+      "diyless_fault": {
+        "name": "Ketel storing"
       }
     },
     "switch": {
