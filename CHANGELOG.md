@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Fixed: `via_device_id` deprecation warning in the log** ([#266](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/266)). Since Home Assistant 2026.12 the log warned that the room devices set `via_device_id` in a way that stops working in 2027.12. They now pass it the supported way and still show *Connected via* the heating system.
+
 ## 2.0.9
 
 Nefit, Bosch, Buderus and Junkers boilers get full multi-room control through EMS-ESP (beta), plus diagnostics to attach to an issue and a guard against two heating systems on one heat source.
