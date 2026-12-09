@@ -133,8 +133,25 @@ Milestone [v2.2.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/m
 - **Stop early: daytime reheats and before a cooler preset** ([#164](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/164)): end a top-up at target minus the coast predicted by the hold profile, so a warm room lands on target instead of above it. Opt-in, with the same guardrails as applying the PID advice. The same prediction stops heating before a switch point to a cooler preset when the room will coast to the end within a set margin (moved from v2.1.1).
 - **Buffer rooms for low load** ([#80](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/80), phase 2): an opt-in room option that heats along when the only driving room needs less than the boiler's minimum, measured on starts per hour with and without.
 
-### v2.3: the cheaper moment on gas
+### v2.3: try it first
 
+Two things a new user can try without changing anything: what the integration would do in their house, and whether the house is ready for a heat pump. Milestone [v2.3.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/12).
+
+- **Shadow mode** ([#282](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/282)): install the integration next to your current heating and let it run without writing anything. The card shows what it would have done against what your heating did (start and stop times, missed comfort, heating into closed valves), with estimates clearly labelled as such. Opt-in; when you are convinced, one switch hands it control.
+- **Learn before it controls:** in shadow mode, warm-ups are learned from when the existing thermostat starts heating, so a house that switches to control starts with learned warm-up times and PID values instead of defaults.
+- **Heat pump readiness** ([#288](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/288)): find out if your house is heat pump ready, without changing anything. Per room, the lowest flow temperature that still kept it warm and which radiators are too small for low temperature heating, from your own data. Works in shadow mode too.
+
+### v2.4: forecast, gas per room, the cheaper moment
+
+Milestone [v2.4.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/13).
+
+- **Forecast and solar gain** ([#284](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/284)): start later, or aim lower, when the forecast says warmth or sun is coming, from what each room learned it gains. Generalises sun assist.
+- **Gas per room** ([#285](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/285)): the day's gas split over the rooms by their heat demand. An estimate: gas meters only give a daily total.
+- **Hot water keep-warm schedule** ([#287](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/287)): optional and off by default; keep-warm off at night and when nobody is home, through the OpenTherm hot water enable, never the hot water setpoint.
+- **Dynamic prices for electric heating** ([#286](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/286)): optional, only for an electric heat source: heat ahead in the cheapest hours within a comfort band. Groundwork for v3.
+- **Maintenance alerts** ([#289](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/289)): a falling boiler pressure trend, TRV batteries running low, and an optional bleed reminder.
+- **Monthly heating report** ([#290](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/290)): gas per degree-day for the month against earlier months and last year, with what changed in between.
+- **Export and import settings** ([#291](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/291)): a full backup of settings and learned values to bring back into Home Assistant. Shares its export code with the scrubbed learning data export ([#238](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/238)).
 - **Price aware starts:** when a comfort time can be met from either side of the 06:00 gas price change, start on the cheaper side, within the comfort margin.
 - **Lining up rooms:** schedules and comfort times of rooms that heat in the same hour are nudged together, so the boiler runs with more load and fewer starts.
 - **Savings you can check:** a cost and energy sensor per day and per room against a baseline (degree-day corrected), so every feature above shows what it saved, or that it didn't.
