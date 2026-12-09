@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **In Dutch** ([#236](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/236)). Setup, options, room forms, entities, services, errors and repairs show in Dutch when Home Assistant is set to Dutch. A test keeps every Dutch text matched to the English one, with the same placeholders. The Heating Control Card stays English for now.
+
 ## 2.0.9
 
 Nefit, Bosch, Buderus and Junkers boilers get full multi-room control through EMS-ESP (beta), plus diagnostics to attach to an issue and a guard against two heating systems on one heat source.
