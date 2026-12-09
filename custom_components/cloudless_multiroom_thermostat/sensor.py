@@ -92,6 +92,8 @@ class WinnerSensor(_SystemSensor):
             "current": winner.current,
             "delta": winner.delta,
             "present": ctl.present,
+            # Every valve closed: the heat request is stopped (#186)
+            "valves_closed": ctl.valve_guard.stopped,
         }
 
 

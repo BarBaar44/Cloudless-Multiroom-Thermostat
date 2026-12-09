@@ -6,7 +6,7 @@ import json
 import logging
 import time
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import timedelta
 from types import EllipsisType
 from typing import TYPE_CHECKING, Any
@@ -83,6 +83,8 @@ from .const import (
     CONF_TEMP_SENSOR,
     CONF_TRV_BY_HAND,
     CONF_TRVS,
+    CONF_VALVE_DELAY_MIN,
+    CONF_VALVE_GUARD,
     CONF_WARM_TEMP,
     CONF_WINDOW_CLOSE_DELAY,
     CONF_WINDOW_OPEN_DELAY,
@@ -99,6 +101,8 @@ from .const import (
     DEFAULT_SKIP_UNCHANGED,
     DEFAULT_STEP,
     DEFAULT_TRV_BY_HAND,
+    DEFAULT_VALVE_DELAY_MIN,
+    DEFAULT_VALVE_GUARD,
     DEFAULT_WARM_TEMP,
     DEFAULT_WINDOW_CLOSE_DELAY,
     DEFAULT_WINDOW_OPEN_DELAY,
@@ -130,6 +134,7 @@ from .logic import (
     trv_target,
 )
 from .trv_check import CLAMPED, PERSON, TrvChecks
+from .valves import ValveGuard, trv_closed
 
 if TYPE_CHECKING:
     from .schedule_store import ScheduleStore
@@ -232,6 +237,8 @@ class HeatingController:
         self._remote_timer: CALLBACK_TYPE | None = None
         self._remote_last: float | None = None
         self.trv_checks = TrvChecks()
+        self.valve_guard = ValveGuard()
+        self._valve_timer: CALLBACK_TYPE | None = None
         self._debouncer = Debouncer(
             hass,
             _LOGGER,
@@ -453,6 +460,7 @@ class HeatingController:
                 room._window_timer()
                 room._window_timer = None
         self._debouncer.async_cancel()
+        self._arm_valve_timer(None)
         if self._remote_timer:
             self._remote_timer()
             self._remote_timer = None
@@ -715,6 +723,10 @@ class HeatingController:
             for room in self.rooms.values()
         ]
         self.winner = select_winner(demands, self.off_temp, self.winner.current)
+        if self._valves_closed():
+            # Every valve closed for too long: no heat request into a closed circuit (#186)
+            demands = [replace(d, heating=False) for d in demands]
+            self.winner = Winner(None, WINNER_OFF, self.off_temp, self.winner.current, 0.0)
         _LOGGER.debug("Recompute: winner %s target %s", self.winner.name, self.winner.target)
 
         for room in self.rooms.values():
@@ -727,6 +739,65 @@ class HeatingController:
         self._update_trv_repair()
         self._sync_remote_temperature(force)
         self._notify()
+
+    # --------------------------------------------- closed valves (#186)
+    def _valves_closed(self) -> bool:
+        """Update the guard: True while the heat request must stop because every valve is closed."""
+        guard = self.valve_guard
+        on = bool(self.settings.get(CONF_VALVE_GUARD, DEFAULT_VALVE_GUARD))
+        delay = 60.0 * float(self.settings.get(CONF_VALVE_DELAY_MIN, DEFAULT_VALVE_DELAY_MIN))
+        open_path, closed = self._valve_paths()
+        now = _clock()
+        was = guard.stopped
+        stop = guard.update(on and self.winner.room_id is not None, open_path, closed, now, delay)
+        if stop and not was:
+            _LOGGER.warning("Every valve closed, heat request stopped: %s", closed)
+        elif was and not stop:
+            _LOGGER.info("A valve is open again, or no heat is asked: heat request back")
+        self._update_valve_repair()
+        self._arm_valve_timer(guard.due_in(now, delay))
+        return stop
+
+    def _valve_paths(self) -> tuple[bool, list[str]]:
+        """Whether water has a way through, and the TRVs that say they are closed."""
+        closed: list[str] = []
+        for room in self.rooms.values():
+            trvs = room.config.get(CONF_TRVS) or []
+            if not trvs:
+                return True, []  # a radiator without a TRV is always open
+            for trv in trvs:
+                state = self.hass.states.get(trv)
+                if state is None or state.state in _BAD_STATES or not trv_closed(dict(state.attributes)):
+                    return True, []  # open, or it can't say: never stop on an unknown
+                closed.append(trv)
+        return False, closed
+
+    def _arm_valve_timer(self, due: float | None) -> None:
+        if self._valve_timer is not None:
+            self._valve_timer()
+            self._valve_timer = None
+        if due is not None:
+            self._valve_timer = async_call_later(self.hass, due + 1, self._valve_due)
+
+    @callback
+    def _valve_due(self, _now: Any) -> None:
+        self._valve_timer = None
+        self.request_recompute()
+
+    def _update_valve_repair(self) -> None:
+        issue_id = f"valves_closed_{self.entry.entry_id}"
+        if not self.valve_guard.stopped:
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+            return
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            issue_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="valves_closed",
+            translation_placeholders={"system": self.entry.title, "trvs": ", ".join(self.valve_guard.closed_trvs)},
+        )
 
     async def _sync_trv(self, entity_id: str, target: float, is_winner: bool, buffer: float, force: bool) -> None:
         state = self.hass.states.get(entity_id)
