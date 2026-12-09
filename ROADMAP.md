@@ -133,8 +133,11 @@ Milestone [v2.2.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/m
 - **Stop early: daytime reheats and before a cooler preset** ([#164](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/164)): end a top-up at target minus the coast predicted by the hold profile, so a warm room lands on target instead of above it. Opt-in, with the same guardrails as applying the PID advice. The same prediction stops heating before a switch point to a cooler preset when the room will coast to the end within a set margin (moved from v2.1.1).
 - **Buffer rooms for low load** ([#80](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/80), phase 2): an opt-in room option that heats along when the only driving room needs less than the boiler's minimum, measured on starts per hour with and without.
 
-### v2.3: the cheaper moment on gas
+### v2.3: try it first, the cheaper moment on gas
 
+Milestone [v2.3.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/12).
+
+- **Shadow mode** ([#282](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/282)): install the integration next to your current heating and let it run without writing anything. The card shows what it would have done against what your heating did (start and stop times, missed comfort, heating into closed valves), with estimates clearly labelled as such. Hand it control one room at a time, then the heat source.
 - **Price aware starts:** when a comfort time can be met from either side of the 06:00 gas price change, start on the cheaper side, within the comfort margin.
 - **Lining up rooms:** schedules and comfort times of rooms that heat in the same hour are nudged together, so the boiler runs with more load and fewer starts.
 - **Savings you can check:** a cost and energy sensor per day and per room against a baseline (degree-day corrected), so every feature above shows what it saved, or that it didn't.
