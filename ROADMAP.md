@@ -101,7 +101,7 @@ Small updates on v2.0 before v2.1, mostly the schedule editor: more drag and dro
 
 ### v2.1.0: safer valves, clearer decisions, in Dutch
 
-Milestone [v2.1.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/5), built in this order: Dutch first so every later change brings its Dutch text, then the decision sensor every later rule reports through, then the TRV work that builds on the command checks.
+Released 2026-12-09. Milestone [v2.1.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/5), built in this order: Dutch first so every later change brings its Dutch text, then the decision sensor every later rule reports through, then the TRV work that builds on the command checks.
 
 - **In Dutch** ([#236](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/236)): the integration's setup, options, entities, services and messages in Dutch, with a test that keeps every English text matched.
 - **Why this temperature** ([#219](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/219)): a sensor per room that says which rule set its target (schedule, override, away, window, sun assist, frost guard) and what was added on top, shown as one line in the card.
@@ -109,8 +109,6 @@ Milestone [v2.1.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/m
 - **No heat request into closed valves** ([#186](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/186)): when every TRV in the rooms that drive the heat source is closed, the heat request stops.
 - **Always open bypass room** ([#188](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/188)): an option that keeps one radiator fully open, for houses where every radiator has a TRV and there is no bypass.
 - **Exercise the valves** ([#217](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/217)): an option, off by default, that fully opens each TRV for a couple of minutes about once a week, one room at a time, at a moment the integration picks when nothing is heating. Keeps valves from sticking with limescale; the boiler never fires for it. Many TRVs can do this themselves, and the docs explain how.
-- **EMS boilers through EMS-ESP, out of beta** ([#255](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/255)): released as a beta in v2.0.9; fine tuned with the first EMS-ESP users.
-- **Balancing assistant for fanless radiators** ([#187](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/187)): a radiator with an inlet and an outlet sensor shows its ΔT and tells you when it is steady, so you can set the lockshield once, step by step. No valve writes: a TRV can't throttle the flow in a useful way ([#209](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/209)).
 - **DIYLess telemetry set up automatically** ([#258](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/258)): with a DIYLess on its stock firmware, one switch reads the boiler data over MQTT instead of 80 lines of YAML.
 
 ### v2.1.1: warm when you need it, live learning data
@@ -122,6 +120,8 @@ The step from "switch on at" to "be warm at". Built on the per room cooling and 
 - **Early stop:** before a switch point to a cooler preset, stop heating when the room will coast to the end within a set margin.
 - **Show it:** the card and the room attributes show the planned start and why ("starts 06:20, needs 40 min at 3 °C outside").
 - **Export learning data** ([#238](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/238)): a local file to look at and share yourself; nothing is ever sent anywhere.
+- **Balancing assistant for fanless radiators** ([#187](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/187)): a radiator with an inlet and an outlet sensor shows its ΔT and tells you when it is steady, so you can set the lockshield once, step by step. No valve writes: a TRV can't throttle the flow in a useful way ([#209](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/209)). Moved from v2.1.0: waits for the hardware to test it on.
+- **EMS boilers through EMS-ESP, out of beta** ([#255](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/255)): released as a beta in v2.0.9; fine tuned with the first EMS-ESP users.
 
 ### v2.2: a controller per room, cooler water, a safe boiler
 
