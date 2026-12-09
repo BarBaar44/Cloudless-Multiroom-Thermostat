@@ -120,6 +120,8 @@ It asks for your sudo password (disks live in `/var/lib/libvirt/images`), downlo
 
 **See "create a new home" (Home Assistant's onboarding)?** Don't click it: the VM creates the home and the `test` user itself, and doing it by hand makes that setup fail. You opened the page too early. Wait for `ready` (command below) and reload the page; it then shows the login. If the script said setting up **failed**, or the page still shows "create a new home" after `ready`, look at the end of the first-boot log (below) for the error, then start over: `./create-vm.sh --delete` and create the VM again.
 
+**Don't install or update Cloudless Multiroom Thermostat through the Marketplace (or HACS) in the test VM or Docker setup.** The integration there is this repo's code, mounted read only into `/config/custom_components/cloudless_multiroom_thermostat`. The Marketplace doesn't know that: it offers to install the latest release (for example v2.0.9) and fails with `[Errno 16] Resource busy` when it tries to back up that folder. Even if it worked, it would replace the branch you're testing with the release. Click **Cancel** (Annuleren). To get new code from the branch, use `sudo cmt-update` (see below). If the offers get in the way, turn off the Marketplace in the test HA: Settings > Devices & services > Marketplace > three dots > Disable.
+
 - Lost the IP? `virsh --connect qemu:///system domifaddr cmt-test`, or look in Virtual Machine Manager.
 - Ready yet? `ssh test@<vm-ip> test -f /var/lib/cmt-ready && echo ready` prints `ready` once first boot is done. Failed? `ssh test@<vm-ip> test -f /var/lib/cmt-failed && echo failed`
 - Follow the first boot: `ssh test@<vm-ip> sudo tail -f /var/log/cloud-init-output.log`
