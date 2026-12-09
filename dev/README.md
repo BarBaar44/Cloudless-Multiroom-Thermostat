@@ -50,14 +50,27 @@ All of it lives in `config/custom_components/heating_sim/model.py`, without Home
 
 ## Start
 
-Two options: Docker on any machine, or a VM in Virtual Machine Manager (libvirt/KVM).
+Two options: Docker on any machine, or a VM in Virtual Machine Manager (libvirt/KVM). Both run the code of the branch you have checked out, and v2 work is merged into `dev` first, so start from `dev`.
+
+### Get the code
+
+Needs `git`. Clone the repo on the `dev` branch (the default branch, `main`, is the last release and its scripts lack newer options such as `--language`):
+
+```bash
+git clone -b dev https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat.git ~/Cloudless-Multiroom-Thermostat
+cd ~/Cloudless-Multiroom-Thermostat
+```
+
+Already cloned? Update it instead: `cd ~/Cloudless-Multiroom-Thermostat && git checkout dev && git pull`.
+
+All paths below are relative to this repo folder.
 
 ### Option 1: Docker
 
-Requires Docker.
+Requires Docker with Compose.
 
 ```bash
-cd dev
+cd ~/Cloudless-Multiroom-Thermostat/dev
 docker compose up -d
 ```
 
@@ -65,31 +78,64 @@ Open http://localhost:8124 (port 8124 so it never clashes with a real HA on 8123
 
 The integration is mounted read only from `../custom_components/`, so after changing its code: `docker compose restart`.
 
-**In Dutch:** put `CMT_LANGUAGE=nl` in `dev/.env` (next to `docker-compose.yaml`) and `docker compose up -d`. Home Assistant's language then is Dutch, so the integration's setup, options, entities and messages show in Dutch. Your profile's language must be on the server language (Profile > Language), or on Nederlands. The Heating Control Card stays English for now.
+**In Dutch:** put `CMT_LANGUAGE=nl` in `dev/.env` (next to `docker-compose.yaml`) and `docker compose up -d`:
+
+```bash
+cd ~/Cloudless-Multiroom-Thermostat/dev
+echo CMT_LANGUAGE=nl > .env
+docker compose up -d
+```
+
+Home Assistant's language then is Dutch, so the integration's setup, options, entities and messages show in Dutch. Your profile's language must be on the server language (Profile > Language), or on Nederlands. The Heating Control Card stays English for now.
 
 ### Option 2: VM in Virtual Machine Manager (Fedora)
 
-`vm/create-vm.sh` builds a Debian 13 VM on your machine and lets cloud-init do the rest: it installs Docker, clones this repo on the `dev` branch (where v2 pull requests are merged first), starts the same test HA and, unless you pass `--no-setup`, does onboarding, creates the heating system with all rooms, switches on the learning features with every field filled in, and sets the sim to real time. The VM shows up in Virtual Machine Manager like any other.
+The script is [`dev/vm/create-vm.sh`](vm/create-vm.sh). It builds a Debian 13 VM on your machine and lets cloud-init do the rest: it installs Docker, clones this repo inside the VM on the `dev` branch, starts the same test HA and, unless you pass `--no-setup`, does onboarding, creates the heating system with all rooms, switches on the learning features with every field filled in, and sets the sim to real time. The VM shows up in Virtual Machine Manager like any other.
+
+**1. Once: install the VM tools.** Skip this if Virtual Machine Manager already runs VMs on your machine.
 
 ```bash
-sudo dnf install virt-install qemu-img   # once, if not installed yet
-cd dev/vm
-./create-vm.sh                           # VM "cmt-test", runs the dev branch
-./create-vm.sh --branch main --name cmt-main   # or another branch
-./create-vm.sh --auto-apply              # also let it apply PID advice by itself
-./create-vm.sh --language nl             # Home Assistant in Dutch
+sudo dnf install -y git curl virt-install qemu-img virt-manager
+sudo systemctl enable --now libvirtd
 ```
 
-It asks for sudo (disks live in `/var/lib/libvirt/images`), downloads the Debian cloud image once (~400 MB), and prints the VM's address. First boot takes about 5 to 10 minutes, then:
+**2. Get the code on `dev`** (see [Get the code](#get-the-code)) **and go to the script's folder:**
 
-- Home Assistant: `http://<vm-ip>:8124`, login `test` / `testtest`
-- SSH: `ssh test@<vm-ip>` (your `~/.ssh/id_ed25519.pub` or `id_rsa.pub` is added, password works too)
+```bash
+cd ~/Cloudless-Multiroom-Thermostat/dev/vm
+```
+
+**3. Create the VM:**
+
+```bash
+./create-vm.sh                 # VM "cmt-test", English
+./create-vm.sh --language nl   # VM "cmt-test", Home Assistant in Dutch
+```
+
+It asks for your sudo password (disks live in `/var/lib/libvirt/images`), downloads the Debian cloud image once (~400 MB), and at the end prints the VM's IP address. A VM named `cmt-test` that already exists is not overwritten: remove it first with `./create-vm.sh --delete`, or pick another name with `--name`.
+
+**4. Open Home Assistant.** First boot takes about 5 to 10 minutes. Then open `http://<vm-ip>:8124`, with the IP the script printed, and log in with `test` / `testtest`.
+
+- Lost the IP? `virsh --connect qemu:///system domifaddr cmt-test`, or look in Virtual Machine Manager.
+- Ready yet? `ssh test@<vm-ip> test -f /var/lib/cmt-ready && echo ready`
 - Follow the first boot: `ssh test@<vm-ip> sudo tail -f /var/log/cloud-init-output.log`
+- SSH: `ssh test@<vm-ip>` (your `~/.ssh/id_ed25519.pub` or `id_rsa.pub` is added, password works too)
+
+**Later:**
+
 - Pull new code from the branch and restart HA: `ssh test@<vm-ip> sudo cmt-update`
 - Switch an existing VM to Dutch: `ssh test@<vm-ip> "echo CMT_LANGUAGE=nl | sudo tee /opt/thermostat/dev/.env && sudo cmt-update"`
-- Remove: `./create-vm.sh --delete`
+- Remove: `./create-vm.sh --delete` (from `dev/vm`)
 
-Options: `--name`, `--branch`, `--memory`, `--vcpus`, `--disk`, `--username`, `--password`, `--ssh-key`, `--speed` (default 1), `--auto-apply`, `--notify` (off, events, summary or full; default events), `--language` (en or nl; default en), `--no-setup`. Another storage pool: `CMT_IMAGES=/path ./create-vm.sh`. The VM runs the `stable` Home Assistant image, so it tests against the current HA release.
+More examples:
+
+```bash
+./create-vm.sh --branch main --name cmt-main   # another branch, in its own VM
+./create-vm.sh --auto-apply                    # also let it apply PID advice by itself
+./create-vm.sh --help                          # all options
+```
+
+Options: `--name`, `--branch` (default `dev`), `--memory`, `--vcpus`, `--disk`, `--username`, `--password`, `--ssh-key`, `--speed` (default 1), `--auto-apply`, `--notify` (off, events, summary or full; default events), `--language` (en or nl; default en), `--no-setup`, `--delete`. Another storage pool: `CMT_IMAGES=/path ./create-vm.sh`. The VM runs the `stable` Home Assistant image, so it tests against the current HA release.
 
 ## Add the heating system
 
