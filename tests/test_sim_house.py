@@ -360,7 +360,7 @@ async def test_switch_point_starts_the_warm_up_and_eco_ends_it(
 ) -> None:
     sim, _entry = await _scheduled_sim(hass, fake_devices, freezer)
     assert hass.states.get("climate.living").attributes["preset_mode"] == "eco"
-    await sim.run(freezer, 119)  # to 06:59
+    await sim.run(freezer, 118)  # to 06:59 (the setup ran the first minute)
     # Eco (15) is below the room: the room is on (CH switch on) but asks no heat
     assert hass.states.get("sensor.heating_winning_room").state == "Off"
     assert sim.boiler_target == 10.0

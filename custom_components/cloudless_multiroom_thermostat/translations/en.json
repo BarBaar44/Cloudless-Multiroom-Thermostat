@@ -53,12 +53,14 @@
           "temperature_sensor": "Room temperature sensor",
           "trvs": "Radiator valves (TRVs)",
           "external_temperature_inputs": "TRV external temperature inputs",
-          "external_sensor_selects": "TRV external sensor selects"
+          "external_sensor_selects": "TRV external sensor selects",
+          "trv_changes_by_hand": "Changes on the TRV count as by hand"
         },
         "data_description": {
           "trvs": "Optional. A room without TRVs only adds heat demand.",
           "external_temperature_inputs": "Optional. Number entities that receive the room temperature (for example Sonoff TRVZB or Shelly BLU TRV).",
-          "external_sensor_selects": "Optional. Select entities that tell a TRV to use the external temperature (Sonoff TRVZB: temperature sensor select). Kept on the remote option while the room sensor works."
+          "external_sensor_selects": "Optional. Select entities that tell a TRV to use the external temperature (Sonoff TRVZB: temperature sensor select). Kept on the remote option while the room sensor works.",
+          "trv_changes_by_hand": "On: a target set on the TRV itself (its knob or its own app) becomes a change by hand on the room, as if it came from the card. Off: the TRV gets the room's target back."
         }
       },
       "room_schedule": {
@@ -152,7 +154,9 @@
           "skip_unchanged_writes": "Skip unchanged TRV writes",
           "external_temp_heartbeat": "Heartbeat",
           "heat_source_room_temperature": "Room temperature input (beta)",
-          "heat_source_control": "Room temperature mode (beta)"
+          "heat_source_control": "Room temperature mode (beta)",
+          "closed_valve_guard": "Stop heating into closed valves",
+          "closed_valve_delay": "Closed valves delay"
         },
         "data_description": {
           "heat_source_entity": "Switch: the boiler relay. Climate: the ESPHome / DIYLess thermostat climate entity. OTGW: the OpenTherm Gateway climate entity. It receives the winning room target. Climate and OTGW regulate on their own room temperature unless they read the Winning room temperature sensor (the ESPHome PID in thermostat.yaml does); see How it works in the docs (docs/how-it-works.md). What the thermostat must offer: Thermostat requirements (docs/thermostat.md).",
@@ -163,7 +167,9 @@
           "skip_unchanged_writes": "Saves TRV batteries. When off, the heartbeat also resends every TRV target.",
           "external_temp_heartbeat": "How often room temperatures are resent to TRV external inputs, even when unchanged (Sonoff TRVZB falls back to its own sensor after 2 hours).",
           "heat_source_room_temperature": "Optional, climate only. A number on the thermostat that takes the room temperature it regulates on, such as remotetemp on EMS-ESP. It gets the Winning room temperature on every change, at most once a minute, so the thermostat follows whichever room wins. Disabling or removing the system sets it to -1, which hands the thermostat back to its own sensor. Beta: see EMS-ESP in Thermostat requirements (docs/thermostat.md).",
-          "heat_source_control": "Optional, with the room temperature input. The select that puts the thermostat on that input, such as control on EMS-ESP. Set it to a remote type yourself; while it is off a repair tells you the temperature sent is ignored."
+          "heat_source_control": "Optional, with the room temperature input. The select that puts the thermostat on that input, such as control on EMS-ESP. Set it to a remote type yourself; while it is off a repair tells you the temperature sent is ignored.",
+          "closed_valve_guard": "While heat is asked and every TRV has been closed longer than the delay, the heat request stops, so the boiler doesn't fire into a closed circuit. A room without TRVs, or a TRV that can't say, always counts as open.",
+          "closed_valve_delay": "How long every TRV must be closed before the heat request stops."
         }
       },
       "presence": {
@@ -281,12 +287,14 @@
             "temperature_sensor": "Room temperature sensor",
             "trvs": "Radiator valves (TRVs)",
             "external_temperature_inputs": "TRV external temperature inputs",
-            "external_sensor_selects": "TRV external sensor selects"
+            "external_sensor_selects": "TRV external sensor selects",
+            "trv_changes_by_hand": "Changes on the TRV count as by hand"
           },
           "data_description": {
             "trvs": "Optional. A room without TRVs only adds heat demand.",
             "external_temperature_inputs": "Optional. Number entities that receive the room temperature (for example Sonoff TRVZB or Shelly BLU TRV).",
-            "external_sensor_selects": "Optional. Select entities that tell a TRV to use the external temperature (Sonoff TRVZB: temperature sensor select). Kept on the remote option while the room sensor works."
+            "external_sensor_selects": "Optional. Select entities that tell a TRV to use the external temperature (Sonoff TRVZB: temperature sensor select). Kept on the remote option while the room sensor works.",
+            "trv_changes_by_hand": "On: a target set on the TRV itself (its knob or its own app) becomes a change by hand on the room, as if it came from the card. Off: the TRV gets the room's target back."
           }
         },
         "schedule": {
@@ -364,6 +372,26 @@
       }
     },
     "sensor": {
+      "decision": {
+        "name": "Why this target",
+        "state": {
+          "off": "Switched off",
+          "window": "Window open",
+          "paused": "Paused",
+          "away": "Away: rooms off",
+          "preset_off": "Preset means off",
+          "frost_guard": "Frost guard",
+          "away_eco": "Away: lowered to eco",
+          "override": "Changed by hand",
+          "sun_assist": "Waiting for the sun",
+          "schedule": "Schedule",
+          "manual": "Changed by hand, ends by itself",
+          "scheduling_off": "Scheduling off",
+          "no_schedule": "No schedule",
+          "suspended": "Schedules suspended",
+          "schedules_blocked": "Schedules can't be used"
+        }
+      },
       "winner": {
         "name": "Winning room"
       },
@@ -625,6 +653,14 @@
     "remote_control_off": {
       "title": "Thermostat of {system} ignores the room temperature",
       "description": "{entity} is off, so the thermostat regulates on its own sensor and the Winning room temperature sent to it is ignored. Set it to a remote type your thermostat supports (see EMS-ESP in Thermostat requirements, docs/thermostat.md)."
+    },
+    "trv_not_confirming": {
+      "title": "TRVs of {system} don't confirm their target",
+      "description": "These TRVs did not report the target that was sent, also not after it was sent once more: {trvs}.\n\nCheck that they are awake and in range (a sleepy Zigbee TRV can take minutes), have batteries, and are not limited by a setting on the TRV itself. The repair goes once they report it."
+    },
+    "valves_closed": {
+      "title": "Heat request of {system} stopped: every valve is closed",
+      "description": "Rooms ask for heat, but every TRV has said it is closed for a while: {trvs}. The heat request is stopped so the boiler doesn't fire into a closed circuit, and comes back as soon as a valve opens.\n\nCommon causes: a TRV that fell back to its own sensor (a Sonoff TRVZB does after 2 hours without an external temperature), a stuck valve, or a house where every radiator has a TRV and there is no bypass."
     }
   }
 }

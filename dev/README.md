@@ -65,6 +65,8 @@ Open http://localhost:8124 (port 8124 so it never clashes with a real HA on 8123
 
 The integration is mounted read only from `../custom_components/`, so after changing its code: `docker compose restart`.
 
+**In Dutch:** put `CMT_LANGUAGE=nl` in `dev/.env` (next to `docker-compose.yaml`) and `docker compose up -d`. Home Assistant's language then is Dutch, so the integration's setup, options, entities and messages show in Dutch. Your profile's language must be on the server language (Profile > Language), or on Nederlands. The Heating Control Card stays English for now.
+
 ### Option 2: VM in Virtual Machine Manager (Fedora)
 
 `vm/create-vm.sh` builds a Debian 13 VM on your machine and lets cloud-init do the rest: it installs Docker, clones this repo on the `dev` branch (where v2 pull requests are merged first), starts the same test HA and, unless you pass `--no-setup`, does onboarding, creates the heating system with all rooms, switches on the learning features with every field filled in, and sets the sim to real time. The VM shows up in Virtual Machine Manager like any other.
@@ -75,6 +77,7 @@ cd dev/vm
 ./create-vm.sh                           # VM "cmt-test", runs the dev branch
 ./create-vm.sh --branch main --name cmt-main   # or another branch
 ./create-vm.sh --auto-apply              # also let it apply PID advice by itself
+./create-vm.sh --language nl             # Home Assistant in Dutch
 ```
 
 It asks for sudo (disks live in `/var/lib/libvirt/images`), downloads the Debian cloud image once (~400 MB), and prints the VM's address. First boot takes about 5 to 10 minutes, then:
@@ -83,9 +86,10 @@ It asks for sudo (disks live in `/var/lib/libvirt/images`), downloads the Debian
 - SSH: `ssh test@<vm-ip>` (your `~/.ssh/id_ed25519.pub` or `id_rsa.pub` is added, password works too)
 - Follow the first boot: `ssh test@<vm-ip> sudo tail -f /var/log/cloud-init-output.log`
 - Pull new code from the branch and restart HA: `ssh test@<vm-ip> sudo cmt-update`
+- Switch an existing VM to Dutch: `ssh test@<vm-ip> "echo CMT_LANGUAGE=nl | sudo tee /opt/thermostat/dev/.env && sudo cmt-update"`
 - Remove: `./create-vm.sh --delete`
 
-Options: `--name`, `--branch`, `--memory`, `--vcpus`, `--disk`, `--username`, `--password`, `--ssh-key`, `--speed` (default 1), `--auto-apply`, `--notify` (off, events, summary or full; default events), `--no-setup`. Another storage pool: `CMT_IMAGES=/path ./create-vm.sh`. The VM runs the `stable` Home Assistant image, so it tests against the current HA release.
+Options: `--name`, `--branch`, `--memory`, `--vcpus`, `--disk`, `--username`, `--password`, `--ssh-key`, `--speed` (default 1), `--auto-apply`, `--notify` (off, events, summary or full; default events), `--language` (en or nl; default en), `--no-setup`. Another storage pool: `CMT_IMAGES=/path ./create-vm.sh`. The VM runs the `stable` Home Assistant image, so it tests against the current HA release.
 
 ## Add the heating system
 

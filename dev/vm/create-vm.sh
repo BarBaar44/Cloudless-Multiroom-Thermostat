@@ -28,6 +28,7 @@ SETUP=1
 SPEED=1
 AUTO_APPLY=0
 NOTIFY="events"
+LANGUAGE="en"
 DELETE=0
 CONNECT="qemu:///system"
 IMAGES="${CMT_IMAGES:-/var/lib/libvirt/images}"  # override with CMT_IMAGES
@@ -50,6 +51,7 @@ Options:
   --speed N          sim seconds per real second (default $SPEED, real time; 30 = an hour in 2 min)
   --auto-apply       let the learning features apply PID advice automatically
   --notify MODE      evening notification: off, events, summary or full (default $NOTIFY)
+  --language CODE    Home Assistant's language, en or nl (default $LANGUAGE)
   --no-setup         only start HA, leave onboarding and the heating system to you
   --delete           delete VM NAME and its disk
 EOF
@@ -68,6 +70,7 @@ while [[ $# -gt 0 ]]; do
     --speed) SPEED="$2"; shift 2 ;;
     --auto-apply) AUTO_APPLY=1; shift ;;
     --notify) NOTIFY="$2"; shift 2 ;;
+    --language) LANGUAGE="$2"; shift 2 ;;
     --no-setup) SETUP=0; shift ;;
     --delete) DELETE=1; shift ;;
     -h|--help) usage; exit 0 ;;
@@ -100,6 +103,9 @@ fi
 if [[ ! "$NOTIFY" =~ ^(off|events|summary|full)$ ]]; then
   echo "--notify must be off, events, summary or full" >&2; exit 2
 fi
+if [[ ! "$LANGUAGE" =~ ^[a-z]{2}$ ]]; then
+  echo "--language must be a language code such as en or nl" >&2; exit 2
+fi
 if [[ ${#PASSWORD} -lt 6 ]]; then
   echo "--password needs at least 6 characters" >&2; exit 2
 fi
@@ -127,7 +133,7 @@ sudo qemu-img create -q -f qcow2 -F qcow2 -b "$BASE_IMG" "$DISK" "${DISK_GB}G"
 
 SETUP_CMD="echo 'Skipping heating setup (--no-setup)'"
 if [[ $SETUP -eq 1 ]]; then
-  SETUP_CMD="python3 /opt/thermostat/dev/setup_heating.py --onboard --wait 1200 --learning --speed $SPEED --notify $NOTIFY --username '$USERNAME' --password '$PASSWORD'"
+  SETUP_CMD="python3 /opt/thermostat/dev/setup_heating.py --onboard --wait 1200 --learning --speed $SPEED --notify $NOTIFY --language $LANGUAGE --username '$USERNAME' --password '$PASSWORD'"
   [[ $AUTO_APPLY -eq 1 ]] && SETUP_CMD="$SETUP_CMD --auto-apply"
 fi
 
@@ -164,6 +170,7 @@ runcmd:
   - curl -fsSL https://get.docker.com | sh
   - usermod -aG docker $USERNAME
   - git clone --branch "$BRANCH" "$REPO" /opt/thermostat
+  - echo "CMT_LANGUAGE=$LANGUAGE" > /opt/thermostat/dev/.env
   - cd /opt/thermostat/dev && docker compose up -d
   - $SETUP_CMD
   - touch /var/lib/cmt-ready

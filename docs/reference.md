@@ -12,6 +12,7 @@ Each room is a device with these entities.
 | `climate.<room>` | The room's virtual thermostat: Heat/Off, target, presets **Eco** and **Warm** (a target set by hand shows as **Manual**). Mode, preset and target survive a restart |
 | `binary_sensor.<room>_paused` | On while the room is set to heat but held off |
 | `binary_sensor.<room>_window` | Only with window sensors: open or closed after the open and close delays, as the heating sees it |
+| `sensor.<room>_why_this_target` | Diagnostic. Why the room has its target: the rule that won, as one of the reasons below |
 
 **Attributes of `climate.<room>`:**
 
@@ -36,6 +37,28 @@ The room's `hvac_action` is heating while it is the winner or a passenger and th
 
 **Attribute of `binary_sensor.<room>_paused`:** `reason`, the same values as `paused_reason`.
 
+**`sensor.<room>_why_this_target`** (also the `decision` attribute of `climate.<room>`, with `reason` in it). The state is the rule that set the target, the first that applies in this order:
+
+| Reason | The target comes from |
+|---|---|
+| `off` | The room is switched off: the off temperature |
+| `window` | A window or door is open: the off temperature |
+| `paused` | Paused with `pause_room`: the off temperature |
+| `away` | Everybody is away and rooms go off: the off temperature |
+| `preset_off` | Its preset means Off (Off, or a preset this room doesn't use): the off temperature, no heat asked |
+| `frost_guard` | Its preset means Off, but the room is below the off temperature: it heats to the off temperature |
+| `away_eco` | Everybody is away and rooms are lowered: its eco temperature |
+| `override` | A change by hand on a room with a schedule |
+| `sun_assist` | The preset waits for the sun: the hold temperature |
+| `schedule` | The schedule's switch point |
+| `manual` | Scheduling off, a change by hand that ends by itself |
+| `scheduling_off` | Scheduling off: the target or preset you set |
+| `no_schedule` | No schedule yet: the Temperature without schedule |
+| `suspended` | Schedules are suspended: the Temperature without schedule |
+| `schedules_blocked` | The schedule file can't be used: the Temperature without schedule |
+
+Attributes: `target` (what goes to the TRVs and the heat source, as `effective_target`), `preset`, `params` (what the rule needs to explain itself: the preset, `until` and `keep_when_away` of a change by hand, `next_change` and `next_preset` of the schedule, `then` of a change by hand with scheduling off, `eco_temperature`, `off_temperature`, `temperature`, or sun assist's `status`, `hold` and `check_at`) and `adjustments`, what applies on top: `winner` (drives the heat source), `overshoot_buffer` (the winner's TRVs get the buffer), `heats_along` (**Drives the heat source** off), `valves_closed` (every valve closed, the heat request is stopped), `guest_mode` (nobody home, guest mode keeps the schedule) and `kept_when_away` (a change by hand that stays when everyone leaves).
+
 ## System entities
 
 The heating system is a device with these entities.
@@ -55,6 +78,7 @@ The heating system is a device with these entities.
 | `current` | The winning room's temperature |
 | `delta` | Target minus temperature |
 | `present` | `false` while everybody is away (see [Away](away.md)) |
+| `valves_closed` | `true` while every TRV is closed and the heat request is stopped (see [Closed valves](how-it-works.md#closed-valves)) |
 
 **Learning features** add five sensors to the heating system when they are switched on: gas per degree-day, night prediction, last warm-up overshoot, PID advice and the learning features report. Their states and attributes are in [Learning features](learning.md#where-each-feature-stands). They also add diagnostic sensors with long-term statistics for the numbers worth following over a season (see [Long-term statistics](learning.md#long-term-statistics)).
 

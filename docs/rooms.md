@@ -41,6 +41,7 @@ The gear next to a room edits it, with the same two steps. To put a room in an a
 | Radiator valves (TRVs) | none | Optional. A room without TRVs only adds heat demand |
 | TRV external temperature inputs | none | Optional. Number entities that receive the room temperature, for example on a Sonoff TRVZB or Shelly BLU TRV |
 | TRV external sensor selects | none | Optional. Select entities that tell a TRV to use the external temperature, for example the Sonoff TRVZB temperature sensor select. See below |
+| Changes on the TRV count as by hand | on | A target set on the TRV itself (its knob or its own app) becomes a change by hand on the room. Off: the TRV gets the room's target back. See below |
 | Window and door sensors | none | Optional. See [Windows](windows.md) |
 | Window open delay | 120 s | See [Windows](windows.md) |
 | Window close delay | 60 s | See [Windows](windows.md) |
@@ -75,6 +76,16 @@ Sending the room temperature only helps when the TRV is set to use it. Some TRVs
 Add these selects to the room and the integration keeps them on the remote option: at startup, whenever a select changes and every heartbeat. It picks the one option that says `remote` or `external` (an option with `offline` in it is a fallback state, not a choice); a select where that isn't clear is left alone, with a warning in the log. It only does this while the room sensor works. Without it there is nothing to send, and the TRVZB falls back to its own sensor by itself.
 
 The room's `external_sensor_ignored` attribute is `true` while one of its selects is not on the remote option and the room sensor works, so a dashboard or an automation can flag it. Shelly BLU TRVs only have the number and need no select.
+
+### What the integration sends to a TRV, and what it hears back
+
+The integration remembers what it sent to each TRV and sorts what the TRV reports:
+
+- **The value it sent:** done.
+- **The old value, a little later:** a sleepy Zigbee TRV can take minutes to report, and some Tuya TRVs report the new value and then the old one once more. That is not a change; nothing is resent.
+- **Something else, right after a send:** the TRV's own minimum or maximum limited it. Accepted, with a warning in the log, and not resent while the room wants the same value.
+- **Nothing within 10 minutes:** sent once more. Still nothing: a repair, *TRVs don't confirm their target*, names them. It goes once they report it. Until the room wants another value, it isn't sent over and over.
+- **A new value while nothing was sent:** someone turned the knob or used the TRV's own app. With **Changes on the TRV count as by hand** on, that becomes a change by hand on the room, as if it came from the card: on a room with a schedule until the next switch point, with scheduling off for the room's **Change by hand lasts**. On the winner, the overshoot buffer is taken off first. Every TRV in the room follows. Off, or on a room whose target can't be changed (no schedule yet), the TRV gets the room's target back.
 
 ## What you see on the card
 

@@ -583,6 +583,19 @@ test("schedule line: sun assist, scheduling off, suspended, a preset not used", 
   assert.strictEqual(schedLine(c, "Gijs").text, "Sleep → Off (not used here) · Warm at 07:00");
 });
 
+test("decision line: away lowered to eco, frost guard; other reasons keep the schedule line (#219)", () => {
+  const c = render(
+    intHass({
+      [LIVING]: room("Living Room", 18, 19, sched({ decision: { reason: "away_eco", target: 15, params: {} } })),
+      [OFFICE]: room("Office", 9, 10, sched({ decision: { reason: "frost_guard", target: 10, params: {} } })),
+      [HALL]: room("Hallway", 17, 15, sched({ schedule_state: "suspended", decision: { reason: "suspended" } })),
+    }),
+  );
+  assert.strictEqual(schedLine(c, "Living Room").text, "Away · lowered to 15°");
+  assert.strictEqual(schedLine(c, "Office").text, "Frost guard · heats to 10°");
+  assert.strictEqual(schedLine(c, "Hallway").text, "Suspended · holds 15°");
+});
+
 test("v1 rooms (no schedule attributes) show no schedule line or pills", () => {
   const c = render(intHass({ [LIVING]: room("Living Room", 20, 19) }));
   assert(!schedLine(c, "Living Room").cls.includes("show"));

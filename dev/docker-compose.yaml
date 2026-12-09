@@ -9,6 +9,8 @@ services:
       - "8124:8123"
     environment:
       - TZ=Europe/Amsterdam
+      # Home Assistant's language (configuration.yaml): set CMT_LANGUAGE=nl in dev/.env for Dutch
+      - CMT_LANGUAGE=${CMT_LANGUAGE:-en}
     volumes:
       - ./config:/config
       # The integration under test, live from the repo (restart HA after edits)

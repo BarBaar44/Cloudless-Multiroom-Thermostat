@@ -6,7 +6,7 @@ import json
 import logging
 import time
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import timedelta
 from types import EllipsisType
 from typing import TYPE_CHECKING, Any
@@ -44,6 +44,7 @@ from homeassistant.core import (
     HomeAssistant,
     callback,
 )
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
@@ -70,14 +71,20 @@ from .const import (
     CONF_HEAT_SOURCE_ENTITY,
     CONF_HEAT_SOURCE_TYPE,
     CONF_HYSTERESIS,
+    CONF_MAX_TEMP,
+    CONF_MIN_TEMP,
     CONF_OFF_TEMP,
     CONF_PRESENCE,
     CONF_ROOM_NAME,
     CONF_SKIP_UNCHANGED,
     CONF_SOURCE_CONTROL,
     CONF_SOURCE_ROOM_TEMP,
+    CONF_STEP,
     CONF_TEMP_SENSOR,
+    CONF_TRV_BY_HAND,
     CONF_TRVS,
+    CONF_VALVE_DELAY_MIN,
+    CONF_VALVE_GUARD,
     CONF_WARM_TEMP,
     CONF_WINDOW_CLOSE_DELAY,
     CONF_WINDOW_OPEN_DELAY,
@@ -88,8 +95,14 @@ from .const import (
     DEFAULT_ECO_TEMP,
     DEFAULT_HEARTBEAT_MIN,
     DEFAULT_HYSTERESIS,
+    DEFAULT_MAX_TEMP,
+    DEFAULT_MIN_TEMP,
     DEFAULT_OFF_TEMP,
     DEFAULT_SKIP_UNCHANGED,
+    DEFAULT_STEP,
+    DEFAULT_TRV_BY_HAND,
+    DEFAULT_VALVE_DELAY_MIN,
+    DEFAULT_VALVE_GUARD,
     DEFAULT_WARM_TEMP,
     DEFAULT_WINDOW_CLOSE_DELAY,
     DEFAULT_WINDOW_OPEN_DELAY,
@@ -120,6 +133,8 @@ from .logic import (
     switch_should_run,
     trv_target,
 )
+from .trv_check import CLAMPED, PERSON, TrvChecks
+from .valves import ValveGuard, trv_closed
 
 if TYPE_CHECKING:
     from .schedule_store import ScheduleStore
@@ -221,6 +236,9 @@ class HeatingController:
         self._remote_sent_at = float("-inf")
         self._remote_timer: CALLBACK_TYPE | None = None
         self._remote_last: float | None = None
+        self.trv_checks = TrvChecks()
+        self.valve_guard = ValveGuard()
+        self._valve_timer: CALLBACK_TYPE | None = None
         self._debouncer = Debouncer(
             hass,
             _LOGGER,
@@ -393,7 +411,7 @@ class HeatingController:
                     async_track_state_change_event(self.hass, windows, self._make_window_listener(room.room_id))
                 )
             for trv in cfg.get(CONF_TRVS) or []:
-                watched[trv] = self._on_device_change
+                watched[trv] = self._make_trv_listener(room.room_id)
             for number in cfg.get(CONF_EXT_TEMP) or []:
                 watched[number] = self._make_ext_listener(room.room_id)
             for select in cfg.get(CONF_EXT_SELECT) or []:
@@ -442,6 +460,7 @@ class HeatingController:
                 room._window_timer()
                 room._window_timer = None
         self._debouncer.async_cancel()
+        self._arm_valve_timer(None)
         if self._remote_timer:
             self._remote_timer()
             self._remote_timer = None
@@ -459,6 +478,52 @@ class HeatingController:
             self.request_recompute()
 
         return _listener
+
+    def _make_trv_listener(self, room_id: str) -> Callable[[Event[EventStateChangedData]], None]:
+        @callback
+        def _listener(event: Event[EventStateChangedData]) -> None:
+            new = event.data["new_state"]
+            if new is not None and new.state not in _BAD_STATES:
+                self._trv_report(self.rooms[room_id], new.entity_id, new.attributes)
+            self.request_recompute()
+
+        return _listener
+
+    def _trv_report(self, room: Room, entity_id: str, attrs: Any) -> None:
+        """Sort what a TRV reports: an answer to a send, a clamp, or a person's change."""
+        value = _float(attrs.get(ATTR_TEMPERATURE))
+        found = self.trv_checks.report(entity_id, value, _float(attrs.get(ATTR_TARGET_TEMP_STEP)), _clock())
+        if found == CLAMPED:
+            _LOGGER.warning(
+                "%s: %s holds %s instead of what was sent; its own limit, not resent", room.name, entity_id, value
+            )
+        elif (
+            found == PERSON
+            and value is not None
+            and self._started
+            and room.config.get(CONF_TRV_BY_HAND, DEFAULT_TRV_BY_HAND)
+        ):
+            self.hass.async_create_task(self._async_trv_by_hand(room, entity_id, value))
+
+    async def _async_trv_by_hand(self, room: Room, entity_id: str, value: float) -> None:
+        """A target set on the TRV itself is a change by hand on its room, like one from the card."""
+        if self.winner.room_id == room.room_id:
+            value -= room.buffer  # the winner's TRVs hold the target plus the buffer
+        step = float(room.config.get(CONF_STEP, DEFAULT_STEP)) or DEFAULT_STEP
+        low = float(room.config.get(CONF_MIN_TEMP, DEFAULT_MIN_TEMP))
+        high = float(room.config.get(CONF_MAX_TEMP, DEFAULT_MAX_TEMP))
+        target = clamp(round_to_step(value, step), low, high)
+        _LOGGER.info("%s: %s set to %s on the TRV, a change by hand to %s", room.name, entity_id, value, target)
+        try:
+            await self.scheduler.async_request_target(room, target)
+        except ServiceValidationError as err:
+            _LOGGER.info(
+                "%s: the change on %s can't be taken over (%s); the TRV gets the room's target back",
+                room.name,
+                entity_id,
+                err,
+            )
+            self.request_recompute()
 
     def _make_ext_listener(self, room_id: str) -> Callable[[Event[EventStateChangedData]], None]:
         @callback
@@ -658,6 +723,10 @@ class HeatingController:
             for room in self.rooms.values()
         ]
         self.winner = select_winner(demands, self.off_temp, self.winner.current)
+        if self._valves_closed():
+            # Every valve closed for too long: no heat request into a closed circuit (#186)
+            demands = [replace(d, heating=False) for d in demands]
+            self.winner = Winner(None, WINNER_OFF, self.off_temp, self.winner.current, 0.0)
         _LOGGER.debug("Recompute: winner %s target %s", self.winner.name, self.winner.target)
 
         for room in self.rooms.values():
@@ -667,8 +736,68 @@ class HeatingController:
                 await self._sync_trv(trv, target, is_winner, room.buffer, force)
 
         await self._sync_heat_source(demands, force)
+        self._update_trv_repair()
         self._sync_remote_temperature(force)
         self._notify()
+
+    # --------------------------------------------- closed valves (#186)
+    def _valves_closed(self) -> bool:
+        """Update the guard: True while the heat request must stop because every valve is closed."""
+        guard = self.valve_guard
+        on = bool(self.settings.get(CONF_VALVE_GUARD, DEFAULT_VALVE_GUARD))
+        delay = 60.0 * float(self.settings.get(CONF_VALVE_DELAY_MIN, DEFAULT_VALVE_DELAY_MIN))
+        open_path, closed = self._valve_paths()
+        now = _clock()
+        was = guard.stopped
+        stop = guard.update(on and self.winner.room_id is not None, open_path, closed, now, delay)
+        if stop and not was:
+            _LOGGER.warning("Every valve closed, heat request stopped: %s", closed)
+        elif was and not stop:
+            _LOGGER.info("A valve is open again, or no heat is asked: heat request back")
+        self._update_valve_repair()
+        self._arm_valve_timer(guard.due_in(now, delay))
+        return stop
+
+    def _valve_paths(self) -> tuple[bool, list[str]]:
+        """Whether water has a way through, and the TRVs that say they are closed."""
+        closed: list[str] = []
+        for room in self.rooms.values():
+            trvs = room.config.get(CONF_TRVS) or []
+            if not trvs:
+                return True, []  # a radiator without a TRV is always open
+            for trv in trvs:
+                state = self.hass.states.get(trv)
+                if state is None or state.state in _BAD_STATES or not trv_closed(dict(state.attributes)):
+                    return True, []  # open, or it can't say: never stop on an unknown
+                closed.append(trv)
+        return False, closed
+
+    def _arm_valve_timer(self, due: float | None) -> None:
+        if self._valve_timer is not None:
+            self._valve_timer()
+            self._valve_timer = None
+        if due is not None:
+            self._valve_timer = async_call_later(self.hass, due + 1, self._valve_due)
+
+    @callback
+    def _valve_due(self, _now: Any) -> None:
+        self._valve_timer = None
+        self.request_recompute()
+
+    def _update_valve_repair(self) -> None:
+        issue_id = f"valves_closed_{self.entry.entry_id}"
+        if not self.valve_guard.stopped:
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+            return
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            issue_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="valves_closed",
+            translation_placeholders={"system": self.entry.title, "trvs": ", ".join(self.valve_guard.closed_trvs)},
+        )
 
     async def _sync_trv(self, entity_id: str, target: float, is_winner: bool, buffer: float, force: bool) -> None:
         state = self.hass.states.get(entity_id)
@@ -696,14 +825,37 @@ class HeatingController:
             _float(attrs.get(ATTR_MIN_TEMP)),
             _float(attrs.get(ATTR_MAX_TEMP)),
         )
-        if not force and _float(attrs.get(ATTR_TEMPERATURE)) == desired:
+        reported = _float(attrs.get(ATTR_TEMPERATURE))
+        now = _clock()
+        action = self.trv_checks.want(entity_id, desired, reported, _float(attrs.get(ATTR_TARGET_TEMP_STEP)), now)
+        if action == "failed":
+            _LOGGER.warning("%s did not confirm %s, also not after sending it again", entity_id, desired)
+        if action in (None, "failed") and not force:
             return
-        if not force and self._in_flight(entity_id, desired):
-            return
+        # Recorded before the write: a TRV may answer before the call returns
+        self.trv_checks.sent(entity_id, desired, reported, now, resend=action == "resend")
         await self._call(
             CLIMATE_DOMAIN,
             SERVICE_SET_TEMPERATURE,
             {ATTR_ENTITY_ID: entity_id, ATTR_TEMPERATURE: desired},
+        )
+
+    def _update_trv_repair(self) -> None:
+        """A repair while a TRV doesn't confirm what it was sent, gone once it does."""
+        trvs = [trv for room in self.rooms.values() for trv in room.config.get(CONF_TRVS) or []]
+        failing = self.trv_checks.failing(trvs)
+        issue_id = f"trv_not_confirming_{self.entry.entry_id}"
+        if not failing:
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+            return
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            issue_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="trv_not_confirming",
+            translation_placeholders={"system": self.entry.title, "trvs": ", ".join(sorted(failing))},
         )
 
     async def _sync_switch(self, entity_id: str, on: bool) -> None:
