@@ -48,7 +48,21 @@ The heat request comes from the room temperatures, not from the valves. If every
 
 So while heat is asked, the integration watches the TRVs. A TRV counts as closed when it says it isn't heating (`hvac_action` idle or off) or reports a valve opening of 10 % or less. When every TRV has been closed for the **Closed valves delay** (5 minutes by default), the heat request stops: the heat source gets the off temperature, the central heating switch goes off. The TRVs keep their targets, and as soon as one opens the heat request is back. A repair names the TRVs meanwhile, the winning room sensor's `valves_closed` attribute is `true`, and the rooms' **Why this target** shows `valves_closed`.
 
-It never stops on an unknown: a room without TRVs (its radiator is always open) or a TRV that doesn't report whether it heats counts as open. Turn it off in the system settings with **Stop heating into closed valves**. A house where every radiator has a TRV is better off with a bypass, or one radiator kept fully open.
+It never stops on an unknown: a room without TRVs (its radiator is always open) or a TRV that doesn't report whether it heats counts as open. Turn it off in the system settings with **Stop heating into closed valves**. A house where every radiator has a TRV is better off with a bypass, or one room set to [Always open (bypass)](rooms.md#always-open-bypass), which counts as an open path.
+
+## Exercising the valves
+
+A radiator valve that doesn't move for a long time (all summer, or in a room that is rarely heated) can stick with limescale. With **Exercise the TRV valves** on (system settings, off by default), the integration opens each TRV fully for a few minutes about once a week, then puts its normal target back:
+
+- one room at a time, at a moment it picks itself: between 10:00 and 17:00, no room asking for heat, and no schedule change in the next hour;
+- the boiler never fires for it: the room's own target doesn't change, only what its TRVs get, so it never becomes the winner;
+- as soon as any room asks for heat, the exercise stops and every TRV gets its normal target at once; that room is tried again later;
+- skipped: bypass rooms (open anyway), rooms without TRVs, and TRVs that reported a valve opening of 90 % or more in the last week;
+- away and open windows don't stop it: nothing heats, so nothing is lost.
+
+The last exercise per TRV survives a restart and is in **Download diagnostics**. While a room's valves are open, its **Why this target** shows `valve_exercise`.
+
+Many TRVs can do this themselves, and then this can stay off: the Sonoff TRVZB exercises its valve every Monday at midnight; the Shelly BLU TRV has clog prevention; the Hive UK7004240 has a `day_of_week` and `trigger_time` for it in Zigbee2MQTT (its valve may not move while `heat_available` is false).
 
 ## Windows and presence
 

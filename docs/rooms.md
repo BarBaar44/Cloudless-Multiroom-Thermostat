@@ -41,6 +41,7 @@ The gear next to a room edits it, with the same two steps. To put a room in an a
 | Radiator valves (TRVs) | none | Optional. A room without TRVs only adds heat demand |
 | TRV external temperature inputs | none | Optional. Number entities that receive the room temperature, for example on a Sonoff TRVZB or Shelly BLU TRV |
 | TRV external sensor selects | none | Optional. Select entities that tell a TRV to use the external temperature, for example the Sonoff TRVZB temperature sensor select. See below |
+| Always open (bypass) | off | Holds the room's TRVs fully open at all times. See below |
 | Changes on the TRV count as by hand | on | A target set on the TRV itself (its knob or its own app) becomes a change by hand on the room. Off: the TRV gets the room's target back. See below |
 | Window and door sensors | none | Optional. See [Windows](windows.md) |
 | Window open delay | 120 s | See [Windows](windows.md) |
@@ -76,6 +77,18 @@ Sending the room temperature only helps when the TRV is set to use it. Some TRVs
 Add these selects to the room and the integration keeps them on the remote option: at startup, whenever a select changes and every heartbeat. It picks the one option that says `remote` or `external` (an option with `offline` in it is a fallback state, not a choice); a select where that isn't clear is left alone, with a warning in the log. It only does this while the room sensor works. Without it there is nothing to send, and the TRVZB falls back to its own sensor by itself.
 
 The room's `external_sensor_ignored` attribute is `true` while one of its selects is not on the remote option and the room sensor works, so a dashboard or an automation can flag it. Shelly BLU TRVs only have the number and need no select.
+
+### Always open (bypass)
+
+When every radiator has a TRV, nothing guarantees water a way through while the boiler heats: if all TRVs close, it fires into a closed circuit. A bypass valve or a radiator without a TRV solves that in the pipes. **Always open (bypass)** solves it in the integration, so the room keeps its TRV:
+
+- its TRVs get their highest target at all times, whatever the room does: off, away, a window, a pause, its schedule; turning the knob doesn't change that;
+- on a Sonoff TRVZB the valve is also fixed open: the integration finds the TRV's **valve opening degree** and **valve closing degree** numbers on its device and holds them at 100 and 0, so it stays open even when its own sensor reads warm (#209). Turning the option off doesn't put them back: set the closing degree to 100 yourself;
+- the room never drives the heat source. It heats along whenever another room does;
+- it counts as an open path for [closed valves](how-it-works.md#closed-valves);
+- its **Why this target** says `bypass`, and the card shows *Bypass · always open*.
+
+A good candidate is a hallway or a bathroom: a room that may always be warm. Other TRVs at their highest target can still close when their own sensor reads above it; in practice that doesn't happen at 30 °C.
 
 ### What the integration sends to a TRV, and what it hears back
 

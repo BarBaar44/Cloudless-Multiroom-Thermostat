@@ -54,13 +54,15 @@
           "trvs": "Radiatorkranen (TRV's)",
           "external_temperature_inputs": "Externe temperatuurinvoer van TRV's",
           "external_sensor_selects": "Keuze externe sensor van TRV's",
-          "trv_changes_by_hand": "Wijzigingen op de TRV tellen als met de hand"
+          "trv_changes_by_hand": "Wijzigingen op de TRV tellen als met de hand",
+          "bypass": "Altijd open (bypass)"
         },
         "data_description": {
           "trvs": "Optioneel. Een ruimte zonder TRV's voegt alleen warmtevraag toe.",
           "external_temperature_inputs": "Optioneel. Getalentiteiten die de kamertemperatuur ontvangen (bijvoorbeeld Sonoff TRVZB of Shelly BLU TRV).",
           "external_sensor_selects": "Optioneel. Select-entiteiten die een TRV de externe temperatuur laten gebruiken (Sonoff TRVZB: de select temperatuursensor). Blijft op de externe optie zolang de kamersensor werkt.",
-          "trv_changes_by_hand": "Aan: een doeltemperatuur die op de TRV zelf is ingesteld (de knop of de eigen app) wordt een wijziging met de hand op de ruimte, alsof die van de Heating Control Card kwam. Uit: de TRV krijgt de doeltemperatuur van de ruimte terug."
+          "trv_changes_by_hand": "Aan: een doeltemperatuur die op de TRV zelf is ingesteld (de knop of de eigen app) wordt een wijziging met de hand op de ruimte, alsof die van de Heating Control Card kwam. Uit: de TRV krijgt de doeltemperatuur van de ruimte terug.",
+          "bypass": "Houdt de TRV's van deze ruimte altijd helemaal open, wat de ruimte ook doet, zodat het water altijd een weg heeft: voor een huis waar elke radiator een TRV heeft en er geen bypass is. De ruimte stuurt de CV nooit aan; ze verwarmt mee zodra een andere ruimte dat doet. Op een Sonoff TRVZB wordt de kraan ook vast open gezet (openen 100, sluiten 0)."
         }
       },
       "room_schedule": {
@@ -84,6 +86,7 @@
           "learn_room": "Te volgen ruimte",
           "learn_comfort_weekday": "Comforttijd op werkdagen",
           "learn_comfort_weekend": "Comforttijd in het weekend",
+          "learn_diyless": "Keteldata van de DIYLess-thermostaat lezen",
           "learn_outdoor": "Buitentemperatuur",
           "learn_weather": "Weersverwachting",
           "learn_people": "Mensen thuis",
@@ -130,7 +133,8 @@
           "learn_integral": "Optionele sensor PID-integraal (ESPHome meldt die x100).",
           "learn_auto_apply": "Standaard uit. Aan: na elke opwarming wordt het advies naar de waarde Kp of Ki geschreven (één waarde, hooguit 10%, binnen de grenzen); na nog 2 opwarmingen in dezelfde buitentemperatuurband blijft de wijziging alleen als het probleem kleiner werd, anders wordt ze teruggedraaid en nooit opnieuw geprobeerd. Elke wijziging staat in het avondrapport. Heeft alle drie de PID-waarden nodig.",
           "learn_notify": "Het rapport van 21:00 gaat altijd naar de sensor Rapport leerfuncties (toon het met een Markdown-kaart). Alleen gebeurtenissen: alleen een melding als er die dag iets gebeurde (een PID-wijziging toegepast, behouden of teruggedraaid, een ketelinstelling veranderd, een functie bewezen of weer meer data nodig, een onleesbaar bestand opzijgezet). Samenvatting: elke avond drie regels, plus gebeurtenissen. Volledig rapport: het hele rapport, zoals voor 1.7.0.",
-          "learn_gas_price_before6": "Optioneel, getoond naast de nachtvoorspelling (bijvoorbeeld Frank Energie)."
+          "learn_gas_price_before6": "Optioneel, getoond naast de nachtvoorspelling (bijvoorbeeld Frank Energie).",
+          "learn_diyless": "Je CV wordt aangestuurd door een DIYLess-thermostaat. Aan: de integratie leest zijn status via MQTT en maakt sensoren voor brandervlam, warm water, centrale verwarming, aanvoertemperatuur, gevraagde aanvoertemperatuur, modulatie, waterdruk en storing. Die vullen de velden hieronder die je leeg laat; een veld dat je zelf invult gaat voor. Vereist de MQTT-integratie."
         }
       },
       "init": {
@@ -156,7 +160,8 @@
           "heat_source_room_temperature": "Invoer kamertemperatuur (bèta)",
           "heat_source_control": "Modus kamertemperatuur (bèta)",
           "closed_valve_guard": "Niet stoken op dichte kranen",
-          "closed_valve_delay": "Wachttijd dichte kranen"
+          "closed_valve_delay": "Wachttijd dichte kranen",
+          "valve_exercise": "Radiatorkranen bewegen"
         },
         "data_description": {
           "heat_source_entity": "Schakelaar: de schakelaar van de ketel. Soort thermostaat: de thermostaat van ESPHome of DIYLess. OTGW: de thermostaat van de OpenTherm Gateway. De winnende ruimte wordt hieraan gekoppeld. Soort thermostaat en OTGW regelen op hun eigen kamertemperatuur, tenzij ze de sensor Temperatuur winnende ruimte lezen (de ESPHome-PID in thermostat.yaml); zie Hoe het werkt in de documentatie (docs/how-it-works.md). Wat de thermostaat moet kunnen: Eisen aan de thermostaat (docs/thermostat.md).",
@@ -169,7 +174,8 @@
           "heat_source_room_temperature": "Optioneel, alleen bij soort thermostaat. Een waarde op de thermostaat die de kamertemperatuur ontvangt waarop hij regelt, zoals remotetemp op EMS-ESP. Deze krijgt de gemeten temperatuur van de winnende ruimte bij elke verandering, hooguit eens per minuut, zodat de thermostaat de winnende ruimte volgt. Het systeem uitschakelen of verwijderen zet deze op -1, waarmee de thermostaat terug op zijn eigen sensor gaat. Bèta: zie EMS-ESP in Eisen aan de thermostaat (docs/thermostat.md).",
           "heat_source_control": "Optioneel, samen met de invoer kamertemperatuur. De select die de thermostaat op die invoer zet, zoals control op EMS-ESP. Zet die zelf op een type afstandsbediening; zolang hij uit staat meldt een reparatie dat de verstuurde temperatuur genegeerd wordt.",
           "closed_valve_guard": "Zolang er warmte gevraagd wordt en elke TRV langer dan de wachttijd dicht is, stopt de warmtevraag, zodat de ketel niet stookt op een dicht circuit. Een ruimte zonder TRV's, of een TRV die het niet kan melden, telt altijd als open.",
-          "closed_valve_delay": "Hoe lang elke TRV dicht moet zijn voordat de warmtevraag stopt."
+          "closed_valve_delay": "Hoe lang elke TRV dicht moet zijn voordat de warmtevraag stopt.",
+          "valve_exercise": "Standaard uit. Ongeveer eens per week gaat elke TRV een paar minuten helemaal open, één ruimte tegelijk, op een rustig moment dat de integratie kiest (overdag, geen warmtevraag, geen schakelmoment binnenkort), zodat kranen niet vastzitten door kalk. De ketel stookt er nooit voor. Laat het uit als je TRV's dit zelf doen."
         }
       },
       "presence": {
@@ -288,13 +294,15 @@
             "trvs": "Radiatorkranen (TRV's)",
             "external_temperature_inputs": "Externe temperatuurinvoer van TRV's",
             "external_sensor_selects": "Keuze externe sensor van TRV's",
-            "trv_changes_by_hand": "Wijzigingen op de TRV tellen als met de hand"
+            "trv_changes_by_hand": "Wijzigingen op de TRV tellen als met de hand",
+            "bypass": "Altijd open (bypass)"
           },
           "data_description": {
             "trvs": "Optioneel. Een ruimte zonder TRV's voegt alleen warmtevraag toe.",
             "external_temperature_inputs": "Optioneel. Getalentiteiten die de kamertemperatuur ontvangen (bijvoorbeeld Sonoff TRVZB of Shelly BLU TRV).",
             "external_sensor_selects": "Optioneel. Select-entiteiten die een TRV de externe temperatuur laten gebruiken (Sonoff TRVZB: de select temperatuursensor). Blijft op de externe optie zolang de kamersensor werkt.",
-            "trv_changes_by_hand": "Aan: een doeltemperatuur die op de TRV zelf is ingesteld (de knop of de eigen app) wordt een wijziging met de hand op de ruimte, alsof die van de Heating Control Card kwam. Uit: de TRV krijgt de doeltemperatuur van de ruimte terug."
+            "trv_changes_by_hand": "Aan: een doeltemperatuur die op de TRV zelf is ingesteld (de knop of de eigen app) wordt een wijziging met de hand op de ruimte, alsof die van de Heating Control Card kwam. Uit: de TRV krijgt de doeltemperatuur van de ruimte terug.",
+            "bypass": "Houdt de TRV's van deze ruimte altijd helemaal open, wat de ruimte ook doet, zodat het water altijd een weg heeft: voor een huis waar elke radiator een TRV heeft en er geen bypass is. De ruimte stuurt de CV nooit aan; ze verwarmt mee zodra een andere ruimte dat doet. Op een Sonoff TRVZB wordt de kraan ook vast open gezet (openen 100, sluiten 0)."
           }
         },
         "schedule": {
@@ -375,6 +383,7 @@
       "decision": {
         "name": "Waarom deze doeltemperatuur",
         "state": {
+          "bypass": "Altijd open (bypass)",
           "off": "Uitgezet",
           "window": "Raam open",
           "paused": "Gepauzeerd",
@@ -445,6 +454,18 @@
       },
       "learn_base_per_day": {
         "name": "Basisgasverbruik per dag"
+      },
+      "diyless_flow": {
+        "name": "Aanvoertemperatuur ketel"
+      },
+      "diyless_flow_request": {
+        "name": "Gevraagde aanvoertemperatuur ketel"
+      },
+      "diyless_modulation": {
+        "name": "Modulatie ketel"
+      },
+      "diyless_pressure": {
+        "name": "Waterdruk ketel"
       }
     },
     "binary_sensor": {
@@ -453,6 +474,18 @@
       },
       "paused": {
         "name": "Gepauzeerd"
+      },
+      "diyless_flame": {
+        "name": "Brandervlam ketel"
+      },
+      "diyless_dhw": {
+        "name": "Warm water ketel"
+      },
+      "diyless_ch_active": {
+        "name": "Centrale verwarming ketel"
+      },
+      "diyless_fault": {
+        "name": "Storing ketel"
       }
     },
     "switch": {
@@ -660,7 +693,7 @@
     },
     "valves_closed": {
       "title": "Warmtevraag van {system} gestopt: alle kranen zijn dicht",
-      "description": "Ruimtes vragen om warmte, maar elke TRV meldt al een tijdje dat hij dicht is: {trvs}. De warmtevraag is gestopt zodat de ketel niet stookt op een dicht circuit, en komt terug zodra een kraan opengaat.\n\nVeelvoorkomende oorzaken: een TRV die terugviel op zijn eigen sensor (een Sonoff TRVZB doet dat na 2 uur zonder externe temperatuur), een vastzittende kraan, of een huis waar elke radiator een TRV heeft en er geen bypass is."
+      "description": "Ruimtes vragen om warmte, maar elke TRV meldt al een tijdje dat hij dicht is: {trvs}. De warmtevraag is gestopt zodat de ketel niet stookt op een dicht circuit, en komt terug zodra een kraan opengaat.\n\nVeelvoorkomende oorzaken: een TRV die terugviel op zijn eigen sensor (een Sonoff TRVZB doet dat na 2 uur zonder externe temperatuur), een vastzittende kraan, of een huis waar elke radiator een TRV heeft en er geen bypass is. Eén ruimte op Altijd open (bypass) houdt een weg open."
     }
   }
 }

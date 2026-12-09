@@ -47,6 +47,7 @@ from homeassistant.core import (
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.debounce import Debouncer
 from homeassistant.helpers.dispatcher import async_dispatcher_send
@@ -56,12 +57,14 @@ from homeassistant.helpers.event import (
     async_track_time_interval,
 )
 from homeassistant.helpers.start import async_at_started
+from homeassistant.util import dt as dt_util
 
 from .const import (
     AWAY_ECO,
     AWAY_OFF,
     CONF_AWAY_MODE,
     CONF_BUFFER,
+    CONF_BYPASS,
     CONF_CH_SWITCH,
     CONF_DRIVES_SOURCE,
     CONF_ECO_TEMP,
@@ -84,6 +87,7 @@ from .const import (
     CONF_TRV_BY_HAND,
     CONF_TRVS,
     CONF_VALVE_DELAY_MIN,
+    CONF_VALVE_EXERCISE,
     CONF_VALVE_GUARD,
     CONF_WARM_TEMP,
     CONF_WINDOW_CLOSE_DELAY,
@@ -122,6 +126,7 @@ from .const import (
     WRITE_GRACE_S,
     signal_update,
 )
+from .exercise import OPEN_FOR, QUIET_BEFORE_CHANGE, ValveExercise, due, quiet_hour
 from .features import FEATURE_PRESENCE, FEATURE_WINDOWS, feature_on
 from .logic import (
     RoomDemand,
@@ -134,7 +139,7 @@ from .logic import (
     trv_target,
 )
 from .trv_check import CLAMPED, PERSON, TrvChecks
-from .valves import ValveGuard, trv_closed
+from .valves import POSITION_ATTRS, ValveGuard, trv_closed
 
 if TYPE_CHECKING:
     from .schedule_store import ScheduleStore
@@ -209,8 +214,13 @@ class Room:
 
     @property
     def drives(self) -> bool:
-        """False for a room that heats along but must never run the heat source."""
-        return bool(self.config.get(CONF_DRIVES_SOURCE, DEFAULT_DRIVES_SOURCE))
+        """False for a room that heats along but must never run the heat source (a bypass room never does)."""
+        return not self.bypass and bool(self.config.get(CONF_DRIVES_SOURCE, DEFAULT_DRIVES_SOURCE))
+
+    @property
+    def bypass(self) -> bool:
+        """Always open: the TRVs are held fully open whatever the room's state (#188)."""
+        return bool(self.config.get(CONF_BYPASS, False))
 
 
 class HeatingController:
@@ -224,6 +234,7 @@ class HeatingController:
         self.presence_home = True  # what the presence entity says
         self._was_home = True  # effective, guest mode included: away starts when it turns False
         self.learning: Any = None  # LearningRunner when enabled in options
+        self.diyless: Any = None  # DiylessTelemetry when its learning option is on
         self.schedules: ScheduleStore | None = None  # loaded in async_setup_entry
         from .scheduler import Scheduler
 
@@ -239,6 +250,8 @@ class HeatingController:
         self.trv_checks = TrvChecks()
         self.valve_guard = ValveGuard()
         self._valve_timer: CALLBACK_TYPE | None = None
+        self.exercise = ValveExercise(hass, entry.entry_id)
+        self._exercise_timer: CALLBACK_TYPE | None = None
         self._debouncer = Debouncer(
             hass,
             _LOGGER,
@@ -461,6 +474,10 @@ class HeatingController:
                 room._window_timer = None
         self._debouncer.async_cancel()
         self._arm_valve_timer(None)
+        if self._exercise_timer is not None:
+            self._exercise_timer()
+            self._exercise_timer = None
+        await self.exercise.async_flush()
         if self._remote_timer:
             self._remote_timer()
             self._remote_timer = None
@@ -491,6 +508,10 @@ class HeatingController:
 
     def _trv_report(self, room: Room, entity_id: str, attrs: Any) -> None:
         """Sort what a TRV reports: an answer to a send, a clamp, or a person's change."""
+        for key in POSITION_ATTRS:
+            if key in attrs:
+                self.exercise.seen_open(entity_id, attrs.get(key), dt_util.utcnow())
+                break
         value = _float(attrs.get(ATTR_TEMPERATURE))
         found = self.trv_checks.report(entity_id, value, _float(attrs.get(ATTR_TARGET_TEMP_STEP)), _clock())
         if found == CLAMPED:
@@ -498,7 +519,8 @@ class HeatingController:
                 "%s: %s holds %s instead of what was sent; its own limit, not resent", room.name, entity_id, value
             )
         elif (
-            found == PERSON
+            not room.bypass
+            and found == PERSON
             and value is not None
             and self._started
             and room.config.get(CONF_TRV_BY_HAND, DEFAULT_TRV_BY_HAND)
@@ -727,13 +749,19 @@ class HeatingController:
             # Every valve closed for too long: no heat request into a closed circuit (#186)
             demands = [replace(d, heating=False) for d in demands]
             self.winner = Winner(None, WINNER_OFF, self.off_temp, self.winner.current, 0.0)
+        self._exercise_step()
         _LOGGER.debug("Recompute: winner %s target %s", self.winner.name, self.winner.target)
 
         for room in self.rooms.values():
             target = self.effective_target(room)
             is_winner = self.winner.room_id == room.room_id
             for trv in room.config.get(CONF_TRVS) or []:
-                await self._sync_trv(trv, target, is_winner, room.buffer, force)
+                if room.bypass:
+                    await self._sync_bypass(trv, force)
+                elif self.exercise.room_id == room.room_id:
+                    await self._sync_open(trv, force)
+                else:
+                    await self._sync_trv(trv, target, is_winner, room.buffer, force)
 
         await self._sync_heat_source(demands, force)
         self._update_trv_repair()
@@ -763,8 +791,8 @@ class HeatingController:
         closed: list[str] = []
         for room in self.rooms.values():
             trvs = room.config.get(CONF_TRVS) or []
-            if not trvs:
-                return True, []  # a radiator without a TRV is always open
+            if not trvs or room.bypass:
+                return True, []  # a radiator without a TRV, or a bypass room, is always open
             for trv in trvs:
                 state = self.hass.states.get(trv)
                 if state is None or state.state in _BAD_STATES or not trv_closed(dict(state.attributes)):
@@ -839,6 +867,97 @@ class HeatingController:
             SERVICE_SET_TEMPERATURE,
             {ATTR_ENTITY_ID: entity_id, ATTR_TEMPERATURE: desired},
         )
+
+    # --------------------------------------------- valve exercise (#217)
+    def _exercise_step(self) -> None:
+        """Start, keep or end a valve exercise. Any heat demand ends it at once."""
+        ex = self.exercise
+        now = dt_util.utcnow()
+        if ex.room_id is not None:
+            room = self.rooms.get(ex.room_id)
+            if room is None or self.winner.room_id is not None or not self._exercise_on():
+                _LOGGER.info("Valve exercise stopped: heat is asked, or it was switched off")
+                ex.stop()
+            elif ex.until is not None and now >= ex.until:
+                _LOGGER.info("%s: valves exercised", room.name)
+                ex.finish(room.config.get(CONF_TRVS) or [], now)
+            return
+        room = self._exercise_candidate(now)
+        if room is not None:
+            _LOGGER.info("%s: exercising its valves (fully open for a few minutes, the boiler stays off)", room.name)
+            ex.start(room.room_id, now)
+            if self._exercise_timer is not None:
+                self._exercise_timer()
+            self._exercise_timer = async_call_later(self.hass, OPEN_FOR.total_seconds() + 5, self._exercise_due)
+
+    @callback
+    def _exercise_due(self, _now: Any) -> None:
+        self._exercise_timer = None
+        self.request_recompute()
+
+    def _exercise_on(self) -> bool:
+        return bool(self.settings.get(CONF_VALVE_EXERCISE, False))
+
+    def _exercise_candidate(self, now: Any) -> Room | None:
+        """The room whose valves are due, at a quiet moment: daytime, no heat asked, no schedule change soon."""
+        if not self._exercise_on() or not self._started or self.winner.room_id is not None:
+            return None
+        if not quiet_hour(dt_util.as_local(now)):
+            return None
+        for room in self.rooms.values():
+            change = self.scheduler.next_change(room, now)
+            if change is not None and change[0] - now < QUIET_BEFORE_CHANGE:
+                return None
+        candidates = [
+            room
+            for room in self.rooms.values()
+            if not room.bypass and room.config.get(CONF_TRVS) and due(room.config[CONF_TRVS], self.exercise.last, now)
+        ]
+        # The room that waited longest first
+        return min(
+            candidates, key=lambda r: min(self.exercise.last.get(t, "") for t in r.config[CONF_TRVS]), default=None
+        )
+
+    # ------------------------------------------------- bypass room (#188)
+    async def _sync_open(self, entity_id: str, force: bool) -> None:
+        """The TRV's highest target: fully open (a bypass room, or a valve exercise)."""
+        state = self.hass.states.get(entity_id)
+        if state is None or state.state == STATE_UNAVAILABLE:
+            return
+        high = _float(state.attributes.get(ATTR_MAX_TEMP))
+        if high is not None:  # without the TRV's maximum there is nothing safe to send
+            await self._sync_trv(entity_id, high, False, 0.0, force)
+
+    async def _sync_bypass(self, entity_id: str, force: bool) -> None:
+        """Hold a bypass room's TRV fully open: its highest target, and on a TRVZB the fixed position 100/0."""
+        await self._sync_open(entity_id, force)
+        for number, value in self._fixed_position(entity_id, (100.0, 0.0)):
+            await self._sync_number(number, value)
+
+    def _fixed_position(self, trv: str, values: tuple[float, float]) -> list[tuple[str, float]]:
+        """The TRV's valve opening and closing degree numbers (Sonoff TRVZB), with the value each gets."""
+        registry = er.async_get(self.hass)
+        entry = registry.async_get(trv)
+        if entry is None or entry.device_id is None:
+            return []
+        out = []
+        for ent in er.async_entries_for_device(registry, entry.device_id):
+            if ent.domain != "number":
+                continue
+            if ent.entity_id.endswith("valve_opening_degree"):
+                out.append((ent.entity_id, values[0]))
+            elif ent.entity_id.endswith("valve_closing_degree"):
+                out.append((ent.entity_id, values[1]))
+        return out
+
+    async def _sync_number(self, entity_id: str, value: float) -> None:
+        state = self.hass.states.get(entity_id)
+        if state is None or state.state in _BAD_STATES or _float(state.state) == value:
+            return
+        if self._in_flight(entity_id, value):
+            return
+        _LOGGER.info("%s set to %s: bypass room, valve held open", entity_id, value)
+        await self._call("number", "set_value", {ATTR_ENTITY_ID: entity_id, "value": value})
 
     def _update_trv_repair(self) -> None:
         """A repair while a TRV doesn't confirm what it was sent, gone once it does."""

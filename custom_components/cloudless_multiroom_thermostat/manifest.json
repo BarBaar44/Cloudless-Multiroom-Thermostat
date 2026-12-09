@@ -4,6 +4,7 @@
   "after_dependencies": [
     "http",
     "lovelace",
+    "mqtt",
     "recorder"
   ],
   "categories": [

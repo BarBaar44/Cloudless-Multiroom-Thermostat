@@ -54,13 +54,15 @@
           "trvs": "Radiator valves (TRVs)",
           "external_temperature_inputs": "TRV external temperature inputs",
           "external_sensor_selects": "TRV external sensor selects",
-          "trv_changes_by_hand": "Changes on the TRV count as by hand"
+          "trv_changes_by_hand": "Changes on the TRV count as by hand",
+          "bypass": "Always open (bypass)"
         },
         "data_description": {
           "trvs": "Optional. A room without TRVs only adds heat demand.",
           "external_temperature_inputs": "Optional. Number entities that receive the room temperature (for example Sonoff TRVZB or Shelly BLU TRV).",
           "external_sensor_selects": "Optional. Select entities that tell a TRV to use the external temperature (Sonoff TRVZB: temperature sensor select). Kept on the remote option while the room sensor works.",
-          "trv_changes_by_hand": "On: a target set on the TRV itself (its knob or its own app) becomes a change by hand on the room, as if it came from the card. Off: the TRV gets the room's target back."
+          "trv_changes_by_hand": "On: a target set on the TRV itself (its knob or its own app) becomes a change by hand on the room, as if it came from the card. Off: the TRV gets the room's target back.",
+          "bypass": "Holds this room's TRVs fully open at all times, whatever the room's state, so water always has a way through: for a house where every radiator has a TRV and there is no bypass. The room never drives the heat source; it heats along whenever another room does. On a Sonoff TRVZB the valve is also fixed open (valve opening 100, closing 0)."
         }
       },
       "room_schedule": {
@@ -84,6 +86,7 @@
           "learn_room": "Room to follow",
           "learn_comfort_weekday": "Comfort time on weekdays",
           "learn_comfort_weekend": "Comfort time at weekends",
+          "learn_diyless": "Read boiler telemetry from the DIYLess thermostat",
           "learn_outdoor": "Outdoor temperature",
           "learn_weather": "Weather forecast",
           "learn_people": "People at home",
@@ -130,7 +133,8 @@
           "learn_integral": "Optional PID integral sensor (ESPHome reports it x100).",
           "learn_auto_apply": "Off by default. On: after each warm-up the advice is written to the Kp or Ki number (one value, 10% at most, within the limits); after 2 more warm-ups in the same outdoor band the change stays only when the problem got smaller, otherwise it is reverted and never tried again. Every change shows in the evening report. Needs all three PID numbers.",
           "learn_notify": "The 21:00 report always goes to the Learning features report sensor (show it with a Markdown card). Events only: a notification only when something happened that day (a PID change applied, kept or reverted, a boiler setting changed, a feature proved itself or needs more data again, an unreadable file moved aside). Summary: three lines every evening, plus events. Full report: the whole report, as before 1.7.0.",
-          "learn_gas_price_before6": "Optional, shown next to the night prediction (for example Frank Energie)."
+          "learn_gas_price_before6": "Optional, shown next to the night prediction (for example Frank Energie).",
+          "learn_diyless": "Your heat source is a DIYLess thermostat. On: the integration reads its state over MQTT and adds sensors for the burner flame, hot water, central heating, flow temperature, requested flow temperature, modulation, water pressure and fault. They feed the fields below that you leave empty; a field you fill in wins. Needs the MQTT integration."
         }
       },
       "init": {
@@ -156,7 +160,8 @@
           "heat_source_room_temperature": "Room temperature input (beta)",
           "heat_source_control": "Room temperature mode (beta)",
           "closed_valve_guard": "Stop heating into closed valves",
-          "closed_valve_delay": "Closed valves delay"
+          "closed_valve_delay": "Closed valves delay",
+          "valve_exercise": "Exercise the TRV valves"
         },
         "data_description": {
           "heat_source_entity": "Switch: the boiler relay. Climate: the ESPHome / DIYLess thermostat climate entity. OTGW: the OpenTherm Gateway climate entity. It receives the winning room target. Climate and OTGW regulate on their own room temperature unless they read the Winning room temperature sensor (the ESPHome PID in thermostat.yaml does); see How it works in the docs (docs/how-it-works.md). What the thermostat must offer: Thermostat requirements (docs/thermostat.md).",
@@ -169,7 +174,8 @@
           "heat_source_room_temperature": "Optional, climate only. A number on the thermostat that takes the room temperature it regulates on, such as remotetemp on EMS-ESP. It gets the Winning room temperature on every change, at most once a minute, so the thermostat follows whichever room wins. Disabling or removing the system sets it to -1, which hands the thermostat back to its own sensor. Beta: see EMS-ESP in Thermostat requirements (docs/thermostat.md).",
           "heat_source_control": "Optional, with the room temperature input. The select that puts the thermostat on that input, such as control on EMS-ESP. Set it to a remote type yourself; while it is off a repair tells you the temperature sent is ignored.",
           "closed_valve_guard": "While heat is asked and every TRV has been closed longer than the delay, the heat request stops, so the boiler doesn't fire into a closed circuit. A room without TRVs, or a TRV that can't say, always counts as open.",
-          "closed_valve_delay": "How long every TRV must be closed before the heat request stops."
+          "closed_valve_delay": "How long every TRV must be closed before the heat request stops.",
+          "valve_exercise": "Off by default. About once a week each TRV is opened fully for a few minutes, one room at a time, at a quiet moment the integration picks (daytime, no heat asked, no schedule change soon), so valves don't stick with limescale. The boiler never fires for it. Leave it off when your TRVs do this themselves."
         }
       },
       "presence": {
@@ -288,13 +294,15 @@
             "trvs": "Radiator valves (TRVs)",
             "external_temperature_inputs": "TRV external temperature inputs",
             "external_sensor_selects": "TRV external sensor selects",
-            "trv_changes_by_hand": "Changes on the TRV count as by hand"
+            "trv_changes_by_hand": "Changes on the TRV count as by hand",
+            "bypass": "Always open (bypass)"
           },
           "data_description": {
             "trvs": "Optional. A room without TRVs only adds heat demand.",
             "external_temperature_inputs": "Optional. Number entities that receive the room temperature (for example Sonoff TRVZB or Shelly BLU TRV).",
             "external_sensor_selects": "Optional. Select entities that tell a TRV to use the external temperature (Sonoff TRVZB: temperature sensor select). Kept on the remote option while the room sensor works.",
-            "trv_changes_by_hand": "On: a target set on the TRV itself (its knob or its own app) becomes a change by hand on the room, as if it came from the card. Off: the TRV gets the room's target back."
+            "trv_changes_by_hand": "On: a target set on the TRV itself (its knob or its own app) becomes a change by hand on the room, as if it came from the card. Off: the TRV gets the room's target back.",
+            "bypass": "Holds this room's TRVs fully open at all times, whatever the room's state, so water always has a way through: for a house where every radiator has a TRV and there is no bypass. The room never drives the heat source; it heats along whenever another room does. On a Sonoff TRVZB the valve is also fixed open (valve opening 100, closing 0)."
           }
         },
         "schedule": {
@@ -375,6 +383,7 @@
       "decision": {
         "name": "Why this target",
         "state": {
+          "bypass": "Always open (bypass)",
           "off": "Switched off",
           "window": "Window open",
           "paused": "Paused",
@@ -445,6 +454,18 @@
       },
       "learn_base_per_day": {
         "name": "Base gas use per day"
+      },
+      "diyless_flow": {
+        "name": "Boiler flow temperature"
+      },
+      "diyless_flow_request": {
+        "name": "Boiler requested flow temperature"
+      },
+      "diyless_modulation": {
+        "name": "Boiler modulation"
+      },
+      "diyless_pressure": {
+        "name": "Boiler water pressure"
       }
     },
     "binary_sensor": {
@@ -453,6 +474,18 @@
       },
       "paused": {
         "name": "Paused"
+      },
+      "diyless_flame": {
+        "name": "Boiler flame"
+      },
+      "diyless_dhw": {
+        "name": "Boiler hot water"
+      },
+      "diyless_ch_active": {
+        "name": "Boiler central heating"
+      },
+      "diyless_fault": {
+        "name": "Boiler fault"
       }
     },
     "switch": {
@@ -660,7 +693,7 @@
     },
     "valves_closed": {
       "title": "Heat request of {system} stopped: every valve is closed",
-      "description": "Rooms ask for heat, but every TRV has said it is closed for a while: {trvs}. The heat request is stopped so the boiler doesn't fire into a closed circuit, and comes back as soon as a valve opens.\n\nCommon causes: a TRV that fell back to its own sensor (a Sonoff TRVZB does after 2 hours without an external temperature), a stuck valve, or a house where every radiator has a TRV and there is no bypass."
+      "description": "Rooms ask for heat, but every TRV has said it is closed for a while: {trvs}. The heat request is stopped so the boiler doesn't fire into a closed circuit, and comes back as soon as a valve opens.\n\nCommon causes: a TRV that fell back to its own sensor (a Sonoff TRVZB does after 2 hours without an external temperature), a stuck valve, or a house where every radiator has a TRV and there is no bypass. One room set to Always open (bypass) keeps a way through."
     }
   }
 }

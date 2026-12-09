@@ -23,6 +23,8 @@ CONF_VALVE_GUARD: Final = "closed_valve_guard"
 CONF_VALVE_DELAY_MIN: Final = "closed_valve_delay"
 DEFAULT_VALVE_GUARD: Final = True
 DEFAULT_VALVE_DELAY_MIN: Final = 5
+# Exercise the TRV valves weekly without firing the boiler (#217)
+CONF_VALVE_EXERCISE: Final = "valve_exercise"
 CONF_NO_SCHEDULE_TEMP: Final = "temperature_without_schedule"
 # Climate heat source only (beta, #255): a number on the thermostat that takes the
 # room temperature it regulates on (EMS-ESP remotetemp), and the select that puts
@@ -48,6 +50,8 @@ CONF_EXT_SELECT: Final = "external_sensor_selects"  # TRV "use external sensor" 
 # A target set on the TRV itself (knob, its own app) counts as a change by hand on the room (#220)
 CONF_TRV_BY_HAND: Final = "trv_changes_by_hand"
 DEFAULT_TRV_BY_HAND: Final = True
+# Always open (bypass, #188): the room's TRVs are held fully open, the room never drives
+CONF_BYPASS: Final = "bypass"
 CONF_WINDOWS: Final = "window_sensors"
 CONF_WINDOW_OPEN_DELAY: Final = "window_open_delay"
 CONF_WINDOW_CLOSE_DELAY: Final = "window_close_delay"
@@ -119,6 +123,7 @@ CONF_LEARN_KP: Final = "learn_kp"
 CONF_LEARN_KI: Final = "learn_ki"
 CONF_LEARN_KD: Final = "learn_kd"
 CONF_LEARN_INTEGRAL: Final = "learn_integral"
+CONF_LEARN_DIYLESS: Final = "learn_diyless"  # read boiler telemetry from a DIYLess on stock firmware
 CONF_LEARN_AUTO_APPLY: Final = "learn_auto_apply"  # write the PID advice to the Kp/Ki numbers
 CONF_LEARN_NOTIFY: Final = "learn_notify"  # what the 21:00 report posts as a notification
 NOTIFY_OFF: Final = "off"

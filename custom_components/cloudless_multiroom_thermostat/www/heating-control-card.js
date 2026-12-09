@@ -366,12 +366,14 @@ function rowRole(st, ctx) {
   return { role: r.role, icon: r.icon, along: !!r.along };
 }
 
-// A rule above the schedule that changes the target the row shows: away lowers it to
-// eco, or Off still heats to the off temperature against frost. Null otherwise (the
+// A rule above the schedule that changes the target the row shows: a bypass room is
+// always open, away lowers it to eco, or Off still heats to the off temperature
+// against frost. Null otherwise (the
 // role and the schedule line already say the rest).
 function decisionLine(a) {
   const d = a.decision;
   if (!d) return null;
+  if (d.reason === "bypass") return { text: "Bypass · always open", icon: "mdi:valve-open", cls: "bypass" };
   if (d.reason === "away_eco")
     return { text: `Away · lowered to ${degrees(d.target)}`, icon: "mdi:home-export-outline", cls: "away" };
   if (d.reason === "frost_guard")
