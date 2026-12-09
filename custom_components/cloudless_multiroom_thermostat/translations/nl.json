@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Verwarmingssysteem",
-        "description": "Eén verwarmingssysteem heeft één warmtebron. De installatie vraagt om de warmtebron en je eerste ruimte; al het andere (aanwezigheid en afwezig, ramen, gastmodus, leerfuncties) staat daarna op de pagina Functies: Configureren bij deze integratie.",
+        "description": "Eén verwarmingssysteem heeft één warmtebron. De installatie vraagt om de warmtebron en de eerste ruimte; alle andere functionaliteiten (aanwezigheid en afwezig, ramen, gastmodus, leerfuncties) staan daarna op de pagina Functies: Configureren bij deze integratie.",
         "data": {
           "name": "Naam",
           "heat_source_type": "Soort warmtebron"
@@ -19,10 +19,10 @@
           "heat_source_control": "Modus kamertemperatuur (bèta)"
         },
         "data_description": {
-          "heat_source_entity": "Schakelaar: het relais van de ketel. Klimaat: de klimaatentiteit van de ESPHome- of DIYLess-thermostaat. OTGW: de klimaatentiteit van de OpenTherm Gateway. Deze krijgt het doel van de winnende ruimte. Klimaat en OTGW regelen op hun eigen kamertemperatuur, tenzij ze de sensor Temperatuur winnende ruimte lezen (de ESPHome-PID in thermostat.yaml doet dat); zie Hoe het werkt in de documentatie (docs/how-it-works.md). Wat de thermostaat moet kunnen: Eisen aan de thermostaat (docs/thermostat.md).",
+          "heat_source_entity": "Schakelaar: de schakelaar van de ketel. Soort thermostaat: de thermostaat van ESPHome of DIYLess. OTGW: de thermostaat van de OpenTherm Gateway. De winnende ruimte wordt hieraan gekoppeld. Soort thermostaat en OTGW regelen op hun eigen kamertemperatuur, tenzij ze de sensor Temperatuur winnende ruimte lezen (de ESPHome-PID in thermostat.yaml); zie Hoe het werkt in de documentatie (docs/how-it-works.md). Wat de thermostaat moet kunnen: Eisen aan de thermostaat (docs/thermostat.md).",
           "ch_switch": "Optioneel. Aan zolang een ruimte die de warmtebron aanstuurt verwarmt; uit zolang geen enkele dat doet (ruimtes uit of gepauzeerd, of alleen ruimtes die meeverwarmen).",
           "hysteresis": "Alleen schakelaar: start als een ruimte zoveel onder haar doel zit, stop als ze het bereikt.",
-          "heat_source_room_temperature": "Optioneel, alleen klimaat. Een getal op de thermostaat dat de kamertemperatuur ontvangt waarop hij regelt, zoals remotetemp op EMS-ESP. Het krijgt de Temperatuur winnende ruimte bij elke verandering, hooguit eens per minuut, zodat de thermostaat de winnende ruimte volgt. Het systeem uitschakelen of verwijderen zet het op -1, waarmee de thermostaat terug op zijn eigen sensor gaat. Bèta: zie EMS-ESP in Eisen aan de thermostaat (docs/thermostat.md).",
+          "heat_source_room_temperature": "Optioneel, alleen bij soort thermostaat. Een getal op de thermostaat dat de kamertemperatuur ontvangt waarop hij regelt, zoals remotetemp op EMS-ESP. Het krijgt de Temperatuur winnende ruimte bij elke verandering, hooguit eens per minuut, zodat de thermostaat de winnende ruimte volgt. Het systeem uitschakelen of verwijderen zet het op -1, waarmee de thermostaat terug op zijn eigen sensor gaat. Bèta: zie EMS-ESP in Eisen aan de thermostaat (docs/thermostat.md).",
           "heat_source_control": "Optioneel, samen met de invoer kamertemperatuur. De select die de thermostaat op die invoer zet, zoals control op EMS-ESP. Zet die zelf op een type afstandsbediening; zolang hij uit staat meldt een reparatie dat de verstuurde temperatuur genegeerd wordt."
         }
       },
@@ -155,14 +155,14 @@
           "heat_source_control": "Modus kamertemperatuur (bèta)"
         },
         "data_description": {
-          "heat_source_entity": "Schakelaar: het relais van de ketel. Klimaat: de klimaatentiteit van de ESPHome- of DIYLess-thermostaat. OTGW: de klimaatentiteit van de OpenTherm Gateway. Deze krijgt het doel van de winnende ruimte. Klimaat en OTGW regelen op hun eigen kamertemperatuur, tenzij ze de sensor Temperatuur winnende ruimte lezen (de ESPHome-PID in thermostat.yaml doet dat); zie Hoe het werkt in de documentatie (docs/how-it-works.md). Wat de thermostaat moet kunnen: Eisen aan de thermostaat (docs/thermostat.md).",
+          "heat_source_entity": "Schakelaar: de schakelaar van de ketel. Soort thermostaat: de thermostaat van ESPHome of DIYLess. OTGW: de thermostaat van de OpenTherm Gateway. De winnende ruimte wordt hieraan gekoppeld. Soort thermostaat en OTGW regelen op hun eigen kamertemperatuur, tenzij ze de sensor Temperatuur winnende ruimte lezen (de ESPHome-PID in thermostat.yaml); zie Hoe het werkt in de documentatie (docs/how-it-works.md). Wat de thermostaat moet kunnen: Eisen aan de thermostaat (docs/thermostat.md).",
           "ch_switch": "Optioneel. Aan zolang een ruimte die de warmtebron aanstuurt verwarmt; uit zolang geen enkele dat doet (ruimtes uit of gepauzeerd, of alleen ruimtes die meeverwarmen).",
           "hysteresis": "Alleen schakelaar: start als een ruimte zoveel onder haar doel zit, stop als ze het bereikt.",
           "off_temperature": "Naar de warmtebron en de TRV's gestuurd als er niets hoeft te verwarmen (vorstbeveiliging).",
           "temperature_without_schedule": "Aangehouden door een ruimte die nog geen schema heeft, en door elke ruimte met een schema zolang schema's opgeschort zijn (een wijziging met de hand start het schema van die ruimte weer). Maak een schema of zet schema uit voor elke ruimte.",
           "skip_unchanged_writes": "Spaart de batterijen van de TRV's. Als dit uit staat, stuurt de hartslag ook elk TRV-doel opnieuw.",
           "external_temp_heartbeat": "Hoe vaak kamertemperaturen opnieuw naar de externe invoer van TRV's gaan, ook als ze niet veranderd zijn (een Sonoff TRVZB valt na 2 uur terug op zijn eigen sensor).",
-          "heat_source_room_temperature": "Optioneel, alleen klimaat. Een getal op de thermostaat dat de kamertemperatuur ontvangt waarop hij regelt, zoals remotetemp op EMS-ESP. Het krijgt de Temperatuur winnende ruimte bij elke verandering, hooguit eens per minuut, zodat de thermostaat de winnende ruimte volgt. Het systeem uitschakelen of verwijderen zet het op -1, waarmee de thermostaat terug op zijn eigen sensor gaat. Bèta: zie EMS-ESP in Eisen aan de thermostaat (docs/thermostat.md).",
+          "heat_source_room_temperature": "Optioneel, alleen bij soort thermostaat. Een getal op de thermostaat dat de kamertemperatuur ontvangt waarop hij regelt, zoals remotetemp op EMS-ESP. Het krijgt de Temperatuur winnende ruimte bij elke verandering, hooguit eens per minuut, zodat de thermostaat de winnende ruimte volgt. Het systeem uitschakelen of verwijderen zet het op -1, waarmee de thermostaat terug op zijn eigen sensor gaat. Bèta: zie EMS-ESP in Eisen aan de thermostaat (docs/thermostat.md).",
           "heat_source_control": "Optioneel, samen met de invoer kamertemperatuur. De select die de thermostaat op die invoer zet, zoals control op EMS-ESP. Zet die zelf op een type afstandsbediening; zolang hij uit staat meldt een reparatie dat de verstuurde temperatuur genegeerd wordt."
         }
       },
@@ -312,7 +312,7 @@
     "heat_source_type": {
       "options": {
         "switch": "Aan/uit-schakelaar (ketel met relais)",
-        "climate": "Klimaatentiteit (ESPHome, DIYLess, andere thermostaat)",
+        "climate": "Soort thermostaat (ESPHome, DIYLess, andere thermostaat)",
         "otgw": "OpenTherm Gateway (OTGW)"
       }
     },
