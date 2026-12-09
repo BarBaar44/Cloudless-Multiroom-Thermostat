@@ -43,7 +43,7 @@
         "data_description": {
           "overshoot_buffer": "Alleen bij de doeltemperaturen van de radiatorkranen opgeteld zolang deze ruimte de CV aanstuurt.",
           "drives_heat_source": "Zet uit voor een ruimte die mag meeverwarmen maar de CV nooit mag laten draaien, zoals een hal die veel sneller afkoelt dan de rest van het huis. De radiatorkranen krijgen nog steeds haar doeltemperatuur en gaan open zolang een andere ruimte de CV aanstuurt.",
-          "manual_change_hours": "Alleen met schema uit. Een wijziging met de hand (kaart, Home Assistant, een automatisering) eindigt na zoveel uur en de ruimte gaat terug naar hoe ze was, uit inbegrepen. 0: de wijziging blijft tot je weer iets verandert. Ruimtes met een schema beëindigen een wijziging bij het volgende schakelmoment."
+          "manual_change_hours": "Alleen met schema uit. Een wijziging met de hand (Heating Control Card, Home Assistant, een automatisering) eindigt na zoveel uur en de ruimte gaat terug naar hoe ze was, uit inbegrepen. 0: de wijziging blijft tot je weer iets verandert. Ruimtes met een schema beëindigen een wijziging bij het volgende schakelmoment."
         }
       },
       "room_sensors": {
@@ -181,7 +181,7 @@
       },
       "features": {
         "title": "Functies",
-        "description": "Zet aan wat je wilt; alles wat uit staat blijft uit beeld (geen instellingenpagina, geen entiteiten, geen deel van de kaart). De instellingen van een functie die je uitzet blijven bewaard. Leerfuncties: {docs_url}",
+        "description": "Zet aan wat je wilt; alles wat uit staat blijft uit beeld (geen instellingenpagina, geen entiteiten, geen deel van het dashboard). De instellingen van een functie die je uitzet blijven bewaard. Leerfuncties: {docs_url}",
         "data": {
           "feature_presence": "Aanwezigheid en afwezig",
           "feature_windows": "Ramen",
@@ -253,7 +253,7 @@
           "data_description": {
             "overshoot_buffer": "Alleen bij de doeltemperaturen van de radiatorkranen opgeteld zolang deze ruimte de CV aanstuurt.",
             "drives_heat_source": "Zet uit voor een ruimte die mag meeverwarmen maar de CV nooit mag laten draaien, zoals een hal die veel sneller afkoelt dan de rest van het huis. De radiatorkranen krijgen nog steeds haar doeltemperatuur en gaan open zolang een andere ruimte de CV aanstuurt.",
-            "manual_change_hours": "Alleen met schema uit. Een wijziging met de hand (kaart, Home Assistant, een automatisering) eindigt na zoveel uur en de ruimte gaat terug naar hoe ze was, uit inbegrepen. 0: de wijziging blijft tot je weer iets verandert. Ruimtes met een schema beëindigen een wijziging bij het volgende schakelmoment."
+            "manual_change_hours": "Alleen met schema uit. Een wijziging met de hand (Heating Control Card, Home Assistant, een automatisering) eindigt na zoveel uur en de ruimte gaat terug naar hoe ze was, uit inbegrepen. 0: de wijziging blijft tot je weer iets verandert. Ruimtes met een schema beëindigen een wijziging bij het volgende schakelmoment."
           }
         },
         "reconfigure": {
@@ -273,7 +273,7 @@
           "data_description": {
             "overshoot_buffer": "Alleen bij de doeltemperaturen van de radiatorkranen opgeteld zolang deze ruimte de CV aanstuurt.",
             "drives_heat_source": "Zet uit voor een ruimte die mag meeverwarmen maar de CV nooit mag laten draaien, zoals een hal die veel sneller afkoelt dan de rest van het huis. De radiatorkranen krijgen nog steeds haar doeltemperatuur en gaan open zolang een andere ruimte de CV aanstuurt.",
-            "manual_change_hours": "Alleen met schema uit. Een wijziging met de hand (kaart, Home Assistant, een automatisering) eindigt na zoveel uur en de ruimte gaat terug naar hoe ze was, uit inbegrepen. 0: de wijziging blijft tot je weer iets verandert. Ruimtes met een schema beëindigen een wijziging bij het volgende schakelmoment."
+            "manual_change_hours": "Alleen met schema uit. Een wijziging met de hand (Heating Control Card, Home Assistant, een automatisering) eindigt na zoveel uur en de ruimte gaat terug naar hoe ze was, uit inbegrepen. 0: de wijziging blijft tot je weer iets verandert. Ruimtes met een schema beëindigen een wijziging bij het volgende schakelmoment."
           }
         },
         "sensors": {
