@@ -365,7 +365,7 @@
     },
     "sensor": {
       "decision": {
-        "name": "Waarom dit doel",
+        "name": "Waarom deze doeltemperatuur",
         "state": {
           "off": "Uitgezet",
           "window": "Raam open",
