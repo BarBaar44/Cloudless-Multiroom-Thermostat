@@ -515,7 +515,7 @@ The same is in the `curve` attribute of the report sensor; the records are in `c
 
 **Known limits:** treating radiator output as proportional to the water's temperature above the room is a simplification (radiators give off a bit more when hotter, fan convectors are closer to it). The 5 °C headroom is a first guess, to be checked against warm-ups once a limit is applied. Sun on holds lowers the burner time; only the upper quartile guards against that.
 
-**What it is for:** the starting values of the heating curve in v2.2.0 ([#75](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/75)). That changes the heating, so this only learns and checks itself until then. The integration never writes the flow limit.
+**What it is for:** the starting values of the heating curve in v2.1.1 ([#75](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/75)). That changes the heating, so this only learns and checks itself until then. The integration never writes the flow limit.
 
 **Why still learning:** a first model, observe only.
 
