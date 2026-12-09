@@ -120,7 +120,6 @@ The step from "switch on at" to "be warm at". Built on the per room cooling and 
 - **Show it:** the card and the room attributes show the planned start and why ("starts 06:20, needs 40 min at 3 °C outside").
 - **Export learning data** ([#238](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/238)): a local file to look at and share yourself; nothing is ever sent anywhere.
 - **Balancing assistant for fanless radiators** ([#187](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/187)): a radiator with an inlet and an outlet sensor shows its ΔT and tells you when it is steady, so you can set the lockshield once, step by step. No valve writes: a TRV can't throttle the flow in a useful way ([#209](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/209)). Moved from v2.1.0: waits for the hardware to test it on.
-- **EMS boilers through EMS-ESP, out of beta** ([#278](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/278)): released as a beta in v2.0.9 ([#255](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/255)); fine tuned with the first EMS-ESP users.
 
 ### v2.2: a controller per room, cooler water, a safe boiler
 
@@ -162,6 +161,7 @@ For houses without gas, and the house this integration ends up in once the boile
 
 ## Later, not planned yet
 
+- **EMS boilers through EMS-ESP, out of beta** ([#278](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/278)): beta since v2.0.9 ([#255](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/255)); leaves beta once a real EMS-ESP user has run it and reported back.
 - **Duty cycle for low load** in `thermostat.yaml` (burn at a fixed flow, then hold off longer than the anti-cycle time).
 - **Electric heaters per room** as a heat source of their own, for rooms a heat pump can't reach well.
 - **Sun based window for sun assist:** from sunrise to before solar noon instead of fixed times, for advanced users.
