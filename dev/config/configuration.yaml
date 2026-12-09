@@ -13,6 +13,8 @@ homeassistant:
   name: Heating test
   unit_system: metric
   time_zone: Europe/Amsterdam
+  # en by default. Dutch: CMT_LANGUAGE=nl in dev/.env (create-vm.sh --language nl writes it)
+  language: !env_var CMT_LANGUAGE en
 
 # Toggle these from the UI to test window pause and presence
 input_boolean:

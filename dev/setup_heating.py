@@ -103,7 +103,7 @@ def wait_for(url: str, seconds: int) -> None:
         time.sleep(5)
 
 
-def onboard(api: Api, username: str, password: str) -> None:
+def onboard(api: Api, username: str, password: str, language: str = "en") -> None:
     """Finish every onboarding step and log in as the new owner."""
     pending = {s["step"] for s in api.call("GET", "/api/onboarding") if not s["done"]}
     if "user" not in pending:
@@ -117,7 +117,7 @@ def onboard(api: Api, username: str, password: str) -> None:
             "name": username.title(),
             "username": username,
             "password": password,
-            "language": "en",
+            "language": language,
         },
     )
     token = api.call(
@@ -383,6 +383,7 @@ def main() -> None:
     parser.add_argument("--onboard", action="store_true", help="Do onboarding first on a fresh HA")
     parser.add_argument("--username", default="test")
     parser.add_argument("--password", default="testtest")
+    parser.add_argument("--language", default="en", help="With --onboard: the owner's language (en, nl)")
     parser.add_argument("--wait", type=int, default=0, help="Seconds to wait for HA to come up")
     parser.add_argument("--source", choices=["climate", "switch"], default="climate")
     parser.add_argument(
@@ -412,7 +413,7 @@ def main() -> None:
         wait_for(args.url, args.wait)
     api = Api(args.url, args.token)
     if args.onboard:
-        onboard(api, args.username, args.password)
+        onboard(api, args.username, args.password, args.language)
     entry_id = create_heating(api, args.source)
     add_schedules(api)
     if args.learning:
