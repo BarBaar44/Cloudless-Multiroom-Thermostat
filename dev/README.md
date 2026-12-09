@@ -112,12 +112,14 @@ cd ~/Cloudless-Multiroom-Thermostat/dev/vm
 ./create-vm.sh --language nl   # VM "cmt-test", Home Assistant in Dutch
 ```
 
-It asks for your sudo password (disks live in `/var/lib/libvirt/images`), downloads the Debian cloud image once (~400 MB), and at the end prints the VM's IP address. A VM named `cmt-test` that already exists is not overwritten: remove it first with `./create-vm.sh --delete`, or pick another name with `--name`.
+It asks for your sudo password (disks live in `/var/lib/libvirt/images`), downloads the Debian cloud image once (~400 MB) and starts the VM. A VM named `cmt-test` that already exists is not overwritten: remove it first with `./create-vm.sh --delete`, or pick another name with `--name`.
 
-**4. Open Home Assistant.** First boot takes about 5 to 10 minutes. Then open `http://<vm-ip>:8124`, with the IP the script printed, and log in with `test` / `testtest`.
+**4. Wait for first boot.** Inside the VM, first boot installs Docker and Home Assistant and sets up the heating system. That takes about 5 to 10 minutes **after** the VM is created, and Home Assistant can't be opened before it's done. The script waits for this and shows dots meanwhile; leave it running until it prints `VM cmt-test is ready`. Ctrl+C only stops the waiting, not the VM. (`--no-wait` returns right away; then check yourself with the "ready" command below.)
+
+**5. Open Home Assistant** at the address the script printed, `http://<vm-ip>:8124`, and log in with `test` / `testtest`.
 
 - Lost the IP? `virsh --connect qemu:///system domifaddr cmt-test`, or look in Virtual Machine Manager.
-- Ready yet? `ssh test@<vm-ip> test -f /var/lib/cmt-ready && echo ready`
+- Ready yet? `ssh test@<vm-ip> test -f /var/lib/cmt-ready && echo ready` prints `ready` once first boot is done.
 - Follow the first boot: `ssh test@<vm-ip> sudo tail -f /var/log/cloud-init-output.log`
 - SSH: `ssh test@<vm-ip>` (your `~/.ssh/id_ed25519.pub` or `id_rsa.pub` is added, password works too)
 
@@ -135,7 +137,7 @@ More examples:
 ./create-vm.sh --help                          # all options
 ```
 
-Options: `--name`, `--branch` (default `dev`), `--memory`, `--vcpus`, `--disk`, `--username`, `--password`, `--ssh-key`, `--speed` (default 1), `--auto-apply`, `--notify` (off, events, summary or full; default events), `--language` (en or nl; default en), `--no-setup`, `--delete`. Another storage pool: `CMT_IMAGES=/path ./create-vm.sh`. The VM runs the `stable` Home Assistant image, so it tests against the current HA release.
+Options: `--name`, `--branch` (default `dev`), `--memory`, `--vcpus`, `--disk`, `--username`, `--password`, `--ssh-key`, `--speed` (default 1), `--auto-apply`, `--notify` (off, events, summary or full; default events), `--language` (en or nl; default en), `--no-setup`, `--no-wait`, `--delete`. Another storage pool: `CMT_IMAGES=/path ./create-vm.sh`. The VM runs the `stable` Home Assistant image, so it tests against the current HA release.
 
 ## Add the heating system
 

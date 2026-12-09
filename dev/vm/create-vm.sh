@@ -25,6 +25,8 @@ USERNAME="test"
 PASSWORD="testtest"
 SSH_KEY=""
 SETUP=1
+WAIT=1
+WAIT_MIN=30
 SPEED=1
 AUTO_APPLY=0
 NOTIFY="events"
@@ -53,6 +55,7 @@ Options:
   --notify MODE      evening notification: off, events, summary or full (default $NOTIFY)
   --language CODE    Home Assistant's language, en or nl (default $LANGUAGE)
   --no-setup         only start HA, leave onboarding and the heating system to you
+  --no-wait          return once the VM has an IP, without waiting for first boot to finish
   --delete           delete VM NAME and its disk
 EOF
 }
@@ -72,6 +75,7 @@ while [[ $# -gt 0 ]]; do
     --notify) NOTIFY="$2"; shift 2 ;;
     --language) LANGUAGE="$2"; shift 2 ;;
     --no-setup) SETUP=0; shift ;;
+    --no-wait) WAIT=0; shift ;;
     --delete) DELETE=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
@@ -203,15 +207,70 @@ for _ in $(seq 1 60); do
 done
 echo
 
+# First boot (Docker, Home Assistant, onboarding, heating setup) takes several
+# minutes after the VM gets its IP. cloud-init touches /var/lib/cmt-ready as
+# its last step; ask the guest agent whether that file is there yet.
+# 0 = ready, 1 = not yet, 2 = can't tell.
+vm_ready() {
+  local out handle
+  if ! out=$(virsh_ qemu-agent-command "$NAME" \
+      '{"execute":"guest-file-open","arguments":{"path":"/var/lib/cmt-ready","mode":"r"}}' 2>&1); then
+    # Agent not up yet, or the file isn't there yet: keep waiting. Anything
+    # else (command disabled, no permission) means we can't tell.
+    [[ "$out" == *"not responding"* || "$out" == *"not connected"* || "$out" == *"No such file"* ]] && return 1
+    return 2
+  fi
+  handle=$(sed -n 's/.*"return":\([0-9]*\).*/\1/p' <<<"$out")
+  [[ -n "$handle" ]] && virsh_ qemu-agent-command "$NAME" \
+    "{\"execute\":\"guest-file-close\",\"arguments\":{\"handle\":$handle}}" >/dev/null 2>&1
+  return 0
+}
+
+HA_URL="http://${IP:-<vm-ip>}:8124"
+LOGIN="login $USERNAME / $PASSWORD"
+[[ $SETUP -eq 0 ]] && LOGIN="$LOGIN (do onboarding yourself)"
+STATE="booting"
+if [[ $WAIT -eq 1 ]]; then
+  WHAT="installs Docker and Home Assistant"
+  [[ $SETUP -eq 1 ]] && WHAT="$WHAT, then sets up the heating system"
+  echo "Waiting for first boot to finish ($WHAT)."
+  echo "This usually takes 5 to 10 minutes; Ctrl+C stops waiting, not the VM."
+  echo -n "Waiting"
+  START=$SECONDS
+  while (( SECONDS - START < WAIT_MIN * 60 )); do
+    rc=0; vm_ready || rc=$?
+    if [[ $rc -eq 0 ]]; then STATE="ready"; break; fi
+    if [[ $rc -eq 2 ]]; then STATE="unknown"; break; fi
+    echo -n "."; sleep 15
+  done
+  echo
+  [[ $STATE == "booting" ]] && STATE="slow"
+fi
+
+PROGRESS="ssh $USERNAME@${IP:-<vm-ip>} sudo tail -f /var/log/cloud-init-output.log"
+READY_CHECK="ssh $USERNAME@${IP:-<vm-ip>} test -f /var/lib/cmt-ready && echo ready"
+case "$STATE" in
+  ready)
+    HEAD="VM $NAME is ready (branch $BRANCH). Open Home Assistant now:" ;;
+  slow)
+    HEAD="VM $NAME is still busy after $WAIT_MIN minutes (branch $BRANCH). Home Assistant
+is not ready yet; check the progress log below for errors, and open the
+address below once this prints \"ready\":
+  $READY_CHECK" ;;
+  *)
+    HEAD="VM $NAME is booting (branch $BRANCH). Home Assistant is NOT reachable yet:
+first boot installs Docker and Home Assistant, which takes about 5 to 10
+minutes more. Wait until this prints \"ready\", then open the address below:
+  $READY_CHECK" ;;
+esac
+
 cat <<EOF
 
-VM $NAME is booting (branch $BRANCH). First boot installs Docker and Home
-Assistant, which takes about 5 to 10 minutes.
+$HEAD
 
-  Home Assistant:  http://${IP:-<vm-ip>}:8124   login $USERNAME / $PASSWORD$( [[ $SETUP -eq 0 ]] && echo " (do onboarding yourself)")
+  Home Assistant:  $HA_URL   $LOGIN
   SSH / console:   ssh $USERNAME@${IP:-<vm-ip>}   (password $PASSWORD)
-  Progress:        ssh $USERNAME@${IP:-<vm-ip>} sudo tail -f /var/log/cloud-init-output.log
-  Ready when:      /var/lib/cmt-ready exists in the VM
+  Progress:        $PROGRESS
   New code:        ssh $USERNAME@${IP:-<vm-ip>} sudo cmt-update
   Remove:          $0 --name $NAME --delete
 EOF
