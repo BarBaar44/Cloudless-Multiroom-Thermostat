@@ -176,8 +176,7 @@ runcmd:
   - git clone --branch "$BRANCH" "$REPO" /opt/thermostat
   - echo "CMT_LANGUAGE=$LANGUAGE" > /opt/thermostat/dev/.env
   - cd /opt/thermostat/dev && docker compose up -d
-  - $SETUP_CMD
-  - touch /var/lib/cmt-ready
+  - if $SETUP_CMD; then touch /var/lib/cmt-ready; else touch /var/lib/cmt-failed; fi
 final_message: "Cloudless Multiroom Thermostat test VM ready after \$UPTIME s"
 EOF
 printf 'instance-id: %s\nlocal-hostname: %s\n' "$NAME-$(date +%s)" "$NAME" > "$TMP/meta-data"
@@ -208,13 +207,14 @@ done
 echo
 
 # First boot (Docker, Home Assistant, onboarding, heating setup) takes several
-# minutes after the VM gets its IP. cloud-init touches /var/lib/cmt-ready as
-# its last step; ask the guest agent whether that file is there yet.
-# 0 = ready, 1 = not yet, 2 = can't tell.
-vm_ready() {
+# minutes after the VM gets its IP. Until the setup is done, HA shows its own
+# "create a new home" onboarding page. cloud-init's last step touches
+# /var/lib/cmt-ready on success or /var/lib/cmt-failed; ask the guest agent.
+# 0 = file is there, 1 = not (yet), 2 = can't tell.
+vm_file() {
   local out handle
   if ! out=$(virsh_ qemu-agent-command "$NAME" \
-      '{"execute":"guest-file-open","arguments":{"path":"/var/lib/cmt-ready","mode":"r"}}' 2>&1); then
+      "{\"execute\":\"guest-file-open\",\"arguments\":{\"path\":\"$1\",\"mode\":\"r\"}}" 2>&1); then
     # Agent not up yet, or the file isn't there yet: keep waiting. Anything
     # else (command disabled, no permission) means we can't tell.
     [[ "$out" == *"not responding"* || "$out" == *"not connected"* || "$out" == *"No such file"* ]] && return 1
@@ -238,9 +238,10 @@ if [[ $WAIT -eq 1 ]]; then
   echo -n "Waiting"
   START=$SECONDS
   while (( SECONDS - START < WAIT_MIN * 60 )); do
-    rc=0; vm_ready || rc=$?
+    rc=0; vm_file /var/lib/cmt-ready || rc=$?
     if [[ $rc -eq 0 ]]; then STATE="ready"; break; fi
     if [[ $rc -eq 2 ]]; then STATE="unknown"; break; fi
+    if vm_file /var/lib/cmt-failed; then STATE="failed"; break; fi
     echo -n "."; sleep 15
   done
   echo
@@ -252,6 +253,10 @@ READY_CHECK="ssh $USERNAME@${IP:-<vm-ip>} test -f /var/lib/cmt-ready && echo rea
 case "$STATE" in
   ready)
     HEAD="VM $NAME is ready (branch $BRANCH). Open Home Assistant now:" ;;
+  failed)
+    HEAD="VM $NAME finished first boot, but setting up Home Assistant FAILED
+(branch $BRANCH). See the end of the progress log below for the error, then
+remove the VM and create it again. Don't use \"create a new home\" on its page." ;;
   slow)
     HEAD="VM $NAME is still busy after $WAIT_MIN minutes (branch $BRANCH). Home Assistant
 is not ready yet; check the progress log below for errors, and open the
@@ -260,7 +265,10 @@ address below once this prints \"ready\":
   *)
     HEAD="VM $NAME is booting (branch $BRANCH). Home Assistant is NOT reachable yet:
 first boot installs Docker and Home Assistant, which takes about 5 to 10
-minutes more. Wait until this prints \"ready\", then open the address below:
+minutes more."
+    [[ $SETUP -eq 1 ]] && HEAD="$HEAD Until then its page shows \"create a new home\": don't
+use that, the VM does it for you."
+    HEAD="$HEAD Wait until this prints \"ready\", then open the address below:
   $READY_CHECK" ;;
 esac
 

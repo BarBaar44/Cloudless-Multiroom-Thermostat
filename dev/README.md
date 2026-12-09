@@ -114,12 +114,14 @@ cd ~/Cloudless-Multiroom-Thermostat/dev/vm
 
 It asks for your sudo password (disks live in `/var/lib/libvirt/images`), downloads the Debian cloud image once (~400 MB) and starts the VM. A VM named `cmt-test` that already exists is not overwritten: remove it first with `./create-vm.sh --delete`, or pick another name with `--name`.
 
-**4. Wait for first boot.** Inside the VM, first boot installs Docker and Home Assistant and sets up the heating system. That takes about 5 to 10 minutes **after** the VM is created, and Home Assistant can't be opened before it's done. The script waits for this and shows dots meanwhile; leave it running until it prints `VM cmt-test is ready`. Ctrl+C only stops the waiting, not the VM. (`--no-wait` returns right away; then check yourself with the "ready" command below.)
+**4. Wait for first boot.** Inside the VM, first boot installs Docker and Home Assistant and sets up the heating system. That takes about 5 to 10 minutes **after** the VM is created, and Home Assistant can't be opened before it's done. The script waits for this and shows dots meanwhile; leave it running until it prints `VM cmt-test is ready` (or that setting up failed). Ctrl+C only stops the waiting, not the VM. (`--no-wait` returns right away; then check yourself with the "ready" command below.)
 
 **5. Open Home Assistant** at the address the script printed, `http://<vm-ip>:8124`, and log in with `test` / `testtest`.
 
+**See "create a new home" (Home Assistant's onboarding)?** Don't click it: the VM creates the home and the `test` user itself, and doing it by hand makes that setup fail. You opened the page too early. Wait for `ready` (command below) and reload the page; it then shows the login. If the script said setting up **failed**, or the page still shows "create a new home" after `ready`, look at the end of the first-boot log (below) for the error, then start over: `./create-vm.sh --delete` and create the VM again.
+
 - Lost the IP? `virsh --connect qemu:///system domifaddr cmt-test`, or look in Virtual Machine Manager.
-- Ready yet? `ssh test@<vm-ip> test -f /var/lib/cmt-ready && echo ready` prints `ready` once first boot is done.
+- Ready yet? `ssh test@<vm-ip> test -f /var/lib/cmt-ready && echo ready` prints `ready` once first boot is done. Failed? `ssh test@<vm-ip> test -f /var/lib/cmt-failed && echo failed`
 - Follow the first boot: `ssh test@<vm-ip> sudo tail -f /var/log/cloud-init-output.log`
 - SSH: `ssh test@<vm-ip>` (your `~/.ssh/id_ed25519.pub` or `id_rsa.pub` is added, password works too)
 
