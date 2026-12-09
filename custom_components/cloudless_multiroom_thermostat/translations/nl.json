@@ -43,7 +43,7 @@
         "data_description": {
           "overshoot_buffer": "Alleen bij de doeltemperaturen van de radiatorkranen opgeteld zolang deze ruimte de CV aanstuurt.",
           "drives_heat_source": "Zet uit voor een ruimte die mag meeverwarmen maar de CV nooit mag laten draaien, zoals een hal die veel sneller afkoelt dan de rest van het huis. De radiatorkranen krijgen nog steeds haar doeltemperatuur en gaan open zolang een andere ruimte de CV aanstuurt.",
-          "manual_change_hours": "Alleen met schema uit. Een wijziging met de hand (kaart, Home Assistant, een automatisering) eindigt na zoveel uur en de ruimte gaat terug naar hoe ze was, uit inbegrepen. 0: de wijziging blijft tot je weer iets verandert. Ruimtes met een schema beëindigen een wijziging bij het volgende schakelmoment."
+          "manual_change_hours": "Alleen met schema uit. Een wijziging met de hand (Heating Control Card, Home Assistant, een automatisering) eindigt na zoveel uur en de ruimte gaat terug naar hoe ze was, uit inbegrepen. 0: de wijziging blijft tot je weer iets verandert. Ruimtes met een schema beëindigen een wijziging bij het volgende schakelmoment."
         }
       },
       "room_sensors": {
@@ -61,7 +61,7 @@
           "trvs": "Optioneel. Een ruimte zonder TRV's voegt alleen warmtevraag toe.",
           "external_temperature_inputs": "Optioneel. Getalentiteiten die de kamertemperatuur ontvangen (bijvoorbeeld Sonoff TRVZB of Shelly BLU TRV).",
           "external_sensor_selects": "Optioneel. Select-entiteiten die een TRV de externe temperatuur laten gebruiken (Sonoff TRVZB: de select temperatuursensor). Blijft op de externe optie zolang de kamersensor werkt.",
-          "trv_changes_by_hand": "Aan: een doeltemperatuur die op de TRV zelf is ingesteld (de knop of de eigen app) wordt een wijziging met de hand op de ruimte, alsof het van de kaart kwam. Uit: de TRV krijgt de doeltemperatuur van de ruimte terug.",
+          "trv_changes_by_hand": "Aan: een doeltemperatuur die op de TRV zelf is ingesteld (de knop of de eigen app) wordt een wijziging met de hand op de ruimte, alsof het van de Heating Control Card kwam. Uit: de TRV krijgt de doeltemperatuur van de ruimte terug.",
           "bypass": "Houdt de TRV's van deze ruimte altijd helemaal open, wat de ruimte ook doet, zodat het water altijd een weg heeft: voor een huis waar elke radiator een TRV heeft en er geen bypass is. De ruimte stuurt de CV nooit aan; ze verwarmt mee zodra een andere ruimte dat doet. Op een Sonoff TRVZB wordt de kraan ook vast open gezet (openen 100, sluiten 0)."
         }
       },
@@ -191,7 +191,7 @@
       },
       "features": {
         "title": "Functies",
-        "description": "Zet aan wat je wilt; alles wat uit staat blijft uit beeld (geen instellingenpagina, geen entiteiten, geen deel van de kaart). De instellingen van een functie die je uitzet blijven bewaard. Leerfuncties: {docs_url}",
+        "description": "Zet aan wat je wilt; alles wat uit staat blijft uit beeld (geen instellingenpagina, geen entiteiten, geen deel van het dashboard). De instellingen van een functie die je uitzet blijven bewaard. Leerfuncties: {docs_url}",
         "data": {
           "feature_presence": "Aanwezigheid en afwezig",
           "feature_windows": "Ramen",
@@ -263,7 +263,7 @@
           "data_description": {
             "overshoot_buffer": "Alleen bij de doeltemperaturen van de radiatorkranen opgeteld zolang deze ruimte de CV aanstuurt.",
             "drives_heat_source": "Zet uit voor een ruimte die mag meeverwarmen maar de CV nooit mag laten draaien, zoals een hal die veel sneller afkoelt dan de rest van het huis. De radiatorkranen krijgen nog steeds haar doeltemperatuur en gaan open zolang een andere ruimte de CV aanstuurt.",
-            "manual_change_hours": "Alleen met schema uit. Een wijziging met de hand (kaart, Home Assistant, een automatisering) eindigt na zoveel uur en de ruimte gaat terug naar hoe ze was, uit inbegrepen. 0: de wijziging blijft tot je weer iets verandert. Ruimtes met een schema beëindigen een wijziging bij het volgende schakelmoment."
+            "manual_change_hours": "Alleen met schema uit. Een wijziging met de hand (Heating Control Card, Home Assistant, een automatisering) eindigt na zoveel uur en de ruimte gaat terug naar hoe ze was, uit inbegrepen. 0: de wijziging blijft tot je weer iets verandert. Ruimtes met een schema beëindigen een wijziging bij het volgende schakelmoment."
           }
         },
         "reconfigure": {
@@ -283,7 +283,7 @@
           "data_description": {
             "overshoot_buffer": "Alleen bij de doeltemperaturen van de radiatorkranen opgeteld zolang deze ruimte de CV aanstuurt.",
             "drives_heat_source": "Zet uit voor een ruimte die mag meeverwarmen maar de CV nooit mag laten draaien, zoals een hal die veel sneller afkoelt dan de rest van het huis. De radiatorkranen krijgen nog steeds haar doeltemperatuur en gaan open zolang een andere ruimte de CV aanstuurt.",
-            "manual_change_hours": "Alleen met schema uit. Een wijziging met de hand (kaart, Home Assistant, een automatisering) eindigt na zoveel uur en de ruimte gaat terug naar hoe ze was, uit inbegrepen. 0: de wijziging blijft tot je weer iets verandert. Ruimtes met een schema beëindigen een wijziging bij het volgende schakelmoment."
+            "manual_change_hours": "Alleen met schema uit. Een wijziging met de hand (Heating Control Card, Home Assistant, een automatisering) eindigt na zoveel uur en de ruimte gaat terug naar hoe ze was, uit inbegrepen. 0: de wijziging blijft tot je weer iets verandert. Ruimtes met een schema beëindigen een wijziging bij het volgende schakelmoment."
           }
         },
         "sensors": {
@@ -301,7 +301,7 @@
             "trvs": "Optioneel. Een ruimte zonder TRV's voegt alleen warmtevraag toe.",
             "external_temperature_inputs": "Optioneel. Getalentiteiten die de kamertemperatuur ontvangen (bijvoorbeeld Sonoff TRVZB of Shelly BLU TRV).",
             "external_sensor_selects": "Optioneel. Select-entiteiten die een TRV de externe temperatuur laten gebruiken (Sonoff TRVZB: de select temperatuursensor). Blijft op de externe optie zolang de kamersensor werkt.",
-            "trv_changes_by_hand": "Aan: een doeltemperatuur die op de TRV zelf is ingesteld (de knop of de eigen app) wordt een wijziging met de hand op de ruimte, alsof het van de kaart kwam. Uit: de TRV krijgt de doeltemperatuur van de ruimte terug.",
+            "trv_changes_by_hand": "Aan: een doeltemperatuur die op de TRV zelf is ingesteld (de knop of de eigen app) wordt een wijziging met de hand op de ruimte, alsof het van de Heating Control Card kwam. Uit: de TRV krijgt de doeltemperatuur van de ruimte terug.",
             "bypass": "Houdt de TRV's van deze ruimte altijd helemaal open, wat de ruimte ook doet, zodat het water altijd een weg heeft: voor een huis waar elke radiator een TRV heeft en er geen bypass is. De ruimte stuurt de CV nooit aan; ze verwarmt mee zodra een andere ruimte dat doet. Op een Sonoff TRVZB wordt de kraan ook vast open gezet (openen 100, sluiten 0)."
           }
         },
