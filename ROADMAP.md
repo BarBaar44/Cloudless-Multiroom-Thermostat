@@ -137,7 +137,7 @@ Milestone [v2.2.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/m
 
 Milestone [v2.3.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/12).
 
-- **Shadow mode** ([#282](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/282)): install the integration next to your current heating and let it run without writing anything. The card shows what it would have done against what your heating did (start and stop times, missed comfort, heating into closed valves), with estimates clearly labelled as such. Hand it control one room at a time, then the heat source.
+- **Shadow mode** ([#282](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/282)): install the integration next to your current heating and let it run without writing anything. The card shows what it would have done against what your heating did (start and stop times, missed comfort, heating into closed valves), with estimates clearly labelled as such. Opt-in; when you are convinced, one switch hands it control.
 - **Forecast and solar gain** ([#284](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/284)): start later, or aim lower, when the forecast says warmth or sun is coming, from what each room learned it gains. Generalises sun assist.
 - **Gas per room** ([#285](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/285)): the day's gas split over the rooms by their heat demand. An estimate: gas meters only give a daily total.
 - **Hot water keep-warm schedule** ([#287](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/287)): optional and off by default; keep-warm off at night and when nobody is home, through the OpenTherm hot water enable, never the hot water setpoint.
