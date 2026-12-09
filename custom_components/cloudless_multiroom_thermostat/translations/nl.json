@@ -3,26 +3,26 @@
     "step": {
       "user": {
         "title": "Verwarmingssysteem",
-        "description": "Eén verwarmingssysteem heeft één warmtebron. De installatie vraagt om de warmtebron en je eerste ruimte; al het andere (aanwezigheid en afwezig, ramen, gastmodus, leerfuncties) staat daarna op de pagina Functies: Configureren bij deze integratie.",
+        "description": "Eén verwarmingssysteem heeft één CV. De installatie vraagt om de CV en de eerste ruimte; alle andere functionaliteiten (aanwezigheid en afwezig, ramen, gastmodus, leerfuncties) staan daarna op de pagina Functies: Configureren bij deze integratie.",
         "data": {
           "name": "Naam",
-          "heat_source_type": "Soort warmtebron"
+          "heat_source_type": "Soort CV"
         }
       },
       "heat_source": {
-        "title": "Warmtebron",
+        "title": "CV",
         "data": {
-          "heat_source_entity": "Warmtebron",
+          "heat_source_entity": "CV",
           "ch_switch": "Schakelaar centrale verwarming",
           "hysteresis": "Hysterese",
           "heat_source_room_temperature": "Invoer kamertemperatuur (bèta)",
           "heat_source_control": "Modus kamertemperatuur (bèta)"
         },
         "data_description": {
-          "heat_source_entity": "Schakelaar: het relais van de ketel. Klimaat: de klimaatentiteit van de ESPHome- of DIYLess-thermostaat. OTGW: de klimaatentiteit van de OpenTherm Gateway. Deze krijgt het doel van de winnende ruimte. Klimaat en OTGW regelen op hun eigen kamertemperatuur, tenzij ze de sensor Temperatuur winnende ruimte lezen (de ESPHome-PID in thermostat.yaml doet dat); zie Hoe het werkt in de documentatie (docs/how-it-works.md). Wat de thermostaat moet kunnen: Eisen aan de thermostaat (docs/thermostat.md).",
-          "ch_switch": "Optioneel. Aan zolang een ruimte die de warmtebron aanstuurt verwarmt; uit zolang geen enkele dat doet (ruimtes uit of gepauzeerd, of alleen ruimtes die meeverwarmen).",
-          "hysteresis": "Alleen schakelaar: start als een ruimte zoveel onder haar doel zit, stop als ze het bereikt.",
-          "heat_source_room_temperature": "Optioneel, alleen klimaat. Een getal op de thermostaat dat de kamertemperatuur ontvangt waarop hij regelt, zoals remotetemp op EMS-ESP. Het krijgt de Temperatuur winnende ruimte bij elke verandering, hooguit eens per minuut, zodat de thermostaat de winnende ruimte volgt. Het systeem uitschakelen of verwijderen zet het op -1, waarmee de thermostaat terug op zijn eigen sensor gaat. Bèta: zie EMS-ESP in Eisen aan de thermostaat (docs/thermostat.md).",
+          "heat_source_entity": "Schakelaar: de schakelaar van de ketel. Soort thermostaat: de thermostaat van ESPHome of DIYLess. OTGW: de thermostaat van de OpenTherm Gateway. De winnende ruimte wordt hieraan gekoppeld. Soort thermostaat en OTGW regelen op hun eigen kamertemperatuur, tenzij ze de sensor Temperatuur winnende ruimte lezen (de ESPHome-PID in thermostat.yaml); zie Hoe het werkt in de documentatie (docs/how-it-works.md). Wat de thermostaat moet kunnen: Eisen aan de thermostaat (docs/thermostat.md).",
+          "ch_switch": "Optioneel. Aan zolang een ruimte die de CV aanstuurt verwarmt; uit zolang geen enkele dat doet (ruimtes uit of gepauzeerd, of alleen ruimtes die meeverwarmen).",
+          "hysteresis": "Alleen schakelaar: start als een ruimte zoveel onder haar doeltemperatuur zit, stop als ze het bereikt.",
+          "heat_source_room_temperature": "Optioneel, alleen bij soort thermostaat. Een waarde op de thermostaat die de kamertemperatuur ontvangt waarop hij regelt, zoals remotetemp op EMS-ESP. Deze krijgt de gemeten temperatuur van de winnende ruimte bij elke verandering, hooguit eens per minuut, zodat de thermostaat de winnende ruimte volgt. Het systeem uitschakelen of verwijderen zet het op -1, waarmee de thermostaat terug op zijn eigen sensor gaat. Bèta: zie EMS-ESP in Eisen aan de thermostaat (docs/thermostat.md).",
           "heat_source_control": "Optioneel, samen met de invoer kamertemperatuur. De select die de thermostaat op die invoer zet, zoals control op EMS-ESP. Zet die zelf op een type afstandsbediening; zolang hij uit staat meldt een reparatie dat de verstuurde temperatuur genegeerd wordt."
         }
       },
@@ -34,15 +34,15 @@
           "eco_temperature": "Eco-temperatuur",
           "warm_temperature": "Warm-temperatuur",
           "overshoot_buffer": "Doorschietbuffer",
-          "drives_heat_source": "Stuurt de warmtebron aan",
-          "min_temp": "Minimaal doel",
-          "max_temp": "Maximaal doel",
+          "drives_heat_source": "Stuurt de CV aan",
+          "min_temp": "Minimale doeltemperatuur",
+          "max_temp": "Maximale doeltemperatuur",
           "target_temp_step": "Stap doeltemperatuur",
           "manual_change_hours": "Handmatige wijziging duurt"
         },
         "data_description": {
-          "overshoot_buffer": "Alleen bij de doelen van de radiatorkranen opgeteld zolang deze ruimte de warmtebron aanstuurt.",
-          "drives_heat_source": "Zet uit voor een ruimte die mag meeverwarmen maar de warmtebron nooit mag laten draaien, zoals een hal die veel sneller afkoelt dan de rest van het huis. De radiatorkranen krijgen nog steeds haar doel en gaan open zolang een andere ruimte de warmtebron aanstuurt.",
+          "overshoot_buffer": "Alleen bij de doeltemperaturen van de radiatorkranen opgeteld zolang deze ruimte de CV aanstuurt.",
+          "drives_heat_source": "Zet uit voor een ruimte die mag meeverwarmen maar de CV nooit mag laten draaien, zoals een hal die veel sneller afkoelt dan de rest van het huis. De radiatorkranen krijgen nog steeds haar doeltemperatuur en gaan open zolang een andere ruimte de CV aanstuurt.",
           "manual_change_hours": "Alleen met schema uit. Een wijziging met de hand (kaart, Home Assistant, een automatisering) eindigt na zoveel uur en de ruimte gaat terug naar hoe ze was, uit inbegrepen. 0: de wijziging blijft tot je weer iets verandert. Ruimtes met een schema beëindigen een wijziging bij het volgende schakelmoment."
         }
       },
@@ -61,8 +61,8 @@
           "trvs": "Optioneel. Een ruimte zonder TRV's voegt alleen warmtevraag toe.",
           "external_temperature_inputs": "Optioneel. Getalentiteiten die de kamertemperatuur ontvangen (bijvoorbeeld Sonoff TRVZB of Shelly BLU TRV).",
           "external_sensor_selects": "Optioneel. Select-entiteiten die een TRV de externe temperatuur laten gebruiken (Sonoff TRVZB: de select temperatuursensor). Blijft op de externe optie zolang de kamersensor werkt.",
-          "trv_changes_by_hand": "Aan: een doel dat op de TRV zelf is ingesteld (de knop of de eigen app) wordt een wijziging met de hand op de ruimte, alsof het van de kaart kwam. Uit: de TRV krijgt het doel van de ruimte terug.",
-          "bypass": "Houdt de TRV's van deze ruimte altijd helemaal open, wat de ruimte ook doet, zodat het water altijd een weg heeft: voor een huis waar elke radiator een TRV heeft en er geen bypass is. De ruimte stuurt de warmtebron nooit aan; ze verwarmt mee zodra een andere ruimte dat doet. Op een Sonoff TRVZB wordt de kraan ook vast open gezet (openen 100, sluiten 0)."
+          "trv_changes_by_hand": "Aan: een doeltemperatuur die op de TRV zelf is ingesteld (de knop of de eigen app) wordt een wijziging met de hand op de ruimte, alsof het van de kaart kwam. Uit: de TRV krijgt de doeltemperatuur van de ruimte terug.",
+          "bypass": "Houdt de TRV's van deze ruimte altijd helemaal open, wat de ruimte ook doet, zodat het water altijd een weg heeft: voor een huis waar elke radiator een TRV heeft en er geen bypass is. De ruimte stuurt de CV nooit aan; ze verwarmt mee zodra een andere ruimte dat doet. Op een Sonoff TRVZB wordt de kraan ook vast open gezet (openen 100, sluiten 0)."
         }
       },
       "room_schedule": {
@@ -74,7 +74,7 @@
       }
     },
     "abort": {
-      "already_configured": "Deze warmtebron hoort al bij een verwarmingssysteem. Voeg de ruimtes daar toe."
+      "already_configured": "Deze CV hoort al bij een verwarmingssysteem. Voeg de ruimtes daar toe."
     }
   },
   "options": {
@@ -148,7 +148,7 @@
       "settings": {
         "title": "Systeeminstellingen",
         "data": {
-          "heat_source_entity": "Warmtebron",
+          "heat_source_entity": "CV",
           "ch_switch": "Schakelaar centrale verwarming",
           "hysteresis": "Hysterese",
           "off_temperature": "Uit-temperatuur",
@@ -161,14 +161,14 @@
           "closed_valve_delay": "Wachttijd dichte kranen"
         },
         "data_description": {
-          "heat_source_entity": "Schakelaar: het relais van de ketel. Klimaat: de klimaatentiteit van de ESPHome- of DIYLess-thermostaat. OTGW: de klimaatentiteit van de OpenTherm Gateway. Deze krijgt het doel van de winnende ruimte. Klimaat en OTGW regelen op hun eigen kamertemperatuur, tenzij ze de sensor Temperatuur winnende ruimte lezen (de ESPHome-PID in thermostat.yaml doet dat); zie Hoe het werkt in de documentatie (docs/how-it-works.md). Wat de thermostaat moet kunnen: Eisen aan de thermostaat (docs/thermostat.md).",
-          "ch_switch": "Optioneel. Aan zolang een ruimte die de warmtebron aanstuurt verwarmt; uit zolang geen enkele dat doet (ruimtes uit of gepauzeerd, of alleen ruimtes die meeverwarmen).",
-          "hysteresis": "Alleen schakelaar: start als een ruimte zoveel onder haar doel zit, stop als ze het bereikt.",
-          "off_temperature": "Naar de warmtebron en de TRV's gestuurd als er niets hoeft te verwarmen (vorstbeveiliging).",
+          "heat_source_entity": "Schakelaar: de schakelaar van de ketel. Soort thermostaat: de thermostaat van ESPHome of DIYLess. OTGW: de thermostaat van de OpenTherm Gateway. De winnende ruimte wordt hieraan gekoppeld. Soort thermostaat en OTGW regelen op hun eigen kamertemperatuur, tenzij ze de sensor Temperatuur winnende ruimte lezen (de ESPHome-PID in thermostat.yaml); zie Hoe het werkt in de documentatie (docs/how-it-works.md). Wat de thermostaat moet kunnen: Eisen aan de thermostaat (docs/thermostat.md).",
+          "ch_switch": "Optioneel. Aan zolang een ruimte die de CV aanstuurt verwarmt; uit zolang geen enkele dat doet (ruimtes uit of gepauzeerd, of alleen ruimtes die meeverwarmen).",
+          "hysteresis": "Alleen schakelaar: start als een ruimte zoveel onder haar doeltemperatuur zit, stop als ze het bereikt.",
+          "off_temperature": "Naar de CV en de TRV's gestuurd als er niets hoeft te verwarmen (vorstbeveiliging).",
           "temperature_without_schedule": "Aangehouden door een ruimte die nog geen schema heeft, en door elke ruimte met een schema zolang schema's opgeschort zijn (een wijziging met de hand start het schema van die ruimte weer). Maak een schema of zet schema uit voor elke ruimte.",
-          "skip_unchanged_writes": "Spaart de batterijen van de TRV's. Als dit uit staat, stuurt de hartslag ook elk TRV-doel opnieuw.",
+          "skip_unchanged_writes": "Spaart de batterijen van de TRV's. Als dit uit staat, stuurt de hartslag ook elke TRV-doeltemperatuur opnieuw.",
           "external_temp_heartbeat": "Hoe vaak kamertemperaturen opnieuw naar de externe invoer van TRV's gaan, ook als ze niet veranderd zijn (een Sonoff TRVZB valt na 2 uur terug op zijn eigen sensor).",
-          "heat_source_room_temperature": "Optioneel, alleen klimaat. Een getal op de thermostaat dat de kamertemperatuur ontvangt waarop hij regelt, zoals remotetemp op EMS-ESP. Het krijgt de Temperatuur winnende ruimte bij elke verandering, hooguit eens per minuut, zodat de thermostaat de winnende ruimte volgt. Het systeem uitschakelen of verwijderen zet het op -1, waarmee de thermostaat terug op zijn eigen sensor gaat. Bèta: zie EMS-ESP in Eisen aan de thermostaat (docs/thermostat.md).",
+          "heat_source_room_temperature": "Optioneel, alleen bij soort thermostaat. Een waarde op de thermostaat die de kamertemperatuur ontvangt waarop hij regelt, zoals remotetemp op EMS-ESP. Deze krijgt de gemeten temperatuur van de winnende ruimte bij elke verandering, hooguit eens per minuut, zodat de thermostaat de winnende ruimte volgt. Het systeem uitschakelen of verwijderen zet het op -1, waarmee de thermostaat terug op zijn eigen sensor gaat. Bèta: zie EMS-ESP in Eisen aan de thermostaat (docs/thermostat.md).",
           "heat_source_control": "Optioneel, samen met de invoer kamertemperatuur. De select die de thermostaat op die invoer zet, zoals control op EMS-ESP. Zet die zelf op een type afstandsbediening; zolang hij uit staat meldt een reparatie dat de verstuurde temperatuur genegeerd wordt.",
           "closed_valve_guard": "Zolang er warmte gevraagd wordt en elke TRV langer dan de wachttijd dicht is, stopt de warmtevraag, zodat de ketel niet stookt op een dicht circuit. Een ruimte zonder TRV's, of een TRV die het niet kan melden, telt altijd als open.",
           "closed_valve_delay": "Hoe lang elke TRV dicht moet zijn voordat de warmtevraag stopt."
@@ -250,15 +250,15 @@
             "eco_temperature": "Eco-temperatuur",
             "warm_temperature": "Warm-temperatuur",
             "overshoot_buffer": "Doorschietbuffer",
-            "drives_heat_source": "Stuurt de warmtebron aan",
-            "min_temp": "Minimaal doel",
-            "max_temp": "Maximaal doel",
+            "drives_heat_source": "Stuurt de CV aan",
+            "min_temp": "Minimale doeltemperatuur",
+            "max_temp": "Maximale doeltemperatuur",
             "target_temp_step": "Stap doeltemperatuur",
             "manual_change_hours": "Handmatige wijziging duurt"
           },
           "data_description": {
-            "overshoot_buffer": "Alleen bij de doelen van de radiatorkranen opgeteld zolang deze ruimte de warmtebron aanstuurt.",
-            "drives_heat_source": "Zet uit voor een ruimte die mag meeverwarmen maar de warmtebron nooit mag laten draaien, zoals een hal die veel sneller afkoelt dan de rest van het huis. De radiatorkranen krijgen nog steeds haar doel en gaan open zolang een andere ruimte de warmtebron aanstuurt.",
+            "overshoot_buffer": "Alleen bij de doeltemperaturen van de radiatorkranen opgeteld zolang deze ruimte de CV aanstuurt.",
+            "drives_heat_source": "Zet uit voor een ruimte die mag meeverwarmen maar de CV nooit mag laten draaien, zoals een hal die veel sneller afkoelt dan de rest van het huis. De radiatorkranen krijgen nog steeds haar doeltemperatuur en gaan open zolang een andere ruimte de CV aanstuurt.",
             "manual_change_hours": "Alleen met schema uit. Een wijziging met de hand (kaart, Home Assistant, een automatisering) eindigt na zoveel uur en de ruimte gaat terug naar hoe ze was, uit inbegrepen. 0: de wijziging blijft tot je weer iets verandert. Ruimtes met een schema beëindigen een wijziging bij het volgende schakelmoment."
           }
         },
@@ -270,15 +270,15 @@
             "eco_temperature": "Eco-temperatuur",
             "warm_temperature": "Warm-temperatuur",
             "overshoot_buffer": "Doorschietbuffer",
-            "drives_heat_source": "Stuurt de warmtebron aan",
-            "min_temp": "Minimaal doel",
-            "max_temp": "Maximaal doel",
+            "drives_heat_source": "Stuurt de CV aan",
+            "min_temp": "Minimale doeltemperatuur",
+            "max_temp": "Maximale doeltemperatuur",
             "target_temp_step": "Stap doeltemperatuur",
             "manual_change_hours": "Handmatige wijziging duurt"
           },
           "data_description": {
-            "overshoot_buffer": "Alleen bij de doelen van de radiatorkranen opgeteld zolang deze ruimte de warmtebron aanstuurt.",
-            "drives_heat_source": "Zet uit voor een ruimte die mag meeverwarmen maar de warmtebron nooit mag laten draaien, zoals een hal die veel sneller afkoelt dan de rest van het huis. De radiatorkranen krijgen nog steeds haar doel en gaan open zolang een andere ruimte de warmtebron aanstuurt.",
+            "overshoot_buffer": "Alleen bij de doeltemperaturen van de radiatorkranen opgeteld zolang deze ruimte de CV aanstuurt.",
+            "drives_heat_source": "Zet uit voor een ruimte die mag meeverwarmen maar de CV nooit mag laten draaien, zoals een hal die veel sneller afkoelt dan de rest van het huis. De radiatorkranen krijgen nog steeds haar doeltemperatuur en gaan open zolang een andere ruimte de CV aanstuurt.",
             "manual_change_hours": "Alleen met schema uit. Een wijziging met de hand (kaart, Home Assistant, een automatisering) eindigt na zoveel uur en de ruimte gaat terug naar hoe ze was, uit inbegrepen. 0: de wijziging blijft tot je weer iets verandert. Ruimtes met een schema beëindigen een wijziging bij het volgende schakelmoment."
           }
         },
@@ -297,13 +297,13 @@
             "trvs": "Optioneel. Een ruimte zonder TRV's voegt alleen warmtevraag toe.",
             "external_temperature_inputs": "Optioneel. Getalentiteiten die de kamertemperatuur ontvangen (bijvoorbeeld Sonoff TRVZB of Shelly BLU TRV).",
             "external_sensor_selects": "Optioneel. Select-entiteiten die een TRV de externe temperatuur laten gebruiken (Sonoff TRVZB: de select temperatuursensor). Blijft op de externe optie zolang de kamersensor werkt.",
-            "trv_changes_by_hand": "Aan: een doel dat op de TRV zelf is ingesteld (de knop of de eigen app) wordt een wijziging met de hand op de ruimte, alsof het van de kaart kwam. Uit: de TRV krijgt het doel van de ruimte terug.",
-            "bypass": "Houdt de TRV's van deze ruimte altijd helemaal open, wat de ruimte ook doet, zodat het water altijd een weg heeft: voor een huis waar elke radiator een TRV heeft en er geen bypass is. De ruimte stuurt de warmtebron nooit aan; ze verwarmt mee zodra een andere ruimte dat doet. Op een Sonoff TRVZB wordt de kraan ook vast open gezet (openen 100, sluiten 0)."
+            "trv_changes_by_hand": "Aan: een doeltemperatuur die op de TRV zelf is ingesteld (de knop of de eigen app) wordt een wijziging met de hand op de ruimte, alsof het van de kaart kwam. Uit: de TRV krijgt de doeltemperatuur van de ruimte terug.",
+            "bypass": "Houdt de TRV's van deze ruimte altijd helemaal open, wat de ruimte ook doet, zodat het water altijd een weg heeft: voor een huis waar elke radiator een TRV heeft en er geen bypass is. De ruimte stuurt de CV nooit aan; ze verwarmt mee zodra een andere ruimte dat doet. Op een Sonoff TRVZB wordt de kraan ook vast open gezet (openen 100, sluiten 0)."
           }
         },
         "schedule": {
           "title": "Schema",
-          "description": "Stap 3 van 3 voor {room}. Een ruimte begint altijd met een schema: Warm van 07:00 tot 22:00 en Eco de rest van de dag, elke dag, dat je later op de kaart aanpast. Of zet schema uit: dan is de ruimte van jou, met voorinstellingen, doelen en je eigen automatiseringen zoals voorheen.",
+          "description": "Stap 3 van 3 voor {room}. Een ruimte begint altijd met een schema: Warm van 07:00 tot 22:00 en Eco de rest van de dag, elke dag, dat je later op de kaart aanpast. Of zet schema uit: dan is de ruimte van jou, met voorinstellingen, doeltemperaturen en je eigen automatiseringen zoals voorheen.",
           "data": {
             "initial_schedule": "Begin met"
           }
@@ -324,7 +324,7 @@
     "heat_source_type": {
       "options": {
         "switch": "Aan/uit-schakelaar (ketel met relais)",
-        "climate": "Klimaatentiteit (ESPHome, DIYLess, andere thermostaat)",
+        "climate": "Soort thermostaat (ESPHome, DIYLess, andere thermostaat)",
         "otgw": "OpenTherm Gateway (OTGW)"
       }
     },
@@ -377,7 +377,7 @@
     },
     "sensor": {
       "decision": {
-        "name": "Waarom dit doel",
+        "name": "Waarom deze doeltemperatuur",
         "state": {
           "bypass": "Altijd open (bypass)",
           "off": "Uitgezet",
@@ -474,7 +474,7 @@
   "services": {
     "pause_room": {
       "name": "Ruimte pauzeren",
-      "description": "Houd een ruimte uit tot ze hervat wordt, met behoud van haar modus en doel."
+      "description": "Houd een ruimte uit tot ze hervat wordt, met behoud van haar modus en doeltemperatuur."
     },
     "resume_room": {
       "name": "Ruimte hervatten",
@@ -622,7 +622,7 @@
       "message": "Geef een temperatuur of een voorinstelling, niet allebei"
     },
     "scheduling_off": {
-      "message": "{room} heeft schema uit: stel het doel of de voorinstelling direct in"
+      "message": "{room} heeft schema uit: stel de doeltemperatuur of de voorinstelling direct in"
     },
     "guest_end_in_past": {
       "message": "De eindtijd van gastmodus ligt in het verleden"
@@ -660,8 +660,8 @@
       "description": "{entity} staat uit, dus de thermostaat regelt op zijn eigen sensor en de Temperatuur winnende ruimte die hij krijgt wordt genegeerd. Zet hem op een type afstandsbediening dat je thermostaat ondersteunt (zie EMS-ESP in Eisen aan de thermostaat, docs/thermostat.md)."
     },
     "trv_not_confirming": {
-      "title": "TRV's van {system} bevestigen hun doel niet",
-      "description": "Deze TRV's meldden het verstuurde doel niet, ook niet nadat het nog een keer verstuurd werd: {trvs}.\n\nControleer of ze wakker zijn en binnen bereik (een slapende Zigbee-TRV kan er minuten over doen), batterijen hebben en niet begrensd worden door een instelling op de TRV zelf. De reparatie verdwijnt zodra ze het melden."
+      "title": "TRV's van {system} bevestigen hun doeltemperatuur niet",
+      "description": "Deze TRV's meldden de verstuurde doeltemperatuur niet, ook niet nadat die nog een keer verstuurd werd: {trvs}.\n\nControleer of ze wakker zijn en binnen bereik (een slapende Zigbee-TRV kan er minuten over doen), batterijen hebben en niet begrensd worden door een instelling op de TRV zelf. De reparatie verdwijnt zodra ze het melden."
     },
     "valves_closed": {
       "title": "Warmtevraag van {system} gestopt: alle kranen zijn dicht",
