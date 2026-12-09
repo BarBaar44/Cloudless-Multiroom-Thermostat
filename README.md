@@ -42,7 +42,7 @@ What you get depends on the thermostat that drives your boiler. [Thermostat requ
 | OpenTherm Gateway with its room thermostat | Target only | Gas, night model, boiler telemetry | No | Same: the room thermostat decides |
 | EMS-ESP (Nefit, Bosch, Buderus, Junkers) with its EMS room thermostat | Full (beta), with the room temperature input | Gas, night model, boiler telemetry | No | Beta: the EMS thermostat regulates on the winning room. [Setup and fail safe](docs/thermostat.md#ems-esp-nefit-bosch-buderus-junkers); feedback in [#255](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/255) |
 
-Coming in v2.2 ([#82](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/82)): the PID moves into the integration, so stock DIYLess and the OpenTherm Gateway get full multi-room control and PID learning out of the box. [PID values by thermostat](docs/thermostat.md#pid-values-by-thermostat) explains the starting values and the known limits.
+Coming in v2.1.1 ([#82](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/82)): the PID moves into the integration, so stock DIYLess and the OpenTherm Gateway get full multi-room control and PID learning out of the box. [PID values by thermostat](docs/thermostat.md#pid-values-by-thermostat) explains the starting values and the known limits.
 
 ## Running in 10 minutes
 

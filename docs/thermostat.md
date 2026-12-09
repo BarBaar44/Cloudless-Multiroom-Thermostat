@@ -282,7 +282,7 @@ Which PID decides the flow temperature, and what it starts with, depends on the 
 
 ### Where this is going
 
-In v2.2 the PID moves into the integration ([#82](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/82)): every room calculates the flow temperature it needs, and the heat source gets the highest request. The thermostat then only passes a flow setpoint to the boiler, so the PID values, their scale and the learning are the same whatever thermostat you have. Planned to work out of the box with:
+In v2.1.1 the PID moves into the integration ([#82](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/82)): every room calculates the flow temperature it needs, and the heat source gets the highest request. The thermostat then only passes a flow setpoint to the boiler, so the PID values, their scale and the learning are the same whatever thermostat you have. Planned to work out of the box with:
 
 - **ESPHome with `thermostat.yaml`:** a flow setpoint mode ([#202](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/202)), with the same 5 minute fail safe as today.
 - **DIYLess with its stock firmware:** its manual mode, which takes a target boiler temperature over MQTT ([#203](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/203)).
