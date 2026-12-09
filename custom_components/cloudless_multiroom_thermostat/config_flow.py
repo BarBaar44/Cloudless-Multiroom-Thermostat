@@ -72,6 +72,7 @@ from .const import (
     CONF_SOURCE_ROOM_TEMP,
     CONF_STEP,
     CONF_TEMP_SENSOR,
+    CONF_TRV_BY_HAND,
     CONF_TRVS,
     CONF_WARM_TEMP,
     CONF_WINDOW_CLOSE_DELAY,
@@ -94,6 +95,7 @@ from .const import (
     DEFAULT_OFF_TEMP,
     DEFAULT_SKIP_UNCHANGED,
     DEFAULT_STEP,
+    DEFAULT_TRV_BY_HAND,
     DEFAULT_WARM_TEMP,
     DEFAULT_WEEK_CHOICE,
     DEFAULT_WINDOW_CLOSE_DELAY,
@@ -577,6 +579,7 @@ def sensors_schema(windows: bool) -> vol.Schema:
         vol.Optional(CONF_TRVS, default=[]): _entities("climate", multiple=True),
         vol.Optional(CONF_EXT_TEMP, default=[]): _entities("number", multiple=True),
         vol.Optional(CONF_EXT_SELECT, default=[]): _entities("select", multiple=True),
+        vol.Required(CONF_TRV_BY_HAND, default=DEFAULT_TRV_BY_HAND): selector.BooleanSelector(),
     }
     if windows:
         fields.update(
