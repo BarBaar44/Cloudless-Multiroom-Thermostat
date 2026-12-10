@@ -69,6 +69,7 @@ from ..util import parse_dt
 from . import autotune, curve_core, gas_core, heatup_core, hold_core, night_core, store, tuner_core
 from .records import Episode
 from .runner_common import _LOGGER, EPISODE_MAX_GAP_MIN, EPISODE_SAVE_MIN, _num, signal_learning
+from .runner_curve import CurveMixin
 
 if TYPE_CHECKING:
     from ..controller import HeatingController, Room
@@ -79,7 +80,7 @@ from .runner_night import NightMixin
 from .runner_report import ReportMixin
 
 
-class LearningRunner(NightMixin, GasMixin, ReportMixin):
+class LearningRunner(NightMixin, GasMixin, ReportMixin, CurveMixin):
     """Observe-only diagnostics for one heating system."""
 
     def __init__(self, hass: HomeAssistant, controller: HeatingController) -> None:
@@ -111,6 +112,10 @@ class LearningRunner(NightMixin, GasMixin, ReportMixin):
         # restart (an update) doesn't lose a warm-up; a long gap drops it.
         self._episode: dict[str, Any] | None = None
         self._per_room: list[dict[str, Any]] = []
+        # Heating curve applied (#75): outdoor samples for the mean, learned limits, last change
+        self._curve_samples: list[tuple[float, float]] = []
+        self.curve_learned: dict[str, float | None] = {}
+        self._curve_last_change: dict[str, Any] | None = None
         self._cooling: list[dict[str, Any]] = []
         self._last_target: float | None = None
         # The night in progress is saved every sample (long, restarts likely).
@@ -460,6 +465,7 @@ class LearningRunner(NightMixin, GasMixin, ReportMixin):
         await self._async_resume_night()
         self._heating_on = self._any_heating()
         self.hass.async_create_background_task(self._async_gas_summary(), f"{DOMAIN} gas summary")
+        self.hass.async_create_background_task(self._async_refresh_curve(), f"{DOMAIN} heating curve")
 
     async def _io(self, func: Callable[..., Any], *args: Any) -> Any:
         return await self.hass.async_add_executor_job(func, *args)
@@ -470,6 +476,10 @@ class LearningRunner(NightMixin, GasMixin, ReportMixin):
 
     # ------------------------------------------------------------- episodes
     async def _async_tick(self, _now: Any = None) -> None:
+        await self._async_episode_tick()
+        await self._async_curve_tick()
+
+    async def _async_episode_tick(self) -> None:
         room_id = self._episode["room_id"] if self._episode else None
         s = self._sample(room_id)
         ch_enabled = self._any_heating()
@@ -574,6 +584,7 @@ class LearningRunner(NightMixin, GasMixin, ReportMixin):
         await self._async_extra(self._update_heatup, "the heat-up model")
         await self._async_extra(self._update_hold, "the hold profile")
         await self._async_extra(self._update_curve, "the heating curve")
+        await self._async_refresh_curve()
         history = await self._io(store.read_episodes, self.f_episodes)
         room = self.room
         tuner_state = await self._io(store.read_state, self.f_state)

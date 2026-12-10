@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Heating curve: the flow limit per outdoor band** ([#75](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/75)). A new option on the learning features page, off by default. The Boiler maximum flow temperature then follows the outdoor temperature (the mean of the last 3 hours) in fixed steps, one value per outdoor band: the value you set for the band, or else the limit learned for it (*Heating curve* in the evening report). Never changed during a warm-up or a top-up. A new sensor, *Heating curve flow limit*, shows what it wants and why. See [Heating curve applied](docs/learning.md#heating-curve-applied).
+
 ## 2.1.0
 
 Safer valves, clearer decisions, and the integration in Dutch. Every room now says why it has its target, TRV commands are checked, the boiler no longer fires into closed valves, one room can keep a bypass open, valves can be exercised against limescale, and a DIYLess on its stock firmware needs no MQTT YAML any more.

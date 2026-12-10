@@ -109,6 +109,11 @@
           "learn_kd": "PID Kd",
           "learn_integral": "PID-integraal",
           "learn_auto_apply": "PID-advies automatisch toepassen",
+          "learn_curve": "Stooklijn: maximale aanvoertemperatuur per buitentemperatuurband",
+          "learn_curve_below_0": "Max. aanvoertemperatuur onder 0 °C",
+          "learn_curve_0_8": "Max. aanvoertemperatuur 0 tot 8 °C",
+          "learn_curve_8_15": "Max. aanvoertemperatuur 8 tot 15 °C",
+          "learn_curve_above_15": "Max. aanvoertemperatuur boven 15 °C",
           "learn_notify": "Avondmelding",
           "learn_gas_price_before6": "Gasprijs morgen voor 06:00",
           "learn_gas_price_after6": "Gasprijs morgen na 06:00"
@@ -132,6 +137,11 @@
           "learn_kp": "Kp, Ki en Kd van de ESPHome-PID in thermostat.yaml (of invoergetal-helpers die ze volgen). Met alle drie ingesteld krijgen opwarmingen afstemadvies. Niet gebruikt met de aan/uit-schakelaar, de OpenTherm Gateway of getallen uit andere firmware: hun schaal is anders. Zie Eisen aan de thermostaat (docs/thermostat.md in de repository).",
           "learn_integral": "Optionele sensor PID-integraal (ESPHome meldt die x100).",
           "learn_auto_apply": "Standaard uit. Aan: na elke opwarming wordt het advies naar de waarde Kp of Ki geschreven (één waarde, hooguit 10%, binnen de grenzen); na nog 2 opwarmingen in dezelfde buitentemperatuurband blijft de wijziging alleen als het probleem kleiner werd, anders wordt ze teruggedraaid en nooit opnieuw geprobeerd. Elke wijziging staat in het avondrapport. Heeft alle drie de PID-waarden nodig.",
+          "learn_curve": "Standaard uit. Aan: de Maximale aanvoertemperatuur ketel hierboven volgt de buitentemperatuur (het gemiddelde van de laatste 3 uur) in vaste stappen, één waarde per buitentemperatuurband: de waarde die je hieronder instelt, anders de geleerde waarde voor die band (Stooklijn in het avondrapport). Een band zonder beide laat de waarde zoals hij is. Nooit gewijzigd tijdens een opwarming of een bijverwarming. Heeft de buitentemperatuur nodig, en een Maximale aanvoertemperatuur ketel die een getal-entiteit is. Advies voor de PID-waarden blijft per buitentemperatuurband en maximale aanvoertemperatuur, zoals eerder.",
+          "learn_curve_below_0": "Leeg: de geleerde waarde voor deze band.",
+          "learn_curve_0_8": "Leeg: de geleerde waarde voor deze band.",
+          "learn_curve_8_15": "Leeg: de geleerde waarde voor deze band.",
+          "learn_curve_above_15": "Leeg: de geleerde waarde voor deze band.",
           "learn_notify": "Het rapport van 21:00 gaat altijd naar de sensor Rapport leerfuncties (toon het met een Markdown-kaart). Alleen gebeurtenissen: alleen een melding als er die dag iets gebeurde (een PID-wijziging toegepast, behouden of teruggedraaid, een ketelinstelling veranderd, een functie bewezen of weer meer data nodig, een onleesbaar bestand opzijgezet). Samenvatting: elke avond drie regels, plus gebeurtenissen. Volledig rapport: het hele rapport, zoals voor 1.7.0.",
           "learn_gas_price_before6": "Optioneel, getoond naast de nachtvoorspelling (bijvoorbeeld Frank Energie).",
           "learn_diyless": "Je CV wordt aangestuurd door een DIYLess-thermostaat. Aan: de integratie leest zijn status via MQTT en maakt sensoren voor brandervlam, warm water, centrale verwarming, aanvoertemperatuur, gevraagde aanvoertemperatuur, modulatie, waterdruk en storing. Die vullen de velden hieronder die je leeg laat; een veld dat je zelf invult gaat voor. Vereist de MQTT-integratie."
@@ -421,6 +431,9 @@
       },
       "learn_recommendation": {
         "name": "PID-advies"
+      },
+      "learn_flow_limit_curve": {
+        "name": "Stooklijn maximale aanvoertemperatuur"
       },
       "learn_report": {
         "name": "Rapport leerfuncties"
