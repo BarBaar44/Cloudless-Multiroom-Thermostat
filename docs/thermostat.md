@@ -280,17 +280,31 @@ Which PID decides the flow temperature, and what it starts with, depends on the 
 
 **The PID advice knows one scale.** Its limits (Kp 0.3 to 1.5, Ki 0.0005 to 0.01 on a 0 to 100 °C range) fit an ESPHome PID. Another firmware's values can be 100 times off, and an automatic change on the wrong scale goes straight to your boiler. With anything other than the first two rows, leave **PID Kp / Ki / Kd** empty.
 
-### Where this is going
+### Flow from the integration: a PID per room
 
-In v2.1.1 the PID moves into the integration ([#82](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/82)): every room calculates the flow temperature it needs, and the heat source gets the highest request. The thermostat then only passes a flow setpoint to the boiler, so the PID values, their scale and the learning are the same whatever thermostat you have. Planned to work out of the box with:
+**Flow from the integration (PID per room)** (system settings, off by default, [#82](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/82)) moves the PID into the integration: every room calculates the flow temperature it needs, and the heat source gets the highest request of the rooms that drive it. The thermostat then only passes a flow setpoint to the boiler, so the PID values and their scale are the same whatever thermostat you have. Rooms that heat along only never set the flow. Existing installs keep the firmware PID until you turn it on.
 
-- **ESPHome with `thermostat.yaml`:** a flow setpoint mode ([#202](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/202)), with the same 5 minute fail safe as today.
-- **DIYLess with its stock firmware:** its manual mode, which takes a target boiler temperature over MQTT ([#203](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/203)).
-- **OpenTherm Gateway:** the control setpoint override ([#204](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/204)).
+- **ESPHome with `thermostat.yaml`** ([#202](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/202)): flash the current [`thermostat.yaml`](../thermostat.yaml), which adds the number *Central heating flow setpoint* and the switch *Central heating flow setpoint mode*. Point **Flow setpoint** at the number and **Flow setpoint mode** at the switch: the integration turns the mode on at start and off when the heating system stops, so the firmware PID takes over again. The setpoint is capped at the flow limit, and 5 minutes without a new value means 0 (boiler off).
+- **DIYLess with its stock firmware** ([#203](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/203)): point **Flow setpoint** at its manual mode climate (the target boiler temperature). It gets heat with the request as its target, or off when no room needs heat. To check on a real DIYLess: we tested this against Home Assistant only.
+- **OpenTherm Gateway** ([#204](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/204)): nothing more to set. The request goes out as the control setpoint override (`opentherm_gw.set_control_setpoint`) of the gateway the heat source belongs to; 0 hands control back to the room thermostat, also when the heating system stops.
 
-PID advice and **Apply PID advice automatically** then work on all three, as the values are the integration's own. Planned next, for v2.2.0: **EMS-ESP** through the boiler's selected flow temperature ([#292](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/292)), once an EMS-ESP user can test it. A smart room thermostat that only takes a room target keeps its own PID, and the on/off relay has none: no PID advice for those.
+The request is sent again every minute, also when it didn't change.
 
-Existing installs keep the firmware PID until you switch.
+**Settings** (system settings, next to the heat source):
+
+| Setting | Default | What it does |
+|---|---|---|
+| Flow from the integration (PID per room) | Off | The switch |
+| Flow setpoint | | Where the flow goes (Climate heat source only): a number or a climate |
+| Flow setpoint mode | | `thermostat.yaml` only: the switch for flow setpoint mode |
+| Maximum flow temperature | 55 °C | The cap, when the learning features have no *Boiler maximum flow temperature* with a value (that one wins) |
+| PID Kp | 70 | °C of flow per °C below target (`thermostat.yaml`'s 1.75 at its 40 °C limit) |
+| PID Ki | 0.3 | °C of flow per °C per second below target (0.0075 x 40) |
+| PID Kd | 0 | °C of flow per °C/s the room rises |
+
+A room can have its own Kp, Ki and Kd (Edit room; empty: the system's). Heat only: the integral never goes below 0, doesn't build up while the request is at the cap, and starts from 0 again when the room stops heating. Each room's `flow` attribute shows its `request`, the `p`, `i` and `d` terms, its gains, and `sets_the_flow` for the room whose request goes to the boiler.
+
+**Not yet:** PID advice and **Apply PID advice automatically** on the integration's own gains. With Flow from the integration on there is no advice for now, so nothing is written to firmware PID values that are no longer used. Planned next, for v2.2.0: **EMS-ESP** through the boiler's selected flow temperature ([#292](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/292)), once an EMS-ESP user can test it. A smart room thermostat that only takes a room target keeps its own PID, and the on/off relay has none.
 
 **When Home Assistant stops: a known limit.** With a flow setpoint, Home Assistant is the controller. `thermostat.yaml` turns the flow off after 5 minutes without Home Assistant. For DIYLess with its stock firmware and for the OpenTherm Gateway, what happens when the setpoints stop coming is up to their firmware, and it isn't documented: they may keep heating at the last flow temperature until Home Assistant is back. That is outside what the integration can control, and accepted. If you want the fail safe, flash ESPHome with `thermostat.yaml`: the board is the same for DIYLess.
 

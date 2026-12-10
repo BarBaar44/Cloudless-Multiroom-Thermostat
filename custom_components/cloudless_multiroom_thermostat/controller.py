@@ -239,6 +239,10 @@ class HeatingController:
         from .scheduler import Scheduler
 
         self.scheduler = Scheduler(hass, self)
+        from .flow import FlowControl
+
+        self.flow = FlowControl(self)
+        self._demands: list[RoomDemand] = []
         self.system_device_id: str | None = None  # set in async_setup_entry
         self._unsubs: list[CALLBACK_TYPE] = []
         self._sent: dict[str, tuple[Any, float]] = {}
@@ -445,6 +449,9 @@ class HeatingController:
             async_track_time_interval(self.hass, self._async_heartbeat, timedelta(minutes=max(minutes, 5)))
         )
         self._unsubs.append(async_at_started(self.hass, self._async_on_started))
+        if self.flow.enabled:
+            # The PID per room steps every minute and the request is sent again (fail safes)
+            self._unsubs.append(async_track_time_interval(self.hass, self._async_flow_tick, timedelta(minutes=1)))
         self.scheduler.async_start()
 
     def _watch_heat_source(self, watched: dict[str, Callable[[Event[EventStateChangedData]], None]]) -> None:
@@ -457,6 +464,8 @@ class HeatingController:
 
     async def _async_on_started(self, _hass: HomeAssistant) -> None:
         self._started = True
+        if self.flow.enabled:
+            await self.flow.async_mode(True)
         self._update_remote_repair()
         for room in self.rooms.values():
             self._push_external(room, force=True)
@@ -482,6 +491,7 @@ class HeatingController:
             self._remote_timer()
             self._remote_timer = None
         await self._release_remote_temperature()
+        await self.flow.async_release()
 
     # ------------------------------------------------------------ listeners
     def _make_temp_listener(self, room_id: str) -> Callable[[Event[EventStateChangedData]], None]:
@@ -764,8 +774,20 @@ class HeatingController:
                     await self._sync_trv(trv, target, is_winner, room.buffer, force)
 
         await self._sync_heat_source(demands, force)
+        if self.flow.enabled:
+            self._demands = demands
+            self.flow.update(demands)
+            await self.flow.async_send(force)
         self._update_trv_repair()
         self._sync_remote_temperature(force)
+        self._notify()
+
+    async def _async_flow_tick(self, _now: Any = None) -> None:
+        """Every minute: step the PID per room on the last demands and send the request again."""
+        if not self._started:
+            return
+        self.flow.update(self._demands)
+        await self.flow.async_send()
         self._notify()
 
     # --------------------------------------------- closed valves (#186)

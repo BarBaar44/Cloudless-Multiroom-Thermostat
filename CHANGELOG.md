@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Flow from the integration: a PID per room** ([#82](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/82)). A new system setting, off by default. Every room gets a PID of its own in the integration, in °C of flow, and the heat source gets the highest flow temperature the rooms that drive it ask for. Works with ESPHome `thermostat.yaml` in its new flow setpoint mode (with a 5 minute fail safe, [#202](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/202)), DIYLess on its stock firmware through its manual mode climate ([#203](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/203)) and the OpenTherm Gateway through its control setpoint override ([#204](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/204)). Rooms can have their own gains. PID advice waits for a next step when this is on. See [Thermostat requirements](docs/thermostat.md#flow-from-the-integration-a-pid-per-room).
+
 ## 2.1.0
 
 Safer valves, clearer decisions, and the integration in Dutch. Every room now says why it has its target, TRV commands are checked, the boiler no longer fires into closed valves, one room can keep a bypass open, valves can be exercised against limescale, and a DIYLess on its stock firmware needs no MQTT YAML any more.

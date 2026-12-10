@@ -181,6 +181,9 @@ class LearningRunner(NightMixin, GasMixin, ReportMixin):
         Input number helpers and numbers not in the entity registry are
         trusted: the docs allow helpers that mirror what was flashed.
         """
+        if self.ctl.flow.enabled:
+            # The firmware PID isn't used; advice on the integration's own gains comes next (#82)
+            return "no PID advice yet with Flow from the integration: the firmware PID values are not used"
         if self._s.get(CONF_HEAT_SOURCE_TYPE) != HEAT_SOURCE_CLIMATE:
             return "no PID advice for this heat source: it needs a firmware PID (Climate entity)"
         registry = er.async_get(self.hass)
