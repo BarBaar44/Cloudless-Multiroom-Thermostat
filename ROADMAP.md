@@ -145,7 +145,7 @@ Two things a new user can try without changing anything: what the integration wo
 
 Milestone [v2.4.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/13).
 
-- **Forecast and solar gain** ([#284](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/284)): start later, or aim lower, when the forecast says warmth or sun is coming, from what each room learned it gains. Generalises sun assist.
+- **Forecast and solar gain** ([#284](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/284)): start later, or aim lower, when the forecast says warmth or sun is coming, from what each room learned it gains. Generalises sun assist, and takes over its fixed morning window: the forecast and each room's learned sun gain say which hours count, so no window by sunrise or solar noon is needed.
 - **Gas per room** ([#285](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/285)): the day's gas split over the rooms by their heat demand. An estimate: gas meters only give a daily total.
 - **Hot water keep-warm schedule** ([#287](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/287)): optional and off by default; keep-warm off at night and when nobody is home, through the OpenTherm hot water enable, never the hot water setpoint.
 - **Dynamic prices for electric heating** ([#286](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/286)): optional, only for an electric heat source: heat ahead in the cheapest hours within a comfort band. Groundwork for v3.
@@ -182,7 +182,6 @@ For houses without gas, and the house this integration ends up in once the boile
 - **EMS boilers through EMS-ESP, out of beta** ([#278](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/278)): beta since v2.0.9 ([#255](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/255)); leaves beta once a real EMS-ESP user has run it and reported back.
 - **Duty cycle for low load** in `thermostat.yaml` (burn at a fixed flow, then hold off longer than the anti-cycle time).
 - **Electric heaters per room** as a heat source of their own, for rooms a heat pump can't reach well.
-- **Sun based window for sun assist:** from sunrise to before solar noon instead of fixed times, for advanced users.
 - **Learned occupancy:** suggest schedule changes from presence history; never applied without a confirm.
 - **Top-up PID values:** only if the records show top-up overshoot changes with Kp and Ki (an open question from v1.6).
 
