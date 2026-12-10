@@ -111,6 +111,8 @@ class LearningRunner(NightMixin, GasMixin, ReportMixin):
         # restart (an update) doesn't lose a warm-up; a long gap drops it.
         self._episode: dict[str, Any] | None = None
         self._per_room: list[dict[str, Any]] = []
+        # Heat-up records as last read, for comfort times (empty until read once)
+        self.heatup_records: list[dict[str, Any]] = []
         self._cooling: list[dict[str, Any]] = []
         self._last_target: float | None = None
         # The night in progress is saved every sample (long, restarts likely).
@@ -270,6 +272,7 @@ class LearningRunner(NightMixin, GasMixin, ReportMixin):
             rec = heatup_core.record(ep, store.read_samples(self.dir, ep["start"]), records)
             store.append_episode(self.f_heatup, rec)
             records.append(rec)
+        self.heatup_records = records  # comfort times read the models from here
         return records
 
     def _update_hold(self) -> list[dict[str, Any]]:
@@ -460,6 +463,21 @@ class LearningRunner(NightMixin, GasMixin, ReportMixin):
         await self._async_resume_night()
         self._heating_on = self._any_heating()
         self.hass.async_create_background_task(self._async_gas_summary(), f"{DOMAIN} gas summary")
+        self.hass.async_create_background_task(self._async_load_heatup(), f"{DOMAIN} heat-up models")
+
+    async def _async_load_heatup(self) -> None:
+        """Read the heat-up models once at start, so comfort times can use them before the next warm-up."""
+        await self._async_extra(self._update_heatup, "the heat-up model")
+        if self.ctl.scheduler.data is not None:
+            self.ctl.scheduler.apply()
+
+    def heatup_model(self, room_id: str, outdoor: float | None) -> dict[str, Any] | None:
+        """The room's heat-up model for this outdoor temperature's band, once it has enough warm-ups."""
+        return heatup_core.room_model(self.heatup_records, room_id, tuner_core.outdoor_band(outdoor))
+
+    def comfort_inputs(self) -> tuple[float | None, float | None]:
+        """(outdoor temperature, flow limit) now, for comfort times."""
+        return self._float(CONF_LEARN_OUTDOOR), self._float(CONF_LEARN_MAX_CH)
 
     async def _io(self, func: Callable[..., Any], *args: Any) -> Any:
         return await self.hass.async_add_executor_job(func, *args)

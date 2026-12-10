@@ -40,6 +40,7 @@ FROST_GUARD: Final = "frost_guard"  # preset Off, but below the off temperature:
 AWAY_ECO_REASON: Final = "away_eco"  # everybody is away and rooms are lowered to eco
 OVERRIDE: Final = "override"  # a change by hand on a room with a schedule
 SUN_ASSIST: Final = "sun_assist"  # the preset waits for the sun
+COMFORT_TIME: Final = "comfort_time"  # warm by: the next preset started early
 SCHEDULE: Final = "schedule"  # the schedule's switch point
 MANUAL: Final = "manual"  # scheduling off, a change by hand that ends by itself
 SCHEDULING_OFF: Final = "scheduling_off"  # scheduling off: the target the user set
@@ -58,6 +59,7 @@ REASONS: Final = [
     AWAY_ECO_REASON,
     OVERRIDE,
     SUN_ASSIST,
+    COMFORT_TIME,
     SCHEDULE,
     MANUAL,
     SCHEDULING_OFF,
@@ -149,6 +151,9 @@ def _own(ctl: HeatingController, room: Room) -> tuple[str, dict[str, Any]]:
     sun = sched.sun.attributes(room)
     if sun is not None:
         return SUN_ASSIST, {"preset": room.preset, **sun}
+    comfort = sched.comfort.attributes(room)
+    if comfort is not None and comfort["started"]:
+        return COMFORT_TIME, {"preset": room.preset, **comfort}
     change = sched.next_change(room)
     return SCHEDULE, {
         "preset": room.preset,
