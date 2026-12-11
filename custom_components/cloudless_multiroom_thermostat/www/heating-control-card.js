@@ -219,12 +219,17 @@ function carriedPreset(week, day) {
   return null;
 }
 
-// One day's switch points -> blocks [start, end, preset] in minutes, the
-// point in force at midnight carried over from earlier days.
+// One day's switch points -> blocks [start, end, preset, by] in minutes, the
+// point in force at midnight carried over from earlier days. `by` is set
+// for a "warm by" switch point (a comfort time): the room is warm by then.
 function dayBlocks(week, day, fallback) {
-  const pts = ((week && week[day]) || []).map((p) => [minutes(p.time), p.preset]);
+  const pts = ((week && week[day]) || []).map((p) => [minutes(p.time), p.preset, p.mode === "by"]);
   if (!pts.length || pts[0][0] > 0) pts.unshift([0, carriedPreset(week, day) || (pts[0] ? pts[0][1] : fallback)]);
-  return pts.map(([start, preset], i) => [start, i + 1 < pts.length ? pts[i + 1][0] : 1440, preset]);
+  return pts.map(([start, preset, by], i) => {
+    const b = [start, i + 1 < pts.length ? pts[i + 1][0] : 1440, preset];
+    if (by) b.push(true);
+    return b;
+  });
 }
 
 // A week of switch points -> per day blocks, Eco where nothing is known.
@@ -246,10 +251,11 @@ function merge(blocks) {
 // Paint [from, to) with a preset over a day's blocks.
 function paint(blocks, from, to, preset) {
   const out = [];
-  blocks.forEach(([a, e, p]) => {
-    if (e <= from || a >= to) out.push([a, e, p]);
+  blocks.forEach((b) => {
+    const [a, e, p] = b;
+    if (e <= from || a >= to) out.push(b.slice());
     else {
-      if (a < from) out.push([a, from, p]);
+      if (a < from) out.push([a, from, ...b.slice(2)]); // keeps its start, so its warm by too
       if (e > to) out.push([to, e, p]);
     }
   });
@@ -277,7 +283,10 @@ function moveBlock(blocks, i, start) {
   const len = e - a;
   const from = Math.min(Math.max(start, 0), 1440 - len);
   const base = blocks.map((b) => b.slice());
-  if (base.length > 1) base[i][2] = i > 0 ? base[i - 1][2] : base[i + 1][2];
+  if (base.length > 1) {
+    base[i][2] = i > 0 ? base[i - 1][2] : base[i + 1][2];
+    base[i].length = 3; // its warm by moves with it
+  }
   return paint(merge(base), from, from + len, p);
 }
 
@@ -300,7 +309,10 @@ const defaultWeek = () => Array.from({ length: 7 }, () => DEFAULT_DAY.map((p) =>
 
 // Blocks -> the integration's week: every day starts with an explicit
 // 00:00 point, so a day never depends on the one before it.
-const toWeek = (days) => days.map((blocks) => merge(blocks).map(([a, , p]) => ({ time: hm(a), preset: p })));
+const toWeek = (days) =>
+  days.map((blocks) =>
+    merge(blocks).map(([a, , p, by]) => ({ time: hm(a), preset: p, ...(by ? { mode: "by" } : {}) })),
+  );
 
 // Today's blocks [start, end, preset] in minutes from a week (Monday first),
 // with the point in force at midnight carried over from earlier days.
@@ -400,10 +412,22 @@ function currentPresetText(a, P, name) {
   return name(now);
 }
 
-// The preset now and the next change.
+// The preset now and the next change; a comfort time says when the room starts.
 function presetLine(a, P, name) {
+  const c = a.comfort;
+  if (c && c.started)
+    return {
+      text: `${name(c.preset)} by ${hhmm(c.at)} · warming up since ${hhmm(c.starts)}`,
+      icon: "mdi:clock-check-outline",
+      cls: "comfort",
+    };
   let text = currentPresetText(a, P, name);
-  if (a.next_change) text = `${text ? `${text} · ` : ""}${name(a.next_change.preset)} at ${hhmm(a.next_change.at)}`;
+  const n = a.next_change;
+  if (n) {
+    let next = `${name(n.preset)} ${n.mode === "by" ? "by" : "at"} ${hhmm(n.at)}`;
+    if (c && c.at === n.at) next += ` · starts ${hhmm(c.starts)}${c.learned ? "" : " (not learned yet)"}`;
+    text = `${text ? `${text} · ` : ""}${next}`;
+  }
   return { text: text || "Schedule", icon: "mdi:clock-outline", cls: "" };
 }
 
@@ -497,6 +521,27 @@ function blockTimesHtml(b, firstBlock, lastBlock, whole) {
           <div class="trow"><span class="hint">To</span><button class="adj" data-t="1" data-d="-1" aria-label="End 15 minutes earlier"${to}>−</button><b>${hm(b[1])}</b><button class="adj" data-t="1" data-d="1" aria-label="End 15 minutes later"${to}>+</button></div>`;
 }
 
+// Warm by: the block's preset is reached by its start time (a comfort time),
+// so the room starts early. Not for Off, which has nothing to warm up to.
+function byHtml(b) {
+  if (b[2] === "off") return "";
+  return `<label class="opt bytoggle"><input type="checkbox" class="bychk"${b[3] ? " checked" : ""}><span><b>Warm by ${hm(b[0])}</b><br><span class="hint">Starts early, as late as the room's learned warm-up allows</span></span></label>`;
+}
+
+function setBy(b, on) {
+  if (on && b[2] !== "off") b[3] = true;
+  else b.length = 3;
+}
+
+function wireBy(d, b, render) {
+  const chk = d.querySelector(".bytoggle .bychk");
+  if (chk)
+    chk.addEventListener("change", () => {
+      setBy(b, chk.checked);
+      render();
+    });
+}
+
 // The switch point (start of block k > 0) nearest to m0 within reach, or -1.
 function nearestPoint(blocks, m0, reach) {
   let k = -1;
@@ -554,9 +599,10 @@ function manualBack(m, P, isOff, a) {
 function listPointsHtml(blocks, options, P) {
   return blocks
     .map(
-      ([a, , p], i) => `<div class="pt" data-i="${i}">
+      ([a, , p, by], i) => `<div class="pt" data-i="${i}">
           <input type="time" step="900" aria-label="Time" value="${hm(a)}"${i === 0 ? " disabled" : ""}>
           <select aria-label="Preset">${options.map((k) => `<option value="${esc(k)}"${k === p ? " selected" : ""}>${esc(P[k].name)}${k !== "off" && P[k].temperature === null ? " (not used: Off)" : ""}</option>`).join("")}</select>
+          <label class="by" title="Warm by this time: the room starts early"><input type="checkbox" class="bychk"${by ? " checked" : ""}${p === "off" ? " disabled" : ""}>by</label>
           <button class="rm" aria-label="Remove switch point"${i === 0 ? " disabled" : ""}><ha-icon icon="mdi:close"></ha-icon></button></div>`,
     )
     .join("");
@@ -769,7 +815,8 @@ ${Object.values(COLORS)
   .choice { min-height: 48px; padding: 6px 12px; border-radius: 12px; font-size: 14px; font-weight: 700; flex-direction: column; align-items: flex-start; background: var(--card-background-color, #1c1c1c); color: var(--primary-text-color); }
   .choice small { font-size: 11px; font-weight: 500; opacity: .8; }
   .pts { display: flex; flex-direction: column; gap: 6px; }
-  .pt { display: grid; grid-template-columns: 96px 1fr 40px; gap: 6px; align-items: center; }
+  .pt { display: grid; grid-template-columns: 96px 1fr auto 40px; gap: 6px; align-items: center; }
+  .pt .by { display: flex; align-items: center; gap: 2px; font-size: 13px; color: var(--secondary-text-color); }
   .pt input[type="time"] { height: 40px; font: inherit; font-size: 15px; background: var(--hc-soft); color: inherit; border: 0; border-radius: 8px; padding: 0 6px; color-scheme: light dark; }
   .pt select { height: 40px; font: inherit; background: var(--hc-soft); color: inherit; border: 0; border-radius: 8px; padding: 0 6px; }
   .pt .rm { width: 40px; height: 40px; border-radius: 8px; background: var(--hc-soft); color: var(--secondary-text-color); }
@@ -2355,6 +2402,7 @@ class HeatingControlCard extends HTMLElement {
           <div class="dtitle" style="font-size:16px">${DAY_NAMES[sd]} · ${hm(b[0])} to ${hm(b[1])}</div>
           ${blockTimesHtml(b, si === 0, si === day.length - 1, day.length === 1)}
           <div class="choices">${this._choicesHtml(b[2])}</div>
+          ${byHtml(b)}
           <div class="dbtns"><button class="btn split"${b[1] - b[0] < 2 * SNAP ? " disabled" : ""}>Split block</button><button class="btn rmblock"${day.length < 2 ? " disabled" : ""}>Remove block</button></div>
           <div class="dbtns"><button class="btn copyday">Copy day to…</button></div>
           <div class="chips copyto" style="display:none">${DAY_NAMES.map((n, d) => (d === sd ? "" : `<button class="chip${ed.also.has(d) ? " pick" : ""}" data-also="${d}">${n}</button>`)).join("")}</div>
@@ -2397,11 +2445,13 @@ class HeatingControlCard extends HTMLElement {
       c.addEventListener("click", () => {
         if (this._dragged()) return;
         ed.days[sd][si][2] = c.dataset.p;
+        if (c.dataset.p === "off") ed.days[sd][si].length = 3;
         ed.days[sd] = merge(ed.days[sd]);
         ed.sel = [sd, Math.min(si, ed.days[sd].length - 1)];
         this._renderWide();
       }),
     );
+    wireBy(d, ed.days[sd][si], () => this._renderWide());
     d.querySelector(".split").addEventListener("click", () => {
       const bl = ed.days[sd];
       const [a, e, p] = bl[si];
@@ -2414,6 +2464,7 @@ class HeatingControlCard extends HTMLElement {
     d.querySelector(".rmblock").addEventListener("click", () => {
       const bl = ed.days[sd];
       bl[si][2] = si > 0 ? bl[si - 1][2] : bl[si + 1][2];
+      bl[si].length = 3;
       ed.days[sd] = merge(bl);
       ed.sel = [sd, Math.max(0, si - 1)];
       this._renderWide();
@@ -2807,11 +2858,17 @@ class HeatingControlCard extends HTMLElement {
       const i = Number(row.dataset.i);
       row.querySelector("select").addEventListener("change", (ev) => {
         ed.days[day][i][2] = ev.target.value;
+        if (ev.target.value === "off") ed.days[day][i].length = 3;
         ed.days[day] = merge(ed.days[day]);
         copyAlso();
         this._renderList();
       });
-      row.querySelector("input").addEventListener("change", (ev) => {
+      row.querySelector(".bychk").addEventListener("change", (ev) => {
+        setBy(ed.days[day][i], ev.target.checked);
+        copyAlso();
+        this._renderList();
+      });
+      row.querySelector("input[type=time]").addEventListener("change", (ev) => {
         const m = snap(minutes(ev.target.value || "00:00"));
         const bl = ed.days[day];
         const lo = bl[i - 1][0] + SNAP;

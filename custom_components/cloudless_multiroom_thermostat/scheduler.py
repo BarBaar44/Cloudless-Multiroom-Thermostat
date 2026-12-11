@@ -63,6 +63,7 @@ from .const import (
 )
 from .features import FEATURE_GUEST
 from .schedule import (
+    MODE_AT,
     PRESET_OFF,
     SCHEDULING_OFF,
     SCHEDULING_ON,
@@ -109,9 +110,11 @@ class Scheduler:
         self.hass = hass
         self.controller = controller
         self._timer: CALLBACK_TYPE | None = None
+        from .comfort import ComfortTimes
         from .sun import SunAssist
 
         self.sun = SunAssist(hass, self)
+        self.comfort = ComfortTimes(self)
 
     # ------------------------------------------------------------- reading
     @property
@@ -233,11 +236,12 @@ class Scheduler:
             raise RuntimeError(f"{room.name} has scheduling on without a week")
         return week
 
-    def next_change(self, room: Room, now: datetime | None = None) -> tuple[datetime, str] | None:
+    def next_change(self, room: Room, now: datetime | None = None) -> tuple[datetime, str, str] | None:
+        """(instant, preset, mode) of the room's next schedule change."""
         if self.state(room) != SCHEDULE_ACTIVE:
             return None
         found = next_change(self._week(room), now or dt_util.utcnow(), self.tz)
-        return None if found is None else (found[0], found[1]["preset"])
+        return None if found is None else (found[0], found[1]["preset"], found[1].get("mode", MODE_AT))
 
     def attributes(self, room: Room) -> dict[str, Any]:
         """For the card: schedule state, next change and override."""
@@ -275,7 +279,11 @@ class Scheduler:
             else None,
             "next_change": None
             if change is None
-            else {"at": dt_util.as_local(change[0]).isoformat(), "preset": change[1]},
+            else {"at": dt_util.as_local(change[0]).isoformat(), "preset": change[1], "mode": change[2]},
+            # A "warm by" switch point next: when the room starts, and whether it learned that
+            "comfort": self.comfort.attributes(room)
+            if self.state(room) == SCHEDULE_ACTIVE and override is None
+            else None,
             "manual": self._manual_attributes(room),
             "manual_change_hours": self.manual_hours(room),
             "override_until": None if override is None else _local_iso(override["until"]),
@@ -345,6 +353,7 @@ class Scheduler:
                 override = self.override(room, now)
                 if override is not None:
                     room.target, room.preset = float(override["target"]), override.get("preset")
+                    self.comfort.forget(room)
                     continue
                 instant, point = current_occurrence(self._week(room), now, self.tz)
                 room.preset = point["preset"]
@@ -352,8 +361,12 @@ class Scheduler:
                 hold = self.sun.hold_for(room, instant, room.target, now)
                 if hold is not None:
                     room.target = hold  # the preset waits for the sun
+                early = self.comfort.early(room, now, room.target)
+                if early is not None:
+                    room.preset, room.target = early["preset"], early["target"]  # warm by: started early
             else:
                 room.target, room.preset = self.no_schedule_temp, None
+                self.comfort.forget(room)
         self._update_repairs()
         self._arm(now)
         self.controller.request_recompute()
@@ -396,6 +409,7 @@ class Scheduler:
                 if timed is not None and timed["until"] is not None:
                     moments.append(parse_dt(timed["until"]))
         moments.extend(m for m in self.sun.moments() if m > now)
+        moments.extend(self.comfort.moments(now))
         guest = self.guest(now)
         if guest is not None and guest["until"] is not None:
             moments.append(parse_dt(guest["until"]))

@@ -24,6 +24,7 @@ from .const import (
     CONF_BUFFER,
     CONF_BYPASS,
     CONF_CH_SWITCH,
+    CONF_COMFORT_FALLBACK,
     CONF_DRIVES_SOURCE,
     CONF_ECO_TEMP,
     CONF_EXT_SELECT,
@@ -44,6 +45,7 @@ from .const import (
     CONF_LEARN_CH_ACTIVE,
     CONF_LEARN_COMFORT_WEEKDAY,
     CONF_LEARN_COMFORT_WEEKEND,
+    CONF_LEARN_CURVE,
     CONF_LEARN_DHW,
     CONF_LEARN_DHW_RATE,
     CONF_LEARN_DHW_SETPOINT,
@@ -90,8 +92,10 @@ from .const import (
     CONF_WINDOW_CLOSE_DELAY,
     CONF_WINDOW_OPEN_DELAY,
     CONF_WINDOWS,
+    CURVE_BANDS,
     DEFAULT_AWAY_MODE,
     DEFAULT_BUFFER,
+    DEFAULT_COMFORT_FALLBACK,
     DEFAULT_COMFORT_WEEKDAY,
     DEFAULT_COMFORT_WEEKEND,
     DEFAULT_DRIVES_SOURCE,
@@ -130,6 +134,7 @@ from .const import (
     PRESET_WARM,
     SCHEDULING_OFF_CHOICE,
     SUBENTRY_ROOM,
+    curve_key,
 )
 from .diyless import diyless_mac
 from .features import (
@@ -442,6 +447,7 @@ def learning_schema(rooms: dict[str, str], diyless: bool = False) -> vol.Schema:
             vol.Optional(CONF_LEARN_KD): _entities("number"),
             vol.Optional(CONF_LEARN_INTEGRAL): _entities("sensor"),
             vol.Required(CONF_LEARN_AUTO_APPLY, default=False): selector.BooleanSelector(),
+            vol.Required(CONF_LEARN_CURVE, default=False): selector.BooleanSelector(),
             vol.Required(CONF_LEARN_NOTIFY, default=DEFAULT_NOTIFY): selector.SelectSelector(
                 selector.SelectSelectorConfig(
                     options=NOTIFY_MODES,
@@ -453,7 +459,22 @@ def learning_schema(rooms: dict[str, str], diyless: bool = False) -> vol.Schema:
             vol.Optional(CONF_LEARN_GAS_AFTER6): _entities("sensor"),
         }
     )
-    return vol.Schema(fields)
+    return vol.Schema(_with_curve(fields))
+
+
+def _with_curve(fields: dict[Any, Any]) -> dict[Any, Any]:
+    """Your flow limit per outdoor band, right after the heating curve switch."""
+    out: dict[Any, Any] = {}
+    for key, value in fields.items():
+        out[key] = value
+        if key == CONF_LEARN_CURVE:
+            for band in CURVE_BANDS:
+                out[vol.Optional(curve_key(band))] = selector.NumberSelector(
+                    selector.NumberSelectorConfig(
+                        min=25, max=80, step=0.5, mode=selector.NumberSelectorMode.BOX, unit_of_measurement="°C"
+                    )
+                )
+    return out
 
 
 class SettingsOptionsFlow(OptionsFlow):
@@ -638,6 +659,11 @@ ROOM_SCHEMA = vol.Schema(
         vol.Required(CONF_MANUAL_HOURS, default=DEFAULT_MANUAL_HOURS): selector.NumberSelector(
             selector.NumberSelectorConfig(
                 min=0, max=24, step=0.5, mode=selector.NumberSelectorMode.BOX, unit_of_measurement="h"
+            )
+        ),
+        vol.Required(CONF_COMFORT_FALLBACK, default=DEFAULT_COMFORT_FALLBACK): selector.NumberSelector(
+            selector.NumberSelectorConfig(
+                min=0, max=240, step=15, mode=selector.NumberSelectorMode.BOX, unit_of_measurement="min"
             )
         ),
     }
