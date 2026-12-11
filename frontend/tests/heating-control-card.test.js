@@ -99,11 +99,15 @@ function read(c) {
 }
 const row = (v, name) => v.rows.find((r) => r.name === name);
 
+// One test at a time: async tests share the window (pointerup, timers), so they must not overlap.
 let n = 0;
+let chain = Promise.resolve();
 function test(name, fn) {
-  fn();
-  n++;
-  console.log(`ok ${n} ${name}`);
+  chain = chain.then(async () => {
+    await fn();
+    n++;
+    console.log(`ok ${n} ${name}`);
+  });
 }
 
 /* ---------------- integration rooms ---------------- */
@@ -1405,9 +1409,10 @@ test("holding + on a room row keeps raising, one call after release (2.0.6)", as
   const c = render(h);
   const r = c.shadowRoot.querySelector(".row");
   r.querySelector(".up").dispatchEvent(new w.Event("pointerdown", { bubbles: true }));
-  await new Promise((res) => setTimeout(res, 800));
+  const target = () => Number(r.querySelector(".rtgt").textContent.replace("°", ""));
+  for (let t = 0; t < 5000 && target() < 20.5; t += 50) await new Promise((res) => setTimeout(res, 50));
   w.dispatchEvent(new w.Event("pointerup"));
-  const held = Number(r.querySelector(".rtgt").textContent.replace("°", ""));
+  const held = target();
   assert(held >= 20.5, `held ${held}`);
   await new Promise((res) => setTimeout(res, 900));
   assert.strictEqual(h.calls.length, 1);
@@ -1472,11 +1477,6 @@ test("registers once, also when another copy of the card loaded first", () => {
   assert.strictEqual(w.customCards.filter((c) => c.type === "heating-control-card").length, 1);
   assert.strictEqual(w.customCards.length, before);
 });
-
-setTimeout(() => {
-  console.log(`\n${n} tests passed`);
-  process.exit(0);
-}, 1500);
 
 test("comfort times: warm by on the schedule line and in the editor (#155)", async () => {
   const byWeek = Array.from({ length: 7 }, () => [
@@ -1692,3 +1692,14 @@ test("learning view: two systems on one device ask without an entry; errors and 
   await new Promise((r) => setTimeout(r, 0));
   assert(c2._el.learnv.textContent.includes("No warm-ups recorded yet."));
 });
+
+chain.then(
+  () => {
+    console.log(`\n${n} tests passed`);
+    process.exit(0);
+  },
+  (err) => {
+    console.error(err);
+    process.exit(1);
+  },
+);
