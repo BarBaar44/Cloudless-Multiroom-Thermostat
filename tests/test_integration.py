@@ -456,8 +456,14 @@ SENSOR_STEP = {
 }
 
 
+_ADVANCED = ("overshoot_buffer", "min_temp", "max_temp", "target_temp_step", "manual_change_hours")
+
+
 def _room_step(name: str, **extra) -> dict:
-    return {**ROOM_STEP, "name": name, "target_temp_step": "0.5", **extra}
+    """The room form as the frontend sends it: expert fields in the Advanced section (#308)."""
+    flat = {**ROOM_STEP, "name": name, "target_temp_step": "0.5", **extra}
+    advanced = {k: v for k, v in flat.items() if k in _ADVANCED}
+    return {**{k: v for k, v in flat.items() if k not in _ADVANCED}, "advanced": advanced}
 
 
 @pytest.mark.v2_schedules

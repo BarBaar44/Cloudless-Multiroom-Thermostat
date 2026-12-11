@@ -16,6 +16,7 @@ from homeassistant.config_entries import (
 )
 from homeassistant.const import CONF_NAME
 from homeassistant.core import callback
+from homeassistant.data_entry_flow import section
 from homeassistant.helpers import selector
 
 from .const import (
@@ -133,6 +134,7 @@ from .const import (
     SUBENTRY_ROOM,
     curve_key,
 )
+from .discovery import learning_suggestions, room_suggestions
 from .diyless import diyless_mac
 from .features import (
     FEATURE_LEARNING,
@@ -167,6 +169,41 @@ from .sun import (
 
 DEFAULT_TITLE = "Heating"
 
+# Collapsed form sections (#308): fields with good defaults stay out of sight
+SECTION_ADVANCED = "advanced"
+SECTION_FLOW = "flow"
+SECTIONS = (SECTION_ADVANCED, SECTION_FLOW)
+
+
+def _section(fields: dict[Any, Any], collapsed: bool = True) -> section:
+    return section(vol.Schema(fields), {"collapsed": collapsed})
+
+
+def flatten(user_input: dict[str, Any]) -> dict[str, Any]:
+    """Form input with its sections taken apart: settings are stored flat."""
+    flat = {k: v for k, v in user_input.items() if k not in SECTIONS}
+    for name in SECTIONS:
+        flat.update(user_input.get(name) or {})
+    return flat
+
+
+def nest(schema: vol.Schema, values: dict[str, Any]) -> dict[str, Any]:
+    """Flat values put into the schema's sections, for suggested values."""
+    nested = dict(values)
+    for key, val in schema.schema.items():
+        if isinstance(val, section):
+            inner = {str(k) for k in val.schema.schema}
+            nested[str(key)] = {k: v for k, v in values.items() if k in inner}
+    return nested
+
+
+def field_names(schema: vol.Schema) -> set[str]:
+    """Every field of a schema, inside sections too."""
+    names: set[str] = set()
+    for key, val in schema.schema.items():
+        names |= field_names(val.schema) if isinstance(val, section) else {str(key)}
+    return names
+
 
 def _temp(minimum: float, maximum: float, step: float = 0.5) -> selector.NumberSelector:
     return selector.NumberSelector(
@@ -194,8 +231,12 @@ def _entities(domain: str | list[str], multiple: bool = False, **kwargs: Any) ->
     return selector.EntitySelector(config)
 
 
-def heat_source_schema(source_type: str) -> vol.Schema:
-    """Entities and tuning that depend on the heat source type."""
+def heat_source_schema(source_type: str, flow_open: bool = False) -> vol.Schema:
+    """Entities and tuning that depend on the heat source type.
+
+    Flow from the integration and its tuning sit in a section, collapsed
+    unless it is on.
+    """
     if source_type == HEAT_SOURCE_SWITCH:
         return vol.Schema(
             {
@@ -213,7 +254,7 @@ def heat_source_schema(source_type: str) -> vol.Schema:
     if source_type == HEAT_SOURCE_CLIMATE:
         fields[vol.Optional(CONF_SOURCE_ROOM_TEMP)] = _entities("number")
         fields[vol.Optional(CONF_SOURCE_CONTROL)] = _entities("select")
-    fields.update(flow_schema(source_type))
+    fields[vol.Required(SECTION_FLOW, default=dict)] = _section(flow_schema(source_type), collapsed=not flow_open)
     return vol.Schema(fields)
 
 
@@ -313,7 +354,7 @@ class CloudlessMultiroomThermostatFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             # One heating system per heat source: two would fight over it
             self._async_abort_entries_match({CONF_HEAT_SOURCE_ENTITY: user_input[CONF_HEAT_SOURCE_ENTITY]})
-            self._data.update(user_input)
+            self._data.update(flatten(user_input))
             return await self.async_step_room()
         return self.async_show_form(
             step_id="heat_source",
@@ -324,7 +365,7 @@ class CloudlessMultiroomThermostatFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_room(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
-            user_input = {**user_input, CONF_ROOM_NAME: user_input[CONF_ROOM_NAME].strip()}
+            user_input = flatten({**user_input, CONF_ROOM_NAME: user_input[CONF_ROOM_NAME].strip()})
             errors = validate_room(user_input)
             if not user_input[CONF_ROOM_NAME]:
                 errors[CONF_ROOM_NAME] = "name_required"
@@ -334,7 +375,7 @@ class CloudlessMultiroomThermostatFlow(ConfigFlow, domain=DOMAIN):
                 return await self.async_step_room_sensors()
         return self.async_show_form(
             step_id="room",
-            data_schema=self.add_suggested_values_to_schema(ROOM_SCHEMA, user_input or {}),
+            data_schema=self.add_suggested_values_to_schema(ROOM_SCHEMA, nest(ROOM_SCHEMA, user_input or {})),
             errors=errors,
         )
 
@@ -344,7 +385,10 @@ class CloudlessMultiroomThermostatFlow(ConfigFlow, domain=DOMAIN):
             return await self.async_step_room_schedule()
         return self.async_show_form(
             step_id="room_sensors",
-            data_schema=sensors_schema(windows=False),
+            data_schema=self.add_suggested_values_to_schema(
+                sensors_schema(windows=False),
+                room_suggestions(self.hass, self._room[CONF_ROOM_NAME], self._data.get(CONF_HEAT_SOURCE_ENTITY)),
+            ),
             description_placeholders={"room": self._room[CONF_ROOM_NAME]},
         )
 
@@ -500,9 +544,11 @@ class SettingsOptionsFlow(OptionsFlow):
 
     async def async_step_settings(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         current = self._current
-        schema = vol.Schema({**heat_source_schema(current[CONF_HEAT_SOURCE_TYPE]).schema, **SETTINGS_SCHEMA.schema})
+        source = heat_source_schema(current[CONF_HEAT_SOURCE_TYPE], flow_open=bool(current.get(CONF_FLOW_CONTROL)))
+        schema = vol.Schema({**source.schema, **SETTINGS_SCHEMA.schema})
         if user_input is not None:
-            changes = dict(user_input)
+            changes = flatten(user_input)
+            fields = field_names(schema)
             for optional in (
                 CONF_CH_SWITCH,
                 CONF_SOURCE_ROOM_TEMP,
@@ -510,13 +556,13 @@ class SettingsOptionsFlow(OptionsFlow):
                 CONF_FLOW_SETPOINT,
                 CONF_FLOW_MODE_SWITCH,
             ):
-                if any(str(key) == optional for key in schema.schema):
+                if optional in fields:
                     changes.setdefault(optional, None)  # cleared really clears
             return await self._save(changes)
         return self.async_show_form(
             step_id="settings",
             data_schema=self.add_suggested_values_to_schema(
-                schema, {k: v for k, v in current.items() if v is not None}
+                schema, nest(schema, {k: v for k, v in current.items() if v is not None})
             ),
         )
 
@@ -618,12 +664,19 @@ class SettingsOptionsFlow(OptionsFlow):
         suggested = {k: v for k, v in current.items() if v is not None}
         if CONF_LEARN_PEOPLE not in current and self.hass.states.get("zone.home"):
             suggested[CONF_LEARN_PEOPLE] = "zone.home"
+        source = current.get(CONF_HEAT_SOURCE_ENTITY)
+        diyless = diyless_mac(self.hass, source) is not None
+        # Fields never set yet get the entity that fits from the heat source's own
+        # device (#308). A cleared field stays cleared; a DIYLess fills its own.
+        for key, entity_id in learning_suggestions(self.hass, None if diyless else source).items():
+            if key not in current:
+                suggested[key] = entity_id
         if suggested.get(CONF_LEARN_ROOM) not in rooms:
             suggested.pop(CONF_LEARN_ROOM, None)
         return self.async_show_form(
             step_id="learning",
             data_schema=self.add_suggested_values_to_schema(
-                learning_schema(rooms, diyless_mac(self.hass, current.get(CONF_HEAT_SOURCE_ENTITY)) is not None),
+                learning_schema(rooms, diyless),
                 suggested,
             ),
             description_placeholders={"docs_url": DOCS_LEARNING_URL},
@@ -631,31 +684,34 @@ class SettingsOptionsFlow(OptionsFlow):
 
 
 # Step 1: name and temperature settings
+ROOM_ADVANCED: dict[Any, Any] = {
+    vol.Required(CONF_BUFFER, default=DEFAULT_BUFFER): _temp(0, 3, 0.1),
+    vol.Required(CONF_MIN_TEMP, default=DEFAULT_MIN_TEMP): _temp(5, 30),
+    vol.Required(CONF_MAX_TEMP, default=DEFAULT_MAX_TEMP): _temp(5, 35),
+    vol.Required(CONF_STEP, default=str(DEFAULT_STEP)): selector.SelectSelector(
+        selector.SelectSelectorConfig(options=["0.1", "0.5", "1.0"])
+    ),
+    vol.Optional(CONF_FLOW_KP): _gain(500, 0.5),
+    vol.Optional(CONF_FLOW_KI): _gain(5, "any"),
+    vol.Optional(CONF_FLOW_KD): _gain(100000, "any"),
+    vol.Required(CONF_MANUAL_HOURS, default=DEFAULT_MANUAL_HOURS): selector.NumberSelector(
+        selector.NumberSelectorConfig(
+            min=0, max=24, step=0.5, mode=selector.NumberSelectorMode.BOX, unit_of_measurement="h"
+        )
+    ),
+    vol.Required(CONF_COMFORT_FALLBACK, default=DEFAULT_COMFORT_FALLBACK): selector.NumberSelector(
+        selector.NumberSelectorConfig(
+            min=0, max=240, step=15, mode=selector.NumberSelectorMode.BOX, unit_of_measurement="min"
+        )
+    ),
+}
 ROOM_SCHEMA = vol.Schema(
     {
         vol.Required(CONF_ROOM_NAME): selector.TextSelector(),
         vol.Required(CONF_ECO_TEMP, default=DEFAULT_ECO_TEMP): _temp(5, 30),
         vol.Required(CONF_WARM_TEMP, default=DEFAULT_WARM_TEMP): _temp(5, 30),
-        vol.Required(CONF_BUFFER, default=DEFAULT_BUFFER): _temp(0, 3, 0.1),
         vol.Required(CONF_DRIVES_SOURCE, default=DEFAULT_DRIVES_SOURCE): selector.BooleanSelector(),
-        vol.Required(CONF_MIN_TEMP, default=DEFAULT_MIN_TEMP): _temp(5, 30),
-        vol.Required(CONF_MAX_TEMP, default=DEFAULT_MAX_TEMP): _temp(5, 35),
-        vol.Required(CONF_STEP, default=str(DEFAULT_STEP)): selector.SelectSelector(
-            selector.SelectSelectorConfig(options=["0.1", "0.5", "1.0"])
-        ),
-        vol.Optional(CONF_FLOW_KP): _gain(500, 0.5),
-        vol.Optional(CONF_FLOW_KI): _gain(5, "any"),
-        vol.Optional(CONF_FLOW_KD): _gain(100000, "any"),
-        vol.Required(CONF_MANUAL_HOURS, default=DEFAULT_MANUAL_HOURS): selector.NumberSelector(
-            selector.NumberSelectorConfig(
-                min=0, max=24, step=0.5, mode=selector.NumberSelectorMode.BOX, unit_of_measurement="h"
-            )
-        ),
-        vol.Required(CONF_COMFORT_FALLBACK, default=DEFAULT_COMFORT_FALLBACK): selector.NumberSelector(
-            selector.NumberSelectorConfig(
-                min=0, max=240, step=15, mode=selector.NumberSelectorMode.BOX, unit_of_measurement="min"
-            )
-        ),
+        vol.Required(SECTION_ADVANCED, default=dict): _section(ROOM_ADVANCED),
     }
 )
 
@@ -742,7 +798,7 @@ class RoomSubentryFlow(ConfigSubentryFlow):
     async def _room_step(self, step_id: str, user_input: dict[str, Any] | None) -> SubentryFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
-            user_input = {**user_input, CONF_ROOM_NAME: user_input[CONF_ROOM_NAME].strip()}
+            user_input = flatten({**user_input, CONF_ROOM_NAME: user_input[CONF_ROOM_NAME].strip()})
             errors = validate_room(user_input)
             if not user_input[CONF_ROOM_NAME]:
                 errors[CONF_ROOM_NAME] = "name_required"
@@ -757,7 +813,7 @@ class RoomSubentryFlow(ConfigSubentryFlow):
             values = {**values, CONF_STEP: str(values.get(CONF_STEP, DEFAULT_STEP))}
         return self.async_show_form(
             step_id=step_id,
-            data_schema=self.add_suggested_values_to_schema(ROOM_SCHEMA, values),
+            data_schema=self.add_suggested_values_to_schema(ROOM_SCHEMA, nest(ROOM_SCHEMA, values)),
             errors=errors,
         )
 
@@ -788,8 +844,12 @@ class RoomSubentryFlow(ConfigSubentryFlow):
                 )
             self._data = data
             return await self.async_step_schedule()
+        # A new room gets its sensor and TRVs suggested from the area with its name (#308)
+        suggested = self._current or room_suggestions(
+            self.hass, self._data[CONF_ROOM_NAME], self._get_entry().data.get(CONF_HEAT_SOURCE_ENTITY)
+        )
         return self.async_show_form(
             step_id="sensors",
-            data_schema=self.add_suggested_values_to_schema(sensors_schema(self._windows_on()), self._current),
+            data_schema=self.add_suggested_values_to_schema(sensors_schema(self._windows_on()), suggested),
             description_placeholders={"room": self._data[CONF_ROOM_NAME]},
         )

@@ -73,6 +73,8 @@ The Climate and OTGW types only send a *target*. For real multi-room control the
 | Room temperature mode | none | With the input above: the select that puts the thermostat on it (`control` on EMS-ESP). A repair warns while it is off |
 | Hysteresis | 0.3 °C | On/off switch only: start when a room is this far below its target, stop when it reaches it |
 
+Climate and OTGW also have a closed **Flow from the integration** section, off by default: leave it closed unless you want the integration to set the flow temperature ([How it works](how-it-works.md)).
+
 **3. Your first room,** in three short steps: name and temperatures, the temperature sensor and TRVs, and how it starts (Warm from 07:00 to 22:00 and Eco the rest of the day, every day, or scheduling off; see [Schedules](schedules.md)). [Rooms](rooms.md) explains every field; for a first room only the name and the temperature sensor matter.
 
 More rooms: **Add room** on the integration page; the gear next to a room edits it.

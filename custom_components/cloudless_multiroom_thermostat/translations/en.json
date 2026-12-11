@@ -16,28 +16,38 @@
           "ch_switch": "Central heating enable switch",
           "hysteresis": "Hysteresis",
           "heat_source_room_temperature": "Room temperature input (beta)",
-          "heat_source_control": "Room temperature mode (beta)",
-          "flow_from_integration": "Flow from the integration (PID per room)",
-          "flow_setpoint_entity": "Flow setpoint",
-          "flow_mode_switch": "Flow setpoint mode",
-          "flow_max_temperature": "Maximum flow temperature",
-          "flow_kp": "PID Kp (°C flow per °C)",
-          "flow_ki": "PID Ki (°C flow per °C per second)",
-          "flow_kd": "PID Kd (°C flow per °C/s)"
+          "heat_source_control": "Room temperature mode (beta)"
         },
         "data_description": {
           "heat_source_entity": "Switch: the boiler relay. Climate: the ESPHome / DIYLess thermostat climate entity. OTGW: the OpenTherm Gateway climate entity. It receives the winning room target. Climate and OTGW regulate on their own room temperature unless they read the Winning room temperature sensor (the ESPHome PID in thermostat.yaml does); see How it works in the docs (docs/how-it-works.md). What the thermostat must offer: Thermostat requirements (docs/thermostat.md).",
           "ch_switch": "Optional. On while a room that drives the heat source is heating; off while none is (rooms off or paused, or only rooms that heat along).",
           "hysteresis": "Switch only: start when a room is this far below its target, stop when it reaches it.",
           "heat_source_room_temperature": "Optional, climate only. A number on the thermostat that takes the room temperature it regulates on, such as remotetemp on EMS-ESP. It gets the Winning room temperature on every change, at most once a minute, so the thermostat follows whichever room wins. Disabling or removing the system sets it to -1, which hands the thermostat back to its own sensor. Beta: see EMS-ESP in Thermostat requirements (docs/thermostat.md).",
-          "heat_source_control": "Optional, with the room temperature input. The select that puts the thermostat on that input, such as control on EMS-ESP. Set it to a remote type yourself; while it is off a repair tells you the temperature sent is ignored.",
-          "flow_from_integration": "Off by default: the thermostat's own control decides the flow, as before. On: every room gets a PID of its own in the integration, and the heat source gets the highest flow temperature the rooms that drive it ask for. With thermostat.yaml, point Flow setpoint at its Central heating flow setpoint number and Flow setpoint mode at its switch. With a DIYLess on its stock firmware, point Flow setpoint at its manual mode climate. An OpenTherm Gateway needs nothing more. Only thermostat.yaml stops heating by itself when Home Assistant stops.",
-          "flow_setpoint_entity": "Where the flow temperature goes: the Central heating flow setpoint number of thermostat.yaml, or the manual mode climate of a DIYLess on its stock firmware.",
-          "flow_mode_switch": "Optional, thermostat.yaml: the switch that makes it follow the flow setpoint instead of its own PID. Turned on at start, off when the heating system stops.",
-          "flow_max_temperature": "Highest flow temperature a room may ask for, when the learning features have no Boiler maximum flow temperature with a value.",
-          "flow_kp": "How much flow a room asks for per degree below target. 70 matches thermostat.yaml's 1.75 at its 40 °C limit.",
-          "flow_ki": "How fast the request grows while a room stays below target. 0.3 matches thermostat.yaml's 0.0075 at 40 °C.",
-          "flow_kd": "Damping on how fast the room temperature changes. 0: none."
+          "heat_source_control": "Optional, with the room temperature input. The select that puts the thermostat on that input, such as control on EMS-ESP. Set it to a remote type yourself; while it is off a repair tells you the temperature sent is ignored."
+        },
+        "sections": {
+          "flow": {
+            "name": "Flow from the integration (PID per room)",
+            "description": "Off by default: the thermostat's own control decides the flow. Open this only to let the integration set the flow temperature.",
+            "data": {
+              "flow_from_integration": "Flow from the integration (PID per room)",
+              "flow_setpoint_entity": "Flow setpoint",
+              "flow_mode_switch": "Flow setpoint mode",
+              "flow_max_temperature": "Maximum flow temperature",
+              "flow_kp": "PID Kp (°C flow per °C)",
+              "flow_ki": "PID Ki (°C flow per °C per second)",
+              "flow_kd": "PID Kd (°C flow per °C/s)"
+            },
+            "data_description": {
+              "flow_from_integration": "Off by default: the thermostat's own control decides the flow, as before. On: every room gets a PID of its own in the integration, and the heat source gets the highest flow temperature the rooms that drive it ask for. With thermostat.yaml, point Flow setpoint at its Central heating flow setpoint number and Flow setpoint mode at its switch. With a DIYLess on its stock firmware, point Flow setpoint at its manual mode climate. An OpenTherm Gateway needs nothing more. Only thermostat.yaml stops heating by itself when Home Assistant stops.",
+              "flow_setpoint_entity": "Where the flow temperature goes: the Central heating flow setpoint number of thermostat.yaml, or the manual mode climate of a DIYLess on its stock firmware.",
+              "flow_mode_switch": "Optional, thermostat.yaml: the switch that makes it follow the flow setpoint instead of its own PID. Turned on at start, off when the heating system stops.",
+              "flow_max_temperature": "Highest flow temperature a room may ask for, when the learning features have no Boiler maximum flow temperature with a value.",
+              "flow_kp": "How much flow a room asks for per degree below target. 70 matches thermostat.yaml's 1.75 at its 40 °C limit.",
+              "flow_ki": "How fast the request grows while a room stays below target. 0.3 matches thermostat.yaml's 0.0075 at 40 °C.",
+              "flow_kd": "Damping on how fast the room temperature changes. 0: none."
+            }
+          }
         }
       },
       "room": {
@@ -47,25 +57,35 @@
           "name": "Room name",
           "eco_temperature": "Eco temperature",
           "warm_temperature": "Warm temperature",
-          "overshoot_buffer": "Overshoot buffer",
-          "drives_heat_source": "Drives the heat source",
-          "min_temp": "Minimum target",
-          "max_temp": "Maximum target",
-          "target_temp_step": "Target step",
-          "flow_kp": "PID Kp (°C flow per °C)",
-          "flow_ki": "PID Ki (°C flow per °C per second)",
-          "flow_kd": "PID Kd (°C flow per °C/s)",
-          "manual_change_hours": "Change by hand lasts",
-          "comfort_fallback_minutes": "Comfort time: start without a model"
+          "drives_heat_source": "Drives the heat source"
         },
         "data_description": {
-          "overshoot_buffer": "Added to the TRV targets only while this room drives the heat source.",
-          "drives_heat_source": "Turn off for a room that may heat along but must never make the heat source run, such as a hallway that cools much faster than the rest of the house. Its TRVs still get its target and open while another room drives the heat source.",
-          "flow_kp": "Empty: the system's PID values (Flow from the integration only).",
-          "flow_ki": "Empty: the system's PID values (Flow from the integration only).",
-          "flow_kd": "Empty: the system's PID values (Flow from the integration only).",
-          "manual_change_hours": "Only with scheduling off. A change by hand (card, Home Assistant, an automation) ends after this many hours and the room goes back to how it was before, off included. 0: it lasts until you change it again. Rooms with a schedule end a change at the next schedule change.",
-          "comfort_fallback_minutes": "Only for switch points set to warm by. Until the room has learned how long its warm-up takes (learning features, at least 5 warm-ups in the outdoor band of the day), it starts this many minutes before the switch point. Once learned, the start follows the room's heat-up model."
+          "drives_heat_source": "Turn off for a room that may heat along but must never make the heat source run, such as a hallway that cools much faster than the rest of the house. Its TRVs still get its target and open while another room drives the heat source."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Advanced",
+            "description": "Overshoot buffer, target limits and step, PID values and timings. The defaults suit most rooms.",
+            "data": {
+              "overshoot_buffer": "Overshoot buffer",
+              "min_temp": "Minimum target",
+              "max_temp": "Maximum target",
+              "target_temp_step": "Target step",
+              "flow_kp": "PID Kp (°C flow per °C)",
+              "flow_ki": "PID Ki (°C flow per °C per second)",
+              "flow_kd": "PID Kd (°C flow per °C/s)",
+              "manual_change_hours": "Change by hand lasts",
+              "comfort_fallback_minutes": "Comfort time: start without a model"
+            },
+            "data_description": {
+              "overshoot_buffer": "Added to the TRV targets only while this room drives the heat source.",
+              "flow_kp": "Empty: the system's PID values (Flow from the integration only).",
+              "flow_ki": "Empty: the system's PID values (Flow from the integration only).",
+              "flow_kd": "Empty: the system's PID values (Flow from the integration only).",
+              "manual_change_hours": "Only with scheduling off. A change by hand (card, Home Assistant, an automation) ends after this many hours and the room goes back to how it was before, off included. 0: it lasts until you change it again. Rooms with a schedule end a change at the next schedule change.",
+              "comfort_fallback_minutes": "Only for switch points set to warm by. Until the room has learned how long its warm-up takes (learning features, at least 5 warm-ups in the outdoor band of the day), it starts this many minutes before the switch point. Once learned, the start follows the room's heat-up model."
+            }
+          }
         }
       },
       "room_sensors": {
@@ -189,13 +209,6 @@
           "external_temp_heartbeat": "Heartbeat",
           "heat_source_room_temperature": "Room temperature input (beta)",
           "heat_source_control": "Room temperature mode (beta)",
-          "flow_from_integration": "Flow from the integration (PID per room)",
-          "flow_setpoint_entity": "Flow setpoint",
-          "flow_mode_switch": "Flow setpoint mode",
-          "flow_max_temperature": "Maximum flow temperature",
-          "flow_kp": "PID Kp (°C flow per °C)",
-          "flow_ki": "PID Ki (°C flow per °C per second)",
-          "flow_kd": "PID Kd (°C flow per °C/s)",
           "closed_valve_guard": "Stop heating into closed valves",
           "closed_valve_delay": "Closed valves delay",
           "valve_exercise": "Exercise the TRV valves"
@@ -210,16 +223,33 @@
           "external_temp_heartbeat": "How often room temperatures are resent to TRV external inputs, even when unchanged (Sonoff TRVZB falls back to its own sensor after 2 hours).",
           "heat_source_room_temperature": "Optional, climate only. A number on the thermostat that takes the room temperature it regulates on, such as remotetemp on EMS-ESP. It gets the Winning room temperature on every change, at most once a minute, so the thermostat follows whichever room wins. Disabling or removing the system sets it to -1, which hands the thermostat back to its own sensor. Beta: see EMS-ESP in Thermostat requirements (docs/thermostat.md).",
           "heat_source_control": "Optional, with the room temperature input. The select that puts the thermostat on that input, such as control on EMS-ESP. Set it to a remote type yourself; while it is off a repair tells you the temperature sent is ignored.",
-          "flow_from_integration": "Off by default: the thermostat's own control decides the flow, as before. On: every room gets a PID of its own in the integration, and the heat source gets the highest flow temperature the rooms that drive it ask for. With thermostat.yaml, point Flow setpoint at its Central heating flow setpoint number and Flow setpoint mode at its switch. With a DIYLess on its stock firmware, point Flow setpoint at its manual mode climate. An OpenTherm Gateway needs nothing more. Only thermostat.yaml stops heating by itself when Home Assistant stops.",
-          "flow_setpoint_entity": "Where the flow temperature goes: the Central heating flow setpoint number of thermostat.yaml, or the manual mode climate of a DIYLess on its stock firmware.",
-          "flow_mode_switch": "Optional, thermostat.yaml: the switch that makes it follow the flow setpoint instead of its own PID. Turned on at start, off when the heating system stops.",
-          "flow_max_temperature": "Highest flow temperature a room may ask for, when the learning features have no Boiler maximum flow temperature with a value.",
-          "flow_kp": "How much flow a room asks for per degree below target. 70 matches thermostat.yaml's 1.75 at its 40 °C limit.",
-          "flow_ki": "How fast the request grows while a room stays below target. 0.3 matches thermostat.yaml's 0.0075 at 40 °C.",
-          "flow_kd": "Damping on how fast the room temperature changes. 0: none.",
           "closed_valve_guard": "While heat is asked and every TRV has been closed longer than the delay, the heat request stops, so the boiler doesn't fire into a closed circuit. A room without TRVs, or a TRV that can't say, always counts as open.",
           "closed_valve_delay": "How long every TRV must be closed before the heat request stops.",
           "valve_exercise": "Off by default. About once a week each TRV is opened fully for a few minutes, one room at a time, at a quiet moment the integration picks (daytime, no heat asked, no schedule change soon), so valves don't stick with limescale. The boiler never fires for it. Leave it off when your TRVs do this themselves."
+        },
+        "sections": {
+          "flow": {
+            "name": "Flow from the integration (PID per room)",
+            "description": "Off by default: the thermostat's own control decides the flow. Open this only to let the integration set the flow temperature.",
+            "data": {
+              "flow_from_integration": "Flow from the integration (PID per room)",
+              "flow_setpoint_entity": "Flow setpoint",
+              "flow_mode_switch": "Flow setpoint mode",
+              "flow_max_temperature": "Maximum flow temperature",
+              "flow_kp": "PID Kp (°C flow per °C)",
+              "flow_ki": "PID Ki (°C flow per °C per second)",
+              "flow_kd": "PID Kd (°C flow per °C/s)"
+            },
+            "data_description": {
+              "flow_from_integration": "Off by default: the thermostat's own control decides the flow, as before. On: every room gets a PID of its own in the integration, and the heat source gets the highest flow temperature the rooms that drive it ask for. With thermostat.yaml, point Flow setpoint at its Central heating flow setpoint number and Flow setpoint mode at its switch. With a DIYLess on its stock firmware, point Flow setpoint at its manual mode climate. An OpenTherm Gateway needs nothing more. Only thermostat.yaml stops heating by itself when Home Assistant stops.",
+              "flow_setpoint_entity": "Where the flow temperature goes: the Central heating flow setpoint number of thermostat.yaml, or the manual mode climate of a DIYLess on its stock firmware.",
+              "flow_mode_switch": "Optional, thermostat.yaml: the switch that makes it follow the flow setpoint instead of its own PID. Turned on at start, off when the heating system stops.",
+              "flow_max_temperature": "Highest flow temperature a room may ask for, when the learning features have no Boiler maximum flow temperature with a value.",
+              "flow_kp": "How much flow a room asks for per degree below target. 70 matches thermostat.yaml's 1.75 at its 40 °C limit.",
+              "flow_ki": "How fast the request grows while a room stays below target. 0.3 matches thermostat.yaml's 0.0075 at 40 °C.",
+              "flow_kd": "Damping on how fast the room temperature changes. 0: none."
+            }
+          }
         }
       },
       "presence": {
@@ -297,25 +327,35 @@
             "name": "Room name",
             "eco_temperature": "Eco temperature",
             "warm_temperature": "Warm temperature",
-            "overshoot_buffer": "Overshoot buffer",
-            "drives_heat_source": "Drives the heat source",
-            "min_temp": "Minimum target",
-            "max_temp": "Maximum target",
-            "target_temp_step": "Target step",
-            "flow_kp": "PID Kp (°C flow per °C)",
-            "flow_ki": "PID Ki (°C flow per °C per second)",
-            "flow_kd": "PID Kd (°C flow per °C/s)",
-            "manual_change_hours": "Change by hand lasts",
-            "comfort_fallback_minutes": "Comfort time: start without a model"
+            "drives_heat_source": "Drives the heat source"
           },
           "data_description": {
-            "overshoot_buffer": "Added to the TRV targets only while this room drives the heat source.",
-            "drives_heat_source": "Turn off for a room that may heat along but must never make the heat source run, such as a hallway that cools much faster than the rest of the house. Its TRVs still get its target and open while another room drives the heat source.",
-            "flow_kp": "Empty: the system's PID values (Flow from the integration only).",
-            "flow_ki": "Empty: the system's PID values (Flow from the integration only).",
-            "flow_kd": "Empty: the system's PID values (Flow from the integration only).",
-            "manual_change_hours": "Only with scheduling off. A change by hand (card, Home Assistant, an automation) ends after this many hours and the room goes back to how it was before, off included. 0: it lasts until you change it again. Rooms with a schedule end a change at the next schedule change.",
-            "comfort_fallback_minutes": "Only for switch points set to warm by. Until the room has learned how long its warm-up takes (learning features, at least 5 warm-ups in the outdoor band of the day), it starts this many minutes before the switch point. Once learned, the start follows the room's heat-up model."
+            "drives_heat_source": "Turn off for a room that may heat along but must never make the heat source run, such as a hallway that cools much faster than the rest of the house. Its TRVs still get its target and open while another room drives the heat source."
+          },
+          "sections": {
+            "advanced": {
+              "name": "Advanced",
+              "description": "Overshoot buffer, target limits and step, PID values and timings. The defaults suit most rooms.",
+              "data": {
+                "overshoot_buffer": "Overshoot buffer",
+                "min_temp": "Minimum target",
+                "max_temp": "Maximum target",
+                "target_temp_step": "Target step",
+                "flow_kp": "PID Kp (°C flow per °C)",
+                "flow_ki": "PID Ki (°C flow per °C per second)",
+                "flow_kd": "PID Kd (°C flow per °C/s)",
+                "manual_change_hours": "Change by hand lasts",
+                "comfort_fallback_minutes": "Comfort time: start without a model"
+              },
+              "data_description": {
+                "overshoot_buffer": "Added to the TRV targets only while this room drives the heat source.",
+                "flow_kp": "Empty: the system's PID values (Flow from the integration only).",
+                "flow_ki": "Empty: the system's PID values (Flow from the integration only).",
+                "flow_kd": "Empty: the system's PID values (Flow from the integration only).",
+                "manual_change_hours": "Only with scheduling off. A change by hand (card, Home Assistant, an automation) ends after this many hours and the room goes back to how it was before, off included. 0: it lasts until you change it again. Rooms with a schedule end a change at the next schedule change.",
+                "comfort_fallback_minutes": "Only for switch points set to warm by. Until the room has learned how long its warm-up takes (learning features, at least 5 warm-ups in the outdoor band of the day), it starts this many minutes before the switch point. Once learned, the start follows the room's heat-up model."
+              }
+            }
           }
         },
         "reconfigure": {
@@ -325,25 +365,35 @@
             "name": "Room name",
             "eco_temperature": "Eco temperature",
             "warm_temperature": "Warm temperature",
-            "overshoot_buffer": "Overshoot buffer",
-            "drives_heat_source": "Drives the heat source",
-            "min_temp": "Minimum target",
-            "max_temp": "Maximum target",
-            "target_temp_step": "Target step",
-            "flow_kp": "PID Kp (°C flow per °C)",
-            "flow_ki": "PID Ki (°C flow per °C per second)",
-            "flow_kd": "PID Kd (°C flow per °C/s)",
-            "manual_change_hours": "Change by hand lasts",
-            "comfort_fallback_minutes": "Comfort time: start without a model"
+            "drives_heat_source": "Drives the heat source"
           },
           "data_description": {
-            "overshoot_buffer": "Added to the TRV targets only while this room drives the heat source.",
-            "drives_heat_source": "Turn off for a room that may heat along but must never make the heat source run, such as a hallway that cools much faster than the rest of the house. Its TRVs still get its target and open while another room drives the heat source.",
-            "flow_kp": "Empty: the system's PID values (Flow from the integration only).",
-            "flow_ki": "Empty: the system's PID values (Flow from the integration only).",
-            "flow_kd": "Empty: the system's PID values (Flow from the integration only).",
-            "manual_change_hours": "Only with scheduling off. A change by hand (card, Home Assistant, an automation) ends after this many hours and the room goes back to how it was before, off included. 0: it lasts until you change it again. Rooms with a schedule end a change at the next schedule change.",
-            "comfort_fallback_minutes": "Only for switch points set to warm by. Until the room has learned how long its warm-up takes (learning features, at least 5 warm-ups in the outdoor band of the day), it starts this many minutes before the switch point. Once learned, the start follows the room's heat-up model."
+            "drives_heat_source": "Turn off for a room that may heat along but must never make the heat source run, such as a hallway that cools much faster than the rest of the house. Its TRVs still get its target and open while another room drives the heat source."
+          },
+          "sections": {
+            "advanced": {
+              "name": "Advanced",
+              "description": "Overshoot buffer, target limits and step, PID values and timings. The defaults suit most rooms.",
+              "data": {
+                "overshoot_buffer": "Overshoot buffer",
+                "min_temp": "Minimum target",
+                "max_temp": "Maximum target",
+                "target_temp_step": "Target step",
+                "flow_kp": "PID Kp (°C flow per °C)",
+                "flow_ki": "PID Ki (°C flow per °C per second)",
+                "flow_kd": "PID Kd (°C flow per °C/s)",
+                "manual_change_hours": "Change by hand lasts",
+                "comfort_fallback_minutes": "Comfort time: start without a model"
+              },
+              "data_description": {
+                "overshoot_buffer": "Added to the TRV targets only while this room drives the heat source.",
+                "flow_kp": "Empty: the system's PID values (Flow from the integration only).",
+                "flow_ki": "Empty: the system's PID values (Flow from the integration only).",
+                "flow_kd": "Empty: the system's PID values (Flow from the integration only).",
+                "manual_change_hours": "Only with scheduling off. A change by hand (card, Home Assistant, an automation) ends after this many hours and the room goes back to how it was before, off included. 0: it lasts until you change it again. Rooms with a schedule end a change at the next schedule change.",
+                "comfort_fallback_minutes": "Only for switch points set to warm by. Until the room has learned how long its warm-up takes (learning features, at least 5 warm-ups in the outdoor band of the day), it starts this many minutes before the switch point. Once learned, the start follows the room's heat-up model."
+              }
+            }
           }
         },
         "sensors": {

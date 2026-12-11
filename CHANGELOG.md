@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Easier setup** ([#308](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/308)). The room form shows four fields (name, Eco, Warm, Drives the heat source); buffer, target limits and step, PID values and timings sit under a closed **Advanced** section. The heat source form keeps **Flow from the integration** and its tuning in a section that is closed while it is off. A new room gets its temperature sensor, TRVs and their external temperature inputs and selects suggested from the Home Assistant area with the room's name, and the learning features page fills fields you never set from the heat source's own device (flame, hot water, central heating, return water, boiler and PID entities) and your weather entity. Only one clear match is ever suggested, nothing is saved until you save, and settings are stored as before.
 - **Under the hood: Home Assistant's quality scale, Silver met** ([#314](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/314)). A room temperature sensor, TRV, heat source or central heating switch that goes unavailable is now logged once when it goes and once when it is back, at info level, instead of not at all. Every module of the integration is now tested above 95 % (97.7 % in total), and CI checks that per module. Nothing changes in how the heating works. See [Troubleshooting](docs/troubleshooting.md#rooms).
 
 ## 2.2.0
