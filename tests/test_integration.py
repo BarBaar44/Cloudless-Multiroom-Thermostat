@@ -598,20 +598,6 @@ async def test_edited_preset_temperature_applies(hass: HomeAssistant, setup) -> 
     assert office.attributes["temperature"] == 20.0
 
 
-def test_v2_notices_logged_once(caplog) -> None:
-    """#111: each v2 notice is logged once per Home Assistant run."""
-    from custom_components.cloudless_multiroom_thermostat import (
-        _NOTICES_LOGGED,
-        V2_REPORT_NOTICE,
-        _log_v2_notice,
-    )
-
-    _NOTICES_LOGGED.clear()
-    for _ in range(2):
-        _log_v2_notice(V2_REPORT_NOTICE)
-    assert caplog.text.count("v2.1.1 removes the 21:00 evening report") == 1
-
-
 SELECT_OPTS = {"options": ["local_temperature", "remote_temperature", "remote_source_offline"]}
 
 

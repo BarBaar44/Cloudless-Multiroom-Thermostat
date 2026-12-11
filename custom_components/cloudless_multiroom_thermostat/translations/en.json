@@ -16,14 +16,28 @@
           "ch_switch": "Central heating enable switch",
           "hysteresis": "Hysteresis",
           "heat_source_room_temperature": "Room temperature input (beta)",
-          "heat_source_control": "Room temperature mode (beta)"
+          "heat_source_control": "Room temperature mode (beta)",
+          "flow_from_integration": "Flow from the integration (PID per room)",
+          "flow_setpoint_entity": "Flow setpoint",
+          "flow_mode_switch": "Flow setpoint mode",
+          "flow_max_temperature": "Maximum flow temperature",
+          "flow_kp": "PID Kp (°C flow per °C)",
+          "flow_ki": "PID Ki (°C flow per °C per second)",
+          "flow_kd": "PID Kd (°C flow per °C/s)"
         },
         "data_description": {
           "heat_source_entity": "Switch: the boiler relay. Climate: the ESPHome / DIYLess thermostat climate entity. OTGW: the OpenTherm Gateway climate entity. It receives the winning room target. Climate and OTGW regulate on their own room temperature unless they read the Winning room temperature sensor (the ESPHome PID in thermostat.yaml does); see How it works in the docs (docs/how-it-works.md). What the thermostat must offer: Thermostat requirements (docs/thermostat.md).",
           "ch_switch": "Optional. On while a room that drives the heat source is heating; off while none is (rooms off or paused, or only rooms that heat along).",
           "hysteresis": "Switch only: start when a room is this far below its target, stop when it reaches it.",
           "heat_source_room_temperature": "Optional, climate only. A number on the thermostat that takes the room temperature it regulates on, such as remotetemp on EMS-ESP. It gets the Winning room temperature on every change, at most once a minute, so the thermostat follows whichever room wins. Disabling or removing the system sets it to -1, which hands the thermostat back to its own sensor. Beta: see EMS-ESP in Thermostat requirements (docs/thermostat.md).",
-          "heat_source_control": "Optional, with the room temperature input. The select that puts the thermostat on that input, such as control on EMS-ESP. Set it to a remote type yourself; while it is off a repair tells you the temperature sent is ignored."
+          "heat_source_control": "Optional, with the room temperature input. The select that puts the thermostat on that input, such as control on EMS-ESP. Set it to a remote type yourself; while it is off a repair tells you the temperature sent is ignored.",
+          "flow_from_integration": "Off by default: the thermostat's own control decides the flow, as before. On: every room gets a PID of its own in the integration, and the heat source gets the highest flow temperature the rooms that drive it ask for. With thermostat.yaml, point Flow setpoint at its Central heating flow setpoint number and Flow setpoint mode at its switch. With a DIYLess on its stock firmware, point Flow setpoint at its manual mode climate. An OpenTherm Gateway needs nothing more. Only thermostat.yaml stops heating by itself when Home Assistant stops.",
+          "flow_setpoint_entity": "Where the flow temperature goes: the Central heating flow setpoint number of thermostat.yaml, or the manual mode climate of a DIYLess on its stock firmware.",
+          "flow_mode_switch": "Optional, thermostat.yaml: the switch that makes it follow the flow setpoint instead of its own PID. Turned on at start, off when the heating system stops.",
+          "flow_max_temperature": "Highest flow temperature a room may ask for, when the learning features have no Boiler maximum flow temperature with a value.",
+          "flow_kp": "How much flow a room asks for per degree below target. 70 matches thermostat.yaml's 1.75 at its 40 °C limit.",
+          "flow_ki": "How fast the request grows while a room stays below target. 0.3 matches thermostat.yaml's 0.0075 at 40 °C.",
+          "flow_kd": "Damping on how fast the room temperature changes. 0: none."
         }
       },
       "room": {
@@ -38,12 +52,20 @@
           "min_temp": "Minimum target",
           "max_temp": "Maximum target",
           "target_temp_step": "Target step",
-          "manual_change_hours": "Change by hand lasts"
+          "flow_kp": "PID Kp (°C flow per °C)",
+          "flow_ki": "PID Ki (°C flow per °C per second)",
+          "flow_kd": "PID Kd (°C flow per °C/s)",
+          "manual_change_hours": "Change by hand lasts",
+          "comfort_fallback_minutes": "Comfort time: start without a model"
         },
         "data_description": {
           "overshoot_buffer": "Added to the TRV targets only while this room drives the heat source.",
           "drives_heat_source": "Turn off for a room that may heat along but must never make the heat source run, such as a hallway that cools much faster than the rest of the house. Its TRVs still get its target and open while another room drives the heat source.",
-          "manual_change_hours": "Only with scheduling off. A change by hand (card, Home Assistant, an automation) ends after this many hours and the room goes back to how it was before, off included. 0: it lasts until you change it again. Rooms with a schedule end a change at the next schedule change."
+          "flow_kp": "Empty: the system's PID values (Flow from the integration only).",
+          "flow_ki": "Empty: the system's PID values (Flow from the integration only).",
+          "flow_kd": "Empty: the system's PID values (Flow from the integration only).",
+          "manual_change_hours": "Only with scheduling off. A change by hand (card, Home Assistant, an automation) ends after this many hours and the room goes back to how it was before, off included. 0: it lasts until you change it again. Rooms with a schedule end a change at the next schedule change.",
+          "comfort_fallback_minutes": "Only for switch points set to warm by. Until the room has learned how long its warm-up takes (learning features, at least 5 warm-ups in the outdoor band of the day), it starts this many minutes before the switch point. Once learned, the start follows the room's heat-up model."
         }
       },
       "room_sensors": {
@@ -109,7 +131,11 @@
           "learn_kd": "PID Kd",
           "learn_integral": "PID integral",
           "learn_auto_apply": "Apply PID advice automatically",
-          "learn_notify": "Evening notification",
+          "learn_curve": "Heating curve: flow limit per outdoor band",
+          "learn_curve_below_0": "Flow limit below 0 °C",
+          "learn_curve_0_8": "Flow limit 0 to 8 °C",
+          "learn_curve_8_15": "Flow limit 8 to 15 °C",
+          "learn_curve_above_15": "Flow limit above 15 °C",
           "learn_gas_price_before6": "Gas price tomorrow before 06:00",
           "learn_gas_price_after6": "Gas price tomorrow after 06:00"
         },
@@ -122,17 +148,21 @@
           "learn_gas": "Total gas meter (m³), with long-term statistics.",
           "learn_flame": "With hot water active and central heating active: splits each day's gas into hot water and heating.",
           "learn_dhw_rate": "Leave empty: measured automatically from showers outside heating hours (0.019 until enough are collected). Set it only to pin your own value. Only days split from now on use a change.",
-          "learn_max_ch": "Optional: the highest flow temperature the thermostat asks for (with thermostat.yaml the Central heating max flow temperature number; otherwise the boiler's maximum CH setpoint, if the boiler really stops there). Stored with each warm-up so warm-ups with a different limit are not compared, and the PID advice limits scale with it; a change shows in the evening report.",
+          "learn_max_ch": "Optional: the highest flow temperature the thermostat asks for (with thermostat.yaml the Central heating max flow temperature number; otherwise the boiler's maximum CH setpoint, if the boiler really stops there). Stored with each warm-up so warm-ups with a different limit are not compared, and the PID advice limits scale with it; a change is a Learning event.",
           "learn_flow_request": "Optional: the flow temperature the thermostat asks the boiler for (with thermostat.yaml the Central heating requested flow temperature sensor). Stored with each warm-up next to the real flow, to check that the flow stays at the limit; collected for a heating curve later.",
-          "learn_member_id": "Optional: the boiler's OpenTherm member ID, a number that identifies its maker (with thermostat.yaml the Boiler member ID sensor). Shown in the evening report; later used to suggest a boiler profile, which you always confirm.",
+          "learn_member_id": "Optional: the boiler's OpenTherm member ID, a number that identifies its maker (with thermostat.yaml the Boiler member ID sensor). Shown on the Boiler minimum power sensor; later used to suggest a boiler profile, which you always confirm.",
           "learn_max_capacity": "Optional: the boiler's maximum capacity in kW as it reports it (with thermostat.yaml the Boiler maximum capacity sensor). With the minimum modulation it gives the boiler minimum power.",
           "learn_min_modulation": "Optional: the boiler's minimum modulation in % as it reports it (with thermostat.yaml the Boiler minimum modulation sensor).",
-          "learn_min_power": "Leave empty: measured from warm-ups where the boiler cycles because the room needs less than its smallest flame. Set it only to pin the value from the boiler manual (minimum load, in kW). Without it, a boiler that reports its maximum capacity and minimum modulation gives the value; otherwise it is measured. Shown in the evening report; buffer rooms will use it later.",
-          "learn_dhw_setpoint": "Optional: a sensor that shows the boiler's hot water temperature setting. Pick a sensor, not a number or slider you can change: if Home Assistant can change this value, the thermostat may send it to the boiler, and some boilers stop working when that happens. Only read, never written. Stored with each gas day; a change shows in the evening report.",
+          "learn_min_power": "Leave empty: measured from warm-ups where the boiler cycles because the room needs less than its smallest flame. Set it only to pin the value from the boiler manual (minimum load, in kW). Without it, a boiler that reports its maximum capacity and minimum modulation gives the value; otherwise it is measured. Shown on the Boiler minimum power sensor; buffer rooms will use it later.",
+          "learn_dhw_setpoint": "Optional: a sensor that shows the boiler's hot water temperature setting. Pick a sensor, not a number or slider you can change: if Home Assistant can change this value, the thermostat may send it to the boiler, and some boilers stop working when that happens. Only read, never written. Stored with each gas day; a change is a Learning event.",
           "learn_kp": "Kp, Ki and Kd of the ESPHome PID in thermostat.yaml (or input number helpers that mirror it). With all three set, warm-ups get tuning advice. Not used with the On/off switch, the OpenTherm Gateway, or numbers from other firmware: their scale differs. See Thermostat requirements (docs/thermostat.md in the repository).",
           "learn_integral": "Optional PID integral sensor (ESPHome reports it x100).",
-          "learn_auto_apply": "Off by default. On: after each warm-up the advice is written to the Kp or Ki number (one value, 10% at most, within the limits); after 2 more warm-ups in the same outdoor band the change stays only when the problem got smaller, otherwise it is reverted and never tried again. Every change shows in the evening report. Needs all three PID numbers.",
-          "learn_notify": "The 21:00 report always goes to the Learning features report sensor (show it with a Markdown card). Events only: a notification only when something happened that day (a PID change applied, kept or reverted, a boiler setting changed, a feature proved itself or needs more data again, an unreadable file moved aside). Summary: three lines every evening, plus events. Full report: the whole report, as before 1.7.0.",
+          "learn_auto_apply": "Off by default. On: after each warm-up the advice is written to the Kp or Ki number (one value, 10% at most, within the limits); after 2 more warm-ups in the same outdoor band the change stays only when the problem got smaller, otherwise it is reverted and never tried again. Every change is a Learning event. Needs all three PID numbers.",
+          "learn_curve": "Off by default. On: the Boiler maximum flow temperature above (the flow limit) follows the outdoor temperature (the mean of the last 3 hours) in fixed steps, one value per outdoor band: the value you set below, or else the limit learned for that band (the Heating curve learned sensor). A band with neither keeps the limit as it is. Never changed during a warm-up or a top-up. Needs the outdoor temperature, and a Boiler maximum flow temperature that is a number entity. Advice for the PID values is kept per outdoor band and flow limit, as before.",
+          "learn_curve_below_0": "Empty: the learned limit for this band.",
+          "learn_curve_0_8": "Empty: the learned limit for this band.",
+          "learn_curve_8_15": "Empty: the learned limit for this band.",
+          "learn_curve_above_15": "Empty: the learned limit for this band.",
           "learn_gas_price_before6": "Optional, shown next to the night prediction (for example Frank Energie).",
           "learn_diyless": "Your heat source is a DIYLess thermostat. On: the integration reads its state over MQTT and adds sensors for the burner flame, hot water, central heating, flow temperature, requested flow temperature, modulation, water pressure and fault. They feed the fields below that you leave empty; a field you fill in wins. Needs the MQTT integration."
         }
@@ -159,6 +189,13 @@
           "external_temp_heartbeat": "Heartbeat",
           "heat_source_room_temperature": "Room temperature input (beta)",
           "heat_source_control": "Room temperature mode (beta)",
+          "flow_from_integration": "Flow from the integration (PID per room)",
+          "flow_setpoint_entity": "Flow setpoint",
+          "flow_mode_switch": "Flow setpoint mode",
+          "flow_max_temperature": "Maximum flow temperature",
+          "flow_kp": "PID Kp (°C flow per °C)",
+          "flow_ki": "PID Ki (°C flow per °C per second)",
+          "flow_kd": "PID Kd (°C flow per °C/s)",
           "closed_valve_guard": "Stop heating into closed valves",
           "closed_valve_delay": "Closed valves delay",
           "valve_exercise": "Exercise the TRV valves"
@@ -173,6 +210,13 @@
           "external_temp_heartbeat": "How often room temperatures are resent to TRV external inputs, even when unchanged (Sonoff TRVZB falls back to its own sensor after 2 hours).",
           "heat_source_room_temperature": "Optional, climate only. A number on the thermostat that takes the room temperature it regulates on, such as remotetemp on EMS-ESP. It gets the Winning room temperature on every change, at most once a minute, so the thermostat follows whichever room wins. Disabling or removing the system sets it to -1, which hands the thermostat back to its own sensor. Beta: see EMS-ESP in Thermostat requirements (docs/thermostat.md).",
           "heat_source_control": "Optional, with the room temperature input. The select that puts the thermostat on that input, such as control on EMS-ESP. Set it to a remote type yourself; while it is off a repair tells you the temperature sent is ignored.",
+          "flow_from_integration": "Off by default: the thermostat's own control decides the flow, as before. On: every room gets a PID of its own in the integration, and the heat source gets the highest flow temperature the rooms that drive it ask for. With thermostat.yaml, point Flow setpoint at its Central heating flow setpoint number and Flow setpoint mode at its switch. With a DIYLess on its stock firmware, point Flow setpoint at its manual mode climate. An OpenTherm Gateway needs nothing more. Only thermostat.yaml stops heating by itself when Home Assistant stops.",
+          "flow_setpoint_entity": "Where the flow temperature goes: the Central heating flow setpoint number of thermostat.yaml, or the manual mode climate of a DIYLess on its stock firmware.",
+          "flow_mode_switch": "Optional, thermostat.yaml: the switch that makes it follow the flow setpoint instead of its own PID. Turned on at start, off when the heating system stops.",
+          "flow_max_temperature": "Highest flow temperature a room may ask for, when the learning features have no Boiler maximum flow temperature with a value.",
+          "flow_kp": "How much flow a room asks for per degree below target. 70 matches thermostat.yaml's 1.75 at its 40 °C limit.",
+          "flow_ki": "How fast the request grows while a room stays below target. 0.3 matches thermostat.yaml's 0.0075 at 40 °C.",
+          "flow_kd": "Damping on how fast the room temperature changes. 0: none.",
           "closed_valve_guard": "While heat is asked and every TRV has been closed longer than the delay, the heat request stops, so the boiler doesn't fire into a closed circuit. A room without TRVs, or a TRV that can't say, always counts as open.",
           "closed_valve_delay": "How long every TRV must be closed before the heat request stops.",
           "valve_exercise": "Off by default. About once a week each TRV is opened fully for a few minutes, one room at a time, at a quiet moment the integration picks (daytime, no heat asked, no schedule change soon), so valves don't stick with limescale. The boiler never fires for it. Leave it off when your TRVs do this themselves."
@@ -258,12 +302,20 @@
             "min_temp": "Minimum target",
             "max_temp": "Maximum target",
             "target_temp_step": "Target step",
-            "manual_change_hours": "Change by hand lasts"
+            "flow_kp": "PID Kp (°C flow per °C)",
+            "flow_ki": "PID Ki (°C flow per °C per second)",
+            "flow_kd": "PID Kd (°C flow per °C/s)",
+            "manual_change_hours": "Change by hand lasts",
+            "comfort_fallback_minutes": "Comfort time: start without a model"
           },
           "data_description": {
             "overshoot_buffer": "Added to the TRV targets only while this room drives the heat source.",
             "drives_heat_source": "Turn off for a room that may heat along but must never make the heat source run, such as a hallway that cools much faster than the rest of the house. Its TRVs still get its target and open while another room drives the heat source.",
-            "manual_change_hours": "Only with scheduling off. A change by hand (card, Home Assistant, an automation) ends after this many hours and the room goes back to how it was before, off included. 0: it lasts until you change it again. Rooms with a schedule end a change at the next schedule change."
+            "flow_kp": "Empty: the system's PID values (Flow from the integration only).",
+            "flow_ki": "Empty: the system's PID values (Flow from the integration only).",
+            "flow_kd": "Empty: the system's PID values (Flow from the integration only).",
+            "manual_change_hours": "Only with scheduling off. A change by hand (card, Home Assistant, an automation) ends after this many hours and the room goes back to how it was before, off included. 0: it lasts until you change it again. Rooms with a schedule end a change at the next schedule change.",
+            "comfort_fallback_minutes": "Only for switch points set to warm by. Until the room has learned how long its warm-up takes (learning features, at least 5 warm-ups in the outdoor band of the day), it starts this many minutes before the switch point. Once learned, the start follows the room's heat-up model."
           }
         },
         "reconfigure": {
@@ -278,12 +330,20 @@
             "min_temp": "Minimum target",
             "max_temp": "Maximum target",
             "target_temp_step": "Target step",
-            "manual_change_hours": "Change by hand lasts"
+            "flow_kp": "PID Kp (°C flow per °C)",
+            "flow_ki": "PID Ki (°C flow per °C per second)",
+            "flow_kd": "PID Kd (°C flow per °C/s)",
+            "manual_change_hours": "Change by hand lasts",
+            "comfort_fallback_minutes": "Comfort time: start without a model"
           },
           "data_description": {
             "overshoot_buffer": "Added to the TRV targets only while this room drives the heat source.",
             "drives_heat_source": "Turn off for a room that may heat along but must never make the heat source run, such as a hallway that cools much faster than the rest of the house. Its TRVs still get its target and open while another room drives the heat source.",
-            "manual_change_hours": "Only with scheduling off. A change by hand (card, Home Assistant, an automation) ends after this many hours and the room goes back to how it was before, off included. 0: it lasts until you change it again. Rooms with a schedule end a change at the next schedule change."
+            "flow_kp": "Empty: the system's PID values (Flow from the integration only).",
+            "flow_ki": "Empty: the system's PID values (Flow from the integration only).",
+            "flow_kd": "Empty: the system's PID values (Flow from the integration only).",
+            "manual_change_hours": "Only with scheduling off. A change by hand (card, Home Assistant, an automation) ends after this many hours and the room goes back to how it was before, off included. 0: it lasts until you change it again. Rooms with a schedule end a change at the next schedule change.",
+            "comfort_fallback_minutes": "Only for switch points set to warm by. Until the room has learned how long its warm-up takes (learning features, at least 5 warm-ups in the outdoor band of the day), it starts this many minutes before the switch point. Once learned, the start follows the room's heat-up model."
           }
         },
         "sensors": {
@@ -338,14 +398,6 @@
         "eco": "Lower rooms to eco"
       }
     },
-    "learn_notify": {
-      "options": {
-        "off": "Off",
-        "events": "Events only",
-        "summary": "Short summary",
-        "full": "Full report"
-      }
-    },
     "initial_schedule": {
       "options": {
         "default_week": "Warm 07:00 to 22:00, Eco the rest of the day",
@@ -362,6 +414,16 @@
         "rainy": "Rainy",
         "snowy": "Snowy",
         "windy": "Windy"
+      }
+    },
+    "learning_history_kind": {
+      "options": {
+        "warm_ups": "Warm-ups",
+        "nights": "Nights",
+        "heat_up": "Heat-up model",
+        "hold": "Hold profile",
+        "heating_curve": "Heating curve",
+        "gas_days": "Gas days"
       }
     }
   },
@@ -393,6 +455,7 @@
           "away_eco": "Away: lowered to eco",
           "override": "Changed by hand",
           "sun_assist": "Waiting for the sun",
+          "comfort_time": "Warming up for a comfort time",
           "schedule": "Schedule",
           "manual": "Changed by hand, ends by itself",
           "scheduling_off": "Scheduling off",
@@ -422,8 +485,8 @@
       "learn_recommendation": {
         "name": "PID advice"
       },
-      "learn_report": {
-        "name": "Learning features report"
+      "learn_flow_limit_curve": {
+        "name": "Heating curve flow limit"
       },
       "learn_rise_min": {
         "name": "Last warm-up rise time"
@@ -466,6 +529,29 @@
       },
       "diyless_pressure": {
         "name": "Boiler water pressure"
+      },
+      "learn_warm_up": {
+        "name": "Warm-up",
+        "state": {
+          "idle": "Idle",
+          "warming_up": "Warming up",
+          "watching": "On target, watching the overshoot"
+        }
+      },
+      "learn_progress": {
+        "name": "Learning progress"
+      },
+      "learn_heat_up_model": {
+        "name": "Heat-up model"
+      },
+      "learn_hold_profile": {
+        "name": "Hold profile"
+      },
+      "learn_heating_curve": {
+        "name": "Heating curve learned"
+      },
+      "learn_boiler_min_power": {
+        "name": "Boiler minimum power"
       }
     },
     "binary_sensor": {
@@ -497,6 +583,23 @@
           }
         }
       }
+    },
+    "event": {
+      "learning": {
+        "name": "Learning events",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "warm_up_finished": "Warm-up finished",
+              "pid_changed": "PID changed automatically",
+              "boiler_settings_changed": "Boiler settings changed",
+              "feature_proven": "Feature proven",
+              "feature_needs_more_data": "Feature needs more data again",
+              "file_moved_aside": "Learning file moved aside"
+            }
+          }
+        }
+      }
     }
   },
   "services": {
@@ -515,16 +618,6 @@
         "config_entry_id": {
           "name": "Heating system",
           "description": "Optional. Only rooms of this heating system."
-        }
-      }
-    },
-    "experimental_report": {
-      "name": "Learning features report",
-      "description": "Post the learning features report now (it is also posted every evening at 21:00).",
-      "fields": {
-        "config_entry_id": {
-          "name": "Heating system",
-          "description": "Optional. Only this heating system."
         }
       }
     },
@@ -629,6 +722,24 @@
         "temperatures": {
           "name": "Temperatures",
           "description": "Per room climate: a temperature per preset, or null for not used. Presets left out keep their value."
+        }
+      }
+    },
+    "get_learning_history": {
+      "name": "Get learning history",
+      "description": "Returns the records of one learning file (warm-ups, nights, heat-up model, hold profile, heating curve or gas days) from the last days, for the Heating Control Card or a script. Nothing leaves Home Assistant.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Heating system",
+          "description": "Optional when there is one heating system."
+        },
+        "kind": {
+          "name": "Records",
+          "description": "Which learning file."
+        },
+        "days": {
+          "name": "Days",
+          "description": "The last this many days; 0 is everything in the file."
         }
       }
     },

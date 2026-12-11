@@ -1232,7 +1232,7 @@ test("phone: one day as a list, also for other days", async () => {
     sel.dispatchEvent(new w.Event("change"));
     c.shadowRoot.querySelector('[data-also="6"]').click();
     assert(c.shadowRoot.querySelector(".save").textContent.includes("Sat + Sun"));
-    const t = c.shadowRoot.querySelectorAll(".pt input")[1];
+    const t = c.shadowRoot.querySelectorAll(".pt input[type=time]")[1];
     t.value = "08:10";
     t.dispatchEvent(new w.Event("change"));
     c.shadowRoot.querySelector(".save").click();
@@ -1475,3 +1475,79 @@ setTimeout(() => {
   console.log(`\n${n} tests passed`);
   process.exit(0);
 }, 1500);
+
+test("comfort times: warm by on the schedule line and in the editor (#155)", async () => {
+  const byWeek = Array.from({ length: 7 }, () => [
+    { time: "00:00", preset: "eco" },
+    { time: "07:00", preset: "warm", mode: "by" },
+    { time: "22:00", preset: "eco" },
+  ]);
+  const comfort = (started, learned) => ({
+    at: todayAt(7),
+    preset: "warm",
+    starts: todayAt(6),
+    minutes_early: 60,
+    learned,
+    why: learned ? null : "not_learned_yet",
+    started,
+  });
+  const h = intHass({
+    [LIVING]: room(
+      "Living Room",
+      18,
+      15,
+      sched({
+        schedule: byWeek,
+        preset_mode: "eco",
+        next_change: { at: todayAt(7), preset: "warm", mode: "by" },
+        comfort: comfort(false, false),
+      }),
+    ),
+    [OFFICE]: room("Office", 18, 19, sched({ schedule: byWeek, comfort: comfort(true, true) })),
+    [HALL]: room("Hallway", 17, 15, sched({ next_change: { at: todayAt(7), preset: "warm", mode: "by" } })),
+  });
+  const c = render(h);
+  assert.strictEqual(schedLine(c, "Living Room").text, "Eco · Warm by 07:00 · starts 06:00 (not learned yet)");
+  assert.strictEqual(schedLine(c, "Office").text, "Warm by 07:00 · warming up since 06:00");
+  assert(schedLine(c, "Hallway").text.endsWith("Warm by 07:00"));
+
+  // The editor keeps warm by, and the side panel switches it
+  c._editor(LIVING, 0);
+  same(c._ed.days[0][1], [420, 1320, "warm", true]);
+  c._ed.sel = [0, 2];
+  c._renderWide();
+  const chk = c.shadowRoot.querySelector(".bytoggle .bychk");
+  assert(chk && !chk.checked);
+  chk.checked = true;
+  chk.dispatchEvent(new w.Event("change"));
+  same(c._ed.days[0][2], [1320, 1440, "eco", true]);
+  c.shadowRoot.querySelector(".save").click();
+  await new Promise((r) => setTimeout(r, 0));
+  const week = lastSchedule(h).week;
+  same(week[0][1], { time: "07:00", preset: "warm", mode: "by" });
+  same(week[0][2], { time: "22:00", preset: "eco", mode: "by" });
+  same(week[1][2], { time: "22:00", preset: "eco" });
+});
+
+test("comfort times: the phone list has a by switch per point (#155)", async () => {
+  const before = w.innerWidth;
+  w.innerWidth = 400;
+  const h = intHass({ [LIVING]: room("Living Room", 20, 19, sched()) });
+  const c = render(h);
+  c._editor(LIVING, 0);
+  w.innerWidth = before;
+  const d = c.shadowRoot.querySelector(".dlg");
+  const chk = d.querySelectorAll(".pt .bychk")[1];
+  chk.checked = true;
+  chk.dispatchEvent(new w.Event("change"));
+  same(c._ed.days[0][1], [420, 1320, "warm", true]);
+  // Off has nothing to warm up to: choosing it drops warm by
+  const sel = c.shadowRoot.querySelectorAll(".pt select")[1];
+  sel.value = "off";
+  sel.dispatchEvent(new w.Event("change"));
+  same(c._ed.days[0][1], [420, 1320, "off"]);
+  assert(c.shadowRoot.querySelectorAll(".pt .bychk")[1].disabled);
+  c.shadowRoot.querySelector(".save").click();
+  await new Promise((r) => setTimeout(r, 0));
+  same(lastSchedule(h).week[0][1], { time: "07:00", preset: "off" });
+});

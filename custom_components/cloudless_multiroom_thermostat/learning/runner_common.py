@@ -35,6 +35,11 @@ def signal_learning(entry_id: str) -> str:
     return f"{DOMAIN}_{entry_id}_learning"
 
 
+def signal_learning_event(entry_id: str) -> str:
+    """Fired with (event type, data) for the learning event entity."""
+    return f"{DOMAIN}_{entry_id}_learning_event"
+
+
 def _parse_time(value: str | None, default: str) -> dt_time:
     try:
         return dt_time.fromisoformat(value or default)

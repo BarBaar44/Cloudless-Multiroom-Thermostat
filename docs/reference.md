@@ -28,11 +28,12 @@ Each room is a device with these entities.
 | `bypass` | `true` for a room set to **Always open (bypass)**. See [Rooms](rooms.md#always-open-bypass) |
 | `external_sensor_ignored` | `true` while a TRV external sensor select is not on its remote option and the room sensor works. See [Rooms](rooms.md#trv-external-sensor-selects) |
 | `schedule_state` | `active` (follows its schedule), `none` (no schedule: holds the Temperature without schedule), `off` (scheduling off), `suspended`, `blocked` (schedule file can't be used). See [Schedules](schedules.md) |
-| `next_change` | Next schedule change: `at` (local time) and `preset`, or none |
+| `next_change` | Next schedule change: `at` (local time), `preset` and `mode` (`at`, or `by` for a comfort time), or none |
 | `override` | The change by hand in force: `target`, `preset`, `until` (local time, none for until I change it) and `keep_when_away`, or none |
 | `override_until` | When a change by hand ends (local time), or none |
 | `presets` | The system's presets in order: `id`, `name`, `color`, and this room's `temperature` (none: not used) |
 | `sun_assist` | While the preset waits for the sun: `status` (`pending`, `holding`), `hold`, `check_at` (local time), or none. See [Sun assist](sun-assist.md) |
+| `comfort` | When the next schedule change is a *warm by* to a warmer preset: `at`, `preset`, `starts` (local times), `minutes_early`, `learned` (from the heat-up model), `why` (`learning_off`, `no_room_temperature`, `no_outdoor_or_flow_limit`, `not_learned_yet`, `too_slow`, or none) and `started`; otherwise none. See [Comfort times](schedules.md#comfort-times-warm-by) |
 
 The room's `hvac_action` is heating while it is the winner or a passenger and the heat source runs, idle otherwise, and off while it is off or paused.
 
@@ -52,6 +53,7 @@ The room's `hvac_action` is heating while it is the winner or a passenger and th
 | `away_eco` | Everybody is away and rooms are lowered: its eco temperature |
 | `override` | A change by hand on a room with a schedule |
 | `sun_assist` | The preset waits for the sun: the hold temperature |
+| `comfort_time` | A *warm by* switch point started its warmer preset early: that preset's temperature |
 | `schedule` | The schedule's switch point |
 | `manual` | Scheduling off, a change by hand that ends by itself |
 | `scheduling_off` | Scheduling off: the target or preset you set |
@@ -82,7 +84,7 @@ The heating system is a device with these entities.
 | `present` | `false` while everybody is away (see [Away](away.md)) |
 | `valves_closed` | `true` while every TRV is closed and the heat request is stopped (see [Closed valves](how-it-works.md#closed-valves)) |
 
-**Learning features** add five sensors to the heating system when they are switched on: gas per degree-day, night prediction, last warm-up overshoot, PID advice and the learning features report. Their states and attributes are in [Learning features](learning.md#where-each-feature-stands). They also add diagnostic sensors with long-term statistics for the numbers worth following over a season (see [Long-term statistics](learning.md#long-term-statistics)).
+**Learning features** add sensors to the heating system when they are switched on: gas per degree-day, night prediction, last warm-up overshoot, PID advice, warm-up, learning progress, heat-up model, hold profile, heating curve learned and boiler minimum power, plus the learning events entity (see [Live sensors and events](learning.md#live-sensors-and-events)). Their states and attributes are in [Learning features](learning.md#where-each-feature-stands). They also add diagnostic sensors with long-term statistics for the numbers worth following over a season (see [Long-term statistics](learning.md#long-term-statistics)).
 
 **DIYLess boiler telemetry**, when switched on, adds `binary_sensor.<system>_boiler_flame`, `_boiler_hot_water`, `_boiler_central_heating`, `_boiler_fault` and `sensor.<system>_boiler_flow_temperature`, `_boiler_requested_flow_temperature`, `_boiler_modulation`, `_boiler_water_pressure`, read from the thermostat over MQTT (see [Thermostat](thermostat.md#boiler-telemetry-from-the-stock-firmware)).
 
@@ -93,7 +95,8 @@ Attributes added since v1.9:
 | PID advice | `per_room` | Advice per room with enough warm-ups, observe only. See [Advice per room](learning.md#advice-per-room) |
 | Night prediction | `cooling_per_room` | Cooling time constant per room. See [Cooling per room](learning.md#cooling-per-room) |
 | Last warm-up overshoot | `return_avg`, `condensing_pct`, `gas_used`, `cost` | Per warm-up: average return, [condensing share](learning.md#condensing-share), gas and [cost](learning.md#cost-per-warm-up-and-per-day) |
-| Learning features report | `heating_curve`, `curve`, `min_power`, `boiler_identity`, `heatup` | [Heating curve data](learning.md#heating-curve-data), the [heating curve learned](learning.md#heating-curve-learned), [boiler minimum power](learning.md#low-load-detection), what the boiler reports about itself, the [heat-up model](learning.md#heat-up-model-per-room) |
+| PID advice | `check` | The automatic check or probe in progress (since v2.1.1) |
+| Night prediction | `last_error`, `last_night` | How far off the last night's prediction was (since v2.1.1) |
 
 ## Services
 
@@ -109,8 +112,8 @@ Attributes added since v1.9:
 | `cloudless_multiroom_thermostat.set_guest_mode` | `on` (default true), `until` or `duration`, `config_entry_id` (optional) | Someone is home: presence is ignored until switched off or the end. See [Away](away.md#guest-mode) |
 | `cloudless_multiroom_thermostat.suspend_schedules` | `config_entry_id` (optional) | Rooms with a schedule hold the Temperature without schedule |
 | `cloudless_multiroom_thermostat.resume_schedules` | `config_entry_id` (optional) | Rooms follow their schedules again |
-| `cloudless_multiroom_thermostat.experimental_report` | `config_entry_id` (optional) | Post the learning features report now |
 | `cloudless_multiroom_thermostat.export_learning_data` | `days` (default 14), `house_type`, `build_year`, `radiators`, `boiler` (all optional), `config_entry_id` (needed with more than one system) | Write the learning data, scrubbed, to a local file to share if you choose. See [Export your learning data](learning.md#export-your-learning-data) |
+| `cloudless_multiroom_thermostat.get_learning_history` | `kind`, `days` (default 14), `config_entry_id` (needed with more than one system) | Returns the records of one learning file. See [Live sensors and events](learning.md#live-sensors-and-events) |
 
 The room climates also take the standard climate services: `climate.set_hvac_mode` (`heat`, `off`), `climate.set_temperature` and `climate.set_preset_mode` (`eco`, `warm`).
 

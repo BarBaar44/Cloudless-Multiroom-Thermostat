@@ -94,7 +94,8 @@ def watch_end(samples: list[dict[str, Any]], reach_idx: int) -> tuple[int | None
 
     - "reheat": the burner starts for heating again after it went off. What
       follows is the next heat, not this warm-up (a hot-water draw doesn't count).
-    - "target_changed", "winner_changed", "garden_doors": a disturbance. The
+    - "target_changed" (or "schedule_changed" when a switch point changed
+      it), "winner_changed", "garden_doors": a disturbance. The
       episode is judged on what came before it if the watch lasted at least
       MIN_WATCH_MIN, otherwise the disturbance makes it invalid.
     - "cap": POST_REACH_MIN minutes without any of these.
@@ -105,7 +106,7 @@ def watch_end(samples: list[dict[str, Any]], reach_idx: int) -> tuple[int | None
     for i in range(reach_idx + 1, min(len(samples), cap)):
         s = samples[i]
         if s["target"] != first["target"]:
-            return i, "target_changed"
+            return i, _target_reason(s)
         if s["area"] not in (first["area"], "Off"):
             return i, "winner_changed"
         if s["garden_paused"]:
@@ -255,7 +256,10 @@ def _watch(
     else:
         watch_reason = "heating_stopped"  # the runner ended it: heating went off
     watch_min = len(samples) - reach_idx
-    if watch_reason in ("target_changed", "winner_changed", "garden_doors") and watch_min < MIN_WATCH_MIN:
+    if (
+        watch_reason in ("target_changed", "schedule_changed", "winner_changed", "garden_doors")
+        and watch_min < MIN_WATCH_MIN
+    ):
         reasons.append(watch_reason)
     return samples, watch_min, watch_reason
 
@@ -275,6 +279,11 @@ def _after_target(samples: list[dict[str, Any]], reach_idx: int | None, target: 
     }
 
 
+def _target_reason(sample: dict[str, Any]) -> str:
+    """Why the target changed: a switch point of the schedule, or anything else."""
+    return "schedule_changed" if sample.get("by_schedule") else "target_changed"
+
+
 def _invalid_reasons(
     samples: list[dict[str, Any]], reach_idx: int | None, room_id: str | None, followed_room_id: str | None
 ) -> list[str]:
@@ -287,7 +296,9 @@ def _invalid_reasons(
         # "Off" is not another room: the winner turns Off as soon as the leading
         # room reaches its target, which every successful warm-up does
         ("winner_changed", any(s["area"] not in (first["area"], "Off") for s in samples)),
-        ("target_changed", any(s["target"] != first["target"] for s in samples)),
+        ("target_changed", any(s["target"] != first["target"] and not s.get("by_schedule") for s in samples)),
+        # A switch point during the warm-up: shown apart, the schedule is the user's (#119)
+        ("schedule_changed", any(s["target"] != first["target"] and s.get("by_schedule") for s in samples)),
         ("garden_doors", any(s["garden_paused"] for s in samples)),
         ("hot_water", len([1 for s in samples if s["dhw"]]) > DHW_MAX_MIN),
         ("target_not_reached", reach_idx is None),
