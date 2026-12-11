@@ -97,6 +97,7 @@ The settings page asks for a lot of entities. You do not need all of them: each 
 | PID Kp, Ki, Kd | | | ✔ for advice (all three) |
 | PID integral | | | ○ |
 | Apply PID advice automatically | | | ○ (off: advice only) |
+| Heating curve: flow limit per outdoor band | | | ○ (off: the flow limit stays yours; see [Heating curve applied](#heating-curve-applied)) |
 | Gas price before / after 06:00 | ○ (cost per day) | ○ | ○ (cost per warm-up) |
 
 **A sensible start for most houses:** outdoor temperature, weather forecast and gas meter. That gives you gas per degree-day and the night model. The boiler fields only make sense with a smart (OpenTherm) boiler connection; the PID fields only with an ESPHome style PID.
@@ -187,7 +188,7 @@ With a DIYLess on its stock firmware as the heat source, **Read boiler telemetry
 
 ### Boiler maximum flow temperature, Boiler hot water setpoint
 
-- **What:** two entities in °C: the highest flow temperature the thermostat asks for, and the boiler's hot water setpoint (OpenTherm ID 56). They are only read, never written.
+- **What:** two entities in °C: the highest flow temperature the thermostat asks for, and the boiler's hot water setpoint (OpenTherm ID 56). They are only read, never written, except the flow limit by the [heating curve](#heating-curve-applied) when you turn that on. The hot water setpoint is never written.
 - **Why:** the maximum flow temperature caps what the PID can ask for. Lower it from 50 to 40 °C and warm-ups get slower with less overshoot, whatever the PID values are. The PID advice limits also follow it (see [the PID values](#pid-kp-pid-ki-pid-kd)). Each warm-up stores the limit (`max_ch`), advice only combines warm-ups with the same limit, and the [progress check](#when-a-feature-is-proven) only compares warm-ups before and after a PID change that had the same limit. A warm-up during which the limit changed is skipped (`max_ch_changed`). Each gas day stores both settings in effect at the end of the day (`max_ch`, `dhw_setpoint` in `gas_days.jsonl`), so you can see what a lower hot water setpoint did to the hot-water gas. When either setting changes, the next evening report says so.
 - **Required:** no. Without them nothing changes; older records without `max_ch` are only compared with each other.
 - **Where from:** for the flow limit, the entity that sets the limit: with [`thermostat.yaml`](../thermostat.yaml) the **Central heating max flow temperature** number. The boiler's own maximum (ESPHome OpenTherm `max_t_set`, an OpenTherm Gateway) only fits when the thermostat really stops there; on the ATAG this was built on, the boiler followed requests above its panel maximum. For the hot water setpoint: ESPHome OpenTherm `t_dhw_set`, DIYLess, or an OpenTherm Gateway. **Don't make the hot water setpoint changeable from Home Assistant** just to see it: some boilers stop working when a thermostat sends it (see [Atag E325EC](boiler-notes.md#atag-e325ec-set-the-hot-water-temperature-on-the-boiler-never-from-the-thermostat-c1-51)).
@@ -307,7 +308,7 @@ With **Apply PID advice automatically** on (off by default, on the learning feat
 
 Guardrails:
 
-- **One value, one small step:** the advice's own 10% step, rounded to the number's step, never outside the [limits](#pid-kp-pid-ki-pid-kd) for the current flow limit. Kd and the flow limit are never written.
+- **One value, one small step:** the advice's own 10% step, rounded to the number's step, never outside the [limits](#pid-kp-pid-ki-pid-kd) for the current flow limit. Kd is never written, and the flow limit only by the [heating curve](#heating-curve-applied).
 - **Its own warm-ups first:** a change is only made when the warm-ups the advice is based on ran on the current values. After a change, 2 valid warm-ups of the followed room in the same outdoor band, flow limit and schema decide whether it stays. Until then nothing else changes.
 - **Revert when not better:** the problem the advice acted on must be smaller on average than in the 2 warm-ups before (overshoot for Ki, flame starts or undershoot for swinging, warm-up time for slow), and the other one of a pair must not get worse. Otherwise the old value is written back, and that same change is never tried again.
 - **You can always take over:** change Kp, Ki or Kd yourself and the check in progress ends without a revert.
@@ -515,9 +516,24 @@ The same is in the `curve` attribute of the report sensor; the records are in `c
 
 **Known limits:** treating radiator output as proportional to the water's temperature above the room is a simplification (radiators give off a bit more when hotter, fan convectors are closer to it). The 5 °C headroom is a first guess, to be checked against warm-ups once a limit is applied. Sun on holds lowers the burner time; only the upper quartile guards against that.
 
-**What it is for:** the starting values of the heating curve in v2.1.1 ([#75](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/75)). That changes the heating, so this only learns and checks itself until then. The integration never writes the flow limit.
+**What it is for:** the values the [heating curve](#heating-curve-applied) uses for a band you leave empty. On its own it only learns and checks itself.
 
 **Why still learning:** a first model, observe only.
+
+## Heating curve applied
+
+**What it does:** with **Heating curve: flow limit per outdoor band** on (learning features page, off by default), the **Boiler maximum flow temperature** follows the outdoor temperature in fixed steps, one value per outdoor band (below 0, 0 to 8, 8 to 15, above 15 °C) ([#75](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/75)). Cooler water on mild days, more when it freezes.
+
+- **Which value:** the one you set for the band on the same page, or else the [learned limit](#heating-curve-learned) for it. A band with neither keeps the limit as it is.
+- **Which outdoor temperature:** the mean of the last 3 hours, so a passing shower or a sunny hour doesn't move it, and a temperature near a band edge doesn't make it flip.
+- **When:** checked every minute, changed only between episodes: never during a warm-up or a top-up.
+- **Needs:** the outdoor temperature, and a Boiler maximum flow temperature that is a `number` or `input_number` (with [`thermostat.yaml`](thermostat.md) the *Central heating max flow temperature* number). A sensor there is read, never written.
+
+`sensor.<system>_heating_curve_flow_limit` (only with the option on) shows the limit the curve wants now, with `outdoor_mean`, `band`, `source` (`set` or `learned`), `status` (`changed`, `at_value`, `waiting_for_episode`, `no_outdoor_temperature`, `no_value_for_band`, `flow_limit_not_writable`, `write_failed`), the `flow_limit` now, the `last_change` and the `learned` limits per band.
+
+**The PID and the limit.** With `thermostat.yaml` the PID output is a share of the flow limit, so a lower limit also makes the PID respond more gently. The PID advice already keeps warm-ups apart per outdoor band and flow limit, and with the curve on those are the same groups, so advice and [Apply PID advice automatically](#applying-the-advice-automatically) only compare warm-ups at the same limit. The PID values themselves are not rescaled when the limit changes: with the PID per room ([#82](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/82)) the integration works out the flow in degrees itself, and that coupling goes away.
+
+**Why still learning:** it acts, but its values come from a first model; judge it on gas per degree-day and flame starts per hour, not on condensing alone.
 
 ## Long-term statistics
 

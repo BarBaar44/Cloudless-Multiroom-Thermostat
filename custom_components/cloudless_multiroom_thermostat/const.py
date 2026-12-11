@@ -127,6 +127,15 @@ CONF_LEARN_KD: Final = "learn_kd"
 CONF_LEARN_INTEGRAL: Final = "learn_integral"
 CONF_LEARN_DIYLESS: Final = "learn_diyless"  # read boiler telemetry from a DIYLess on stock firmware
 CONF_LEARN_AUTO_APPLY: Final = "learn_auto_apply"  # write the PID advice to the Kp/Ki numbers
+CONF_LEARN_CURVE: Final = "learn_curve"  # the flow limit follows the outdoor temperature per band (#75)
+CURVE_BANDS: Final = ("below_0", "0_8", "8_15", "above_15")  # the learning's outdoor bands
+
+
+def curve_key(band: str) -> str:
+    """The option with your flow limit for an outdoor band (empty: the learned one)."""
+    return f"learn_curve_{band}"
+
+
 CONF_LEARN_NOTIFY: Final = "learn_notify"  # what the 21:00 report posts as a notification
 NOTIFY_OFF: Final = "off"
 NOTIFY_EVENTS: Final = "events"  # only when something happened: PID change, boiler setting, maturity, file
