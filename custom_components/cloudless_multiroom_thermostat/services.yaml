@@ -14,12 +14,31 @@ set_all_off:
       selector:
         config_entry:
           integration: cloudless_multiroom_thermostat
-experimental_report:
+get_learning_history:
   fields:
     config_entry_id:
       selector:
         config_entry:
           integration: cloudless_multiroom_thermostat
+    kind:
+      required: true
+      selector:
+        select:
+          translation_key: learning_history_kind
+          options:
+            - warm_ups
+            - nights
+            - heat_up
+            - hold
+            - heating_curve
+            - gas_days
+    days:
+      default: 14
+      selector:
+        number:
+          min: 0
+          max: 3660
+          mode: box
 set_schedule:
   target:
     entity:
@@ -110,3 +129,31 @@ set_presets:
     temperatures:
       selector:
         object:
+export_learning_data:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: cloudless_multiroom_thermostat
+    days:
+      default: 14
+      selector:
+        number:
+          min: 1
+          max: 365
+          mode: box
+    house_type:
+      selector:
+        text:
+    build_year:
+      selector:
+        number:
+          min: 1500
+          max: 2100
+          mode: box
+    radiators:
+      selector:
+        text:
+    boiler:
+      selector:
+        text:

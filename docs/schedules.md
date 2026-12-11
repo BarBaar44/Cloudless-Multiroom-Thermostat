@@ -46,6 +46,17 @@ data:
     climate.office: {sleep: null}       # not used here
 ```
 
+## Comfort times: warm by
+
+A switch point can say **at** (the preset starts at that time, the default) or **by** (the room is at the preset's temperature by that time). In the card's schedule editor, tick **Warm by** on the selected block, or **by** next to a switch point on a phone. A `by` switch point to a warmer preset starts that preset early:
+
+- **Learned:** with the [learning features](learning.md#heat-up-model-per-room) on and at least 5 warm-ups of the room fitted in today's outdoor band, the room's heat-up model works out how long the room needs from its temperature now, with the flow limit as the flow it gets, plus 10 minutes. The room starts as late as that allows, at most 4 hours early. The start is worked out again every 15 minutes, as the room keeps cooling meanwhile.
+- **Not learned yet:** the room starts **Comfort time: start without a model** early (Edit room, 60 minutes by default) and says so.
+
+Once the early start began it keeps going until the switch point, also after a restart. A change by hand wins as usual. A `by` switch point to a cooler preset or to Off simply starts at its time.
+
+The card shows the difference: *Eco · Warm by 07:00 · starts 06:15*, or *(not learned yet)* when the fallback time is used, and *Warm by 07:00 · warming up since 06:15* once it started. The room's `comfort` attribute has the same (`starts`, `minutes_early`, `learned`, `why`), and the room's decision is `comfort_time` while it warms up early.
+
 ## Changes by hand
 
 A change by hand on a room with a schedule lasts until the next schedule change, unless you choose otherwise with the `set_override` action (the card's *Keep this until* dialog uses it):

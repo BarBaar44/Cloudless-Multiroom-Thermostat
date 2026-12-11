@@ -1,6 +1,6 @@
 """The bundled Heating Control Card: static path and dashboard resource."""
 
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.components.lovelace.const import LOVELACE_DATA
@@ -108,3 +108,24 @@ async def test_card_is_served_over_http(hass: HomeAssistant, hass_client) -> Non
     assert resp.status == 200
     assert "javascript" in resp.headers["Content-Type"]
     assert await resp.text() == (frontend.WWW / frontend.CARD_FILE).read_text()
+
+
+async def test_remove_errors_never_raise(hass: HomeAssistant, resources, caplog) -> None:
+    await frontend.async_setup_frontend(hass)
+    resources.async_delete_item = AsyncMock(side_effect=RuntimeError("boom"))
+    await frontend.async_remove_frontend(hass)
+    assert "Could not remove the Heating Control Card resource" in caplog.text
+
+
+async def test_without_lovelace_module_nothing_happens(hass: HomeAssistant) -> None:
+    import builtins
+
+    real_import = builtins.__import__
+
+    def _import(name, *args, **kwargs):
+        if name == "homeassistant.components.lovelace.const":
+            raise ImportError(name)
+        return real_import(name, *args, **kwargs)
+
+    with patch("builtins.__import__", _import):
+        assert frontend._lovelace(hass) is None

@@ -9,8 +9,8 @@ from typing import Any
 import probatio as vol
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant, ServiceCall, callback
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -30,7 +30,8 @@ from .const import (
     DEFAULT_WEEK_CHOICE,
     DOMAIN,
     SCHEDULING_OFF_CHOICE,
-    SERVICE_EXPERIMENTAL_REPORT,
+    SERVICE_EXPORT_LEARNING_DATA,
+    SERVICE_GET_LEARNING_HISTORY,
     SERVICE_RESUME_SCHEDULES,
     SERVICE_SET_ALL_OFF,
     SERVICE_SET_GUEST_MODE,
@@ -47,23 +48,13 @@ from .scheduler import issue_ids
 
 _LOGGER = logging.getLogger(__name__)
 
-# What a coming version changes or removes. Logged once per Home Assistant run.
-V2_REPORT_NOTICE = (
-    "Cloudless Multiroom Thermostat v2.1.1 removes the 21:00 evening report, the Learning features "
-    "report sensor, the Evening notification option and the experimental_report service; "
-    "the learning features move to live sensors and a learning view in the card. "
-    "See the upgrading docs (docs/upgrading.md)"
-)
-_NOTICES_LOGGED: set[str] = set()
-
-
-def _log_v2_notice(notice: str) -> None:
-    if notice not in _NOTICES_LOGGED:
-        _NOTICES_LOGGED.add(notice)
-        _LOGGER.warning(notice)
-
-
-PLATFORMS: list[Platform] = [Platform.CLIMATE, Platform.SENSOR, Platform.BINARY_SENSOR, Platform.SWITCH]
+PLATFORMS: list[Platform] = [
+    Platform.CLIMATE,
+    Platform.SENSOR,
+    Platform.BINARY_SENSOR,
+    Platform.SWITCH,
+    Platform.EVENT,
+]
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -71,6 +62,27 @@ type CMTConfigEntry = ConfigEntry[HeatingController]
 
 
 ENTRY_IDS_SCHEMA = {vol.Optional("config_entry_id"): vol.All(cv.ensure_list, [cv.string])}
+
+EXPORT_SCHEMA = vol.Schema(
+    {
+        **ENTRY_IDS_SCHEMA,
+        vol.Optional("days", default=14): vol.All(vol.Coerce(int), vol.Range(min=1, max=365)),
+        vol.Optional("house_type"): cv.string,
+        vol.Optional("build_year"): vol.All(vol.Coerce(int), vol.Range(min=1500, max=2100)),
+        vol.Optional("radiators"): cv.string,
+        vol.Optional("boiler"): cv.string,
+    }
+)
+
+LEARNING_HISTORY_KINDS = ["warm_ups", "nights", "heat_up", "hold", "heating_curve", "gas_days"]
+LEARNING_HISTORY_SCHEMA = vol.Schema(
+    {
+        **ENTRY_IDS_SCHEMA,
+        vol.Required("kind"): vol.In(LEARNING_HISTORY_KINDS),
+        # 0: everything in the file
+        vol.Optional("days", default=14): vol.All(vol.Coerce(int), vol.Range(min=0, max=3660)),
+    }
+)
 
 SET_PRESETS_SCHEMA = vol.Schema(
     {
@@ -110,10 +122,23 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         (SERVICE_RESUME_SCHEDULES, _suspend_handler(hass, False), vol.Schema(ENTRY_IDS_SCHEMA)),
         (SERVICE_SET_PRESETS, _set_presets_handler(hass), SET_PRESETS_SCHEMA),
         (SERVICE_SET_GUEST_MODE, _set_guest_mode_handler(hass), SET_GUEST_MODE_SCHEMA),
-        (SERVICE_EXPERIMENTAL_REPORT, _experimental_report_handler(hass), vol.Schema(ENTRY_IDS_SCHEMA)),
     ]
     for service, handler, schema in services:
         hass.services.async_register(DOMAIN, service, handler, schema=schema)
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_GET_LEARNING_HISTORY,
+        _learning_history_handler(hass),
+        schema=LEARNING_HISTORY_SCHEMA,
+        supports_response=SupportsResponse.ONLY,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_EXPORT_LEARNING_DATA,
+        _export_handler(hass),
+        schema=EXPORT_SCHEMA,
+        supports_response=SupportsResponse.OPTIONAL,
+    )
     return True
 
 
@@ -189,15 +214,16 @@ def _set_guest_mode_handler(hass: HomeAssistant) -> ServiceHandler:
     return _set_guest_mode
 
 
-def _experimental_report_handler(hass: HomeAssistant) -> ServiceHandler:
-    async def _experimental_report(call: ServiceCall) -> None:
-        _LOGGER.warning("The experimental_report service is removed in v2.1.1 (deprecated)")
-        for entry in _called_entries(hass, call):
-            runner = entry.runtime_data.learning
-            if runner is not None:
-                await runner.async_report()
+def _learning_history_handler(hass: HomeAssistant) -> Callable[[ServiceCall], Coroutine[Any, Any, ServiceResponse]]:
+    async def _history(call: ServiceCall) -> ServiceResponse:
+        entry = _system(hass, call)
+        runner = entry.runtime_data.learning
+        if runner is None:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="no_learning")
+        records = await runner.async_history(call.data["kind"], call.data["days"])
+        return {"kind": call.data["kind"], "records": records}
 
-    return _experimental_report
+    return _history
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -239,7 +265,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: CMTConfigEntry) -> bool:
     controller = HeatingController(hass, entry)
     entry.runtime_data = controller
     if controller.settings.get(CONF_LEARNING):
-        _log_v2_notice(V2_REPORT_NOTICE)
         from .learning.runner import LearningRunner
 
         controller.learning = LearningRunner(hass, controller)
@@ -349,6 +374,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: CMTConfigEntry) -> bool
 
 async def _async_reload(hass: HomeAssistant, entry: CMTConfigEntry) -> None:
     """Options changed or a room was added, edited or removed."""
+    controller = entry.runtime_data
+    if controller.skip_reloads > 0:
+        # A gain written by the PID advice: the running system already uses it
+        controller.skip_reloads -= 1
+        return
     await hass.config_entries.async_reload(entry.entry_id)
 
 
@@ -360,3 +390,22 @@ async def async_remove_entry(hass: HomeAssistant, entry: CMTConfigEntry) -> None
         ir.async_delete_issue(hass, DOMAIN, issue_id)
     if not any(e.entry_id != entry.entry_id for e in hass.config_entries.async_entries(DOMAIN)):
         await async_remove_frontend(hass)
+
+
+def _export_handler(hass: HomeAssistant) -> Callable[[ServiceCall], Coroutine[Any, Any, ServiceResponse]]:
+    async def _export(call: ServiceCall) -> ServiceResponse:
+        from .learning.export import async_export
+
+        entry = _system(hass, call)
+        runner = entry.runtime_data.learning
+        if runner is None:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="no_learning")
+        try:
+            result = await async_export(runner, call.data["days"], dict(call.data))
+        except (OSError, ValueError) as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="export_failed", translation_placeholders={"error": str(err)}
+            ) from err
+        return result if call.return_response else None
+
+    return _export

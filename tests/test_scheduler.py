@@ -158,7 +158,7 @@ async def test_room_follows_its_schedule(hass: HomeAssistant, house, freezer) ->
     assert living["schedule_state"] == "active"
     assert living["preset_mode"] == "warm"
     assert living["temperature"] == 19.0
-    assert living["next_change"] == {"at": "2026-11-23T22:00:00+01:00", "preset": "eco"}
+    assert living["next_change"] == {"at": "2026-11-23T22:00:00+01:00", "preset": "eco", "mode": "at"}
     await _at(hass, freezer, datetime(2026, 11, 23, 21, 0, tzinfo=UTC))  # 22:00 local
     living = _room(hass, "living")
     assert living["preset_mode"] == "eco"

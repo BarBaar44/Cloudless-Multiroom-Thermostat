@@ -7,6 +7,7 @@ are small and written atomically (temp file + rename).
 
 from __future__ import annotations
 
+import contextlib
 import glob
 import gzip
 import json
@@ -90,6 +91,12 @@ def read_samples(directory: str, start: str) -> dict[str, Any] | None:
         return None
 
 
+def remove_file(path: str) -> None:
+    """Remove a file that is no longer used, if it is there."""
+    with contextlib.suppress(FileNotFoundError):
+        os.remove(path)
+
+
 def write_state(path: str, state: dict[str, Any]) -> None:
     directory = os.path.dirname(path)
     os.makedirs(directory, exist_ok=True)
@@ -142,6 +149,6 @@ def moved_aside_since(directory: str, since: float) -> list[str]:
             moved = time.mktime(time.strptime(stamp, "%Y%m%d-%H%M%S"))
         except ValueError:
             continue
-        if moved >= since:
+        if moved >= int(since):  # the stamp has whole seconds
             names.append(os.path.basename(path))
     return names

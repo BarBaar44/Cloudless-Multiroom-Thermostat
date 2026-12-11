@@ -456,8 +456,14 @@ SENSOR_STEP = {
 }
 
 
+_ADVANCED = ("overshoot_buffer", "min_temp", "max_temp", "target_temp_step", "manual_change_hours")
+
+
 def _room_step(name: str, **extra) -> dict:
-    return {**ROOM_STEP, "name": name, "target_temp_step": "0.5", **extra}
+    """The room form as the frontend sends it: expert fields in the Advanced section (#308)."""
+    flat = {**ROOM_STEP, "name": name, "target_temp_step": "0.5", **extra}
+    advanced = {k: v for k, v in flat.items() if k in _ADVANCED}
+    return {**{k: v for k, v in flat.items() if k not in _ADVANCED}, "advanced": advanced}
 
 
 @pytest.mark.v2_schedules
@@ -596,20 +602,6 @@ async def test_edited_preset_temperature_applies(hass: HomeAssistant, setup) -> 
     office = hass.states.get("climate.office")
     assert office.attributes["preset_mode"] == "none"
     assert office.attributes["temperature"] == 20.0
-
-
-def test_v2_notices_logged_once(caplog) -> None:
-    """#111: each v2 notice is logged once per Home Assistant run."""
-    from custom_components.cloudless_multiroom_thermostat import (
-        _NOTICES_LOGGED,
-        V2_REPORT_NOTICE,
-        _log_v2_notice,
-    )
-
-    _NOTICES_LOGGED.clear()
-    for _ in range(2):
-        _log_v2_notice(V2_REPORT_NOTICE)
-    assert caplog.text.count("v2.1.1 removes the 21:00 evening report") == 1
 
 
 SELECT_OPTS = {"options": ["local_temperature", "remote_temperature", "remote_source_offline"]}
