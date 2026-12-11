@@ -33,7 +33,7 @@ The **Heating Control Card** shows every room with its temperature, target, Heat
 
 What you get depends on the thermostat that drives your boiler. [Thermostat requirements](docs/thermostat.md) has the details per capability, and what to add to your own ESPHome config.
 
-Today one thermostat gets everything: ESPHome with `thermostat.yaml`. From v2.1.1 the PID moves into the integration ([#82](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/82)): every room calculates the flow temperature it needs and the heat source only passes it on. Then every thermostat that takes a flow setpoint gets full multi-room control, the same learning and the same PID advice, without an automation of your own.
+Today one thermostat gets everything: ESPHome with `thermostat.yaml`. From v2.1.1 the PID moves into the integration ([#82](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/82)): every room calculates the flow temperature it needs and the heat source only passes it on. Then every thermostat that takes a flow setpoint gets full multi-room control and the same learning, without an automation of your own. It is a system setting, off by default; PID advice on the integration's own PID values follows in v2.1.1 ([#297](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/297)).
 
 | Thermostat | Multi-room control | Learning features | PID advice | From v2.1.1 ([#82](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/82)) |
 |---|---|---|---|---|

@@ -216,6 +216,8 @@ class RoomClimate(ClimateEntity, RestoreEntity):
             # Why this target: the rule that won and what was added on top (#219)
             "decision": room_decision(ctl, room).as_dict(),
             **ctl.scheduler.attributes(room),
+            # Flow from the integration (#82): this room's PID and its flow request
+            **({"flow": flow} if (flow := ctl.flow.attributes(room)) is not None else {}),
         }
 
     # -------------------------------------------------------------- commands

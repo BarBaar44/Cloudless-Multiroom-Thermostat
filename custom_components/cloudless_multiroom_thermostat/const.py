@@ -32,6 +32,19 @@ CONF_NO_SCHEDULE_TEMP: Final = "temperature_without_schedule"
 CONF_SOURCE_ROOM_TEMP: Final = "heat_source_room_temperature"
 CONF_SOURCE_CONTROL: Final = "heat_source_control"
 
+# Flow from the integration: a PID per room sends a flow setpoint (#82, #202 to #204)
+CONF_FLOW_CONTROL: Final = "flow_from_integration"
+CONF_FLOW_SETPOINT: Final = "flow_setpoint_entity"  # number (thermostat.yaml) or climate (DIYLess manual)
+CONF_FLOW_MODE_SWITCH: Final = "flow_mode_switch"  # thermostat.yaml: flow setpoint mode on/off
+CONF_FLOW_MAX: Final = "flow_max_temperature"  # used when no Boiler maximum flow temperature entity
+CONF_FLOW_KP: Final = "flow_kp"
+CONF_FLOW_KI: Final = "flow_ki"
+CONF_FLOW_KD: Final = "flow_kd"
+DEFAULT_FLOW_MAX: Final = 55.0
+DEFAULT_FLOW_KP: Final = 70.0  # thermostat.yaml 1.75 at its 40 degC limit
+DEFAULT_FLOW_KI: Final = 0.3  # 0.0075 x 40
+DEFAULT_FLOW_KD: Final = 0.0
+
 HEAT_SOURCE_SWITCH: Final = "switch"
 HEAT_SOURCE_CLIMATE: Final = "climate"
 HEAT_SOURCE_OTGW: Final = "otgw"
