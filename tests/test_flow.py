@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
-from unittest.mock import patch
+from unittest.mock import PropertyMock, patch
 
 import pytest
 from homeassistant.config_entries import ConfigSubentryData
@@ -287,3 +287,50 @@ async def test_a_warm_up_records_the_integration_scale(hass: HomeAssistant, tmp_
     record = store.read_episodes(runner.f_episodes)[-1]
     assert record["schema"] == tuner_core.SCHEMA_FLOW
     assert record["params"] == {"kp": 70.0, "ki": 0.3, "kd": 0.0}
+
+
+# ------------------------------------------------- edge cases (quality scale test-coverage)
+async def test_bad_numbers_fall_back_and_a_known_gain_is_not_written_again(hass: HomeAssistant) -> None:
+    hass.states.async_set("number.flow_setpoint", "0")
+    hass.states.async_set("sensor.max_ch", "not a number")
+    entry = await _house(
+        hass, {"flow_setpoint_entity": "number.flow_setpoint", "flow_kp": "abc", "learn_max_ch": "sensor.max_ch"}
+    )
+    ctl = entry.runtime_data
+    living = next(r for r in ctl.rooms.values() if r.name == "Living")
+    assert ctl.flow.gains(living)[0] == 70.0  # "abc" is no gain: the default
+    assert ctl.flow.limit() == 55.0  # no number from the entity: the setting
+    assert ctl.flow.set_gain(None, "kp", 30.0) is True
+    await hass.async_block_till_done()
+    assert ctl.flow.set_gain(None, "kp", 30.0) is False
+
+
+async def test_a_room_that_is_gone_loses_its_pid(hass: HomeAssistant) -> None:
+    hass.states.async_set("number.flow_setpoint", "0")
+    entry = await _house(hass, {"flow_setpoint_entity": "number.flow_setpoint"})
+    ctl = entry.runtime_data
+    ctl.flow.states["gone"] = PidState()
+    ctl.flow.update([])
+    assert "gone" not in ctl.flow.states
+
+
+async def test_nothing_written_without_a_target_to_write_to(hass: HomeAssistant, caplog) -> None:
+    # Unavailable setpoint: skipped
+    hass.states.async_set("number.flow_setpoint", "unavailable")
+    values = _record(hass, "number", "set_value")
+    entry = await _house(hass, {"flow_setpoint_entity": "number.flow_setpoint"})
+    ctl = entry.runtime_data
+    await ctl.flow._async_write(40.0)
+    assert values == []
+    # A failing call (here: no such service) is logged, not raised
+    hass.states.async_set("input_number.flow", "0")
+    other = {**ctl.settings, "flow_setpoint_entity": "input_number.flow"}
+    with patch.object(type(ctl), "settings", new_callable=PropertyMock, return_value=other):
+        await ctl.flow._async_write(40.0)
+    assert "input_number.set_value failed" in caplog.text
+    # OpenTherm Gateway without a gateway entry: warned, nothing sent
+    otgw = {**ctl.settings, "heat_source_type": "otgw", "heat_source_entity": "climate.unknown_otgw"}
+    with patch.object(type(ctl), "settings", new_callable=PropertyMock, return_value=otgw):
+        assert ctl.flow.otgw_gateway_id() is None
+        await ctl.flow._async_write(40.0)
+    assert "no OpenTherm Gateway id found" in caplog.text

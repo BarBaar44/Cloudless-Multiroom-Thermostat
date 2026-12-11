@@ -25,6 +25,8 @@ Common problems, roughly in the order people run into them. Not listed? See [Fin
 
 **A room reaches its target, but the TRV keeps the radiator cold or hot.** The TRV regulates on its own sensor on the radiator. Add its **TRV external temperature input** to the room, so it gets the room temperature: [Rooms](rooms.md#trv-external-temperature-inputs). Already added? Check that the TRV is set to use it: on a Sonoff TRVZB its temperature sensor select must be on `remote_temperature`. Add that select to the room too, and the integration keeps it there: [TRV external sensor selects](rooms.md#trv-external-sensor-selects).
 
+**A room sensor, TRV or the heat source went unavailable.** The log says so once, at info level, when it goes (`Living temperature sensor sensor.living_temp is unavailable`) and once when it is back (`... is available again`). Meanwhile the room climate stays available: you can still change its target and preset, its current temperature shows as unknown, and nothing is sent to an unavailable TRV or heat source.
+
 **A TRV was switched off.** On the device or by another automation: a TRV that is off ignores every setpoint. The integration puts it back to heat by itself. If something keeps switching it off, find that automation.
 
 **The winner's TRV shows a target 1 °C higher than the room.** That is the overshoot buffer, on purpose: [The overshoot buffer](how-it-works.md#the-overshoot-buffer).

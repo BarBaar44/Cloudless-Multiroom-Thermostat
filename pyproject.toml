@@ -30,8 +30,9 @@ max-complexity = 10
 source = ["custom_components/cloudless_multiroom_thermostat"]
 
 [tool.coverage.report]
-# Measured 94.8 % on 2026-12-01 (#224; 92.7 % at #222). Raise it as coverage grows, never lower it.
-fail_under = 94
+# Measured 97.7 % on 2026-12-11 (quality scale Silver; 94.8 % at #224). Raise it as coverage grows, never lower it.
+# Every module must also be above 95 %: dev/coverage_per_module.py, run in CI after the tests.
+fail_under = 97
 show_missing = true
 skip_covered = true
 
