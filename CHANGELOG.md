@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Comfort times: warm by instead of warm at** ([#155](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/155)). A switch point can now say *by*: the room is at the preset's temperature by then, instead of starting to heat then. Tick **Warm by** in the card's schedule editor. With the learning features on, the room's heat-up model picks the start, as late as it can, from the room temperature now and the flow limit, once the room has 5 warm-ups fitted in today's outdoor band. Until then it starts **Comfort time: start without a model** early (a new room setting, 60 minutes by default). The card shows *Warm by 07:00 · starts 06:15*, and the room's decision is *Warming up for a comfort time* while it does. See [Comfort times](docs/schedules.md#comfort-times-warm-by).
+
 ## 2.1.0
 
 Safer valves, clearer decisions, and the integration in Dutch. Every room now says why it has its target, TRV commands are checked, the boiler no longer fires into closed valves, one room can keep a bypass open, valves can be exercised against limescale, and a DIYLess on its stock firmware needs no MQTT YAML any more.
