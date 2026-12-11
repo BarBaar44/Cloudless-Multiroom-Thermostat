@@ -16,28 +16,38 @@
           "ch_switch": "Schakelaar centrale verwarming",
           "hysteresis": "Hysterese",
           "heat_source_room_temperature": "Invoer kamertemperatuur (bèta)",
-          "heat_source_control": "Modus kamertemperatuur (bèta)",
-          "flow_from_integration": "Aanvoertemperatuur vanuit de integratie (PID per ruimte)",
-          "flow_setpoint_entity": "Gewenste aanvoertemperatuur",
-          "flow_mode_switch": "Aanvoertemperatuur-modus",
-          "flow_max_temperature": "Maximale aanvoertemperatuur",
-          "flow_kp": "PID Kp (°C aanvoer per °C)",
-          "flow_ki": "PID Ki (°C aanvoer per °C per seconde)",
-          "flow_kd": "PID Kd (°C aanvoer per °C/s)"
+          "heat_source_control": "Modus kamertemperatuur (bèta)"
         },
         "data_description": {
           "heat_source_entity": "Schakelaar: de schakelaar van de ketel. Soort thermostaat: de thermostaat van ESPHome of DIYLess. OTGW: de thermostaat van de OpenTherm Gateway. De winnende ruimte wordt hieraan gekoppeld. Soort thermostaat en OTGW regelen op hun eigen kamertemperatuur, tenzij ze de sensor Temperatuur winnende ruimte lezen (de ESPHome-PID in thermostat.yaml); zie Hoe het werkt in de documentatie (docs/how-it-works.md). Wat de thermostaat moet kunnen: Eisen aan de thermostaat (docs/thermostat.md).",
           "ch_switch": "Optioneel. Aan zolang een ruimte die de CV aanstuurt verwarmt; uit zolang geen enkele dat doet (ruimtes uit of gepauzeerd, of alleen ruimtes die meeverwarmen).",
           "hysteresis": "Alleen schakelaar: start als een ruimte zoveel onder haar doeltemperatuur zit, stop als ze die bereikt.",
           "heat_source_room_temperature": "Optioneel, alleen bij soort thermostaat. Een waarde op de thermostaat die de kamertemperatuur ontvangt waarop hij regelt, zoals remotetemp op EMS-ESP. Deze krijgt de gemeten temperatuur van de winnende ruimte bij elke verandering, hooguit eens per minuut, zodat de thermostaat de winnende ruimte volgt. Het systeem uitschakelen of verwijderen zet deze op -1, waarmee de thermostaat terug op zijn eigen sensor gaat. Bèta: zie EMS-ESP in Eisen aan de thermostaat (docs/thermostat.md).",
-          "heat_source_control": "Optioneel, samen met de invoer kamertemperatuur. De select die de thermostaat op die invoer zet, zoals control op EMS-ESP. Zet die zelf op een type afstandsbediening; zolang hij uit staat meldt een reparatie dat de verstuurde temperatuur genegeerd wordt.",
-          "flow_from_integration": "Standaard uit: de eigen regeling van de thermostaat bepaalt de aanvoertemperatuur, zoals eerder. Aan: elke ruimte krijgt een eigen PID in de integratie, en de CV krijgt de hoogste aanvoertemperatuur die de ruimtes vragen die de CV aansturen. Met thermostat.yaml: wijs Gewenste aanvoertemperatuur naar zijn getal Central heating flow setpoint en Aanvoertemperatuur-modus naar zijn schakelaar. Met een DIYLess op de eigen firmware: wijs Gewenste aanvoertemperatuur naar zijn climate voor de handmatige modus. Een OpenTherm Gateway heeft niets extra nodig. Alleen thermostat.yaml stopt zelf met verwarmen als Home Assistant stopt.",
-          "flow_setpoint_entity": "Waar de aanvoertemperatuur naartoe gaat: het getal Central heating flow setpoint van thermostat.yaml, of de climate voor de handmatige modus van een DIYLess op de eigen firmware.",
-          "flow_mode_switch": "Optioneel, thermostat.yaml: de schakelaar waarmee hij de gewenste aanvoertemperatuur volgt in plaats van zijn eigen PID. Gaat aan bij de start en uit als het verwarmingssysteem stopt.",
-          "flow_max_temperature": "Hoogste aanvoertemperatuur die een ruimte mag vragen, als de leerfuncties geen Maximale aanvoertemperatuur ketel met een waarde hebben.",
-          "flow_kp": "Hoeveel aanvoertemperatuur een ruimte vraagt per graad onder de doeltemperatuur. 70 komt overeen met 1,75 van thermostat.yaml bij zijn limiet van 40 °C.",
-          "flow_ki": "Hoe snel de vraag groeit zolang een ruimte onder de doeltemperatuur blijft. 0,3 komt overeen met 0,0075 van thermostat.yaml bij 40 °C.",
-          "flow_kd": "Demping op hoe snel de ruimtetemperatuur verandert. 0: geen."
+          "heat_source_control": "Optioneel, samen met de invoer kamertemperatuur. De select die de thermostaat op die invoer zet, zoals control op EMS-ESP. Zet die zelf op een type afstandsbediening; zolang hij uit staat meldt een reparatie dat de verstuurde temperatuur genegeerd wordt."
+        },
+        "sections": {
+          "flow": {
+            "name": "Aanvoertemperatuur vanuit de integratie (PID per ruimte)",
+            "description": "Standaard uit: de eigen regeling van de thermostaat bepaalt de aanvoertemperatuur. Open dit alleen als de integratie de aanvoertemperatuur moet bepalen.",
+            "data": {
+              "flow_from_integration": "Aanvoertemperatuur vanuit de integratie (PID per ruimte)",
+              "flow_setpoint_entity": "Gewenste aanvoertemperatuur",
+              "flow_mode_switch": "Aanvoertemperatuur-modus",
+              "flow_max_temperature": "Maximale aanvoertemperatuur",
+              "flow_kp": "PID Kp (°C aanvoer per °C)",
+              "flow_ki": "PID Ki (°C aanvoer per °C per seconde)",
+              "flow_kd": "PID Kd (°C aanvoer per °C/s)"
+            },
+            "data_description": {
+              "flow_from_integration": "Standaard uit: de eigen regeling van de thermostaat bepaalt de aanvoertemperatuur, zoals eerder. Aan: elke ruimte krijgt een eigen PID in de integratie, en de CV krijgt de hoogste aanvoertemperatuur die de ruimtes vragen die de CV aansturen. Met thermostat.yaml: wijs Gewenste aanvoertemperatuur naar zijn getal Central heating flow setpoint en Aanvoertemperatuur-modus naar zijn schakelaar. Met een DIYLess op de eigen firmware: wijs Gewenste aanvoertemperatuur naar zijn climate voor de handmatige modus. Een OpenTherm Gateway heeft niets extra nodig. Alleen thermostat.yaml stopt zelf met verwarmen als Home Assistant stopt.",
+              "flow_setpoint_entity": "Waar de aanvoertemperatuur naartoe gaat: het getal Central heating flow setpoint van thermostat.yaml, of de climate voor de handmatige modus van een DIYLess op de eigen firmware.",
+              "flow_mode_switch": "Optioneel, thermostat.yaml: de schakelaar waarmee hij de gewenste aanvoertemperatuur volgt in plaats van zijn eigen PID. Gaat aan bij de start en uit als het verwarmingssysteem stopt.",
+              "flow_max_temperature": "Hoogste aanvoertemperatuur die een ruimte mag vragen, als de leerfuncties geen Maximale aanvoertemperatuur ketel met een waarde hebben.",
+              "flow_kp": "Hoeveel aanvoertemperatuur een ruimte vraagt per graad onder de doeltemperatuur. 70 komt overeen met 1,75 van thermostat.yaml bij zijn limiet van 40 °C.",
+              "flow_ki": "Hoe snel de vraag groeit zolang een ruimte onder de doeltemperatuur blijft. 0,3 komt overeen met 0,0075 van thermostat.yaml bij 40 °C.",
+              "flow_kd": "Demping op hoe snel de ruimtetemperatuur verandert. 0: geen."
+            }
+          }
         }
       },
       "room": {
@@ -47,25 +57,35 @@
           "name": "Naam ruimte",
           "eco_temperature": "Eco-temperatuur",
           "warm_temperature": "Warm-temperatuur",
-          "overshoot_buffer": "Doorschietbuffer",
-          "drives_heat_source": "Stuurt de CV aan",
-          "min_temp": "Minimale doeltemperatuur",
-          "max_temp": "Maximale doeltemperatuur",
-          "target_temp_step": "Stap doeltemperatuur",
-          "flow_kp": "PID Kp (°C aanvoer per °C)",
-          "flow_ki": "PID Ki (°C aanvoer per °C per seconde)",
-          "flow_kd": "PID Kd (°C aanvoer per °C/s)",
-          "manual_change_hours": "Handmatige wijziging duurt",
-          "comfort_fallback_minutes": "Comforttijd: start zonder model"
+          "drives_heat_source": "Stuurt de CV aan"
         },
         "data_description": {
-          "overshoot_buffer": "Wordt alleen bij de doeltemperaturen van de radiatorkranen opgeteld zolang deze ruimte de CV aanstuurt.",
-          "drives_heat_source": "Zet uit voor een ruimte die mag meeverwarmen maar de CV nooit mag laten draaien, zoals een hal die veel sneller afkoelt dan de rest van het huis. De radiatorkranen krijgen nog steeds haar doeltemperatuur en gaan open zolang een andere ruimte de CV aanstuurt.",
-          "flow_kp": "Leeg: de PID-waarden van het systeem (alleen bij Aanvoertemperatuur vanuit de integratie).",
-          "flow_ki": "Leeg: de PID-waarden van het systeem (alleen bij Aanvoertemperatuur vanuit de integratie).",
-          "flow_kd": "Leeg: de PID-waarden van het systeem (alleen bij Aanvoertemperatuur vanuit de integratie).",
-          "manual_change_hours": "Alleen met schema uit. Een wijziging met de hand (Heating Control Card, Home Assistant, een automatisering) eindigt na zoveel uur en de ruimte gaat terug naar de vorige stand, ook als die uit was. 0: de wijziging blijft tot je weer iets verandert. Ruimtes met een schema beëindigen een wijziging bij het volgende schakelmoment.",
-          "comfort_fallback_minutes": "Alleen voor schakelmomenten die op tijd warm moeten zijn (Warm by in de Heating Control Card). Zolang de ruimte nog niet heeft geleerd hoe lang de opwarming duurt (leerfuncties, minstens 5 opwarmingen in de buitentemperatuurband van die dag), begint de ruimte zoveel minuten voor het schakelmoment. Daarna volgt de start het opwarmmodel van de ruimte."
+          "drives_heat_source": "Zet uit voor een ruimte die mag meeverwarmen maar de CV nooit mag laten draaien, zoals een hal die veel sneller afkoelt dan de rest van het huis. De radiatorkranen krijgen nog steeds haar doeltemperatuur en gaan open zolang een andere ruimte de CV aanstuurt."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Geavanceerd",
+            "description": "Doorschietbuffer, grenzen en stap van de doeltemperatuur, PID-waarden en tijden. De standaardwaarden passen bij de meeste ruimtes.",
+            "data": {
+              "overshoot_buffer": "Doorschietbuffer",
+              "min_temp": "Minimale doeltemperatuur",
+              "max_temp": "Maximale doeltemperatuur",
+              "target_temp_step": "Stap doeltemperatuur",
+              "flow_kp": "PID Kp (°C aanvoer per °C)",
+              "flow_ki": "PID Ki (°C aanvoer per °C per seconde)",
+              "flow_kd": "PID Kd (°C aanvoer per °C/s)",
+              "manual_change_hours": "Handmatige wijziging duurt",
+              "comfort_fallback_minutes": "Comforttijd: start zonder model"
+            },
+            "data_description": {
+              "overshoot_buffer": "Wordt alleen bij de doeltemperaturen van de radiatorkranen opgeteld zolang deze ruimte de CV aanstuurt.",
+              "flow_kp": "Leeg: de PID-waarden van het systeem (alleen bij Aanvoertemperatuur vanuit de integratie).",
+              "flow_ki": "Leeg: de PID-waarden van het systeem (alleen bij Aanvoertemperatuur vanuit de integratie).",
+              "flow_kd": "Leeg: de PID-waarden van het systeem (alleen bij Aanvoertemperatuur vanuit de integratie).",
+              "manual_change_hours": "Alleen met schema uit. Een wijziging met de hand (Heating Control Card, Home Assistant, een automatisering) eindigt na zoveel uur en de ruimte gaat terug naar de vorige stand, ook als die uit was. 0: de wijziging blijft tot je weer iets verandert. Ruimtes met een schema beëindigen een wijziging bij het volgende schakelmoment.",
+              "comfort_fallback_minutes": "Alleen voor schakelmomenten die op tijd warm moeten zijn (Warm by in de Heating Control Card). Zolang de ruimte nog niet heeft geleerd hoe lang de opwarming duurt (leerfuncties, minstens 5 opwarmingen in de buitentemperatuurband van die dag), begint de ruimte zoveel minuten voor het schakelmoment. Daarna volgt de start het opwarmmodel van de ruimte."
+            }
+          }
         }
       },
       "room_sensors": {
@@ -189,13 +209,6 @@
           "external_temp_heartbeat": "Hartslag",
           "heat_source_room_temperature": "Invoer kamertemperatuur (bèta)",
           "heat_source_control": "Modus kamertemperatuur (bèta)",
-          "flow_from_integration": "Aanvoertemperatuur vanuit de integratie (PID per ruimte)",
-          "flow_setpoint_entity": "Gewenste aanvoertemperatuur",
-          "flow_mode_switch": "Aanvoertemperatuur-modus",
-          "flow_max_temperature": "Maximale aanvoertemperatuur",
-          "flow_kp": "PID Kp (°C aanvoer per °C)",
-          "flow_ki": "PID Ki (°C aanvoer per °C per seconde)",
-          "flow_kd": "PID Kd (°C aanvoer per °C/s)",
           "closed_valve_guard": "Niet stoken op dichte kranen",
           "closed_valve_delay": "Wachttijd dichte kranen",
           "valve_exercise": "Radiatorkranen bewegen"
@@ -210,16 +223,33 @@
           "external_temp_heartbeat": "Hoe vaak kamertemperaturen opnieuw naar de externe invoer van TRV's gaan, ook als ze niet veranderd zijn (een Sonoff TRVZB valt na 2 uur terug op zijn eigen sensor).",
           "heat_source_room_temperature": "Optioneel, alleen bij soort thermostaat. Een waarde op de thermostaat die de kamertemperatuur ontvangt waarop hij regelt, zoals remotetemp op EMS-ESP. Deze krijgt de gemeten temperatuur van de winnende ruimte bij elke verandering, hooguit eens per minuut, zodat de thermostaat de winnende ruimte volgt. Het systeem uitschakelen of verwijderen zet deze op -1, waarmee de thermostaat terug op zijn eigen sensor gaat. Bèta: zie EMS-ESP in Eisen aan de thermostaat (docs/thermostat.md).",
           "heat_source_control": "Optioneel, samen met de invoer kamertemperatuur. De select die de thermostaat op die invoer zet, zoals control op EMS-ESP. Zet die zelf op een type afstandsbediening; zolang hij uit staat meldt een reparatie dat de verstuurde temperatuur genegeerd wordt.",
-          "flow_from_integration": "Standaard uit: de eigen regeling van de thermostaat bepaalt de aanvoertemperatuur, zoals eerder. Aan: elke ruimte krijgt een eigen PID in de integratie, en de CV krijgt de hoogste aanvoertemperatuur die de ruimtes vragen die de CV aansturen. Met thermostat.yaml: wijs Gewenste aanvoertemperatuur naar zijn getal Central heating flow setpoint en Aanvoertemperatuur-modus naar zijn schakelaar. Met een DIYLess op de eigen firmware: wijs Gewenste aanvoertemperatuur naar zijn climate voor de handmatige modus. Een OpenTherm Gateway heeft niets extra nodig. Alleen thermostat.yaml stopt zelf met verwarmen als Home Assistant stopt.",
-          "flow_setpoint_entity": "Waar de aanvoertemperatuur naartoe gaat: het getal Central heating flow setpoint van thermostat.yaml, of de climate voor de handmatige modus van een DIYLess op de eigen firmware.",
-          "flow_mode_switch": "Optioneel, thermostat.yaml: de schakelaar waarmee hij de gewenste aanvoertemperatuur volgt in plaats van zijn eigen PID. Gaat aan bij de start en uit als het verwarmingssysteem stopt.",
-          "flow_max_temperature": "Hoogste aanvoertemperatuur die een ruimte mag vragen, als de leerfuncties geen Maximale aanvoertemperatuur ketel met een waarde hebben.",
-          "flow_kp": "Hoeveel aanvoertemperatuur een ruimte vraagt per graad onder de doeltemperatuur. 70 komt overeen met 1,75 van thermostat.yaml bij zijn limiet van 40 °C.",
-          "flow_ki": "Hoe snel de vraag groeit zolang een ruimte onder de doeltemperatuur blijft. 0,3 komt overeen met 0,0075 van thermostat.yaml bij 40 °C.",
-          "flow_kd": "Demping op hoe snel de ruimtetemperatuur verandert. 0: geen.",
           "closed_valve_guard": "Zolang er warmte gevraagd wordt en elke TRV langer dan de wachttijd dicht is, stopt de warmtevraag, zodat de ketel niet stookt op een dicht circuit. Een ruimte zonder TRV's, of een TRV die het niet kan melden, telt altijd als open.",
           "closed_valve_delay": "Hoe lang elke TRV dicht moet zijn voordat de warmtevraag stopt.",
           "valve_exercise": "Standaard uit. Ongeveer eens per week gaat elke TRV een paar minuten helemaal open, één ruimte tegelijk, op een rustig moment dat de integratie kiest (overdag, geen warmtevraag, geen schakelmoment binnenkort), zodat kranen niet vastzitten door kalk. De ketel stookt er nooit voor. Laat het uit als je TRV's dit zelf doen."
+        },
+        "sections": {
+          "flow": {
+            "name": "Aanvoertemperatuur vanuit de integratie (PID per ruimte)",
+            "description": "Standaard uit: de eigen regeling van de thermostaat bepaalt de aanvoertemperatuur. Open dit alleen als de integratie de aanvoertemperatuur moet bepalen.",
+            "data": {
+              "flow_from_integration": "Aanvoertemperatuur vanuit de integratie (PID per ruimte)",
+              "flow_setpoint_entity": "Gewenste aanvoertemperatuur",
+              "flow_mode_switch": "Aanvoertemperatuur-modus",
+              "flow_max_temperature": "Maximale aanvoertemperatuur",
+              "flow_kp": "PID Kp (°C aanvoer per °C)",
+              "flow_ki": "PID Ki (°C aanvoer per °C per seconde)",
+              "flow_kd": "PID Kd (°C aanvoer per °C/s)"
+            },
+            "data_description": {
+              "flow_from_integration": "Standaard uit: de eigen regeling van de thermostaat bepaalt de aanvoertemperatuur, zoals eerder. Aan: elke ruimte krijgt een eigen PID in de integratie, en de CV krijgt de hoogste aanvoertemperatuur die de ruimtes vragen die de CV aansturen. Met thermostat.yaml: wijs Gewenste aanvoertemperatuur naar zijn getal Central heating flow setpoint en Aanvoertemperatuur-modus naar zijn schakelaar. Met een DIYLess op de eigen firmware: wijs Gewenste aanvoertemperatuur naar zijn climate voor de handmatige modus. Een OpenTherm Gateway heeft niets extra nodig. Alleen thermostat.yaml stopt zelf met verwarmen als Home Assistant stopt.",
+              "flow_setpoint_entity": "Waar de aanvoertemperatuur naartoe gaat: het getal Central heating flow setpoint van thermostat.yaml, of de climate voor de handmatige modus van een DIYLess op de eigen firmware.",
+              "flow_mode_switch": "Optioneel, thermostat.yaml: de schakelaar waarmee hij de gewenste aanvoertemperatuur volgt in plaats van zijn eigen PID. Gaat aan bij de start en uit als het verwarmingssysteem stopt.",
+              "flow_max_temperature": "Hoogste aanvoertemperatuur die een ruimte mag vragen, als de leerfuncties geen Maximale aanvoertemperatuur ketel met een waarde hebben.",
+              "flow_kp": "Hoeveel aanvoertemperatuur een ruimte vraagt per graad onder de doeltemperatuur. 70 komt overeen met 1,75 van thermostat.yaml bij zijn limiet van 40 °C.",
+              "flow_ki": "Hoe snel de vraag groeit zolang een ruimte onder de doeltemperatuur blijft. 0,3 komt overeen met 0,0075 van thermostat.yaml bij 40 °C.",
+              "flow_kd": "Demping op hoe snel de ruimtetemperatuur verandert. 0: geen."
+            }
+          }
         }
       },
       "presence": {
@@ -297,25 +327,35 @@
             "name": "Naam ruimte",
             "eco_temperature": "Eco-temperatuur",
             "warm_temperature": "Warm-temperatuur",
-            "overshoot_buffer": "Doorschietbuffer",
-            "drives_heat_source": "Stuurt de CV aan",
-            "min_temp": "Minimale doeltemperatuur",
-            "max_temp": "Maximale doeltemperatuur",
-            "target_temp_step": "Stap doeltemperatuur",
-            "flow_kp": "PID Kp (°C aanvoer per °C)",
-            "flow_ki": "PID Ki (°C aanvoer per °C per seconde)",
-            "flow_kd": "PID Kd (°C aanvoer per °C/s)",
-            "manual_change_hours": "Handmatige wijziging duurt",
-            "comfort_fallback_minutes": "Comforttijd: start zonder model"
+            "drives_heat_source": "Stuurt de CV aan"
           },
           "data_description": {
-            "overshoot_buffer": "Wordt alleen bij de doeltemperaturen van de radiatorkranen opgeteld zolang deze ruimte de CV aanstuurt.",
-            "drives_heat_source": "Zet uit voor een ruimte die mag meeverwarmen maar de CV nooit mag laten draaien, zoals een hal die veel sneller afkoelt dan de rest van het huis. De radiatorkranen krijgen nog steeds haar doeltemperatuur en gaan open zolang een andere ruimte de CV aanstuurt.",
-            "flow_kp": "Leeg: de PID-waarden van het systeem (alleen bij Aanvoertemperatuur vanuit de integratie).",
-            "flow_ki": "Leeg: de PID-waarden van het systeem (alleen bij Aanvoertemperatuur vanuit de integratie).",
-            "flow_kd": "Leeg: de PID-waarden van het systeem (alleen bij Aanvoertemperatuur vanuit de integratie).",
-            "manual_change_hours": "Alleen met schema uit. Een wijziging met de hand (Heating Control Card, Home Assistant, een automatisering) eindigt na zoveel uur en de ruimte gaat terug naar de vorige stand, ook als die uit was. 0: de wijziging blijft tot je weer iets verandert. Ruimtes met een schema beëindigen een wijziging bij het volgende schakelmoment.",
-            "comfort_fallback_minutes": "Alleen voor schakelmomenten die op tijd warm moeten zijn (Warm by in de Heating Control Card). Zolang de ruimte nog niet heeft geleerd hoe lang de opwarming duurt (leerfuncties, minstens 5 opwarmingen in de buitentemperatuurband van die dag), begint de ruimte zoveel minuten voor het schakelmoment. Daarna volgt de start het opwarmmodel van de ruimte."
+            "drives_heat_source": "Zet uit voor een ruimte die mag meeverwarmen maar de CV nooit mag laten draaien, zoals een hal die veel sneller afkoelt dan de rest van het huis. De radiatorkranen krijgen nog steeds haar doeltemperatuur en gaan open zolang een andere ruimte de CV aanstuurt."
+          },
+          "sections": {
+            "advanced": {
+              "name": "Geavanceerd",
+              "description": "Doorschietbuffer, grenzen en stap van de doeltemperatuur, PID-waarden en tijden. De standaardwaarden passen bij de meeste ruimtes.",
+              "data": {
+                "overshoot_buffer": "Doorschietbuffer",
+                "min_temp": "Minimale doeltemperatuur",
+                "max_temp": "Maximale doeltemperatuur",
+                "target_temp_step": "Stap doeltemperatuur",
+                "flow_kp": "PID Kp (°C aanvoer per °C)",
+                "flow_ki": "PID Ki (°C aanvoer per °C per seconde)",
+                "flow_kd": "PID Kd (°C aanvoer per °C/s)",
+                "manual_change_hours": "Handmatige wijziging duurt",
+                "comfort_fallback_minutes": "Comforttijd: start zonder model"
+              },
+              "data_description": {
+                "overshoot_buffer": "Wordt alleen bij de doeltemperaturen van de radiatorkranen opgeteld zolang deze ruimte de CV aanstuurt.",
+                "flow_kp": "Leeg: de PID-waarden van het systeem (alleen bij Aanvoertemperatuur vanuit de integratie).",
+                "flow_ki": "Leeg: de PID-waarden van het systeem (alleen bij Aanvoertemperatuur vanuit de integratie).",
+                "flow_kd": "Leeg: de PID-waarden van het systeem (alleen bij Aanvoertemperatuur vanuit de integratie).",
+                "manual_change_hours": "Alleen met schema uit. Een wijziging met de hand (Heating Control Card, Home Assistant, een automatisering) eindigt na zoveel uur en de ruimte gaat terug naar de vorige stand, ook als die uit was. 0: de wijziging blijft tot je weer iets verandert. Ruimtes met een schema beëindigen een wijziging bij het volgende schakelmoment.",
+                "comfort_fallback_minutes": "Alleen voor schakelmomenten die op tijd warm moeten zijn (Warm by in de Heating Control Card). Zolang de ruimte nog niet heeft geleerd hoe lang de opwarming duurt (leerfuncties, minstens 5 opwarmingen in de buitentemperatuurband van die dag), begint de ruimte zoveel minuten voor het schakelmoment. Daarna volgt de start het opwarmmodel van de ruimte."
+              }
+            }
           }
         },
         "reconfigure": {
@@ -325,25 +365,35 @@
             "name": "Naam ruimte",
             "eco_temperature": "Eco-temperatuur",
             "warm_temperature": "Warm-temperatuur",
-            "overshoot_buffer": "Doorschietbuffer",
-            "drives_heat_source": "Stuurt de CV aan",
-            "min_temp": "Minimale doeltemperatuur",
-            "max_temp": "Maximale doeltemperatuur",
-            "target_temp_step": "Stap doeltemperatuur",
-            "flow_kp": "PID Kp (°C aanvoer per °C)",
-            "flow_ki": "PID Ki (°C aanvoer per °C per seconde)",
-            "flow_kd": "PID Kd (°C aanvoer per °C/s)",
-            "manual_change_hours": "Handmatige wijziging duurt",
-            "comfort_fallback_minutes": "Comforttijd: start zonder model"
+            "drives_heat_source": "Stuurt de CV aan"
           },
           "data_description": {
-            "overshoot_buffer": "Wordt alleen bij de doeltemperaturen van de radiatorkranen opgeteld zolang deze ruimte de CV aanstuurt.",
-            "drives_heat_source": "Zet uit voor een ruimte die mag meeverwarmen maar de CV nooit mag laten draaien, zoals een hal die veel sneller afkoelt dan de rest van het huis. De radiatorkranen krijgen nog steeds haar doeltemperatuur en gaan open zolang een andere ruimte de CV aanstuurt.",
-            "flow_kp": "Leeg: de PID-waarden van het systeem (alleen bij Aanvoertemperatuur vanuit de integratie).",
-            "flow_ki": "Leeg: de PID-waarden van het systeem (alleen bij Aanvoertemperatuur vanuit de integratie).",
-            "flow_kd": "Leeg: de PID-waarden van het systeem (alleen bij Aanvoertemperatuur vanuit de integratie).",
-            "manual_change_hours": "Alleen met schema uit. Een wijziging met de hand (Heating Control Card, Home Assistant, een automatisering) eindigt na zoveel uur en de ruimte gaat terug naar de vorige stand, ook als die uit was. 0: de wijziging blijft tot je weer iets verandert. Ruimtes met een schema beëindigen een wijziging bij het volgende schakelmoment.",
-            "comfort_fallback_minutes": "Alleen voor schakelmomenten die op tijd warm moeten zijn (Warm by in de Heating Control Card). Zolang de ruimte nog niet heeft geleerd hoe lang de opwarming duurt (leerfuncties, minstens 5 opwarmingen in de buitentemperatuurband van die dag), begint de ruimte zoveel minuten voor het schakelmoment. Daarna volgt de start het opwarmmodel van de ruimte."
+            "drives_heat_source": "Zet uit voor een ruimte die mag meeverwarmen maar de CV nooit mag laten draaien, zoals een hal die veel sneller afkoelt dan de rest van het huis. De radiatorkranen krijgen nog steeds haar doeltemperatuur en gaan open zolang een andere ruimte de CV aanstuurt."
+          },
+          "sections": {
+            "advanced": {
+              "name": "Geavanceerd",
+              "description": "Doorschietbuffer, grenzen en stap van de doeltemperatuur, PID-waarden en tijden. De standaardwaarden passen bij de meeste ruimtes.",
+              "data": {
+                "overshoot_buffer": "Doorschietbuffer",
+                "min_temp": "Minimale doeltemperatuur",
+                "max_temp": "Maximale doeltemperatuur",
+                "target_temp_step": "Stap doeltemperatuur",
+                "flow_kp": "PID Kp (°C aanvoer per °C)",
+                "flow_ki": "PID Ki (°C aanvoer per °C per seconde)",
+                "flow_kd": "PID Kd (°C aanvoer per °C/s)",
+                "manual_change_hours": "Handmatige wijziging duurt",
+                "comfort_fallback_minutes": "Comforttijd: start zonder model"
+              },
+              "data_description": {
+                "overshoot_buffer": "Wordt alleen bij de doeltemperaturen van de radiatorkranen opgeteld zolang deze ruimte de CV aanstuurt.",
+                "flow_kp": "Leeg: de PID-waarden van het systeem (alleen bij Aanvoertemperatuur vanuit de integratie).",
+                "flow_ki": "Leeg: de PID-waarden van het systeem (alleen bij Aanvoertemperatuur vanuit de integratie).",
+                "flow_kd": "Leeg: de PID-waarden van het systeem (alleen bij Aanvoertemperatuur vanuit de integratie).",
+                "manual_change_hours": "Alleen met schema uit. Een wijziging met de hand (Heating Control Card, Home Assistant, een automatisering) eindigt na zoveel uur en de ruimte gaat terug naar de vorige stand, ook als die uit was. 0: de wijziging blijft tot je weer iets verandert. Ruimtes met een schema beëindigen een wijziging bij het volgende schakelmoment.",
+                "comfort_fallback_minutes": "Alleen voor schakelmomenten die op tijd warm moeten zijn (Warm by in de Heating Control Card). Zolang de ruimte nog niet heeft geleerd hoe lang de opwarming duurt (leerfuncties, minstens 5 opwarmingen in de buitentemperatuurband van die dag), begint de ruimte zoveel minuten voor het schakelmoment. Daarna volgt de start het opwarmmodel van de ruimte."
+              }
+            }
           }
         },
         "sensors": {

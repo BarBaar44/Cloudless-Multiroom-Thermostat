@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Easier setup** ([#308](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/308)). The room form shows four fields (name, Eco, Warm, Drives the heat source); buffer, target limits and step, PID values and timings sit under a closed **Advanced** section. The heat source form keeps **Flow from the integration** and its tuning in a section that is closed while it is off. A new room gets its temperature sensor, TRVs and their external temperature inputs and selects suggested from the Home Assistant area with the room's name, and the learning features page fills fields you never set from the heat source's own device (flame, hot water, central heating, return water, boiler and PID entities) and your weather entity. Only one clear match is ever suggested, nothing is saved until you save, and settings are stored as before.
+
 ## 2.2.0
 
 Warm when you need it, and a controller per room. Rooms can be warm *by* a time instead of switching on at it, the integration can run a PID per room, the flow limit can follow the weather, and the learning data is live instead of in an evening report. Planned as v2.1.1, released as v2.2.0 because of its size; what was planned for v2.2 and later moves up one version on the [roadmap](ROADMAP.md).
