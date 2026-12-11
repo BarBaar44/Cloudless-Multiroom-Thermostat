@@ -332,6 +332,15 @@ Every change (applied, probed, kept, reverted, dropped, inconclusive, failed) is
 
 Turning it on doesn't change any other feature: they stay observe only.
 
+### PID advice with Flow from the integration
+
+With [Flow from the integration](thermostat.md#flow-from-the-integration-a-pid-per-room) on, every room runs its own PID in the integration and the advice works on those gains instead of the firmware's. **PID Kp, PID Ki, PID Kd** on this page are not needed and not read.
+
+- **Which gains:** the ones the room actually runs on: its own Kp, Ki or Kd from Edit room, or else the system's. The advice and the automatic changes follow the room to follow; [advice per room](#advice-per-room) judges every other room on its own gains, observe only.
+- **Where a change goes:** Apply PID advice automatically writes the new value where the followed room's value comes from: the room's own setting when it has one, otherwise the system setting (which every room without its own value shares). The value shows in the form at once; the integration doesn't reload for it.
+- **Limits:** the gains are in °C of flow, so the limits are the ones above times 100: Kp 30 to 150, Ki 0.05 to 1, Kd 0 to 200000, whatever the flow limit. Steps are rounded to 0.5 for Kp, 0.001 for Ki.
+- **A history of its own:** warm-ups with Flow from the integration on are stored as schema 4 and only compared with each other. Turning it on starts the PID advice, its checks and the [heating curve data](#heating-curve-data) over, the same as a new schema; turning it off goes back to the firmware's history.
+
 ## Live sensors and events
 
 Since v2.1.1 ([#119](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/119)) there is no 21:00 report. Each part of it is a sensor that updates when its data changes, and what used to be a line about a change is an event.
