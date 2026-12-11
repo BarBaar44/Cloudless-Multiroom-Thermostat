@@ -62,7 +62,7 @@
  * Originally https://github.com/BarBaar44/Heating-Control-Card  (MIT)
  */
 
-const VERSION = "2.1.0";
+const VERSION = "2.1.1";
 
 const INTEGRATION = "cloudless_multiroom_thermostat";
 // The integration's learning entities (translation key: what the Learning view calls it).

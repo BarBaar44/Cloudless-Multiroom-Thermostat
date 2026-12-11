@@ -1,6 +1,15 @@
 # Changelog
 
-## Unreleased
+## 2.1.1
+
+A big update for a small version number: be warm by a time instead of switching on at it, a PID per room in the integration, a heating curve, and the learning data live instead of in an evening report.
+
+- Switch points can say **warm by**: the room starts as late as its learned warm-up allows.
+- **Flow from the integration** (off by default) gives every room its own PID and the heat source the highest request, with ESPHome `thermostat.yaml`, DIYLess on its stock firmware and the OpenTherm Gateway. The PID advice tunes those gains too.
+- The flow limit can follow the outside temperature (**heating curve**, off by default).
+- The learning features are **live sensors and events**, with a **Learning view** in the card, a night model that takes its morning from the schedule, and an export of your learning data.
+
+**Before you upgrade:** the 21:00 evening report, its sensor, the Evening notification option and the `experimental_report` service are gone. If an automation or dashboard card used them, see [Upgrading](docs/upgrading.md#v211-live-learning-data).
 
 - **Night model: the morning from the schedule** ([#304](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/304)). With a schedule on the room to follow, the night prediction takes the first switch point of the morning to a warmer preset as its morning time and that preset's temperature as its target, instead of the comfort time settings and the Warm temperature. Those stay in use without a schedule and on days without a warmer switch point. The night prediction sensor says which in `comfort_from`.
 - **Learning view in the Heating Control Card** ([#119](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/119)). With the learning features on, the card gets a **Learning** view: the warm-up in progress, the PID advice and its check, the night model, each feature's progress to proven, the warm-ups of the last 14 days (with why one wasn't used, such as a schedule change) and what the models learned. See [Learning](docs/card.md#learning).
