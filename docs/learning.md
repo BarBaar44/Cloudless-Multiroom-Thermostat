@@ -203,7 +203,7 @@ With a DIYLess on its stock firmware as the heat source, **Read boiler telemetry
 ### Boiler member ID, Boiler maximum capacity, Boiler minimum modulation
 
 - **What:** sensors with what the boiler reports about itself over OpenTherm: its member ID (a number per manufacturer, ID 3), its maximum capacity in kW and its minimum modulation in % (ID 15). Only read.
-- **Why:** `sensor.<system>_boiler_minimum_power` shows them in its `identity` attribute. Capacity times minimum modulation gives the [boiler minimum power](#boiler-minimum-power) without measuring. The member ID is groundwork for boiler profiles (v2.2): it will only ever *suggest* a make, which you confirm ([#107](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/107)).
+- **Why:** `sensor.<system>_boiler_minimum_power` shows them in its `identity` attribute. Capacity times minimum modulation gives the [boiler minimum power](#boiler-minimum-power) without measuring. The member ID is groundwork for boiler profiles (v2.3): it will only ever *suggest* a make, which you confirm ([#107](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/107)).
 - **Required:** no. Not every boiler answers these messages; an unknown value is skipped, and a minimum modulation of 0 % (often "not supported") is ignored.
 - **Where from:** with [`thermostat.yaml`](../thermostat.yaml) the **Boiler member ID**, **Boiler maximum capacity** and **Boiler minimum modulation** sensors (read once at boot). An OpenTherm Gateway shows the member ID in its own integration. See [Thermostat requirements](thermostat.md).
 
@@ -346,7 +346,7 @@ With [Flow from the integration](thermostat.md#flow-from-the-integration-a-pid-p
 
 ## Live sensors and events
 
-Since v2.1.1 ([#119](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/119)) there is no 21:00 report. Each part of it is a sensor that updates when its data changes, and what used to be a line about a change is an event.
+Since v2.2.0 ([#119](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/119)) there is no 21:00 report. Each part of it is a sensor that updates when its data changes, and what used to be a line about a change is an event.
 
 | Sensor | State | Attributes | Updated |
 |---|---|---|---|
@@ -560,7 +560,7 @@ Everything stays on your Home Assistant. Files are stored in `config/cloudless_m
 
 - `episodes.jsonl`, `nights.jsonl`, `gas_days.jsonl`, `heatup.jsonl`, `hold.jsonl`, `curve.jsonl`: append-only, one JSON record per line.
 - `samples/<YYYY-MM>/<start>.json.gz`: the minute samples of each episode (warm-ups and top-ups, every room), gzipped, one file per episode. `episodes.jsonl` only keeps a summary of each, and Home Assistant keeps raw history for about 10 days, so these are what a future model of how each room heats up learns from ([#135](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/135)). Each sample also holds every room's temperature and target (`rooms`). Expect a few MB a year.
-- `state.json`, `night_state.json`, `episode_state.json`, `live.json`: small state files (`episode_state.json` holds the warm-up episode in progress, `live.json` what the next learning progress check compares against for events). `report.json` from before v2.1.1 is removed.
+- `state.json`, `night_state.json`, `episode_state.json`, `live.json`: small state files (`episode_state.json` holds the warm-up episode in progress, `live.json` what the next learning progress check compares against for events). `report.json` from before v2.2.0 is removed.
 
 ### Export your learning data
 

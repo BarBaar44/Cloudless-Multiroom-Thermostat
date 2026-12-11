@@ -100,7 +100,7 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
         self.f_gas_days = f"{self.dir}/gas_days.jsonl"
         self.f_episode_state = f"{self.dir}/episode_state.json"
         self.f_live = f"{self.dir}/live.json"
-        # Replaced by live.json in v2.1.1; removed at start
+        # Replaced by live.json in v2.2.0; removed at start
         self.f_report = f"{self.dir}/report.json"
         self.signal = signal_learning(entry_id)
         # Values for the learning sensors: key -> (state, attributes)
