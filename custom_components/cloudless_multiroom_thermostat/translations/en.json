@@ -141,7 +141,7 @@
         },
         "data_description": {
           "learn_room": "Warm-up advice and the night model follow this room. Its warm temperature is the morning target.",
-          "learn_comfort_weekday": "When the room should be warm in the morning; the night prediction says when heating would have to start.",
+          "learn_comfort_weekday": "When the room should be warm in the morning; the night prediction says when heating would have to start. With a schedule on the room to follow, its first warmer switch point of the morning is used instead.",
           "learn_outdoor": "Needed for gas per degree-day and the night model.",
           "learn_weather": "Hourly forecast for the night prediction.",
           "learn_people": "zone.home or a count sensor. Days nobody was home are left out of the gas figures.",

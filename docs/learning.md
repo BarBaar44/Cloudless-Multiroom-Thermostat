@@ -116,6 +116,7 @@ The settings page asks for a lot of entities. You do not need all of them: each 
 
 - **What:** the time in the morning by which the followed room should be warm.
 - **Why:** the night prediction works out how cold the room will be at that time and when the heating would have to start to be warm by then.
+- **With a schedule:** when the room to follow has an active schedule, its morning comes from the schedule instead ([Night cooldown model](#night-cooldown-model)); these times are only used on a day without a warmer switch point.
 - **Required:** yes, with defaults you can keep.
 - **Where from:** your own routine.
 
@@ -253,7 +254,9 @@ When the heating goes off in the evening (no room that drives the heat source he
 - **The quiet part of the night** (from 01:00 until sunrise or until heating starts, windows closed, on the morning the night runs into: the next day, or the same day for a night that starts after midnight) follows Newton's law of cooling, `dT/dt = -k * (T_room - T_outdoor)`, with time constant tau = 1/k.
 - **The evening does not follow that law.** People, cooking and appliances keep a living room warm for a few hours after the heating stops, then it drops around bedtime. That part is learned as a plain number: the evening drop from 21:00 to 01:00. Only nights during which the heating was already off at 21:00 can measure it (the prediction applies it from 21:00); a night that starts later still teaches the cooling rate.
 
-At 21:00 it takes the hourly forecast and predicts the room temperature at your **comfort time** (weekday and weekend times are settings). From the warm-up speed of earlier morning warm-ups in a similar outdoor temperature, it says when heating would have to start to reach the room's **warm** temperature by then. The next morning the prediction is compared with what really happened.
+At 21:00 it takes the hourly forecast and predicts the room temperature at the morning time. From the warm-up speed of earlier morning warm-ups in a similar outdoor temperature, it says when heating would have to start to reach the morning temperature by then.
+
+**The morning** ([#304](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/304)): with an active schedule on the room to follow, the first switch point of the morning's day (tomorrow, or today for a prediction after midnight) to a preset warmer than the night's, at that preset's temperature. *Warm by* and *at* switch points count the same. A living room still on Warm at 21:00 waits for its Eco of the night first, so Warm at 22:00 the evening before is never the morning. Without an active schedule, or on a day that stays on the night's preset, it is your **comfort time** (weekday and weekend times are settings) and the room's **warm** temperature. The night prediction sensor says which in `comfort_from` (`schedule` or `settings`), with `comfort_at` and `morning_target`. The next morning the prediction is compared with what really happened.
 
 **Why still learning:** predictions start after 2 valid nights and 2 morning warm-ups. In the house it was built in, a back-test on the first 9 evenings was off by 0.2 to 0.8 °C. It needs many more nights before it can drive anything (for example an optimum start).
 
