@@ -141,7 +141,7 @@
         },
         "data_description": {
           "learn_room": "Opwarmadvies en het nachtmodel volgen deze ruimte. Haar warm-temperatuur is de doeltemperatuur voor de ochtend.",
-          "learn_comfort_weekday": "Wanneer de ruimte 's ochtends warm moet zijn; de nachtvoorspelling zegt wanneer het verwarmen dan moet starten.",
+          "learn_comfort_weekday": "Wanneer de ruimte 's ochtends warm moet zijn; de nachtvoorspelling zegt wanneer het verwarmen dan moet starten. Heeft de te volgen ruimte een schema, dan geldt het eerste warmere schakelmoment van de ochtend.",
           "learn_outdoor": "Nodig voor gas per graaddag en het nachtmodel.",
           "learn_weather": "Verwachting per uur voor de nachtvoorspelling.",
           "learn_people": "zone.home of een sensor met het aantal mensen thuis. Dagen dat niemand thuis was tellen niet mee in de gascijfers.",

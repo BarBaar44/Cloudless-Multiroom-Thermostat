@@ -17,13 +17,16 @@ from ..const import (
     CONF_LEARN_WEATHER,
     DEFAULT_COMFORT_WEEKDAY,
     DEFAULT_COMFORT_WEEKEND,
+    SCHEDULE_ACTIVE,
 )
+from ..schedule import current_point, occurrences
 from ..util import parse_dt
 from . import night_core, store
 from .records import Night
 from .runner_common import _LOGGER, MIN_NIGHT_HOURS, _parse_time
 
 if TYPE_CHECKING:
+    from ..controller import Room
     from .runner import LearningRunner
 
 
@@ -128,6 +131,37 @@ class NightMixin:
         )
         return day.replace(hour=comfort.hour, minute=comfort.minute, second=0, microsecond=0)
 
+    def _morning(self: LearningRunner, room: Room, now: datetime) -> tuple[datetime, float, str]:
+        """(time, target, source) of the morning: from the room's schedule, or the comfort time settings (#304).
+
+        With an active schedule: the first switch point on the morning's day (tomorrow
+        after noon, else today) to a preset warmer than the coldest one in force since
+        now, so a living room still on Warm at 21:00 waits for the night's Eco first.
+        """
+        scheduler = self.ctl.scheduler
+        if scheduler.state(room) == SCHEDULE_ACTIVE:
+            tz = scheduler.tz
+            week = scheduler._week(room)
+            coldest = self._schedule_temp(room, current_point(week, now, tz)["preset"])
+            local = now.astimezone(tz)
+            day = (local + timedelta(days=1)).date() if local.hour >= 12 else local.date()
+            for instant, point in occurrences(week, now, tz):
+                when = instant.astimezone(tz)
+                if instant <= now:
+                    continue
+                if when.date() > day:
+                    break
+                temp = self._schedule_temp(room, point["preset"])
+                if when.date() == day and temp > coldest:
+                    return instant.astimezone(now.tzinfo), temp, "schedule"
+                coldest = min(coldest, temp)
+        return self._comfort_at(now), room.warm_temp, "settings"
+
+    def _schedule_temp(self: LearningRunner, room: Room, preset: str) -> float:
+        """A preset's temperature in this room; Off and not used count as the off temperature."""
+        scheduler = self.ctl.scheduler
+        return self.ctl.off_temp if scheduler.preset_is_off(room, preset) else scheduler.preset_temp(room, preset)
+
     async def _async_predict(
         self: LearningRunner, room_now: float | None = None, at: datetime | None = None
     ) -> dict[str, Any] | None:
@@ -155,19 +189,21 @@ class NightMixin:
             except Exception as err:
                 _LOGGER.warning("No hourly forecast from %s: %s", weather, err)
             self._forecast_missing = not forecast
+        morning_at, morning_target, comfort_from = self._morning(room, now)
         prediction = night_core.predict(
             room_now,
             now.isoformat(timespec="seconds"),
             forecast,
             night_core.for_room(await self._io(store.read_episodes, self.f_nights), room.room_id),
             await self._io(store.read_episodes, self.f_episodes),
-            self._comfort_at(now).isoformat(timespec="seconds"),
+            morning_at.isoformat(timespec="seconds"),
             self._float(CONF_LEARN_GAS_BEFORE6),
             self._float(CONF_LEARN_GAS_AFTER6),
             room_id=room.room_id,
             room_name=room.name,
-            morning_target=room.warm_temp,
+            morning_target=morning_target,
         )
+        prediction["comfort_from"] = comfort_from
         await self._async_update_night_state(prediction=prediction)
         self._cooling = self._cooling_per_room(await self._io(store.read_episodes, self.f_nights))
         self._publish_prediction(prediction)
@@ -185,6 +221,8 @@ class NightMixin:
                 "mode": "observe",
                 "room": room.name if room else None,
                 "comfort_at": prediction["comfort_at"],
+                "comfort_from": prediction.get("comfort_from", "settings"),
+                "morning_target": prediction.get("morning_target"),
                 "room_at_comfort": prediction["room_at_comfort"],
                 "warmup_min": prediction["warmup_min"],
                 "tau_h": prediction["tau_h"],

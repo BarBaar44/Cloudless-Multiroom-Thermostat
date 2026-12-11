@@ -607,6 +607,54 @@ async def test_evening_prediction_uses_forecast(hass: HomeAssistant) -> None:
     assert state.attributes["outdoor_min"] == 5.0
     saved = _read_json(runner.f_night_state)
     assert saved["prediction"]["morning_target"] == 19.0  # the room's warm temperature
+    assert state.attributes["comfort_from"] == "settings"  # no schedule on the room
+
+
+async def test_morning_from_the_schedule(hass: HomeAssistant) -> None:
+    """With a schedule, the morning is tomorrow's first switch point to a warmer preset (#304)."""
+    from datetime import datetime
+
+    from custom_components.cloudless_multiroom_thermostat.const import DOMAIN as CMT
+
+    entry = await _setup(hass, EXP)
+    runner = entry.runtime_data.learning
+    room = runner.room
+    tz = dt_util.get_time_zone(hass.config.time_zone)
+    evening = datetime(2026, 12, 9, 21, 0, tzinfo=tz)  # a Wednesday
+    at, target, source = runner._morning(room, evening)
+    assert source == "settings"
+    assert (at.day, at.hour, at.minute) == (10, 7, 30)  # the default weekday comfort time
+    assert target == room.warm_temp
+
+    async def week(days: list) -> None:
+        await hass.services.async_call(
+            CMT, "set_schedule", {"entity_id": "climate.living", "scheduling": "on", "week": days}, blocking=True
+        )
+        await hass.async_block_till_done()
+
+    day = [
+        {"time": "00:00", "preset": "eco"},
+        {"time": "06:30", "preset": "warm", "mode": "by"},
+        {"time": "22:00", "preset": "eco"},
+    ]
+    await week([day] * 7)
+    warm = entry.runtime_data.scheduler.preset_temp(room, "warm")
+    at, target, source = runner._morning(room, evening)
+    assert (source, at.astimezone(tz).hour, at.astimezone(tz).minute, at.astimezone(tz).day, target) == (
+        "schedule",
+        6,
+        30,
+        10,
+        warm,
+    )
+    # After midnight the morning is the same day
+    at, _target, _source = runner._morning(room, datetime(2026, 12, 10, 1, 0, tzinfo=tz))
+    assert at.astimezone(tz).day == 10
+    # Thursday stays on Eco: no warmer switch point that day, so the settings
+    eco_day = [{"time": "00:00", "preset": "eco"}]
+    await week([day, day, day, eco_day, day, day, day])
+    at, target, source = runner._morning(room, evening)
+    assert (source, target) == ("settings", room.warm_temp)
 
 
 async def _forecast_retry_setup(hass: HomeAssistant, fail_times: int, extra: dict | None = None):
