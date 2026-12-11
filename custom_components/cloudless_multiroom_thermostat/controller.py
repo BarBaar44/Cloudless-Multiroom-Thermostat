@@ -234,6 +234,8 @@ class HeatingController:
         self.presence_home = True  # what the presence entity says
         self._was_home = True  # effective, guest mode included: away starts when it turns False
         self.learning: Any = None  # LearningRunner when enabled in options
+        # Saves that must not reload the system (gains written by the PID advice, #297)
+        self.skip_reloads = 0
         self.diyless: Any = None  # DiylessTelemetry when its learning option is on
         self.schedules: ScheduleStore | None = None  # loaded in async_setup_entry
         from .scheduler import Scheduler
@@ -247,6 +249,7 @@ class HeatingController:
         self._unsubs: list[CALLBACK_TYPE] = []
         self._sent: dict[str, tuple[Any, float]] = {}
         self._started = False
+        self._stopping = False  # no recompute scheduled after the debouncer is cancelled
         self._warned_selects: set[str] = set()
         self._remote_sent_at = float("-inf")
         self._remote_timer: CALLBACK_TYPE | None = None
@@ -403,7 +406,7 @@ class HeatingController:
 
     @callback
     def request_recompute(self) -> None:
-        if self._started:
+        if self._started and not self._stopping:
             self._debouncer.async_schedule_call()
         self._notify()
 
@@ -473,6 +476,7 @@ class HeatingController:
         await self._async_apply()
 
     async def async_stop(self) -> None:
+        self._stopping = True
         self.scheduler.async_stop()
         for unsub in self._unsubs:
             unsub()

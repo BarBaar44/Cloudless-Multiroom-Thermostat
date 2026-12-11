@@ -194,3 +194,96 @@ async def test_off_by_default_and_not_for_a_relay(hass: HomeAssistant) -> None:
     entry = await _house(hass, {"flow_from_integration": False})
     assert entry.runtime_data.flow.enabled is False
     assert "flow" not in hass.states.get("climate.living").attributes
+
+
+# ------------------------------------------------- PID advice on its own gains (#297)
+def test_limits_on_the_integration_scale() -> None:
+    from custom_components.cloudless_multiroom_thermostat.learning import progress, tuner_core
+
+    # The firmware limits times the flow limit, whatever the limit
+    assert tuner_core.limits("kp", 40.0, tuner_core.SCHEMA_FLOW) == (30.0, 150.0)
+    assert tuner_core.limits("ki", None, tuner_core.SCHEMA_FLOW) == (0.05, 1.0)
+    assert tuner_core.limits("kp", 40.0, 3) == (0.75, 3.75)
+    # Same controller as 1.75 at a 40 degC limit: no change in effective gains
+    flow = {"schema": tuner_core.SCHEMA_FLOW, "max_ch": 40.0, "params": {"kp": 70.0, "ki": 0.3, "kd": 0.0}}
+    firmware = {"schema": 3, "max_ch": 40.0, "params": {"kp": 1.75, "ki": 0.0075, "kd": 0.0}}
+    assert progress.effective_gains(flow) == progress.effective_gains(firmware)
+
+
+async def _advised_house(hass: HomeAssistant, tmp_path, own_kp: float | None = None):
+    hass.config.config_dir = str(tmp_path)
+    entry = await _house(hass, {"learning": True, "learn_auto_apply": True})
+    living = next(s.subentry_id for s in entry.subentries.values() if s.title == "Living")
+    if own_kp is not None:
+        sub = entry.subentries[living]
+        hass.config_entries.async_update_subentry(entry, sub, data={**sub.data, "flow_kp": own_kp})
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "learn_room": living})
+    await hass.async_block_till_done()
+    return entry, living
+
+
+async def test_advice_runs_on_the_followed_rooms_gains(hass: HomeAssistant, tmp_path) -> None:
+    entry, _living = await _advised_house(hass, tmp_path, own_kp=60.0)
+    runner = entry.runtime_data.learning
+    assert runner._pid_unsupported is None
+    assert runner._auto_on
+    assert runner._params() == {"kp": 60.0, "ki": 0.3, "kd": 0.0}  # its own Kp, the system's Ki
+    other = next(r.room_id for r in entry.runtime_data.rooms.values() if r.name == "Office")
+    assert runner._params(other) == {"kp": 70.0, "ki": 0.3, "kd": 0.0}
+    rec = {"param": "kp", "old": 60.0, "new": 66.3, "why": "slow", "at_limit": False, "schema": 4, "max_ch": 40.0}
+    assert runner._round_to_step(rec)["new"] == 66.5
+    rec = {"param": "ki", "old": 0.3, "new": 0.27, "why": "overshoot", "at_limit": False, "schema": 4}
+    assert runner._round_to_step(rec)["new"] == 0.27
+
+
+async def test_auto_apply_writes_the_gain_without_a_reload(hass: HomeAssistant, tmp_path) -> None:
+    """The Ki of the system and the room's own Kp are saved where they come from; nothing reloads."""
+    entry, _living = await _advised_house(hass, tmp_path, own_kp=60.0)
+    ctl = entry.runtime_data
+    runner = ctl.learning
+    assert await runner._async_write_param("ki", 0.27)
+    assert await runner._async_write_param("kp", 66.0)
+    await hass.async_block_till_done()
+    assert entry.runtime_data is ctl  # not reloaded
+    assert ctl.learning is runner
+    assert ctl.skip_reloads == 0
+    assert entry.options["flow_ki"] == 0.27
+    assert entry.subentries[_living].data["flow_kp"] == 66.0
+    assert ctl.flow.gains(ctl.rooms[_living]) == (66.0, 0.27, 0.0)
+    assert not ctl.flow.set_gain(ctl.rooms[_living], "kp", 66.0)  # unchanged: nothing saved
+
+
+async def test_a_warm_up_records_the_integration_scale(hass: HomeAssistant, tmp_path) -> None:
+    from custom_components.cloudless_multiroom_thermostat.learning import store, tuner_core
+
+    entry, living = await _advised_house(hass, tmp_path)
+    runner = entry.runtime_data.learning
+    now = dt_util.now()
+    sample = {
+        "t": now.isoformat(),
+        "target": 20.0,
+        "room": 18.0,
+        "area": "Living",
+        "flame": True,
+        "dhw": False,
+        "water": 45.0,
+        "ret": 35.0,
+        "max_ch": 40.0,
+        "flow_req": 40.0,
+        "people": 2,
+        "outdoor": 5.0,
+        "integral": None,
+        "garden_paused": False,
+        "gas": None,
+        "rooms": {},
+    }
+    runner._episode = {
+        "samples": [dict(sample) for _ in range(5)],
+        "reason": "cooled_down",
+        "reached": None,
+        "room_id": living,
+    }
+    await runner._async_finish([])
+    record = store.read_episodes(runner.f_episodes)[-1]
+    assert record["schema"] == tuner_core.SCHEMA_FLOW
+    assert record["params"] == {"kp": 70.0, "ki": 0.3, "kd": 0.0}

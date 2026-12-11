@@ -149,6 +149,6 @@ def moved_aside_since(directory: str, since: float) -> list[str]:
             moved = time.mktime(time.strptime(stamp, "%Y%m%d-%H%M%S"))
         except ValueError:
             continue
-        if moved >= since:
+        if moved >= int(since):  # the stamp has whole seconds
             names.append(os.path.basename(path))
     return names

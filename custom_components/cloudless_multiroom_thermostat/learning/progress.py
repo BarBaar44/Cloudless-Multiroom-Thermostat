@@ -161,6 +161,8 @@ def output_scale(record: Episode) -> float:
     Without a limit the 0 to 100 range applies, as in tuner_core.limits().
     """
     cap = record.get("max_ch")
+    if tuner_core.schema_of(record) == tuner_core.SCHEMA_FLOW:
+        return 1.0  # the integration's PID: its output is the flow itself
     if tuner_core.schema_of(record) >= 3 and cap and cap > 0:
         return float(cap)
     return 100.0

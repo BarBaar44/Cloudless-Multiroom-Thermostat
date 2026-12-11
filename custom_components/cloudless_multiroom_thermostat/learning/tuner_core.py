@@ -19,12 +19,16 @@ from __future__ import annotations
 # max_ch is the flow limit the thermostat really asks for (before, a recorded
 # 40 could have been a 50 degC limit).
 import itertools
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from typing import Any
 
 from .records import Episode
 
 SCHEMA = 3
+# Schema 4: the PID runs in the integration (Flow from the integration, #82):
+# the gains are in degC of flow per degC, so the limits are on that scale and
+# these warm-ups are only compared with each other (#297)
+SCHEMA_FLOW = 4
 
 POST_REACH_MIN = 90  # longest watch after the room first reaches target
 MIN_WATCH_MIN = 20  # a watch cut short before this is not judged
@@ -61,9 +65,16 @@ LIMITS = {"kp": (0.3, 1.5), "ki": (0.0005, 0.01), "kd": (0.0, 2000.0)}
 LIMITS_RANGE = 100.0
 
 
-def limits(name: str, max_ch: float | None = None) -> tuple[float, float]:
-    """(low, high) for a parameter at flow limit max_ch (None: LIMITS_RANGE)."""
+def limits(name: str, max_ch: float | None = None, schema: int | None = None) -> tuple[float, float]:
+    """(low, high) for a parameter at flow limit max_ch (None: LIMITS_RANGE).
+
+    With the integration's own PID (schema SCHEMA_FLOW) the output is the flow
+    itself, so the limits are those of a 1 degC range: firmware gains times the
+    flow limit, whatever the limit.
+    """
     low, high = LIMITS[name]
+    if schema == SCHEMA_FLOW:
+        return round(low * LIMITS_RANGE, 6), round(high * LIMITS_RANGE, 6)
     if not max_ch or max_ch <= 0:
         return low, high
     factor = LIMITS_RANGE / max_ch
@@ -469,7 +480,7 @@ def recommend(
         return None
 
     name, step, why = ACTIONS[v]
-    low, high = limits(name, last.get("max_ch"))
+    low, high = limits(name, last.get("max_ch"), schema_of(last))
     old = params[name]
     rec = {
         "verdict": v,
@@ -495,7 +506,12 @@ def recommend(
     return {**rec, "new": new}
 
 
-def per_room(episodes: list[Episode], params: dict[str, Any], rooms: list[tuple[str, str]]) -> list[dict[str, Any]]:
+def per_room(
+    episodes: list[Episode],
+    params: dict[str, Any],
+    rooms: list[tuple[str, str]],
+    params_of: Callable[[str], dict[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
     """
     PID advice for every room with at least CONSISTENT_EPISODES valid warm-ups
     (observe only). rooms is a list of (room_id, name). Each room is
@@ -512,7 +528,9 @@ def per_room(episodes: list[Episode], params: dict[str, Any], rooms: list[tuple[
                 "room_id": room_id,
                 "room": name,
                 "warm_ups": n,
-                "rec": recommend(episodes, params, room_id=room_id, room_name=name),
+                "rec": recommend(
+                    episodes, params_of(room_id) if params_of else params, room_id=room_id, room_name=name
+                ),
             }
         )
     return out

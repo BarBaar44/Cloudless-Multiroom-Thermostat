@@ -65,6 +65,9 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
+GAIN_KEYS: Final = {"kp": CONF_FLOW_KP, "ki": CONF_FLOW_KI, "kd": CONF_FLOW_KD}
+# Steps the automatic advice rounds to (the settings take any value)
+GAIN_STEPS: Final = {"kp": 0.5, "ki": 0.001, "kd": 1.0}
 RESEND_S: Final = 55.0  # send again after this long, also unchanged
 MAX_DT_S: Final = 120.0  # a longer gap (restart) counts as this long
 OTGW_DOMAIN: Final = "opentherm_gw"
@@ -151,6 +154,29 @@ class FlowControl:
         )
         own = (room.config.get(CONF_FLOW_KP), room.config.get(CONF_FLOW_KI), room.config.get(CONF_FLOW_KD))
         return (_num(own[0], system[0]), _num(own[1], system[1]), _num(own[2], system[2]))
+
+    def set_gain(self, room: Room | None, name: str, value: float) -> bool:
+        """Write one of the room's gains where it comes from: its own value, else the system's.
+
+        Used by Apply PID advice automatically (#297). The change is saved
+        in the room form or the system settings, so they always show what
+        runs, without the reload a saved form normally causes.
+        """
+        key = GAIN_KEYS[name]
+        entry = self.ctl.entry
+        hass = self.ctl.hass
+        if room is not None and room.config.get(key) is not None:
+            if _num(room.config.get(key), -1.0) == value:
+                return False
+            room.config = {**room.config, key: value}
+            self.ctl.skip_reloads += 1
+            hass.config_entries.async_update_subentry(entry, entry.subentries[room.room_id], data=room.config)
+            return True
+        if _num(self.ctl.settings.get(key), -1.0) == value:
+            return False
+        self.ctl.skip_reloads += 1
+        hass.config_entries.async_update_entry(entry, options={**entry.options, key: value})
+        return True
 
     def limit(self) -> float:
         """The flow limit: the Boiler maximum flow temperature entity when it has a value, else the setting."""

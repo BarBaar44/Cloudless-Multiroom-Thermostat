@@ -66,6 +66,7 @@ from ..const import (
     signal_update,
 )
 from ..decision import SCHEDULE, room_decision
+from ..flow import GAIN_STEPS
 from ..util import parse_dt
 from . import autotune, curve_core, gas_core, heatup_core, hold_core, night_core, store, tuner_core
 from .records import Episode
@@ -173,7 +174,19 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
         """What the CH enable switch follows: some room that drives the heat source is set to heat and not held off."""
         return any(self.ctl.is_heating(room) and room.drives for room in self.ctl.rooms.values())
 
-    def _params(self) -> dict[str, float | None]:
+    @property
+    def _flow(self) -> bool:
+        """The PID runs in the integration (Flow from the integration): advice is on its own gains (#297)."""
+        return bool(self.ctl.flow.enabled)
+
+    def _params(self, room_id: str | None = None) -> dict[str, float | None]:
+        """The PID values the followed room (or room_id) runs on."""
+        if self._flow:
+            room = self.ctl.rooms.get(room_id or "") or self.room
+            if room is None:
+                return {"kp": None, "ki": None, "kd": None}
+            kp, ki, kd = self.ctl.flow.gains(room)
+            return {"kp": kp, "ki": ki, "kd": kd}
         return {"kp": self._float(CONF_LEARN_KP), "ki": self._float(CONF_LEARN_KI), "kd": self._float(CONF_LEARN_KD)}
 
     def _pid_entities(self) -> list[str]:
@@ -181,8 +194,8 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
 
     @property
     def _pid_configured(self) -> bool:
-        """All three PID numbers set in the options (they may still have no value)."""
-        return len(self._pid_entities()) == 3
+        """All three PID numbers set in the options (they may still have no value), or the integration's PID."""
+        return self._flow or len(self._pid_entities()) == 3
 
     @property
     def _pid_unsupported(self) -> str | None:
@@ -195,9 +208,8 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
         Input number helpers and numbers not in the entity registry are
         trusted: the docs allow helpers that mirror what was flashed.
         """
-        if self.ctl.flow.enabled:
-            # The firmware PID isn't used; advice on the integration's own gains comes next (#82)
-            return "no PID advice yet with Flow from the integration: the firmware PID values are not used"
+        if self._flow:
+            return None  # the integration's own gains, on its own scale (#297)
         if self._s.get(CONF_HEAT_SOURCE_TYPE) != HEAT_SOURCE_CLIMATE:
             return "no PID advice for this heat source: it needs a firmware PID (Climate entity)"
         registry = er.async_get(self.hass)
@@ -228,14 +240,17 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
         """
         if rec is None or not autotune.usable(rec):
             return rec
-        state = self.hass.states.get(self._entity(self._param_key(rec["param"])) or "")
-        step = _num(state.attributes.get("step")) if state else None
+        if self._flow:
+            step: float | None = GAIN_STEPS[rec["param"]]
+        else:
+            state = self.hass.states.get(self._entity(self._param_key(rec["param"])) or "")
+            step = _num(state.attributes.get("step")) if state else None
         if not step or step <= 0:
             return rec
         new = round(round(rec["new"] / step) * step, 10)
         if autotune.same(new, rec["old"]):
             new = round(rec["old"] + (step if rec["new"] > rec["old"] else -step), 10)
-        low, high = tuner_core.limits(rec["param"], rec.get("max_ch"))
+        low, high = tuner_core.limits(rec["param"], rec.get("max_ch"), rec.get("schema"))
         if not low <= new <= high:
             return {**rec, "new": rec["old"], "at_limit": True}
         return {**rec, "new": new}
@@ -324,6 +339,10 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
         return records
 
     async def _async_write_param(self, name: str, value: float) -> bool:
+        if self._flow:
+            # The followed room's gain, where it comes from (its own value or the system's)
+            self.ctl.flow.set_gain(self.room, name, value)
+            return True
         entity_id = self._entity(self._param_key(name))
         if not entity_id:
             return False
@@ -613,12 +632,15 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
         params = self._params()
         record = tuner_core.analyse(
             ep["samples"],
-            params,
+            # The values the room that led it ran on (with the integration's PID every room has its own)
+            self._params(ep.get("room_id")) if self._flow else params,
             ep["reason"],
             extra_reasons,
             room_id=ep.get("room_id"),
             followed_room_id=self.room.room_id if self.room else None,
         )
+        if self._flow:
+            record["schema"] = tuner_core.SCHEMA_FLOW
         # Cost per warm-up: its gas at the price of its start
         prices = await self._async_prices(record["start"][:10])
         price = gas_core.price_at(prices, int(record["start"][11:13]))
@@ -716,7 +738,8 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
         if not all(v is not None for v in params.values()):
             return []
         rooms = [(r.room_id, r.name) for r in self.ctl.rooms.values()]
-        return tuner_core.per_room(history, params, rooms)
+        # With the integration's PID every room runs on its own gains
+        return tuner_core.per_room(history, params, rooms, self._params if self._flow else None)
 
     def _per_room_attr(self) -> list[dict[str, Any]]:
         followed = self.room.room_id if self.room else None
