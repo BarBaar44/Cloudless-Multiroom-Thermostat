@@ -28,7 +28,7 @@
         "sections": {
           "flow": {
             "name": "Aanvoertemperatuur vanuit de integratie (PID per ruimte)",
-            "description": "Standaard uit: de eigen regeling van de thermostaat bepaalt de aanvoertemperatuur. Open dit alleen als de integratie de aanvoertemperatuur moet bepalen.",
+            "description": "Standaard uitgeschakeld: de eigen regeling van de thermostaat bepaalt de aanvoertemperatuur. Open deze alleen om de integratie de aanvoertemperatuur te laten instellen.",
             "data": {
               "flow_from_integration": "Aanvoertemperatuur vanuit de integratie (PID per ruimte)",
               "flow_setpoint_entity": "Gewenste aanvoertemperatuur",
@@ -65,7 +65,7 @@
         "sections": {
           "advanced": {
             "name": "Geavanceerd",
-            "description": "Doorschietbuffer, grenzen en stap van de doeltemperatuur, PID-waarden en tijden. De standaardwaarden passen bij de meeste ruimtes.",
+            "description": "Overschrijdingsbuffer, doellimieten en stap van de overschrijdingsbuffer, PID-waarden en timings. De standaardinstellingen zijn geschikt voor de meeste kamers.",
             "data": {
               "overshoot_buffer": "Doorschietbuffer",
               "min_temp": "Minimale doeltemperatuur",
@@ -230,7 +230,7 @@
         "sections": {
           "flow": {
             "name": "Aanvoertemperatuur vanuit de integratie (PID per ruimte)",
-            "description": "Standaard uit: de eigen regeling van de thermostaat bepaalt de aanvoertemperatuur. Open dit alleen als de integratie de aanvoertemperatuur moet bepalen.",
+            "description": "Standaard uitgeschakeld: de eigen regeling van de thermostaat bepaalt de aanvoertemperatuur. Open deze alleen om de integratie de aanvoertemperatuur te laten instellen.",
             "data": {
               "flow_from_integration": "Aanvoertemperatuur vanuit de integratie (PID per ruimte)",
               "flow_setpoint_entity": "Gewenste aanvoertemperatuur",
@@ -335,7 +335,7 @@
           "sections": {
             "advanced": {
               "name": "Geavanceerd",
-              "description": "Doorschietbuffer, grenzen en stap van de doeltemperatuur, PID-waarden en tijden. De standaardwaarden passen bij de meeste ruimtes.",
+              "description": "Overschrijdingsbuffer, doellimieten en stap van de overschrijdingsbuffer, PID-waarden en timings. De standaardinstellingen zijn geschikt voor de meeste kamers.",
               "data": {
                 "overshoot_buffer": "Doorschietbuffer",
                 "min_temp": "Minimale doeltemperatuur",
@@ -373,7 +373,7 @@
           "sections": {
             "advanced": {
               "name": "Geavanceerd",
-              "description": "Doorschietbuffer, grenzen en stap van de doeltemperatuur, PID-waarden en tijden. De standaardwaarden passen bij de meeste ruimtes.",
+              "description": "Overschrijdingsbuffer, doellimieten en stap van de overschrijdingsbuffer, PID-waarden en timings. De standaardinstellingen zijn geschikt voor de meeste kamers.",
               "data": {
                 "overshoot_buffer": "Doorschietbuffer",
                 "min_temp": "Minimale doeltemperatuur",
