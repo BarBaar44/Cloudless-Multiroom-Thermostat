@@ -374,7 +374,7 @@ actions:
       message: "{{ trigger.to_state.attributes.text }}"
 ```
 
-**History.** The service `cloudless_multiroom_thermostat.get_learning_history` returns the records of one learning file (`kind`: `warm_ups`, `nights`, `heat_up`, `hold`, `heating_curve` or `gas_days`) from the last `days` (default 14, 0 for everything), without the minute samples. It is for the Heating Control Card and scripts; nothing leaves Home Assistant.
+**History.** The service `cloudless_multiroom_thermostat.get_learning_history` returns the records of one learning file (`kind`: `warm_ups`, `nights`, `heat_up`, `hold`, `heating_curve` or `gas_days`) from the last `days` (default 14, 0 for everything), without the minute samples. It is for the Heating Control Card and scripts; nothing leaves Home Assistant. The card's [Learning view](card.md#learning) shows these sensors and the warm-ups of the last 14 days.
 
 **21:00.** The night model still predicts at 21:00, because it measures the evening drop from then. If the weather forecast is unavailable, it tries again at 22:00 and 23:00, predicting as of 21:00. A restart in between cancels the retries.
 
