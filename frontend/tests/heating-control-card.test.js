@@ -99,11 +99,15 @@ function read(c) {
 }
 const row = (v, name) => v.rows.find((r) => r.name === name);
 
+// One test at a time: async tests share the window (pointerup, timers), so they must not overlap.
 let n = 0;
+let chain = Promise.resolve();
 function test(name, fn) {
-  fn();
-  n++;
-  console.log(`ok ${n} ${name}`);
+  chain = chain.then(async () => {
+    await fn();
+    n++;
+    console.log(`ok ${n} ${name}`);
+  });
 }
 
 /* ---------------- integration rooms ---------------- */
@@ -1354,9 +1358,11 @@ test("presets dialog: holding + keeps raising until released", async () => {
   const start = Number(d().querySelector(".cval input").value);
   const up = d().querySelector(".cup");
   up.dispatchEvent(new w.Event("pointerdown", { bubbles: true }));
-  await new Promise((r) => setTimeout(r, 800));
+  // Real timers: wait for the repeats instead of a fixed time, so a busy runner doesn't fail it
+  const value = () => Number(d().querySelector(".cval input").value);
+  for (let t = 0; t < 5000 && value() < start + 1.5; t += 50) await new Promise((r) => setTimeout(r, 50));
   w.dispatchEvent(new w.Event("pointerup"));
-  const held = Number(d().querySelector(".cval input").value);
+  const held = value();
   assert(held >= start + 1.5, `held ${held} from ${start}`);
   await new Promise((r) => setTimeout(r, 300));
   assert.strictEqual(Number(d().querySelector(".cval input").value), held, "stops on release");
@@ -1403,9 +1409,10 @@ test("holding + on a room row keeps raising, one call after release (2.0.6)", as
   const c = render(h);
   const r = c.shadowRoot.querySelector(".row");
   r.querySelector(".up").dispatchEvent(new w.Event("pointerdown", { bubbles: true }));
-  await new Promise((res) => setTimeout(res, 800));
+  const target = () => Number(r.querySelector(".rtgt").textContent.replace("°", ""));
+  for (let t = 0; t < 5000 && target() < 20.5; t += 50) await new Promise((res) => setTimeout(res, 50));
   w.dispatchEvent(new w.Event("pointerup"));
-  const held = Number(r.querySelector(".rtgt").textContent.replace("°", ""));
+  const held = target();
   assert(held >= 20.5, `held ${held}`);
   await new Promise((res) => setTimeout(res, 900));
   assert.strictEqual(h.calls.length, 1);
@@ -1470,11 +1477,6 @@ test("registers once, also when another copy of the card loaded first", () => {
   assert.strictEqual(w.customCards.filter((c) => c.type === "heating-control-card").length, 1);
   assert.strictEqual(w.customCards.length, before);
 });
-
-setTimeout(() => {
-  console.log(`\n${n} tests passed`);
-  process.exit(0);
-}, 1500);
 
 test("comfort times: warm by on the schedule line and in the editor (#155)", async () => {
   const byWeek = Array.from({ length: 7 }, () => [
@@ -1551,3 +1553,153 @@ test("comfort times: the phone list has a by switch per point (#155)", async () 
   await new Promise((r) => setTimeout(r, 0));
   same(lastSchedule(h).week[0][1], { time: "07:00", preset: "off" });
 });
+
+/* ---------------- learning view (#119) ---------------- */
+
+const LEARN = {
+  "sensor.heating_learning_progress": [
+    "learn_progress",
+    st(1, {
+      features: 3,
+      gas: { proven: true, text: "30 days, steady" },
+      night: { proven: false, text: "12 of 30 nights" },
+      pid: { proven: false, text: "waiting for warm-ups" },
+    }),
+  ],
+  "sensor.heating_warm_up": [
+    "learn_warm_up",
+    st("warming_up", { room: "Living Room", start: todayAt(6, 15), start_temperature: 18.2, target: 21 }),
+  ],
+  "sensor.heating_pid_advice": ["learn_recommendation", st("lower Ki", { check: "2 of 2 warm-ups on the new Ki" })],
+  "sensor.heating_night_prediction": ["learn_night_prediction", st("06:15", { last_error: -0.3 })],
+  "sensor.heating_heat_up_model": ["learn_heat_up_model", st(2, { text: "- Living Room: 2 bands fitted" })],
+  "sensor.heating_hold_profile": ["learn_hold_profile", st(0, { text: null })],
+  "event.heating_learning_events": ["learning", st("2026-12-11T06:00:00+00:00", { event_type: "warm_up_finished" })],
+};
+const WARM_UPS = [
+  {
+    start: "2026-12-01T06:10:00+01:00",
+    area: "Living Room",
+    valid: true,
+    kind: "warm_up",
+    start_temp: 18,
+    target: 21,
+    rise_min: 55,
+    overshoot: 0.2,
+  },
+  {
+    start: "2026-12-02T06:10:00+01:00",
+    area: "Living Room",
+    valid: false,
+    invalid_reasons: ["schedule_changed", "odd_reason"],
+    start_temp: 18,
+    target: 21,
+  },
+  { start: todayAt(14), area: "Office", valid: true, start_temp: 20.7, target: 21, rise_min: 9, overshoot: -0.1 },
+];
+
+function learnHass(o = {}) {
+  const h = intHass({ [LIVING]: room("Living Room", 20, 21) });
+  Object.entries(LEARN).forEach(([id, [key, state]]) => {
+    h.states[id] = state;
+    h.entities[id] = { entity_id: id, platform: INT, translation_key: key, device_id: "dev1" };
+  });
+  h.devices = { dev1: { config_entries: o.entries || ["entry1"] } };
+  h.ws = [];
+  h.callWS = async (msg) => {
+    h.ws.push(msg);
+    if (o.fail) throw new Error("no learning");
+    return { response: { kind: "warm_ups", records: o.records || WARM_UPS } };
+  };
+  return h;
+}
+const tabsShown = (c) =>
+  [...c.shadowRoot.querySelectorAll(".tab")].filter((t) => t.style.display !== "none").map((t) => t.dataset.v);
+
+test("learning view: a tab only with the learning features, next to Rooms without schedules", () => {
+  assert.strictEqual(render(intHass({ [LIVING]: room("Living Room", 20, 21) }))._el.tabs.style.display, "none");
+  const c = render(learnHass());
+  assert.strictEqual(c._el.tabs.style.display, "");
+  same(tabsShown(c), ["rooms", "learning"]);
+  c._view = "week"; // not offered without schedules
+  c.hass = c._hass;
+  assert.strictEqual(c._view, "rooms");
+});
+
+test("learning view: now, progress, warm-ups with why one wasn't used, what it learned", async () => {
+  const h = learnHass();
+  const c = render(h);
+  c.shadowRoot.querySelector('.tab[data-v="learning"]').click();
+  assert.strictEqual(c._el.learnv.style.display, "");
+  assert.strictEqual(c._el.rooms.style.display, "none");
+  assert(c._el.learnv.textContent.includes("Loading"));
+  await new Promise((r) => setTimeout(r, 0));
+  same(h.ws[0], {
+    type: "call_service",
+    domain: INT,
+    service: "get_learning_history",
+    service_data: { kind: "warm_ups", days: 14, config_entry_id: "entry1" },
+    return_response: true,
+  });
+  const t = c._el.learnv.textContent;
+  assert(t.includes("Living Room warming up from 18.2° to 21.0° since 06:15"), t);
+  assert(t.includes("PID advice: lower Ki") && t.includes("2 of 2 warm-ups on the new Ki"));
+  assert(
+    t.includes("Night model: start the morning warm-up at 06:15") &&
+      t.includes("Last night ended 0.3° below the prediction"),
+  );
+  assert(t.includes("Gas per degree-day · proven") && t.includes("12 of 30 nights"));
+  assert(c._el.learnv.querySelector(".litem.proven"));
+  assert(t.includes("2 warm-ups (1 used for the advice), 1 top-up"), t);
+  const rows = [...c._el.learnv.querySelectorAll(".wrow")].map((r) => r.textContent);
+  assert.strictEqual(rows.length, 3);
+  assert(
+    rows[0].startsWith("Today 14:00") && rows[0].includes("Office · Top-up") && rows[0].includes("overshoot -0.1°"),
+    rows[0],
+  );
+  assert(rows[1].includes("Not used: schedule changed, odd reason"), rows[1]);
+  assert(rows[2].includes("18.0° to 21.0° in 55 min · overshoot +0.2°"), rows[2]);
+  assert(t.includes("Living Room: 2 bands fitted") && !t.includes("- Living"));
+  // Same states: nothing fetched or drawn again; a tap opens the sensor
+  c.hass = h;
+  assert.strictEqual(h.ws.length, 1);
+  const seen = [];
+  c.addEventListener("hass-more-info", (ev) => seen.push(ev.detail.entityId));
+  c._el.learnv.querySelector(".litem").click();
+  same(seen, ["sensor.heating_warm_up"]);
+  // The warm-up ends: fetched again
+  h.states["sensor.heating_warm_up"] = st("idle", {});
+  c.hass = h;
+  assert.strictEqual(h.ws.length, 2);
+  assert(c._el.learnv.textContent.includes("No warm-up right now"));
+  h.states["sensor.heating_night_prediction"] = st("learning", {});
+  c.hass = h;
+  assert(c._el.learnv.textContent.includes("Night model: learning"));
+});
+
+test("learning view: two systems on one device ask without an entry; errors and no records are said", async () => {
+  const h = learnHass({ entries: ["a", "b"], fail: true });
+  const c = render(h);
+  c._view = "learning";
+  c.hass = h;
+  await new Promise((r) => setTimeout(r, 0));
+  assert.strictEqual(h.ws[0].service_data.config_entry_id, undefined);
+  assert(c._el.learnv.textContent.includes("Couldn't load the warm-ups: no learning"));
+  const h2 = learnHass({ records: [] });
+  const c2 = render(h2);
+  c2._view = "learning";
+  c2.hass = h2;
+  await new Promise((r) => setTimeout(r, 0));
+  assert(c2._el.learnv.textContent.includes("No warm-ups recorded yet."));
+});
+
+chain.then(
+  () => {
+    console.log(`\n${n} tests passed`);
+    process.exit(0);
+  },
+  (err) => {
+    console.error(err);
+    process.exit(1);
+  },
+);

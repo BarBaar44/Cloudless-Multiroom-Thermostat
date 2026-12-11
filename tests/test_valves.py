@@ -54,6 +54,8 @@ async def test_every_valve_closed_stops_the_heat_request(hass: HomeAssistant, se
         hass.states.async_set("climate.boiler", "heat", {"temperature": 19})
         _trvs(hass, "idle")
         await _tick(hass)
+        # The closed valves are seen now, at this clock: on a slow runner the debounced recompute may not have run yet
+        await entry.runtime_data._async_apply()
         assert hass.states.get("sensor.heating_winning_room").state == "Living"  # not yet: the delay
         clock["now"] += 5 * 60
         await entry.runtime_data._async_apply()
