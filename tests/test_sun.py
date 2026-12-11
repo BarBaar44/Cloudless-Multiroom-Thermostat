@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
-from unittest.mock import patch
+from unittest.mock import PropertyMock, patch
 
 import pytest
 from homeassistant.config_entries import ConfigSubentryData
@@ -221,3 +221,45 @@ async def test_started_after_the_check_time_warms_up(hass: HomeAssistant, sunny_
     await _at(hass, freezer, SEVEN + timedelta(hours=4))  # 11:00, past the 10:00 check
     assert not calls
     assert _room(hass, "living")["temperature"] == 19.0
+
+
+# ------------------------------------------------- edge cases (quality scale test-coverage)
+async def test_forecast_reading_edge_cases(hass: HomeAssistant, sunny_house) -> None:
+    from custom_components.cloudless_multiroom_thermostat import sun as sun_mod
+
+    assert sun_mod._time("25:99", "05:00:00").hour == 5
+    sun = sunny_house.runtime_data.scheduler.sun
+    hourly_mild = [{"datetime": (SEVEN + timedelta(hours=h)).isoformat(), "condition": "sunny"} for h in range(2)]
+
+    async def run(hourly: list, daily: list, settings: dict | None = None) -> bool | None:
+        async def forecast(_entity_id: str, kind: str) -> list:
+            return hourly if kind == "hourly" else daily
+
+        with (
+            patch.object(sun, "_async_forecast", side_effect=forecast),
+            patch.object(
+                type(sun), "_settings", new_callable=PropertyMock, return_value={**sun._settings, **(settings or {})}
+            ),
+        ):
+            return await sun._async_sunny(SEVEN)
+
+    # No hourly forecast: the daily one decides; no forecast at all: unknown
+    assert await run([], [{"condition": "sunny", "temperature": 14}]) is True
+    assert await run([], []) is None
+    # Mild from the hourly maximum today when the daily forecast has no high
+    hot = [{**f, "temperature": 15} for f in hourly_mild]
+    assert await run(hot, [], {"sun_mild_above": 12}) is True
+    assert await run(hourly_mild, [], {"sun_mild_above": 12}) is None  # no temperatures
+
+
+async def test_unreadable_lux_counts_as_dark(hass: HomeAssistant, sunny_house) -> None:
+    sun = sunny_house.runtime_data.scheduler.sun
+    hass.states.async_set("sensor.lux", "unavailable")
+    assert sun._dark() is True
+    hass.states.async_set("sensor.lux", "bright")
+    assert sun._dark() is True
+
+
+async def test_forecast_service_failure_is_no_forecast(hass: HomeAssistant, sunny_house) -> None:
+    sun = sunny_house.runtime_data.scheduler.sun
+    assert await sun._async_forecast("weather.home", "hourly") == []  # no weather service registered
