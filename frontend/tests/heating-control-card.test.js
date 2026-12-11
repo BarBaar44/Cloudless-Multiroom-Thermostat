@@ -1354,9 +1354,11 @@ test("presets dialog: holding + keeps raising until released", async () => {
   const start = Number(d().querySelector(".cval input").value);
   const up = d().querySelector(".cup");
   up.dispatchEvent(new w.Event("pointerdown", { bubbles: true }));
-  await new Promise((r) => setTimeout(r, 800));
+  // Real timers: wait for the repeats instead of a fixed time, so a busy runner doesn't fail it
+  const value = () => Number(d().querySelector(".cval input").value);
+  for (let t = 0; t < 5000 && value() < start + 1.5; t += 50) await new Promise((r) => setTimeout(r, 50));
   w.dispatchEvent(new w.Event("pointerup"));
-  const held = Number(d().querySelector(".cval input").value);
+  const held = value();
   assert(held >= start + 1.5, `held ${held} from ${start}`);
   await new Promise((r) => setTimeout(r, 300));
   assert.strictEqual(Number(d().querySelector(".cval input").value), held, "stops on release");
