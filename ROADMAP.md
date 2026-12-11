@@ -125,9 +125,10 @@ Released 2026-12-11 (planned as v2.1.1, released as a minor for its size). The s
 
 ### v2.2.1: easier to set up
 
-Milestone [v2.2.1](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/14). Fewer questions on day one, without taking any away.
+Released 2026-12-11. Milestone [v2.2.1](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/14). Fewer questions on day one, without taking any away.
 
 - **Fewer fields, more filled in** ([#308](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/308)): expert fields in closed sections, a new room's sensor and TRVs suggested from the area with its name, the learning page filled from the heat source's own device.
+- **Home Assistant quality scale Silver** ([#314](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/314)): unavailable devices logged once when they go and when they are back, and every module tested above 95 %.
 
 ### v2.3: gains from a model, cooler water, a safe boiler
 
