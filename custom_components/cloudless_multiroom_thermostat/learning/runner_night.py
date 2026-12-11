@@ -117,6 +117,7 @@ class NightMixin:
             record["tau_h"],
             record["prediction_error"],
         )
+        await self.async_refresh_live()
 
     def _comfort_at(self: LearningRunner, now: datetime) -> datetime:
         day = now + timedelta(days=1) if now.hour >= 12 else now
@@ -196,5 +197,6 @@ class NightMixin:
                 "cooling_per_room": [
                     {"room": r["room"], "tau_h": r["tau_h"], "nights": r["nights"]} for r in self._cooling
                 ],
+                **self._night_error,
             },
         )

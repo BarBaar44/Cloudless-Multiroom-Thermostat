@@ -55,7 +55,6 @@ from .const import (
     CONF_LEARN_MEMBER_ID,
     CONF_LEARN_MIN_MODULATION,
     CONF_LEARN_MIN_POWER,
-    CONF_LEARN_NOTIFY,
     CONF_LEARN_OUTDOOR,
     CONF_LEARN_PEOPLE,
     CONF_LEARN_RETURN,
@@ -96,7 +95,6 @@ from .const import (
     DEFAULT_MAX_TEMP,
     DEFAULT_MIN_TEMP,
     DEFAULT_NO_SCHEDULE_TEMP,
-    DEFAULT_NOTIFY,
     DEFAULT_OFF_TEMP,
     DEFAULT_SKIP_UNCHANGED,
     DEFAULT_STEP,
@@ -114,7 +112,6 @@ from .const import (
     HEAT_SOURCE_OTGW,
     HEAT_SOURCE_SWITCH,
     HEAT_SOURCE_TYPES,
-    NOTIFY_MODES,
     PRESET_ECO,
     PRESET_WARM,
     SCHEDULING_OFF_CHOICE,
@@ -407,13 +404,6 @@ def learning_schema(rooms: dict[str, str], diyless: bool = False) -> vol.Schema:
             vol.Optional(CONF_LEARN_KD): _entities("number"),
             vol.Optional(CONF_LEARN_INTEGRAL): _entities("sensor"),
             vol.Required(CONF_LEARN_AUTO_APPLY, default=False): selector.BooleanSelector(),
-            vol.Required(CONF_LEARN_NOTIFY, default=DEFAULT_NOTIFY): selector.SelectSelector(
-                selector.SelectSelectorConfig(
-                    options=NOTIFY_MODES,
-                    translation_key=CONF_LEARN_NOTIFY,
-                    mode=selector.SelectSelectorMode.DROPDOWN,
-                )
-            ),
             vol.Optional(CONF_LEARN_GAS_BEFORE6): _entities("sensor"),
             vol.Optional(CONF_LEARN_GAS_AFTER6): _entities("sensor"),
         }

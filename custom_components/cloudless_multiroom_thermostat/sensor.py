@@ -14,6 +14,7 @@ from homeassistant.components.sensor import (
 from homeassistant.const import (
     PERCENTAGE,
     EntityCategory,
+    UnitOfPower,
     UnitOfPressure,
     UnitOfTemperature,
     UnitOfTime,
@@ -53,6 +54,8 @@ async def async_setup_entry(
             async_add_entities([DecisionSensor(controller, controller.rooms[sub_id])], config_subentry_id=sub_id)
     if controller.learning is not None:
         async_add_entities([LearningSensor(controller, desc) for desc in LEARNING_SENSORS + LEARNING_STAT_SENSORS])
+    # The evening report sensor is gone since v2.1.1 (#119)
+    remove_entity(hass, "sensor", f"{controller.entry.entry_id}_learn_report")
     if controller.diyless is not None:
         async_add_entities([DiylessSensor(controller, desc) for desc in DIYLESS_SENSORS])
     else:
@@ -219,12 +222,50 @@ LEARNING_SENSORS: tuple[LearningSensorDescription, ...] = (
         icon="mdi:tune-variant",
     ),
     LearningSensorDescription(
-        # State: when the report was made. Attributes: the report by section,
-        # plus the whole text for a Markdown card
-        key="report",
-        translation_key="learn_report",
-        device_class=SensorDeviceClass.TIMESTAMP,
-        icon="mdi:clipboard-text-outline",
+        key="warm_up",
+        translation_key="learn_warm_up",
+        device_class=SensorDeviceClass.ENUM,
+        options=["idle", "warming_up", "watching"],
+        icon="mdi:radiator",
+    ),
+    LearningSensorDescription(
+        key="learning_progress",
+        translation_key="learn_progress",
+        icon="mdi:school-outline",
+    ),
+    LearningSensorDescription(
+        # Bands with a fitted model, over every room
+        key="heat_up_model",
+        translation_key="learn_heat_up_model",
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        icon="mdi:chart-bell-curve-cumulative",
+    ),
+    LearningSensorDescription(
+        # Top-ups recorded, over every room
+        key="hold_profile",
+        translation_key="learn_hold_profile",
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        icon="mdi:chart-timeline-variant",
+    ),
+    LearningSensorDescription(
+        # Outdoor bands with a learned steady flow
+        key="heating_curve",
+        translation_key="learn_heating_curve",
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        icon="mdi:chart-line",
+    ),
+    LearningSensorDescription(
+        key="boiler_min_power",
+        translation_key="learn_boiler_min_power",
+        device_class=SensorDeviceClass.POWER,
+        native_unit_of_measurement=UnitOfPower.KILO_WATT,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=1,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        icon="mdi:fire-circle",
     ),
 )
 
@@ -244,7 +285,7 @@ def _stat(source: str, key: str, unit: str | None, precision: int, icon: str) ->
 
 # Numbers kept as attributes of the sensors above, promoted to their own
 # sensors because Home Assistant keeps no long-term statistics for attributes.
-# The attributes stay: the card and the report use them. Temperature values
+# The attributes stay: the card uses them. Temperature values
 # are differences, so no temperature device class.
 LEARNING_STAT_SENSORS: tuple[LearningSensorDescription, ...] = (
     _stat("last_overshoot", "rise_min", UnitOfTime.MINUTES, 0, "mdi:timer-sand"),

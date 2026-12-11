@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Live learning data instead of the evening report** ([#119](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/119)). The 21:00 report, its sensor, the Evening notification option and the `experimental_report` service are gone. Each part is now a sensor that updates when its data changes: the warm-up in progress, learning progress, heat-up model, hold profile, heating curve learned and boiler minimum power; the PID advice shows the automatic check in progress and the night prediction how far off the last night was. Changes are events on the new **Learning events** entity (a warm-up finished, an automatic PID change, a boiler setting, a feature proven or needing more data, a file moved aside), to notify from in an automation. The new action `get_learning_history` returns the records of a learning file. A switch point during a warm-up now shows as `schedule_changed`. The night prediction still runs at 21:00. Replacing an automation or card that used the report: [Upgrading](docs/upgrading.md#v211-live-learning-data).
+
 ## 2.1.0
 
 Safer valves, clearer decisions, and the integration in Dutch. Every room now says why it has its target, TRV commands are checked, the boiler no longer fires into closed valves, one room can keep a bypass open, valves can be exercised against limescale, and a DIYLess on its stock firmware needs no MQTT YAML any more.

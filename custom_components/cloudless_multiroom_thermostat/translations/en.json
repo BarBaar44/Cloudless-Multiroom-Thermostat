@@ -109,7 +109,6 @@
           "learn_kd": "PID Kd",
           "learn_integral": "PID integral",
           "learn_auto_apply": "Apply PID advice automatically",
-          "learn_notify": "Evening notification",
           "learn_gas_price_before6": "Gas price tomorrow before 06:00",
           "learn_gas_price_after6": "Gas price tomorrow after 06:00"
         },
@@ -122,17 +121,16 @@
           "learn_gas": "Total gas meter (m³), with long-term statistics.",
           "learn_flame": "With hot water active and central heating active: splits each day's gas into hot water and heating.",
           "learn_dhw_rate": "Leave empty: measured automatically from showers outside heating hours (0.019 until enough are collected). Set it only to pin your own value. Only days split from now on use a change.",
-          "learn_max_ch": "Optional: the highest flow temperature the thermostat asks for (with thermostat.yaml the Central heating max flow temperature number; otherwise the boiler's maximum CH setpoint, if the boiler really stops there). Stored with each warm-up so warm-ups with a different limit are not compared, and the PID advice limits scale with it; a change shows in the evening report.",
+          "learn_max_ch": "Optional: the highest flow temperature the thermostat asks for (with thermostat.yaml the Central heating max flow temperature number; otherwise the boiler's maximum CH setpoint, if the boiler really stops there). Stored with each warm-up so warm-ups with a different limit are not compared, and the PID advice limits scale with it; a change is a Learning event.",
           "learn_flow_request": "Optional: the flow temperature the thermostat asks the boiler for (with thermostat.yaml the Central heating requested flow temperature sensor). Stored with each warm-up next to the real flow, to check that the flow stays at the limit; collected for a heating curve later.",
-          "learn_member_id": "Optional: the boiler's OpenTherm member ID, a number that identifies its maker (with thermostat.yaml the Boiler member ID sensor). Shown in the evening report; later used to suggest a boiler profile, which you always confirm.",
+          "learn_member_id": "Optional: the boiler's OpenTherm member ID, a number that identifies its maker (with thermostat.yaml the Boiler member ID sensor). Shown on the Boiler minimum power sensor; later used to suggest a boiler profile, which you always confirm.",
           "learn_max_capacity": "Optional: the boiler's maximum capacity in kW as it reports it (with thermostat.yaml the Boiler maximum capacity sensor). With the minimum modulation it gives the boiler minimum power.",
           "learn_min_modulation": "Optional: the boiler's minimum modulation in % as it reports it (with thermostat.yaml the Boiler minimum modulation sensor).",
-          "learn_min_power": "Leave empty: measured from warm-ups where the boiler cycles because the room needs less than its smallest flame. Set it only to pin the value from the boiler manual (minimum load, in kW). Without it, a boiler that reports its maximum capacity and minimum modulation gives the value; otherwise it is measured. Shown in the evening report; buffer rooms will use it later.",
-          "learn_dhw_setpoint": "Optional: a sensor that shows the boiler's hot water temperature setting. Pick a sensor, not a number or slider you can change: if Home Assistant can change this value, the thermostat may send it to the boiler, and some boilers stop working when that happens. Only read, never written. Stored with each gas day; a change shows in the evening report.",
+          "learn_min_power": "Leave empty: measured from warm-ups where the boiler cycles because the room needs less than its smallest flame. Set it only to pin the value from the boiler manual (minimum load, in kW). Without it, a boiler that reports its maximum capacity and minimum modulation gives the value; otherwise it is measured. Shown on the Boiler minimum power sensor; buffer rooms will use it later.",
+          "learn_dhw_setpoint": "Optional: a sensor that shows the boiler's hot water temperature setting. Pick a sensor, not a number or slider you can change: if Home Assistant can change this value, the thermostat may send it to the boiler, and some boilers stop working when that happens. Only read, never written. Stored with each gas day; a change is a Learning event.",
           "learn_kp": "Kp, Ki and Kd of the ESPHome PID in thermostat.yaml (or input number helpers that mirror it). With all three set, warm-ups get tuning advice. Not used with the On/off switch, the OpenTherm Gateway, or numbers from other firmware: their scale differs. See Thermostat requirements (docs/thermostat.md in the repository).",
           "learn_integral": "Optional PID integral sensor (ESPHome reports it x100).",
-          "learn_auto_apply": "Off by default. On: after each warm-up the advice is written to the Kp or Ki number (one value, 10% at most, within the limits); after 2 more warm-ups in the same outdoor band the change stays only when the problem got smaller, otherwise it is reverted and never tried again. Every change shows in the evening report. Needs all three PID numbers.",
-          "learn_notify": "The 21:00 report always goes to the Learning features report sensor (show it with a Markdown card). Events only: a notification only when something happened that day (a PID change applied, kept or reverted, a boiler setting changed, a feature proved itself or needs more data again, an unreadable file moved aside). Summary: three lines every evening, plus events. Full report: the whole report, as before 1.7.0.",
+          "learn_auto_apply": "Off by default. On: after each warm-up the advice is written to the Kp or Ki number (one value, 10% at most, within the limits); after 2 more warm-ups in the same outdoor band the change stays only when the problem got smaller, otherwise it is reverted and never tried again. Every change is a Learning event. Needs all three PID numbers.",
           "learn_gas_price_before6": "Optional, shown next to the night prediction (for example Frank Energie).",
           "learn_diyless": "Your heat source is a DIYLess thermostat. On: the integration reads its state over MQTT and adds sensors for the burner flame, hot water, central heating, flow temperature, requested flow temperature, modulation, water pressure and fault. They feed the fields below that you leave empty; a field you fill in wins. Needs the MQTT integration."
         }
@@ -338,14 +336,6 @@
         "eco": "Lower rooms to eco"
       }
     },
-    "learn_notify": {
-      "options": {
-        "off": "Off",
-        "events": "Events only",
-        "summary": "Short summary",
-        "full": "Full report"
-      }
-    },
     "initial_schedule": {
       "options": {
         "default_week": "Warm 07:00 to 22:00, Eco the rest of the day",
@@ -362,6 +352,16 @@
         "rainy": "Rainy",
         "snowy": "Snowy",
         "windy": "Windy"
+      }
+    },
+    "learning_history_kind": {
+      "options": {
+        "warm_ups": "Warm-ups",
+        "nights": "Nights",
+        "heat_up": "Heat-up model",
+        "hold": "Hold profile",
+        "heating_curve": "Heating curve",
+        "gas_days": "Gas days"
       }
     }
   },
@@ -422,9 +422,6 @@
       "learn_recommendation": {
         "name": "PID advice"
       },
-      "learn_report": {
-        "name": "Learning features report"
-      },
       "learn_rise_min": {
         "name": "Last warm-up rise time"
       },
@@ -466,6 +463,29 @@
       },
       "diyless_pressure": {
         "name": "Boiler water pressure"
+      },
+      "learn_warm_up": {
+        "name": "Warm-up",
+        "state": {
+          "idle": "Idle",
+          "warming_up": "Warming up",
+          "watching": "On target, watching the overshoot"
+        }
+      },
+      "learn_progress": {
+        "name": "Learning progress"
+      },
+      "learn_heat_up_model": {
+        "name": "Heat-up model"
+      },
+      "learn_hold_profile": {
+        "name": "Hold profile"
+      },
+      "learn_heating_curve": {
+        "name": "Heating curve learned"
+      },
+      "learn_boiler_min_power": {
+        "name": "Boiler minimum power"
       }
     },
     "binary_sensor": {
@@ -497,6 +517,23 @@
           }
         }
       }
+    },
+    "event": {
+      "learning": {
+        "name": "Learning events",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "warm_up_finished": "Warm-up finished",
+              "pid_changed": "PID changed automatically",
+              "boiler_settings_changed": "Boiler settings changed",
+              "feature_proven": "Feature proven",
+              "feature_needs_more_data": "Feature needs more data again",
+              "file_moved_aside": "Learning file moved aside"
+            }
+          }
+        }
+      }
     }
   },
   "services": {
@@ -515,16 +552,6 @@
         "config_entry_id": {
           "name": "Heating system",
           "description": "Optional. Only rooms of this heating system."
-        }
-      }
-    },
-    "experimental_report": {
-      "name": "Learning features report",
-      "description": "Post the learning features report now (it is also posted every evening at 21:00).",
-      "fields": {
-        "config_entry_id": {
-          "name": "Heating system",
-          "description": "Optional. Only this heating system."
         }
       }
     },
@@ -631,6 +658,24 @@
           "description": "Per room climate: a temperature per preset, or null for not used. Presets left out keep their value."
         }
       }
+    },
+    "get_learning_history": {
+      "name": "Get learning history",
+      "description": "Returns the records of one learning file (warm-ups, nights, heat-up model, hold profile, heating curve or gas days) from the last days, for the Heating Control Card or a script. Nothing leaves Home Assistant.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Heating system",
+          "description": "Optional when there is one heating system."
+        },
+        "kind": {
+          "name": "Records",
+          "description": "Which learning file."
+        },
+        "days": {
+          "name": "Days",
+          "description": "The last this many days; 0 is everything in the file."
+        }
+      }
     }
   },
   "exceptions": {
@@ -672,6 +717,9 @@
     },
     "temperature_out_of_range": {
       "message": "{room}: {temperature} °C is outside its range of {low} to {high} °C"
+    },
+    "no_learning": {
+      "message": "The learning features are off for this heating system."
     }
   },
   "issues": {

@@ -23,7 +23,7 @@ from pytest_homeassistant_custom_component.common import (
 from custom_components.cloudless_multiroom_thermostat.const import DOCS_LEARNING_URL, DOMAIN
 from custom_components.cloudless_multiroom_thermostat.learning import gas_core, night_core, store, tuner_core
 from custom_components.cloudless_multiroom_thermostat.learning import runner as runner_mod
-from custom_components.cloudless_multiroom_thermostat.learning import runner_report as report_mod
+from custom_components.cloudless_multiroom_thermostat.learning import runner_live as live_mod
 
 from .test_hold import _top_up
 from .test_integration import HALLWAY, LIVING, OFFICE, SYSTEM, _states
@@ -484,25 +484,30 @@ async def test_gas_split_from_recorder_data(hass: HomeAssistant) -> None:
     assert day["rate_gas"] == pytest.approx(0.05, abs=0.001)
 
 
-async def test_report_notification(hass: HomeAssistant) -> None:
-    await _setup(hass, {**EXP, "learn_gas": None})
-    created = []
-    with patch.object(
-        report_mod.persistent_notification, "async_create", side_effect=lambda h, m, **kw: created.append((m, kw))
-    ):
-        await hass.services.async_call(DOMAIN, "experimental_report", {}, blocking=True)
-    assert len(created) == 1
-    message, kw = created[0]
-    assert "no complete warm-up episodes today" in message
-    assert "Night, Living" in message
-    assert "set a gas meter and an outdoor sensor" in message
-    assert "Learning progress:" in message
-    assert "Night model: 0 of 30 predicted nights" in message
-    assert DOCS_LEARNING_URL in message
-    assert kw["notification_id"].endswith("_report")
+async def test_live_sensors_after_start(hass: HomeAssistant, entity_registry: er.EntityRegistry) -> None:
+    """#119: the learning progress and the models are sensors from the start; the report is gone."""
+    entry = await _setup(hass, {**EXP, "learn_gas": None})
+    old = entity_registry.async_get_or_create(
+        "sensor", DOMAIN, f"{entry.entry_id}_learn_report", config_entry=entry, suggested_object_id="heating_report"
+    )
+    store.write_state(entry.runtime_data.learning.f_report, {"at": "x"})
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entity_registry.async_get(old.entity_id) is None
+    assert not os.path.exists(entry.runtime_data.learning.f_report)
+    assert not hass.services.has_service(DOMAIN, "experimental_report")
+    progress_state = hass.states.get("sensor.heating_learning_progress")
+    assert progress_state.state == "0"
+    assert progress_state.attributes["features"] == 3
+    assert "0 of 30 predicted nights" in progress_state.attributes["night"]["text"]
+    assert progress_state.attributes["night"]["proven"] is False
+    assert hass.states.get("sensor.heating_warm_up").state == "idle"
+    assert hass.states.get("sensor.heating_heat_up_model").state == "0"
+    assert hass.states.get("sensor.heating_boiler_minimum_power").attributes["source"] == "measuring"
+    assert hass.states.get("event.heating_learning_events") is not None
 
 
-async def test_report_shows_the_hold_profile(hass: HomeAssistant) -> None:
+async def test_live_hold_profile(hass: HomeAssistant) -> None:
     """Top-ups with kept samples get a hold record (#163), also the ones from before, and a report line."""
     entry = await _setup(hass, {**EXP, "learn_gas": None})
     runner = entry.runtime_data.learning
@@ -522,18 +527,19 @@ async def test_report_shows_the_hold_profile(hass: HomeAssistant) -> None:
         }
         store.append_episode(runner.f_episodes, record)
         store.write_samples(runner.dir, start, {"start": start, "kind": "top_up", "samples": samples})
-    with patch.object(report_mod.persistent_notification, "async_create"):
-        await hass.services.async_call(DOMAIN, "experimental_report", {}, blocking=True)
+    await runner.async_refresh_live()
+    await hass.async_block_till_done()
     records = store.read_episodes(runner.f_hold)
     assert len(records) == 6
     assert records[-1]["prediction"]["error"] == 0.0
-    attrs = hass.states.get("sensor.heating_learning_features_report").attributes
-    assert "Coast after top-ups" in attrs["text"]
-    assert "Living, 6 top-ups" in attrs["text"]
-    assert attrs["hold"][0]["blocks"]["10_13"]["median"] == 0.3
+    state = hass.states.get("sensor.heating_hold_profile")
+    assert state.state == "6"
+    assert "Coast after top-ups" in state.attributes["text"]
+    assert "Living, 6 top-ups" in state.attributes["text"]
+    assert state.attributes["rooms"][0]["blocks"]["10_13"]["median"] == 0.3
 
 
-async def test_report_shows_the_learned_heating_curve(hass: HomeAssistant) -> None:
+async def test_live_learned_heating_curve(hass: HomeAssistant) -> None:
     """Hold intervals of the room followed become curve records (#167) and a report line; nothing is written."""
     entry = await _setup(hass, {**EXP, "learn_gas": None})
     runner = entry.runtime_data.learning
@@ -558,23 +564,24 @@ async def test_report_shows_the_learned_heating_curve(hass: HomeAssistant) -> No
             }
             store.append_episode(runner.f_episodes, record)
     writes = async_mock_service(hass, "number", "set_value")
-    with patch.object(report_mod.persistent_notification, "async_create"):
-        await hass.services.async_call(DOMAIN, "experimental_report", {}, blocking=True)
+    await runner.async_refresh_live()
+    await hass.async_block_till_done()
     assert writes == []
     records = store.read_episodes(runner.f_curve)
     holds = [r for r in records if "hold_flow" in r]
     assert len(holds) == 8
     assert holds[0]["hold_flow"] == 20.0
     assert holds[-1]["prediction"]["error"] == 0.0
-    attrs = hass.states.get("sensor.heating_learning_features_report").attributes
-    assert "Heating curve (learned, never applied): Living" in attrs["text"]
-    assert attrs["curve"]["bands"]["0_8"]["suggested"] == 25.0  # 20 + 5 headroom, at the bottom of the range
+    state = hass.states.get("sensor.heating_heating_curve_learned")
+    assert state.state == "1"
+    assert "Heating curve (learned, never applied): Living" in state.attributes["text"]
+    assert state.attributes["bands"]["0_8"]["suggested"] == 25.0  # 20 + 5 headroom, at the bottom of the range
 
 
 async def test_evening_prediction_uses_forecast(hass: HomeAssistant) -> None:
     from homeassistant.core import SupportsResponse
 
-    entry = await _setup(hass, {**EXP, "learn_weather": "weather.home", "learn_notify": "full"})
+    entry = await _setup(hass, {**EXP, "learn_weather": "weather.home"})
     runner = entry.runtime_data.learning
     asked = []
 
@@ -590,11 +597,7 @@ async def test_evening_prediction_uses_forecast(hass: HomeAssistant) -> None:
         }
 
     hass.services.async_register("weather", "get_forecasts", get_forecasts, supports_response=SupportsResponse.ONLY)
-    created = []
-    with patch.object(
-        report_mod.persistent_notification, "async_create", side_effect=lambda h, m, **kw: created.append(m)
-    ):
-        await runner._async_scheduled_report()
+    await runner._async_evening()
     await hass.async_block_till_done()
     assert asked
     assert asked[0]["type"] == "hourly"
@@ -604,7 +607,6 @@ async def test_evening_prediction_uses_forecast(hass: HomeAssistant) -> None:
     assert state.attributes["outdoor_min"] == 5.0
     saved = _read_json(runner.f_night_state)
     assert saved["prediction"]["morning_target"] == 19.0  # the room's warm temperature
-    assert "Tonight" in created[0]
 
 
 async def _forecast_retry_setup(hass: HomeAssistant, fail_times: int, extra: dict | None = None):
@@ -612,7 +614,7 @@ async def _forecast_retry_setup(hass: HomeAssistant, fail_times: int, extra: dic
     from homeassistant.core import SupportsResponse
     from homeassistant.exceptions import ServiceValidationError
 
-    entry = await _setup(hass, {**EXP, "learn_weather": "weather.home", "learn_notify": "full", **(extra or {})})
+    entry = await _setup(hass, {**EXP, "learn_weather": "weather.home", **(extra or {})})
     asked = []
 
     async def get_forecasts(call):
@@ -632,21 +634,16 @@ async def _forecast_retry_setup(hass: HomeAssistant, fail_times: int, extra: dic
     return entry.runtime_data.learning, asked
 
 
-async def test_forecast_retry_replaces_report_when_it_works(hass: HomeAssistant) -> None:
+async def test_forecast_retry_when_it_works(hass: HomeAssistant) -> None:
     runner, asked = await _forecast_retry_setup(hass, fail_times=1)
-    created, retries = [], []
+    retries = []
 
     def call_later(_hass, delay, action):
         retries.append((delay, action))
         return lambda: None
 
-    with (
-        patch.object(
-            report_mod.persistent_notification, "async_create", side_effect=lambda h, m, **kw: created.append(m)
-        ),
-        patch.object(report_mod, "async_call_later", side_effect=call_later),
-    ):
-        await runner._async_scheduled_report()
+    with patch.object(live_mod, "async_call_later", side_effect=call_later):
+        await runner._async_evening()
         saved = _read_json(runner.f_night_state)
         assert saved["prediction"]["outdoor_min"] is None
         first = saved["prediction"]
@@ -659,7 +656,6 @@ async def test_forecast_retry_replaces_report_when_it_works(hass: HomeAssistant)
         await retries[0][1](dt_util.utcnow())
     assert len(asked) == 2
     assert len(retries) == 1
-    assert len(created) == 2  # the report is replaced
     saved = _read_json(runner.f_night_state)
     assert saved["prediction"]["outdoor_min"] == 5.0
     # The retry predicts as of the first attempt: the evening drop runs from 21:00
@@ -669,82 +665,99 @@ async def test_forecast_retry_replaces_report_when_it_works(hass: HomeAssistant)
 
 async def test_forecast_retry_stops_after_two_repeats(hass: HomeAssistant) -> None:
     runner, asked = await _forecast_retry_setup(hass, fail_times=99)
-    created, retries = [], []
+    retries = []
 
     def call_later(_hass, delay, action):
         retries.append(action)
         return lambda: None
 
-    with (
-        patch.object(
-            report_mod.persistent_notification, "async_create", side_effect=lambda h, m, **kw: created.append(m)
-        ),
-        patch.object(report_mod, "async_call_later", side_effect=call_later),
-    ):
-        await runner._async_scheduled_report()
+    with patch.object(live_mod, "async_call_later", side_effect=call_later):
+        await runner._async_evening()
         await retries[0](dt_util.utcnow())
         await retries[1](dt_util.utcnow())
     assert len(asked) == 3
     assert len(retries) == 2
-    assert len(created) == 1  # a failed retry doesn't post the report again
 
 
 async def test_no_forecast_retry_when_forecast_works(hass: HomeAssistant) -> None:
     runner, _asked = await _forecast_retry_setup(hass, fail_times=0)
-    with (
-        patch.object(report_mod.persistent_notification, "async_create"),
-        patch.object(report_mod, "async_call_later") as call_later,
-    ):
-        await runner._async_scheduled_report()
+    with patch.object(live_mod, "async_call_later") as call_later:
+        await runner._async_evening()
     call_later.assert_not_called()
 
 
-async def test_forecast_retry_keeps_boiler_line(hass: HomeAssistant) -> None:
-    """The replaced report still says the boiler settings changed."""
-    from custom_components.cloudless_multiroom_thermostat.learning import store
+def _events(hass: HomeAssistant, entry) -> list[tuple[str, dict]]:
+    """Capture the learning events of a system."""
+    from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
-    runner, _asked = await _forecast_retry_setup(hass, fail_times=1, extra={"learn_max_ch": "sensor.max_ch"})
-    hass.states.async_set("sensor.max_ch", "40")
-    store.write_state(runner.f_state, {"boiler": {"max_ch": 47.5}})
-    created, retries = [], []
+    from custom_components.cloudless_multiroom_thermostat.learning.runner_common import signal_learning_event
 
-    def call_later(_hass, delay, action):
-        retries.append(action)
-        return lambda: None
-
-    with (
-        patch.object(
-            report_mod.persistent_notification, "async_create", side_effect=lambda h, m, **kw: created.append(m)
-        ),
-        patch.object(report_mod, "async_call_later", side_effect=call_later),
-    ):
-        await runner._async_scheduled_report()
-        await retries[0](dt_util.utcnow())
-    assert len(created) == 2
-    line = "Boiler settings changed since the last report: max flow 47.5 -> 40 degC"
-    assert all(line in m for m in created)
+    fired: list[tuple[str, dict]] = []
+    async_dispatcher_connect(hass, signal_learning_event(entry.entry_id), lambda t, d: fired.append((t, d)))
+    return fired
 
 
-async def test_manual_report_keeps_boiler_line_for_evening(hass: HomeAssistant) -> None:
-    """A report on demand shows a boiler change but leaves it for the 21:00 report."""
-    from custom_components.cloudless_multiroom_thermostat.learning import store
+async def test_history_service(hass: HomeAssistant) -> None:
+    """#119: get_learning_history returns the records of the last days, without their samples."""
+    entry = await _setup(hass, {**EXP, "learn_gas": None})
+    runner = entry.runtime_data.learning
+    today = dt_util.now().date()
+    for days_ago in (0, 3, 30):
+        day = (today - timedelta(days=days_ago)).isoformat()
+        store.append_episode(runner.f_episodes, {"start": f"{day}T06:30:00+01:00", "valid": True, "samples": [1]})
+    result = await hass.services.async_call(
+        DOMAIN, "get_learning_history", {"kind": "warm_ups"}, blocking=True, return_response=True
+    )
+    assert result["kind"] == "warm_ups"
+    assert len(result["records"]) == 2
+    assert "samples" not in result["records"][0]
+    result = await hass.services.async_call(
+        DOMAIN, "get_learning_history", {"kind": "warm_ups", "days": 0}, blocking=True, return_response=True
+    )
+    assert len(result["records"]) == 3
+    result = await hass.services.async_call(
+        DOMAIN, "get_learning_history", {"kind": "nights"}, blocking=True, return_response=True
+    )
+    assert result["records"] == []
 
-    runner, _asked = await _forecast_retry_setup(hass, fail_times=0, extra={"learn_max_ch": "sensor.max_ch"})
-    hass.states.async_set("sensor.max_ch", "40")
-    store.write_state(runner.f_state, {"boiler": {"max_ch": 47.5}})
-    created = []
-    line = "Boiler settings changed since the last report: max flow 47.5 -> 40 degC"
-    with patch.object(
-        report_mod.persistent_notification, "async_create", side_effect=lambda h, m, **kw: created.append(m)
-    ):
-        await runner.async_report()
-        assert store.read_state(runner.f_state)["boiler"] == {"max_ch": 47.5}
-        await runner._async_scheduled_report()
-        assert store.read_state(runner.f_state)["boiler"] == {"max_ch": 40.0}
-        await runner.async_report()
-    assert line in created[0]
-    assert line in created[1]
-    assert line not in created[2]
+
+async def test_history_service_needs_learning(hass: HomeAssistant) -> None:
+    from homeassistant.exceptions import ServiceValidationError
+
+    await _setup(hass, {})
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            DOMAIN, "get_learning_history", {"kind": "warm_ups"}, blocking=True, return_response=True
+        )
+
+
+async def test_progress_and_file_events(hass: HomeAssistant) -> None:
+    """A feature that needs more data again and a file moved aside are events (#119)."""
+    entry = await _setup(hass, {**EXP, "learn_gas": None})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    runner = entry.runtime_data.learning
+    fired = _events(hass, entry)
+    await runner.async_refresh_live()
+    assert fired == []  # nothing changed since the start
+    store.write_state(
+        runner.f_live, {"done": {"gas": True, "night": False, "pid": False}, "files_at": "2000-01-01T00:00:00+00:00"}
+    )
+    bad = runner.f_state
+    with open(bad, "w") as f:
+        f.write("not json")
+    await runner.async_refresh_live()
+    types = [t for t, _ in fired]
+    assert "feature_needs_more_data" in types
+    assert fired[types.index("feature_needs_more_data")][1]["feature"] == "gas"
+    assert "file_moved_aside" in types
+
+
+async def test_refresh_failure_is_logged(hass: HomeAssistant, caplog) -> None:
+    entry = await _setup(hass, {**EXP, "learn_gas": None})
+    runner = entry.runtime_data.learning
+    with patch.object(runner, "_async_refresh_live", side_effect=ValueError("odd")):
+        await runner.async_refresh_live()
+    assert "Updating the live learning sensors failed" in caplog.text
 
 
 def test_split_day_uses_dhw_rate() -> None:
@@ -1188,33 +1201,28 @@ async def test_gas_split_without_boiler_settings(hass: HomeAssistant) -> None:
     assert "dhw_setpoint" not in day
 
 
-async def test_report_shows_boiler_setting_change(hass: HomeAssistant) -> None:
-    entry = await _setup(hass, {**EXP, **BOILER, "learn_gas": None, "learn_notify": "full"})
-    runner = entry.runtime_data.learning
+async def test_boiler_setting_change_is_an_event(hass: HomeAssistant) -> None:
+    """#119: a changed boiler setting is an event when it changes, not a line at 21:00."""
     hass.states.async_set("sensor.max_ch", "47.5")
     hass.states.async_set("sensor.dhw_set", "65")
-    created = []
-
-    async def report():
-        # The 21:00 report: only that one stores the boiler settings
-        await runner._async_scheduled_report()
-
-    with patch.object(
-        report_mod.persistent_notification, "async_create", side_effect=lambda h, m, **kw: created.append(m)
-    ):
-        await report()  # first report: only remembers the values
-        hass.states.async_set("sensor.max_ch", "40")
-        hass.states.async_set("sensor.dhw_set", "unavailable")
-        await report()
-        hass.states.async_set("sensor.dhw_set", "50")
-        await report()
-        await report()  # nothing changed
-
-    assert "Boiler settings changed" not in created[0]
-    assert "Boiler settings changed since the last report: max flow 47.5 -> 40 degC" in created[1]
-    assert "hot water 65" not in created[1]  # unavailable is not a change
-    assert "Boiler settings changed since the last report: hot water 65 -> 50 degC" in created[2]
-    assert "Boiler settings changed" not in created[3]
+    entry = await _setup(hass, {**EXP, **BOILER, "learn_gas": None})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    runner = entry.runtime_data.learning
+    fired = _events(hass, entry)
+    assert store.read_state(runner.f_state)["boiler"] == {"max_ch": 47.5, "dhw_setpoint": 65.0}  # remembered at start
+    hass.states.async_set("sensor.max_ch", "40")
+    hass.states.async_set("sensor.dhw_set", "unavailable")
+    await hass.async_block_till_done()
+    hass.states.async_set("sensor.dhw_set", "50")
+    await hass.async_block_till_done()
+    await runner.async_check_boiler()  # nothing changed
+    texts = [d["text"] for t, d in fired if t == "boiler_settings_changed"]
+    assert texts == [
+        "Boiler settings changed since the last report: max flow 47.5 -> 40 degC",
+        "Boiler settings changed since the last report: hot water 65 -> 50 degC",
+    ]
+    state = hass.states.get("event.heating_learning_events")
+    assert state.attributes["event_type"] == "boiler_settings_changed"
 
 
 async def test_gas_window_starts_at_midnight_and_warns_once(hass: HomeAssistant, caplog) -> None:
@@ -1712,12 +1720,12 @@ async def test_auto_apply_writes_rounded_advice_and_reports_it(hass: HomeAssista
     assert state["auto"]["pending"]["params_after"]["ki"] == 0.0068
     store.write_state(runner.f_state, {"recommendation": rec, **state})
 
-    await runner.async_report()
-    notes = hass.data["persistent_notification"]
-    message = next(iter(notes.values()))["message"]
-    assert "Advice (applied automatically): ki 0.0075 -> 0.0068" in message
-    assert "Automatic PID changes:" in message
-    assert "Checking ki 0.0075 -> 0.0068" in message
+    await runner.async_refresh_live()
+    await hass.async_block_till_done()
+    advice = hass.states.get("sensor.heating_pid_advice")
+    assert advice.state.startswith("ki 0.0075 -> 0.0068 (overshoot")
+    assert advice.attributes["mode"] == "auto"
+    assert "Checking ki 0.0075 -> 0.0068" in advice.attributes["check"]
 
 
 async def test_auto_apply_failed_write_keeps_state(hass: HomeAssistant) -> None:
@@ -1855,72 +1863,6 @@ async def test_episode_end_while_numbers_unavailable_keeps_the_stored_advice(has
     assert hass.states.get("sensor.heating_pid_advice").state == "ki 0.003 -> 0.0027 (overshoot)"
 
 
-async def test_report_sensor_and_events_only(hass: HomeAssistant) -> None:
-    """Default: the report goes to the sensor; a notification only on an event."""
-    entry = await _setup(hass, {**EXP, **BOILER, "learn_gas": None})
-    runner = entry.runtime_data.learning
-    hass.states.async_set("sensor.max_ch", "47.5")
-    created = []
-    with patch.object(
-        report_mod.persistent_notification, "async_create", side_effect=lambda h, m, **kw: created.append((m, kw))
-    ):
-        await runner._async_scheduled_report()  # quiet evening
-        assert created == []
-        hass.states.async_set("sensor.max_ch", "40")
-        await runner._async_scheduled_report()
-    await hass.async_block_till_done()
-    assert len(created) == 1
-    message, kw = created[0]
-    assert "max flow 47.5 -> 40 degC" in message
-    assert "Learning progress" not in message  # events only, not the report
-    assert "learning features report" not in kw["title"]
-    state = hass.states.get("sensor.heating_learning_features_report")
-    assert state.attributes["device_class"] == "timestamp"
-    assert "Learning progress:" in state.attributes["text"]
-    assert state.attributes["events"] == ["- Boiler settings changed since the last report: max flow 47.5 -> 40 degC"]
-    assert len(state.attributes["progress"]) == 3
-
-
-async def test_summary_notification(hass: HomeAssistant) -> None:
-    entry = await _setup(hass, {**EXP, "learn_gas": None, "learn_notify": "summary"})
-    runner = entry.runtime_data.learning
-    created = []
-    with patch.object(
-        report_mod.persistent_notification, "async_create", side_effect=lambda h, m, **kw: created.append(m)
-    ):
-        await runner._async_scheduled_report()
-    assert len(created) == 1
-    summary = created[0].split("\n\n")[0].splitlines()
-    assert 2 <= len(summary) <= 3
-    assert summary[0] == "Warm-ups today: 0"
-    assert summary[1].startswith("PID:")
-
-
-async def test_notify_off_but_manual_report_posts(hass: HomeAssistant) -> None:
-    entry = await _setup(hass, {**EXP, "learn_gas": None, "learn_notify": "off"})
-    runner = entry.runtime_data.learning
-    created = []
-    with patch.object(
-        report_mod.persistent_notification, "async_create", side_effect=lambda h, m, **kw: created.append(m)
-    ):
-        await runner._async_scheduled_report()
-        assert created == []
-        await hass.services.async_call(DOMAIN, "experimental_report", {}, blocking=True)
-    assert len(created) == 1
-    assert "Learning progress:" in created[0]
-
-
-async def test_report_sensor_restored_after_reload(hass: HomeAssistant) -> None:
-    entry = await _setup(hass, {**EXP, "learn_gas": None})
-    await entry.runtime_data.learning._async_scheduled_report()
-    before = hass.states.get("sensor.heating_learning_features_report")
-    assert await hass.config_entries.async_reload(entry.entry_id)
-    await hass.async_block_till_done()
-    after = hass.states.get("sensor.heating_learning_features_report")
-    assert after.state == before.state
-    assert after.attributes["text"] == before.attributes["text"]
-
-
 def test_maturity_events() -> None:
     from custom_components.cloudless_multiroom_thermostat.learning import progress
 
@@ -1966,7 +1908,11 @@ async def test_experimental_settings_move_to_learning(hass: HomeAssistant, entit
     )
     entry.add_to_hass(hass)
     reg = entity_registry.async_get_or_create(
-        "sensor", DOMAIN, f"{entry.entry_id}_exp_report", config_entry=entry, suggested_object_id="heating_report"
+        "sensor",
+        DOMAIN,
+        f"{entry.entry_id}_exp_recommendation",
+        config_entry=entry,
+        suggested_object_id="heating_advice",
     )
     other = entity_registry.async_get_or_create(
         "sensor", DOMAIN, f"{entry.entry_id}_demand", config_entry=entry, suggested_object_id="heating_demand"
@@ -1978,7 +1924,7 @@ async def test_experimental_settings_move_to_learning(hass: HomeAssistant, entit
     assert entry.options == {**EXP, "away_mode": "eco"}
     moved = entity_registry.async_get(reg.entity_id)
     assert moved is not None
-    assert moved.unique_id == f"{entry.entry_id}_learn_report"  # same entity id, so its history stays
+    assert moved.unique_id == f"{entry.entry_id}_learn_recommendation"  # same entity id, so its history stays
     assert entity_registry.async_get(other.entity_id).unique_id == f"{entry.entry_id}_demand"
 
 
@@ -1987,3 +1933,44 @@ async def test_entry_of_a_newer_version_is_left_alone(hass: HomeAssistant) -> No
     entry.add_to_hass(hass)
     await hass.config_entries.async_setup(entry.entry_id)
     assert entry.state is ConfigEntryState.MIGRATION_ERROR
+
+
+async def test_warm_up_sensor_and_event(hass: HomeAssistant) -> None:
+    """#119: the warm-up in progress is a sensor; a finished one is an event."""
+    entry = await _setup(hass, {**EXP, "learn_gas": None})
+    fired = _events(hass, entry)
+    runner = await _start_episode(hass, entry, 3)
+    await hass.async_block_till_done()
+    state = hass.states.get("sensor.heating_warm_up")
+    assert state.state == "warming_up"
+    assert state.attributes["room"] == "Living"
+    await runner._async_finish([])
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert hass.states.get("sensor.heating_warm_up").state == "idle"
+    _type, data = next(f for f in fired if f[0] == "warm_up_finished")
+    assert data["valid"] is False
+    assert "too_short" in data["invalid_reasons"]
+
+
+async def test_pid_change_is_an_event(hass: HomeAssistant) -> None:
+    entry = await _setup(hass, {**EXP, "learn_gas": None})
+    runner = entry.runtime_data.learning
+    fired = _events(hass, entry)
+    lines = ["- 07:00 ki 0.003 -> 0.0027 applied", "- 06:00 kp 0.7 -> 0.77 kept"]
+    with patch.object(live_mod.autotune, "log_lines", return_value=lines):
+        runner._fire_pid_changes(["- 06:00 kp 0.7 -> 0.77 kept"], {})
+    assert fired == [("pid_changed", {"text": "07:00 ki 0.003 -> 0.0027 applied"})]
+
+
+def test_switch_point_during_a_warm_up_is_schedule_changed() -> None:
+    """#119: a target change by the schedule is told apart from one by hand."""
+    base = {"area": "Living", "garden_paused": False, "dhw": False, "max_ch": 40.0}
+    first = {**base, "target": 18.0}
+    by_hand = {**base, "target": 19.0}
+    by_schedule = {**base, "target": 19.0, "by_schedule": True}
+    assert tuner_core._target_reason(by_hand) == "target_changed"
+    assert tuner_core._target_reason(by_schedule) == "schedule_changed"
+    reasons = tuner_core._invalid_reasons([first, by_schedule], 1, "a", "a")
+    assert "schedule_changed" in reasons
+    assert "target_changed" not in reasons
+    assert "target_changed" in tuner_core._invalid_reasons([first, by_hand], 1, "a", "a")

@@ -109,7 +109,6 @@
           "learn_kd": "PID Kd",
           "learn_integral": "PID-integraal",
           "learn_auto_apply": "PID-advies automatisch toepassen",
-          "learn_notify": "Avondmelding",
           "learn_gas_price_before6": "Gasprijs morgen voor 06:00",
           "learn_gas_price_after6": "Gasprijs morgen na 06:00"
         },
@@ -122,17 +121,16 @@
           "learn_gas": "Totale gasmeter (m³), met langetermijnstatistieken.",
           "learn_flame": "Met warm water actief en centrale verwarming actief: verdeelt het gas van elke dag over warm water en verwarming.",
           "learn_dhw_rate": "Laat leeg: wordt vanzelf gemeten aan douchebeurten buiten de verwarmingsuren (0,019 tot er genoeg zijn). Vul alleen in om je eigen waarde vast te zetten. Een wijziging geldt alleen voor dagen die vanaf nu verdeeld worden.",
-          "learn_max_ch": "Optioneel: de hoogste aanvoertemperatuur die de thermostaat vraagt (met thermostat.yaml de waarde Maximale aanvoertemperatuur centrale verwarming; anders de maximale CV-instelling van de ketel, als de ketel daar echt stopt). Opgeslagen bij elke opwarming zodat opwarmingen met een andere grens niet vergeleken worden, en de grenzen van het PID-advies schalen mee; een wijziging staat in het avondrapport.",
+          "learn_max_ch": "Optioneel: de hoogste aanvoertemperatuur die de thermostaat vraagt (met thermostat.yaml de waarde Maximale aanvoertemperatuur centrale verwarming; anders de maximale CV-instelling van de ketel, als de ketel daar echt stopt). Opgeslagen bij elke opwarming zodat opwarmingen met een andere grens niet vergeleken worden, en de grenzen van het PID-advies schalen mee; een wijziging is een gebeurtenis van Leergebeurtenissen.",
           "learn_flow_request": "Optioneel: de aanvoertemperatuur die de thermostaat aan de ketel vraagt (met thermostat.yaml de sensor Gevraagde aanvoertemperatuur centrale verwarming). Opgeslagen bij elke opwarming naast de echte aanvoer, om te zien of de aanvoer op de grens blijft; verzameld voor een stooklijn later.",
-          "learn_member_id": "Optioneel: de OpenTherm member ID van de ketel, een getal dat de fabrikant aangeeft (met thermostat.yaml de sensor Boiler member ID). Staat in het avondrapport; later gebruikt om een ketelprofiel voor te stellen, dat je altijd zelf bevestigt.",
+          "learn_member_id": "Optioneel: de OpenTherm member ID van de ketel, een getal dat de fabrikant aangeeft (met thermostat.yaml de sensor Boiler member ID). Staat op de sensor Minimaal vermogen ketel; later gebruikt om een ketelprofiel voor te stellen, dat je altijd zelf bevestigt.",
           "learn_max_capacity": "Optioneel: het maximale vermogen van de ketel in kW zoals hij het meldt (met thermostat.yaml de sensor Boiler maximum capacity). Samen met de minimale modulatie levert dat het minimale vermogen van de ketel op.",
           "learn_min_modulation": "Optioneel: de minimale modulatie van de ketel in % zoals hij die meldt (met thermostat.yaml de sensor Boiler minimum modulation).",
-          "learn_min_power": "Laat leeg: wordt gemeten aan opwarmingen waarbij de ketel pendelt omdat de ruimte minder nodig heeft dan zijn kleinste vlam. Vul alleen in om de waarde uit de handleiding van de ketel vast te zetten (minimale belasting, in kW). Zonder deze waarde geeft een ketel die zijn maximale vermogen en minimale modulatie meldt de waarde; anders wordt ze gemeten. Staat in het avondrapport; later gebruikt voor bufferruimtes.",
-          "learn_dhw_setpoint": "Optioneel: een sensor die de warmwaterinstelling van de ketel laat zien. Kies een sensor, geen getal of schuif die je kunt veranderen: als Home Assistant deze waarde kan veranderen, kan de thermostaat haar naar de ketel sturen, en sommige ketels werken dan niet meer. Alleen gelezen, nooit geschreven. Opgeslagen bij elke gasdag; een wijziging staat in het avondrapport.",
+          "learn_min_power": "Laat leeg: wordt gemeten aan opwarmingen waarbij de ketel pendelt omdat de ruimte minder nodig heeft dan zijn kleinste vlam. Vul alleen in om de waarde uit de handleiding van de ketel vast te zetten (minimale belasting, in kW). Zonder deze waarde geeft een ketel die zijn maximale vermogen en minimale modulatie meldt de waarde; anders wordt ze gemeten. Staat op de sensor Minimaal vermogen ketel; later gebruikt voor bufferruimtes.",
+          "learn_dhw_setpoint": "Optioneel: een sensor die de warmwaterinstelling van de ketel laat zien. Kies een sensor, geen getal of schuif die je kunt veranderen: als Home Assistant deze waarde kan veranderen, kan de thermostaat haar naar de ketel sturen, en sommige ketels werken dan niet meer. Alleen gelezen, nooit geschreven. Opgeslagen bij elke gasdag; een wijziging is een gebeurtenis van Leergebeurtenissen.",
           "learn_kp": "Kp, Ki en Kd van de ESPHome-PID in thermostat.yaml (of invoergetal-helpers die ze volgen). Met alle drie ingesteld krijgen opwarmingen afstemadvies. Niet gebruikt met de aan/uit-schakelaar, de OpenTherm Gateway of getallen uit andere firmware: hun schaal is anders. Zie Eisen aan de thermostaat (docs/thermostat.md in de repository).",
           "learn_integral": "Optionele sensor PID-integraal (ESPHome meldt die x100).",
-          "learn_auto_apply": "Standaard uit. Aan: na elke opwarming wordt het advies naar de waarde Kp of Ki geschreven (één waarde, hooguit 10%, binnen de grenzen); na nog 2 opwarmingen in dezelfde buitentemperatuurband blijft de wijziging alleen als het probleem kleiner werd, anders wordt ze teruggedraaid en nooit opnieuw geprobeerd. Elke wijziging staat in het avondrapport. Heeft alle drie de PID-waarden nodig.",
-          "learn_notify": "Het rapport van 21:00 gaat altijd naar de sensor Rapport leerfuncties (toon het met een Markdown-kaart). Alleen gebeurtenissen: alleen een melding als er die dag iets gebeurde (een PID-wijziging toegepast, behouden of teruggedraaid, een ketelinstelling veranderd, een functie bewezen of weer meer data nodig, een onleesbaar bestand opzijgezet). Samenvatting: elke avond drie regels, plus gebeurtenissen. Volledig rapport: het hele rapport, zoals voor 1.7.0.",
+          "learn_auto_apply": "Standaard uit. Aan: na elke opwarming wordt het advies naar de waarde Kp of Ki geschreven (één waarde, hooguit 10%, binnen de grenzen); na nog 2 opwarmingen in dezelfde buitentemperatuurband blijft de wijziging alleen als het probleem kleiner werd, anders wordt ze teruggedraaid en nooit opnieuw geprobeerd. Elke wijziging is een gebeurtenis van Leergebeurtenissen. Heeft alle drie de PID-waarden nodig.",
           "learn_gas_price_before6": "Optioneel, getoond naast de nachtvoorspelling (bijvoorbeeld Frank Energie).",
           "learn_diyless": "Je CV wordt aangestuurd door een DIYLess-thermostaat. Aan: de integratie leest zijn status via MQTT en maakt sensoren voor brandervlam, warm water, centrale verwarming, aanvoertemperatuur, gevraagde aanvoertemperatuur, modulatie, waterdruk en storing. Die vullen de velden hieronder die je leeg laat; een veld dat je zelf invult gaat voor. Vereist de MQTT-integratie."
         }
@@ -338,14 +336,6 @@
         "eco": "Ruimtes omlaag naar eco"
       }
     },
-    "learn_notify": {
-      "options": {
-        "off": "Uit",
-        "events": "Alleen gebeurtenissen",
-        "summary": "Korte samenvatting",
-        "full": "Volledig rapport"
-      }
-    },
     "initial_schedule": {
       "options": {
         "default_week": "Warm 07:00 tot 22:00, Eco de rest van de dag",
@@ -362,6 +352,16 @@
         "rainy": "Regen",
         "snowy": "Sneeuw",
         "windy": "Winderig"
+      }
+    },
+    "learning_history_kind": {
+      "options": {
+        "warm_ups": "Opwarmingen",
+        "nights": "Nachten",
+        "heat_up": "Opwarmmodel",
+        "hold": "Vasthoudprofiel",
+        "heating_curve": "Stooklijn",
+        "gas_days": "Gasdagen"
       }
     }
   },
@@ -422,9 +422,6 @@
       "learn_recommendation": {
         "name": "PID-advies"
       },
-      "learn_report": {
-        "name": "Rapport leerfuncties"
-      },
       "learn_rise_min": {
         "name": "Stijgtijd laatste opwarming"
       },
@@ -466,6 +463,29 @@
       },
       "diyless_pressure": {
         "name": "Waterdruk ketel"
+      },
+      "learn_warm_up": {
+        "name": "Opwarming",
+        "state": {
+          "idle": "Rust",
+          "warming_up": "Warmt op",
+          "watching": "Op doeltemperatuur, bewaakt het doorschieten"
+        }
+      },
+      "learn_progress": {
+        "name": "Leervoortgang"
+      },
+      "learn_heat_up_model": {
+        "name": "Opwarmmodel"
+      },
+      "learn_hold_profile": {
+        "name": "Vasthoudprofiel"
+      },
+      "learn_heating_curve": {
+        "name": "Geleerde stooklijn"
+      },
+      "learn_boiler_min_power": {
+        "name": "Minimaal vermogen ketel"
       }
     },
     "binary_sensor": {
@@ -497,6 +517,23 @@
           }
         }
       }
+    },
+    "event": {
+      "learning": {
+        "name": "Leergebeurtenissen",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "warm_up_finished": "Opwarming klaar",
+              "pid_changed": "PID automatisch gewijzigd",
+              "boiler_settings_changed": "Ketelinstellingen gewijzigd",
+              "feature_proven": "Functie bewezen",
+              "feature_needs_more_data": "Functie heeft weer meer data nodig",
+              "file_moved_aside": "Leerbestand opzijgezet"
+            }
+          }
+        }
+      }
     }
   },
   "services": {
@@ -515,16 +552,6 @@
         "config_entry_id": {
           "name": "Verwarmingssysteem",
           "description": "Optioneel. Alleen ruimtes van dit verwarmingssysteem."
-        }
-      }
-    },
-    "experimental_report": {
-      "name": "Rapport leerfuncties",
-      "description": "Plaats het rapport van de leerfuncties nu (het wordt ook elke avond om 21:00 geplaatst).",
-      "fields": {
-        "config_entry_id": {
-          "name": "Verwarmingssysteem",
-          "description": "Optioneel. Alleen dit verwarmingssysteem."
         }
       }
     },
@@ -631,6 +658,24 @@
           "description": "Per ruimte (climate-entiteit): een temperatuur per voorinstelling, of null voor niet gebruikt. Weggelaten voorinstellingen houden hun waarde."
         }
       }
+    },
+    "get_learning_history": {
+      "name": "Leergeschiedenis ophalen",
+      "description": "Geeft de records van één leerbestand (opwarmingen, nachten, opwarmmodel, vasthoudprofiel, stooklijn of gasdagen) van de laatste dagen terug, voor de Heating Control Card of een script. Er gaat niets buiten Home Assistant.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Verwarmingssysteem",
+          "description": "Optioneel als er één verwarmingssysteem is."
+        },
+        "kind": {
+          "name": "Records",
+          "description": "Welk leerbestand."
+        },
+        "days": {
+          "name": "Dagen",
+          "description": "De laatste zoveel dagen; 0 is alles in het bestand."
+        }
+      }
     }
   },
   "exceptions": {
@@ -672,6 +717,9 @@
     },
     "temperature_out_of_range": {
       "message": "{room}: {temperature} °C valt buiten het bereik van {low} tot {high} °C"
+    },
+    "no_learning": {
+      "message": "De leerfuncties staan uit voor dit verwarmingssysteem."
     }
   },
   "issues": {

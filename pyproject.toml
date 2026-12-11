@@ -54,7 +54,7 @@ files = ["custom_components/cloudless_multiroom_thermostat"]
 module = [
     "cloudless_multiroom_thermostat.learning.runner_gas",
     "cloudless_multiroom_thermostat.learning.runner_night",
-    "cloudless_multiroom_thermostat.learning.runner_report",
+    "cloudless_multiroom_thermostat.learning.runner_live",
 ]
 disable_error_code = ["misc"]
 
