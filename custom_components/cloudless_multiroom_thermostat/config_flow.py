@@ -24,6 +24,7 @@ from .const import (
     CONF_BUFFER,
     CONF_BYPASS,
     CONF_CH_SWITCH,
+    CONF_COMFORT_FALLBACK,
     CONF_DRIVES_SOURCE,
     CONF_ECO_TEMP,
     CONF_EXT_SELECT,
@@ -87,6 +88,7 @@ from .const import (
     CURVE_BANDS,
     DEFAULT_AWAY_MODE,
     DEFAULT_BUFFER,
+    DEFAULT_COMFORT_FALLBACK,
     DEFAULT_COMFORT_WEEKDAY,
     DEFAULT_COMFORT_WEEKEND,
     DEFAULT_DRIVES_SOURCE,
@@ -613,6 +615,11 @@ ROOM_SCHEMA = vol.Schema(
         vol.Required(CONF_MANUAL_HOURS, default=DEFAULT_MANUAL_HOURS): selector.NumberSelector(
             selector.NumberSelectorConfig(
                 min=0, max=24, step=0.5, mode=selector.NumberSelectorMode.BOX, unit_of_measurement="h"
+            )
+        ),
+        vol.Required(CONF_COMFORT_FALLBACK, default=DEFAULT_COMFORT_FALLBACK): selector.NumberSelector(
+            selector.NumberSelectorConfig(
+                min=0, max=240, step=15, mode=selector.NumberSelectorMode.BOX, unit_of_measurement="min"
             )
         ),
     }

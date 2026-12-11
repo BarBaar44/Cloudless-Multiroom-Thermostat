@@ -38,12 +38,14 @@
           "min_temp": "Minimale doeltemperatuur",
           "max_temp": "Maximale doeltemperatuur",
           "target_temp_step": "Stap doeltemperatuur",
-          "manual_change_hours": "Handmatige wijziging duurt"
+          "manual_change_hours": "Handmatige wijziging duurt",
+          "comfort_fallback_minutes": "Comforttijd: start zonder model"
         },
         "data_description": {
           "overshoot_buffer": "Wordt alleen bij de doeltemperaturen van de radiatorkranen opgeteld zolang deze ruimte de CV aanstuurt.",
           "drives_heat_source": "Zet uit voor een ruimte die mag meeverwarmen maar de CV nooit mag laten draaien, zoals een hal die veel sneller afkoelt dan de rest van het huis. De radiatorkranen krijgen nog steeds haar doeltemperatuur en gaan open zolang een andere ruimte de CV aanstuurt.",
-          "manual_change_hours": "Alleen met schema uit. Een wijziging met de hand (Heating Control Card, Home Assistant, een automatisering) eindigt na zoveel uur en de ruimte gaat terug naar de vorige stand, ook als die uit was. 0: de wijziging blijft tot je weer iets verandert. Ruimtes met een schema beëindigen een wijziging bij het volgende schakelmoment."
+          "manual_change_hours": "Alleen met schema uit. Een wijziging met de hand (Heating Control Card, Home Assistant, een automatisering) eindigt na zoveel uur en de ruimte gaat terug naar de vorige stand, ook als die uit was. 0: de wijziging blijft tot je weer iets verandert. Ruimtes met een schema beëindigen een wijziging bij het volgende schakelmoment.",
+          "comfort_fallback_minutes": "Alleen voor schakelmomenten die op tijd warm moeten zijn (Warm by in de Heating Control Card). Zolang de ruimte nog niet heeft geleerd hoe lang de opwarming duurt (leerfuncties, minstens 5 opwarmingen in de buitentemperatuurband van die dag), begint de ruimte zoveel minuten voor het schakelmoment. Daarna volgt de start het opwarmmodel van de ruimte."
         }
       },
       "room_sensors": {
@@ -268,12 +270,14 @@
             "min_temp": "Minimale doeltemperatuur",
             "max_temp": "Maximale doeltemperatuur",
             "target_temp_step": "Stap doeltemperatuur",
-            "manual_change_hours": "Handmatige wijziging duurt"
+            "manual_change_hours": "Handmatige wijziging duurt",
+            "comfort_fallback_minutes": "Comforttijd: start zonder model"
           },
           "data_description": {
             "overshoot_buffer": "Wordt alleen bij de doeltemperaturen van de radiatorkranen opgeteld zolang deze ruimte de CV aanstuurt.",
             "drives_heat_source": "Zet uit voor een ruimte die mag meeverwarmen maar de CV nooit mag laten draaien, zoals een hal die veel sneller afkoelt dan de rest van het huis. De radiatorkranen krijgen nog steeds haar doeltemperatuur en gaan open zolang een andere ruimte de CV aanstuurt.",
-            "manual_change_hours": "Alleen met schema uit. Een wijziging met de hand (Heating Control Card, Home Assistant, een automatisering) eindigt na zoveel uur en de ruimte gaat terug naar de vorige stand, ook als die uit was. 0: de wijziging blijft tot je weer iets verandert. Ruimtes met een schema beëindigen een wijziging bij het volgende schakelmoment."
+            "manual_change_hours": "Alleen met schema uit. Een wijziging met de hand (Heating Control Card, Home Assistant, een automatisering) eindigt na zoveel uur en de ruimte gaat terug naar de vorige stand, ook als die uit was. 0: de wijziging blijft tot je weer iets verandert. Ruimtes met een schema beëindigen een wijziging bij het volgende schakelmoment.",
+            "comfort_fallback_minutes": "Alleen voor schakelmomenten die op tijd warm moeten zijn (Warm by in de Heating Control Card). Zolang de ruimte nog niet heeft geleerd hoe lang de opwarming duurt (leerfuncties, minstens 5 opwarmingen in de buitentemperatuurband van die dag), begint de ruimte zoveel minuten voor het schakelmoment. Daarna volgt de start het opwarmmodel van de ruimte."
           }
         },
         "reconfigure": {
@@ -288,12 +292,14 @@
             "min_temp": "Minimale doeltemperatuur",
             "max_temp": "Maximale doeltemperatuur",
             "target_temp_step": "Stap doeltemperatuur",
-            "manual_change_hours": "Handmatige wijziging duurt"
+            "manual_change_hours": "Handmatige wijziging duurt",
+            "comfort_fallback_minutes": "Comforttijd: start zonder model"
           },
           "data_description": {
             "overshoot_buffer": "Wordt alleen bij de doeltemperaturen van de radiatorkranen opgeteld zolang deze ruimte de CV aanstuurt.",
             "drives_heat_source": "Zet uit voor een ruimte die mag meeverwarmen maar de CV nooit mag laten draaien, zoals een hal die veel sneller afkoelt dan de rest van het huis. De radiatorkranen krijgen nog steeds haar doeltemperatuur en gaan open zolang een andere ruimte de CV aanstuurt.",
-            "manual_change_hours": "Alleen met schema uit. Een wijziging met de hand (Heating Control Card, Home Assistant, een automatisering) eindigt na zoveel uur en de ruimte gaat terug naar de vorige stand, ook als die uit was. 0: de wijziging blijft tot je weer iets verandert. Ruimtes met een schema beëindigen een wijziging bij het volgende schakelmoment."
+            "manual_change_hours": "Alleen met schema uit. Een wijziging met de hand (Heating Control Card, Home Assistant, een automatisering) eindigt na zoveel uur en de ruimte gaat terug naar de vorige stand, ook als die uit was. 0: de wijziging blijft tot je weer iets verandert. Ruimtes met een schema beëindigen een wijziging bij het volgende schakelmoment.",
+            "comfort_fallback_minutes": "Alleen voor schakelmomenten die op tijd warm moeten zijn (Warm by in de Heating Control Card). Zolang de ruimte nog niet heeft geleerd hoe lang de opwarming duurt (leerfuncties, minstens 5 opwarmingen in de buitentemperatuurband van die dag), begint de ruimte zoveel minuten voor het schakelmoment. Daarna volgt de start het opwarmmodel van de ruimte."
           }
         },
         "sensors": {
@@ -403,6 +409,7 @@
           "away_eco": "Afwezig: omlaag naar eco",
           "override": "Met de hand gewijzigd",
           "sun_assist": "Wacht op de zon",
+          "comfort_time": "Warmt op voor een comforttijd",
           "schedule": "Schema",
           "manual": "Met de hand gewijzigd, eindigt vanzelf",
           "scheduling_off": "Schema uit",

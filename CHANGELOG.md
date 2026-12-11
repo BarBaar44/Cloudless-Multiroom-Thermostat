@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Heating curve: the flow limit per outdoor band** ([#75](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/75)). A new option on the learning features page, off by default. The Boiler maximum flow temperature then follows the outdoor temperature (the mean of the last 3 hours) in fixed steps, one value per outdoor band: the value you set for the band, or else the limit learned for it (*Heating curve* in the evening report). Never changed during a warm-up or a top-up. A new sensor, *Heating curve flow limit*, shows what it wants and why. See [Heating curve applied](docs/learning.md#heating-curve-applied).
+- **Comfort times: warm by instead of warm at** ([#155](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/155)). A switch point can now say *by*: the room is at the preset's temperature by then, instead of starting to heat then. Tick **Warm by** in the card's schedule editor. With the learning features on, the room's heat-up model picks the start, as late as it can, from the room temperature now and the flow limit, once the room has 5 warm-ups fitted in today's outdoor band. Until then it starts **Comfort time: start without a model** early (a new room setting, 60 minutes by default). The card shows *Warm by 07:00 · starts 06:15*, and the room's decision is *Warming up for a comfort time* while it does. See [Comfort times](docs/schedules.md#comfort-times-warm-by).
 
 ## 2.1.0
 
