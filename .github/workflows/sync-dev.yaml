@@ -1,0 +1,41 @@
+name: Keep dev in line with main
+
+# After every push to main (a merged PR, a release), merge main into dev, so
+# the test VM (which clones dev) runs what main has. dev may be ahead of main;
+# it is never behind. On a merge conflict this fails: merge main into dev by
+# hand then.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-dev
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    name: Merge main into dev
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: dev
+          fetch-depth: 0
+      - name: Merge
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git merge-base --is-ancestor origin/main HEAD; then
+            echo "dev already contains main"
+            exit 0
+          fi
+          if ! git merge --no-ff -m "Merge main into dev" origin/main; then
+            echo "::error::main does not merge cleanly into dev: merge it by hand"
+            exit 1
+          fi
+          git push origin HEAD:dev
