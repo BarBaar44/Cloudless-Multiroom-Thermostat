@@ -25,7 +25,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import CMTConfigEntry
-from .const import SUBENTRY_ROOM, signal_update
+from .const import CONF_LEARN_CURVE, SUBENTRY_ROOM, signal_update
 from .controller import HeatingController, Room
 from .decision import REASONS, room_decision
 from .diyless import SENSOR_FIELDS, signal_diyless, unique_id
@@ -54,6 +54,10 @@ async def async_setup_entry(
             async_add_entities([DecisionSensor(controller, controller.rooms[sub_id])], config_subentry_id=sub_id)
     if controller.learning is not None:
         async_add_entities([LearningSensor(controller, desc) for desc in LEARNING_SENSORS + LEARNING_STAT_SENSORS])
+    if controller.learning is not None and controller.settings.get(CONF_LEARN_CURVE):
+        async_add_entities([LearningSensor(controller, CURVE_SENSOR)])
+    else:
+        remove_entity(hass, "sensor", f"{controller.entry.entry_id}_learn_{CURVE_SENSOR.key}")
     # The evening report sensor is gone since v2.1.1 (#119)
     remove_entity(hass, "sensor", f"{controller.entry.entry_id}_learn_report")
     if controller.diyless is not None:
@@ -267,6 +271,19 @@ LEARNING_SENSORS: tuple[LearningSensorDescription, ...] = (
         entity_category=EntityCategory.DIAGNOSTIC,
         icon="mdi:fire-circle",
     ),
+)
+
+
+# The heating curve applied (#75): only with that option on. State: the flow
+# limit the curve wants for the outdoor band now; attributes say why.
+CURVE_SENSOR = LearningSensorDescription(
+    key="flow_limit_curve",
+    translation_key="learn_flow_limit_curve",
+    native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+    device_class=SensorDeviceClass.TEMPERATURE,
+    state_class=SensorStateClass.MEASUREMENT,
+    suggested_display_precision=1,
+    icon="mdi:chart-bell-curve-cumulative",
 )
 
 

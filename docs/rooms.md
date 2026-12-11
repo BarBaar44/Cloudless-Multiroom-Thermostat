@@ -32,6 +32,7 @@ The gear next to a room edits it, with the same two steps. To put a room in an a
 | Maximum target | 25 °C | Highest target you can set |
 | Target step | 0.5 °C | Step of the target in the UI and on the card |
 | Change by hand lasts | 3 h | Only with scheduling off: a change by hand ends after this time and the room goes back to how it was. 0: until you change it again. See [Changes by hand](schedules.md#changes-by-hand) |
+| Comfort time: start without a model | 60 min | How early a *warm by* switch point starts until the room has learned its warm-up. See [Comfort times](schedules.md#comfort-times-warm-by) |
 
 **Step 2: sensors and valves**
 

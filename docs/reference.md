@@ -28,11 +28,12 @@ Each room is a device with these entities.
 | `bypass` | `true` for a room set to **Always open (bypass)**. See [Rooms](rooms.md#always-open-bypass) |
 | `external_sensor_ignored` | `true` while a TRV external sensor select is not on its remote option and the room sensor works. See [Rooms](rooms.md#trv-external-sensor-selects) |
 | `schedule_state` | `active` (follows its schedule), `none` (no schedule: holds the Temperature without schedule), `off` (scheduling off), `suspended`, `blocked` (schedule file can't be used). See [Schedules](schedules.md) |
-| `next_change` | Next schedule change: `at` (local time) and `preset`, or none |
+| `next_change` | Next schedule change: `at` (local time), `preset` and `mode` (`at`, or `by` for a comfort time), or none |
 | `override` | The change by hand in force: `target`, `preset`, `until` (local time, none for until I change it) and `keep_when_away`, or none |
 | `override_until` | When a change by hand ends (local time), or none |
 | `presets` | The system's presets in order: `id`, `name`, `color`, and this room's `temperature` (none: not used) |
 | `sun_assist` | While the preset waits for the sun: `status` (`pending`, `holding`), `hold`, `check_at` (local time), or none. See [Sun assist](sun-assist.md) |
+| `comfort` | When the next schedule change is a *warm by* to a warmer preset: `at`, `preset`, `starts` (local times), `minutes_early`, `learned` (from the heat-up model), `why` (`learning_off`, `no_room_temperature`, `no_outdoor_or_flow_limit`, `not_learned_yet`, `too_slow`, or none) and `started`; otherwise none. See [Comfort times](schedules.md#comfort-times-warm-by) |
 
 The room's `hvac_action` is heating while it is the winner or a passenger and the heat source runs, idle otherwise, and off while it is off or paused.
 
@@ -52,6 +53,7 @@ The room's `hvac_action` is heating while it is the winner or a passenger and th
 | `away_eco` | Everybody is away and rooms are lowered: its eco temperature |
 | `override` | A change by hand on a room with a schedule |
 | `sun_assist` | The preset waits for the sun: the hold temperature |
+| `comfort_time` | A *warm by* switch point started its warmer preset early: that preset's temperature |
 | `schedule` | The schedule's switch point |
 | `manual` | Scheduling off, a change by hand that ends by itself |
 | `scheduling_off` | Scheduling off: the target or preset you set |

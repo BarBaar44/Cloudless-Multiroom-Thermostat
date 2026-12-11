@@ -101,7 +101,7 @@ def test_empty_days_are_fine_but_not_an_empty_week() -> None:
         ([_pt("24:00")], "HH:MM"),
         ([_pt("7:00")], "HH:MM"),
         ([_pt("07:00", "party")], "Unknown preset"),
-        ([_pt("07:00", mode="by")], "isn't supported yet"),
+        ([_pt("07:00", mode="soon")], "at or by"),
         ([_pt("07:00"), _pt("07:00", "eco")], "share a time"),
     ],
 )
@@ -332,6 +332,7 @@ def test_empty_data_has_every_part() -> None:
         "guest": None,
         "sun": {},
         "manual": {},
+        "comfort": {},
     }
 
 

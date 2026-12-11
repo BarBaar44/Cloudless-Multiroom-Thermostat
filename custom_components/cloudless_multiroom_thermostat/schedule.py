@@ -14,9 +14,12 @@ Layout of the data (schema version 1):
       "unsuspended": [room_id, ...],   # taken out of the suspend by a change by hand
       "guest": None | {"until": iso | None},  # someone is home, whatever presence says
       "sun": {room_id: {"point": iso, "status": ..., "check_at": iso | None}},  # sun assist
+      "comfort": {room_id: iso},   # comfort time whose early start began (its switch point)
     }
 
-A point is {"time": "HH:MM", "preset": preset_id | "off", "mode": "at"}.
+A point is {"time": "HH:MM", "preset": preset_id | "off", "mode": "at" | "by"}.
+"by" (a comfort time) means the room must be at the preset's temperature by
+then; it starts early (`comfort.py`).
 The week starts on Monday (index 0). A room missing from "rooms" has no schedule.
 Everything is keyed on the room id (the room's subentry id), never its name.
 """
@@ -43,7 +46,7 @@ class Preset(TypedDict):
 class SwitchPoint(TypedDict):
     time: str  # HH:MM, local wall time
     preset: str  # a preset id or "off"
-    mode: str  # "at"
+    mode: str  # "at" or "by"
 
 
 type Week = list[list[SwitchPoint]]  # Monday first
@@ -100,6 +103,7 @@ class ScheduleData(TypedDict):
     guest: Guest | None
     sun: dict[str, SunRecord]
     manual: dict[str, ManualChange]
+    comfort: dict[str, str]
 
 
 # Limits. Constants, not settings: raising later is easy,
@@ -113,7 +117,8 @@ PRESET_OFF: Final = "off"  # fixed, uses the system off temperature; never in th
 BUILTIN_PRESETS: Final = (("eco", "Eco"), ("warm", "Warm"))
 
 MODE_AT: Final = "at"  # the preset starts at the time
-POINT_MODES: Final = (MODE_AT,)  # "by" (warm by the time) is not supported yet
+MODE_BY: Final = "by"  # warm by the time: the preset starts early enough (comfort times)
+POINT_MODES: Final = (MODE_AT, MODE_BY)
 
 SCHEDULING_ON: Final = "on"
 SCHEDULING_OFF: Final = "off"  # the room is the user's: presets and targets by hand, no overrides
@@ -216,7 +221,7 @@ def validate_point(point: Any, presets: list[str]) -> SwitchPoint:
         raise ScheduleError(f"Unknown preset {preset!r} at {time}")
     mode = point.get("mode", MODE_AT)
     if mode not in POINT_MODES:
-        raise ScheduleError(f"Switch point mode {mode!r} isn't supported yet")
+        raise ScheduleError(f"Switch point mode {mode!r} must be at or by")
     return {"time": time, "preset": preset, "mode": mode}
 
 
@@ -283,6 +288,7 @@ def empty_data() -> ScheduleData:
         "guest": None,
         "sun": {},
         "manual": {},  # changes by hand on rooms with scheduling off
+        "comfort": {},  # early starts that began, by room: the switch point's instant
     }
 
 
@@ -307,6 +313,10 @@ def validate_data(data: Any) -> ScheduleData:
     clean["guest"] = _clean_guest(data.get("guest"))
     clean["sun"] = _clean_sun(data.get("sun", {}))
     clean["manual"] = _clean_manual(data.get("manual", {}))
+    comfort = data.get("comfort", {})
+    clean["comfort"] = (
+        {str(r): v for r, v in comfort.items() if isinstance(v, str)} if isinstance(comfort, Mapping) else {}
+    )
     return clean
 
 
@@ -429,6 +439,7 @@ def sync_rooms(
         data.setdefault("overrides", {}),
         data.setdefault("sun", {}),
         data.setdefault("manual", {}),
+        data.setdefault("comfort", {}),
     )
     for table in tables:
         for room_id in [r for r in table if r not in rooms]:

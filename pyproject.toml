@@ -52,6 +52,7 @@ files = ["custom_components/cloudless_multiroom_thermostat"]
 # The runner mixins annotate self as LearningRunner so their bodies are checked
 # against the full class; mypy flags that self type on a mixin as [misc].
 module = [
+    "cloudless_multiroom_thermostat.learning.runner_curve",
     "cloudless_multiroom_thermostat.learning.runner_gas",
     "cloudless_multiroom_thermostat.learning.runner_night",
     "cloudless_multiroom_thermostat.learning.runner_live",

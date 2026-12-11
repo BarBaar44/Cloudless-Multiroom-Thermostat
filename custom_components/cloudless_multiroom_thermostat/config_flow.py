@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 import probatio as vol
 from homeassistant.config_entries import (
@@ -24,10 +24,18 @@ from .const import (
     CONF_BUFFER,
     CONF_BYPASS,
     CONF_CH_SWITCH,
+    CONF_COMFORT_FALLBACK,
     CONF_DRIVES_SOURCE,
     CONF_ECO_TEMP,
     CONF_EXT_SELECT,
     CONF_EXT_TEMP,
+    CONF_FLOW_CONTROL,
+    CONF_FLOW_KD,
+    CONF_FLOW_KI,
+    CONF_FLOW_KP,
+    CONF_FLOW_MAX,
+    CONF_FLOW_MODE_SWITCH,
+    CONF_FLOW_SETPOINT,
     CONF_HEARTBEAT_MIN,
     CONF_HEAT_SOURCE_ENTITY,
     CONF_HEAT_SOURCE_TYPE,
@@ -37,6 +45,7 @@ from .const import (
     CONF_LEARN_CH_ACTIVE,
     CONF_LEARN_COMFORT_WEEKDAY,
     CONF_LEARN_COMFORT_WEEKEND,
+    CONF_LEARN_CURVE,
     CONF_LEARN_DHW,
     CONF_LEARN_DHW_RATE,
     CONF_LEARN_DHW_SETPOINT,
@@ -82,12 +91,18 @@ from .const import (
     CONF_WINDOW_CLOSE_DELAY,
     CONF_WINDOW_OPEN_DELAY,
     CONF_WINDOWS,
+    CURVE_BANDS,
     DEFAULT_AWAY_MODE,
     DEFAULT_BUFFER,
+    DEFAULT_COMFORT_FALLBACK,
     DEFAULT_COMFORT_WEEKDAY,
     DEFAULT_COMFORT_WEEKEND,
     DEFAULT_DRIVES_SOURCE,
     DEFAULT_ECO_TEMP,
+    DEFAULT_FLOW_KD,
+    DEFAULT_FLOW_KI,
+    DEFAULT_FLOW_KP,
+    DEFAULT_FLOW_MAX,
     DEFAULT_HEARTBEAT_MIN,
     DEFAULT_HYSTERESIS,
     DEFAULT_INITIAL_SCHEDULE,
@@ -116,6 +131,7 @@ from .const import (
     PRESET_WARM,
     SCHEDULING_OFF_CHOICE,
     SUBENTRY_ROOM,
+    curve_key,
 )
 from .diyless import diyless_mac
 from .features import (
@@ -197,7 +213,31 @@ def heat_source_schema(source_type: str) -> vol.Schema:
     if source_type == HEAT_SOURCE_CLIMATE:
         fields[vol.Optional(CONF_SOURCE_ROOM_TEMP)] = _entities("number")
         fields[vol.Optional(CONF_SOURCE_CONTROL)] = _entities("select")
+    fields.update(flow_schema(source_type))
     return vol.Schema(fields)
+
+
+def _gain(maximum: float, step: float | Literal["any"]) -> selector.NumberSelector:
+    return selector.NumberSelector(
+        selector.NumberSelectorConfig(min=0, max=maximum, step=step, mode=selector.NumberSelectorMode.BOX)
+    )
+
+
+def flow_schema(source_type: str) -> dict[Any, Any]:
+    """Flow from the integration (#82): the switch, where the flow setpoint goes, the limit and the gains."""
+    fields: dict[Any, Any] = {vol.Required(CONF_FLOW_CONTROL, default=False): selector.BooleanSelector()}
+    if source_type == HEAT_SOURCE_CLIMATE:
+        fields[vol.Optional(CONF_FLOW_SETPOINT)] = _entities(["number", "input_number", "climate"])
+        fields[vol.Optional(CONF_FLOW_MODE_SWITCH)] = _entities(["switch", "input_boolean"])
+    fields.update(
+        {
+            vol.Required(CONF_FLOW_MAX, default=DEFAULT_FLOW_MAX): _temp(25, 80),
+            vol.Required(CONF_FLOW_KP, default=DEFAULT_FLOW_KP): _gain(500, 0.5),
+            vol.Required(CONF_FLOW_KI, default=DEFAULT_FLOW_KI): _gain(5, "any"),
+            vol.Required(CONF_FLOW_KD, default=DEFAULT_FLOW_KD): _gain(100000, "any"),
+        }
+    )
+    return fields
 
 
 PRESENCE_SCHEMA = vol.Schema(
@@ -404,11 +444,27 @@ def learning_schema(rooms: dict[str, str], diyless: bool = False) -> vol.Schema:
             vol.Optional(CONF_LEARN_KD): _entities("number"),
             vol.Optional(CONF_LEARN_INTEGRAL): _entities("sensor"),
             vol.Required(CONF_LEARN_AUTO_APPLY, default=False): selector.BooleanSelector(),
+            vol.Required(CONF_LEARN_CURVE, default=False): selector.BooleanSelector(),
             vol.Optional(CONF_LEARN_GAS_BEFORE6): _entities("sensor"),
             vol.Optional(CONF_LEARN_GAS_AFTER6): _entities("sensor"),
         }
     )
-    return vol.Schema(fields)
+    return vol.Schema(_with_curve(fields))
+
+
+def _with_curve(fields: dict[Any, Any]) -> dict[Any, Any]:
+    """Your flow limit per outdoor band, right after the heating curve switch."""
+    out: dict[Any, Any] = {}
+    for key, value in fields.items():
+        out[key] = value
+        if key == CONF_LEARN_CURVE:
+            for band in CURVE_BANDS:
+                out[vol.Optional(curve_key(band))] = selector.NumberSelector(
+                    selector.NumberSelectorConfig(
+                        min=25, max=80, step=0.5, mode=selector.NumberSelectorMode.BOX, unit_of_measurement="°C"
+                    )
+                )
+    return out
 
 
 class SettingsOptionsFlow(OptionsFlow):
@@ -447,7 +503,13 @@ class SettingsOptionsFlow(OptionsFlow):
         schema = vol.Schema({**heat_source_schema(current[CONF_HEAT_SOURCE_TYPE]).schema, **SETTINGS_SCHEMA.schema})
         if user_input is not None:
             changes = dict(user_input)
-            for optional in (CONF_CH_SWITCH, CONF_SOURCE_ROOM_TEMP, CONF_SOURCE_CONTROL):
+            for optional in (
+                CONF_CH_SWITCH,
+                CONF_SOURCE_ROOM_TEMP,
+                CONF_SOURCE_CONTROL,
+                CONF_FLOW_SETPOINT,
+                CONF_FLOW_MODE_SWITCH,
+            ):
                 if any(str(key) == optional for key in schema.schema):
                     changes.setdefault(optional, None)  # cleared really clears
             return await self._save(changes)
@@ -581,9 +643,17 @@ ROOM_SCHEMA = vol.Schema(
         vol.Required(CONF_STEP, default=str(DEFAULT_STEP)): selector.SelectSelector(
             selector.SelectSelectorConfig(options=["0.1", "0.5", "1.0"])
         ),
+        vol.Optional(CONF_FLOW_KP): _gain(500, 0.5),
+        vol.Optional(CONF_FLOW_KI): _gain(5, "any"),
+        vol.Optional(CONF_FLOW_KD): _gain(100000, "any"),
         vol.Required(CONF_MANUAL_HOURS, default=DEFAULT_MANUAL_HOURS): selector.NumberSelector(
             selector.NumberSelectorConfig(
                 min=0, max=24, step=0.5, mode=selector.NumberSelectorMode.BOX, unit_of_measurement="h"
+            )
+        ),
+        vol.Required(CONF_COMFORT_FALLBACK, default=DEFAULT_COMFORT_FALLBACK): selector.NumberSelector(
+            selector.NumberSelectorConfig(
+                min=0, max=240, step=15, mode=selector.NumberSelectorMode.BOX, unit_of_measurement="min"
             )
         ),
     }
