@@ -95,8 +95,8 @@ Attributes added since v1.9:
 | PID advice | `per_room` | Advice per room with enough warm-ups, observe only. See [Advice per room](learning.md#advice-per-room) |
 | Night prediction | `cooling_per_room` | Cooling time constant per room. See [Cooling per room](learning.md#cooling-per-room) |
 | Last warm-up overshoot | `return_avg`, `condensing_pct`, `gas_used`, `cost` | Per warm-up: average return, [condensing share](learning.md#condensing-share), gas and [cost](learning.md#cost-per-warm-up-and-per-day) |
-| PID advice | `check` | The automatic check or probe in progress (since v2.1.1) |
-| Night prediction | `last_error`, `last_night` | How far off the last night's prediction was (since v2.1.1) |
+| PID advice | `check` | The automatic check or probe in progress (since v2.2.0) |
+| Night prediction | `last_error`, `last_night` | How far off the last night's prediction was (since v2.2.0) |
 
 ## Services
 

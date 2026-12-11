@@ -58,7 +58,7 @@ async def async_setup_entry(
         async_add_entities([LearningSensor(controller, CURVE_SENSOR)])
     else:
         remove_entity(hass, "sensor", f"{controller.entry.entry_id}_learn_{CURVE_SENSOR.key}")
-    # The evening report sensor is gone since v2.1.1 (#119)
+    # The evening report sensor is gone since v2.2.0 (#119)
     remove_entity(hass, "sensor", f"{controller.entry.entry_id}_learn_report")
     if controller.diyless is not None:
         async_add_entities([DiylessSensor(controller, desc) for desc in DIYLESS_SENSORS])

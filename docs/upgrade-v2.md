@@ -77,7 +77,7 @@ Heating Control Card 2.0 comes with the integration. Each row gets a schedule li
 ### Learning features
 
 - **Wording only:** *Progress to stable* is now **Learning progress**, and the stages are **Learning**, **Checking** and **Proven** instead of alpha, beta and stable. Nothing changes in what they do.
-- **The evening report stays in v2.0.** The 21:00 report, its sensor, the Evening notification option and `experimental_report` go in v2.1.1, replaced by live sensors and a learning view in the card. Home Assistant's log says so once per start. Don't build new dashboards or automations on the report.
+- **The evening report stays in v2.0.** The 21:00 report, its sensor, the Evening notification option and `experimental_report` go in v2.2.0, replaced by live sensors and a learning view in the card. Home Assistant's log says so once per start. Don't build new dashboards or automations on the report.
 
 ### What doesn't change
 

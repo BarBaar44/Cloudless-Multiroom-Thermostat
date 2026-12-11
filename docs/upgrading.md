@@ -25,9 +25,9 @@ Every release on the [releases page](https://github.com/BarBaar44/Cloudless-Mult
 
 v2.0 runs a week schedule per room inside the integration. **Every room you already had starts without a schedule and holds 15 °C** until you make one or turn scheduling off for it. Read [Upgrading to v2.0](upgrade-v2.md) before you install it: the steps, every behaviour change and what to do with your own automations.
 
-## v2.1.1: live learning data
+## v2.2.0: live learning data
 
-v2.1.1 replaces the 21:00 evening report with live learning data ([#119](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/119)). The report, the Learning features report sensor, the Evening notification option and the `experimental_report` service are gone; the report sensor is removed from Home Assistant on the first start. The same information is in [live sensors and events](learning.md#live-sensors-and-events). If an automation or dashboard used the report sensor or the service:
+v2.2.0 replaces the 21:00 evening report with live learning data ([#119](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/119)). The report, the Learning features report sensor, the Evening notification option and the `experimental_report` service are gone; the report sensor is removed from Home Assistant on the first start. The same information is in [live sensors and events](learning.md#live-sensors-and-events). If an automation or dashboard used the report sensor or the service:
 
 - **A notification:** trigger on `event.<system>_learning_events` (an example is in the link above).
 - **A Markdown card:** use the `text` attribute of the learning progress, model and boiler minimum power sensors.
