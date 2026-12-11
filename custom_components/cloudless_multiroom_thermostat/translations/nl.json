@@ -631,6 +631,36 @@
           "description": "Per ruimte (climate-entiteit): een temperatuur per voorinstelling, of null voor niet gebruikt. Weggelaten voorinstellingen houden hun waarde."
         }
       }
+    },
+    "export_learning_data": {
+      "name": "Leerdata exporteren",
+      "description": "Schrijft de leerdata van de laatste dagen naar een lokaal bestand in config/cloudless_multiroom_thermostat/export/, zonder namen van ruimtes, entiteit-ID's, datums en prijzen, zodat je het kunt bekijken en delen als je dat wilt. Er wordt niets verstuurd.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Verwarmingssysteem",
+          "description": "Optioneel als er één verwarmingssysteem is."
+        },
+        "days": {
+          "name": "Dagen",
+          "description": "De laatste zoveel dagen."
+        },
+        "house_type": {
+          "name": "Soort huis",
+          "description": "Optioneel, bijvoorbeeld tussenwoning, appartement of vrijstaand."
+        },
+        "build_year": {
+          "name": "Bouwjaar",
+          "description": "Optioneel."
+        },
+        "radiators": {
+          "name": "Radiatoren",
+          "description": "Optioneel, bijvoorbeeld paneelradiatoren, met ventilatoren in de woonkamer."
+        },
+        "boiler": {
+          "name": "Ketel",
+          "description": "Optioneel, merk en type."
+        }
+      }
     }
   },
   "exceptions": {
@@ -672,6 +702,12 @@
     },
     "temperature_out_of_range": {
       "message": "{room}: {temperature} °C valt buiten het bereik van {low} tot {high} °C"
+    },
+    "no_learning": {
+      "message": "De leerfuncties staan uit voor dit verwarmingssysteem."
+    },
+    "export_failed": {
+      "message": "De leerdata konden niet worden geëxporteerd: {error}"
     }
   },
   "issues": {

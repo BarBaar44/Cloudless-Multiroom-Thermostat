@@ -631,6 +631,36 @@
           "description": "Per room climate: a temperature per preset, or null for not used. Presets left out keep their value."
         }
       }
+    },
+    "export_learning_data": {
+      "name": "Export learning data",
+      "description": "Writes the learning data of the last days to a local file in config/cloudless_multiroom_thermostat/export/, with room names, entity IDs, dates and prices taken out, for you to look at and share if you choose. Nothing is sent anywhere.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Heating system",
+          "description": "Optional when there is one heating system."
+        },
+        "days": {
+          "name": "Days",
+          "description": "The last this many days."
+        },
+        "house_type": {
+          "name": "House type",
+          "description": "Optional, for example terraced house, apartment or detached."
+        },
+        "build_year": {
+          "name": "Build year",
+          "description": "Optional."
+        },
+        "radiators": {
+          "name": "Radiators",
+          "description": "Optional, for example panel radiators, with fans in the living room."
+        },
+        "boiler": {
+          "name": "Boiler",
+          "description": "Optional, make and type."
+        }
+      }
     }
   },
   "exceptions": {
@@ -672,6 +702,12 @@
     },
     "temperature_out_of_range": {
       "message": "{room}: {temperature} °C is outside its range of {low} to {high} °C"
+    },
+    "no_learning": {
+      "message": "The learning features are off for this heating system."
+    },
+    "export_failed": {
+      "message": "The learning data could not be exported: {error}"
     }
   },
   "issues": {

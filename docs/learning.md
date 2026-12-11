@@ -546,6 +546,16 @@ Everything stays on your Home Assistant. Files are stored in `config/cloudless_m
 - `samples/<YYYY-MM>/<start>.json.gz`: the minute samples of each episode (warm-ups and top-ups, every room), gzipped, one file per episode. `episodes.jsonl` only keeps a summary of each, and Home Assistant keeps raw history for about 10 days, so these are what a future model of how each room heats up learns from ([#135](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/135)). Each sample also holds every room's temperature and target (`rooms`). Expect a few MB a year.
 - `state.json`, `night_state.json`, `episode_state.json`, `report.json`: small state files (`episode_state.json` holds the warm-up episode in progress, `report.json` the last report and what the next evening compares against for events).
 
+### Export your learning data
+
+The learning features are tuned on one house. To help them fit other houses you can share your data, if you want to ([#238](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/238)). Nothing is ever sent anywhere: the action `cloudless_multiroom_thermostat.export_learning_data` only writes a file on your Home Assistant, in `config/cloudless_multiroom_thermostat/export/`, with a README next to it that says what is in it.
+
+- **What is in it:** the records of the learning files (warm-ups, nights, heat-up model, hold profile, heating curve, gas days) and the minute samples of each warm-up and top-up from the last `days` (default 14), and the settings that shape them: heat source type, number of rooms, which rooms drive the heat source, the flow limit, the PID values and whether the advice is applied.
+- **What is taken out:** rooms are `room_1`, `room_2`; no room names, areas or entity IDs; every time is the day since the start of the export with the weekday and local time (`d3 Thu 06:30`); no gas prices, costs or how many people were home. The export stops without writing anything if a room name or entity ID would still be in it.
+- **What you can add:** `house_type`, `build_year`, `radiators` and `boiler`, all optional.
+
+The action returns the file's path and how many records it holds. Open the file (it is plain JSON) before you share it, for example in a GitHub discussion.
+
 Switching the features off stops all sampling; the files and your entity choices are kept, so switching back on continues where it left off. Delete the folder to start over.
 
 ### Coming from the pyscript tuner

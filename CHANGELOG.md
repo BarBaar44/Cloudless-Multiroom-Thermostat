@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Export your learning data** ([#238](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/238)). The new action `export_learning_data` writes the learning records and minute samples of the last days to a local file, with rooms as room_1, room_2, no names, entity IDs, dates, prices or presence, and a README that says what is in it. Nothing is sent anywhere: share it yourself if you want to help the learning fit more houses. See [Export your learning data](docs/learning.md#export-your-learning-data).
+
 ## 2.1.0
 
 Safer valves, clearer decisions, and the integration in Dutch. Every room now says why it has its target, TRV commands are checked, the boiler no longer fires into closed valves, one room can keep a bypass open, valves can be exercised against limescale, and a DIYLess on its stock firmware needs no MQTT YAML any more.
