@@ -10,7 +10,7 @@ import probatio as vol
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -30,6 +30,7 @@ from .const import (
     DEFAULT_WEEK_CHOICE,
     DOMAIN,
     SCHEDULING_OFF_CHOICE,
+    SERVICE_EXPORT_LEARNING_DATA,
     SERVICE_GET_LEARNING_HISTORY,
     SERVICE_RESUME_SCHEDULES,
     SERVICE_SET_ALL_OFF,
@@ -61,6 +62,17 @@ type CMTConfigEntry = ConfigEntry[HeatingController]
 
 
 ENTRY_IDS_SCHEMA = {vol.Optional("config_entry_id"): vol.All(cv.ensure_list, [cv.string])}
+
+EXPORT_SCHEMA = vol.Schema(
+    {
+        **ENTRY_IDS_SCHEMA,
+        vol.Optional("days", default=14): vol.All(vol.Coerce(int), vol.Range(min=1, max=365)),
+        vol.Optional("house_type"): cv.string,
+        vol.Optional("build_year"): vol.All(vol.Coerce(int), vol.Range(min=1500, max=2100)),
+        vol.Optional("radiators"): cv.string,
+        vol.Optional("boiler"): cv.string,
+    }
+)
 
 LEARNING_HISTORY_KINDS = ["warm_ups", "nights", "heat_up", "hold", "heating_curve", "gas_days"]
 LEARNING_HISTORY_SCHEMA = vol.Schema(
@@ -119,6 +131,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         _learning_history_handler(hass),
         schema=LEARNING_HISTORY_SCHEMA,
         supports_response=SupportsResponse.ONLY,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_EXPORT_LEARNING_DATA,
+        _export_handler(hass),
+        schema=EXPORT_SCHEMA,
+        supports_response=SupportsResponse.OPTIONAL,
     )
     return True
 
@@ -366,3 +385,22 @@ async def async_remove_entry(hass: HomeAssistant, entry: CMTConfigEntry) -> None
         ir.async_delete_issue(hass, DOMAIN, issue_id)
     if not any(e.entry_id != entry.entry_id for e in hass.config_entries.async_entries(DOMAIN)):
         await async_remove_frontend(hass)
+
+
+def _export_handler(hass: HomeAssistant) -> Callable[[ServiceCall], Coroutine[Any, Any, ServiceResponse]]:
+    async def _export(call: ServiceCall) -> ServiceResponse:
+        from .learning.export import async_export
+
+        entry = _system(hass, call)
+        runner = entry.runtime_data.learning
+        if runner is None:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="no_learning")
+        try:
+            result = await async_export(runner, call.data["days"], dict(call.data))
+        except (OSError, ValueError) as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="export_failed", translation_placeholders={"error": str(err)}
+            ) from err
+        return result if call.return_response else None
+
+    return _export

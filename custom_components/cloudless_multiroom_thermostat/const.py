@@ -179,6 +179,7 @@ DEFAULT_COMFORT_WEEKEND: Final = "08:00:00"
 DEFAULT_DHW_RATE: Final = 0.019  # until measured; measured on one boiler, about 11 kW on hot water
 EXP_SUMMARY_HOUR: Final = 21  # fixed: the night model measures the evening drop from 21:00
 SERVICE_GET_LEARNING_HISTORY: Final = "get_learning_history"
+SERVICE_EXPORT_LEARNING_DATA: Final = "export_learning_data"
 DOCS_LEARNING_URL: Final = "https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/docs/learning.md"
 
 # Presets

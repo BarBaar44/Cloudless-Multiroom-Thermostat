@@ -112,6 +112,7 @@ Attributes added since v1.9:
 | `cloudless_multiroom_thermostat.set_guest_mode` | `on` (default true), `until` or `duration`, `config_entry_id` (optional) | Someone is home: presence is ignored until switched off or the end. See [Away](away.md#guest-mode) |
 | `cloudless_multiroom_thermostat.suspend_schedules` | `config_entry_id` (optional) | Rooms with a schedule hold the Temperature without schedule |
 | `cloudless_multiroom_thermostat.resume_schedules` | `config_entry_id` (optional) | Rooms follow their schedules again |
+| `cloudless_multiroom_thermostat.export_learning_data` | `days` (default 14), `house_type`, `build_year`, `radiators`, `boiler` (all optional), `config_entry_id` (needed with more than one system) | Write the learning data, scrubbed, to a local file to share if you choose. See [Export your learning data](learning.md#export-your-learning-data) |
 | `cloudless_multiroom_thermostat.get_learning_history` | `kind`, `days` (default 14), `config_entry_id` (needed with more than one system) | Returns the records of one learning file. See [Live sensors and events](learning.md#live-sensors-and-events) |
 
 The room climates also take the standard climate services: `climate.set_hvac_mode` (`heat`, `off`), `climate.set_temperature` and `climate.set_preset_mode` (`eco`, `warm`).
