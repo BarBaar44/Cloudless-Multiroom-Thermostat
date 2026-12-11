@@ -374,6 +374,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: CMTConfigEntry) -> bool
 
 async def _async_reload(hass: HomeAssistant, entry: CMTConfigEntry) -> None:
     """Options changed or a room was added, edited or removed."""
+    controller = entry.runtime_data
+    if controller.skip_reloads > 0:
+        # A gain written by the PID advice: the running system already uses it
+        controller.skip_reloads -= 1
+        return
     await hass.config_entries.async_reload(entry.entry_id)
 
 

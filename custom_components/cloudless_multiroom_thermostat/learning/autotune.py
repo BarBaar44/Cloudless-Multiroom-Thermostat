@@ -330,7 +330,7 @@ def _start_probe(
     old = params[PROBE_PARAM]
     factor = 1 + tuner_core.STEP if direction == "up" else 1 - tuner_core.STEP
     proposed = {"param": PROBE_PARAM, "old": old, "new": round(old * factor, 5), "max_ch": group[1]}
-    low, high = tuner_core.limits(PROBE_PARAM, group[1])
+    low, high = tuner_core.limits(PROBE_PARAM, group[1], group[2])
     if not low <= proposed["new"] <= high:
         return None
     step = round_value(proposed) if round_value else proposed
