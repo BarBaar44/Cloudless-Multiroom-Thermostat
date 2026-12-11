@@ -65,7 +65,7 @@
         "sections": {
           "advanced": {
             "name": "Geavanceerd",
-            "description": "Overschrijdingsbuffer, doellimieten en stap van de overschrijdingsbuffer, PID-waarden en timings. De standaardinstellingen zijn geschikt voor de meeste kamers.",
+            "description": "Doorschietbuffer, doellimieten en stap van de doeltemperatuur, PID-waarden en timings. De standaardinstellingen zijn geschikt voor de meeste ruimtes.",
             "data": {
               "overshoot_buffer": "Doorschietbuffer",
               "min_temp": "Minimale doeltemperatuur",
@@ -335,7 +335,7 @@
           "sections": {
             "advanced": {
               "name": "Geavanceerd",
-              "description": "Overschrijdingsbuffer, doellimieten en stap van de overschrijdingsbuffer, PID-waarden en timings. De standaardinstellingen zijn geschikt voor de meeste kamers.",
+              "description": "Doorschietbuffer, doellimieten en stap van de doeltemperatuur, PID-waarden en timings. De standaardinstellingen zijn geschikt voor de meeste ruimtes.",
               "data": {
                 "overshoot_buffer": "Doorschietbuffer",
                 "min_temp": "Minimale doeltemperatuur",
@@ -373,7 +373,7 @@
           "sections": {
             "advanced": {
               "name": "Geavanceerd",
-              "description": "Overschrijdingsbuffer, doellimieten en stap van de overschrijdingsbuffer, PID-waarden en timings. De standaardinstellingen zijn geschikt voor de meeste kamers.",
+              "description": "Doorschietbuffer, doellimieten en stap van de doeltemperatuur, PID-waarden en timings. De standaardinstellingen zijn geschikt voor de meeste ruimtes.",
               "data": {
                 "overshoot_buffer": "Doorschietbuffer",
                 "min_temp": "Minimale doeltemperatuur",
