@@ -19,12 +19,16 @@ from __future__ import annotations
 # max_ch is the flow limit the thermostat really asks for (before, a recorded
 # 40 could have been a 50 degC limit).
 import itertools
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from typing import Any
 
 from .records import Episode
 
 SCHEMA = 3
+# Schema 4: the PID runs in the integration (Flow from the integration, #82):
+# the gains are in degC of flow per degC, so the limits are on that scale and
+# these warm-ups are only compared with each other (#297)
+SCHEMA_FLOW = 4
 
 POST_REACH_MIN = 90  # longest watch after the room first reaches target
 MIN_WATCH_MIN = 20  # a watch cut short before this is not judged
@@ -61,9 +65,16 @@ LIMITS = {"kp": (0.3, 1.5), "ki": (0.0005, 0.01), "kd": (0.0, 2000.0)}
 LIMITS_RANGE = 100.0
 
 
-def limits(name: str, max_ch: float | None = None) -> tuple[float, float]:
-    """(low, high) for a parameter at flow limit max_ch (None: LIMITS_RANGE)."""
+def limits(name: str, max_ch: float | None = None, schema: int | None = None) -> tuple[float, float]:
+    """(low, high) for a parameter at flow limit max_ch (None: LIMITS_RANGE).
+
+    With the integration's own PID (schema SCHEMA_FLOW) the output is the flow
+    itself, so the limits are those of a 1 degC range: firmware gains times the
+    flow limit, whatever the limit.
+    """
     low, high = LIMITS[name]
+    if schema == SCHEMA_FLOW:
+        return round(low * LIMITS_RANGE, 6), round(high * LIMITS_RANGE, 6)
     if not max_ch or max_ch <= 0:
         return low, high
     factor = LIMITS_RANGE / max_ch
@@ -94,7 +105,8 @@ def watch_end(samples: list[dict[str, Any]], reach_idx: int) -> tuple[int | None
 
     - "reheat": the burner starts for heating again after it went off. What
       follows is the next heat, not this warm-up (a hot-water draw doesn't count).
-    - "target_changed", "winner_changed", "garden_doors": a disturbance. The
+    - "target_changed" (or "schedule_changed" when a switch point changed
+      it), "winner_changed", "garden_doors": a disturbance. The
       episode is judged on what came before it if the watch lasted at least
       MIN_WATCH_MIN, otherwise the disturbance makes it invalid.
     - "cap": POST_REACH_MIN minutes without any of these.
@@ -105,7 +117,7 @@ def watch_end(samples: list[dict[str, Any]], reach_idx: int) -> tuple[int | None
     for i in range(reach_idx + 1, min(len(samples), cap)):
         s = samples[i]
         if s["target"] != first["target"]:
-            return i, "target_changed"
+            return i, _target_reason(s)
         if s["area"] not in (first["area"], "Off"):
             return i, "winner_changed"
         if s["garden_paused"]:
@@ -255,7 +267,10 @@ def _watch(
     else:
         watch_reason = "heating_stopped"  # the runner ended it: heating went off
     watch_min = len(samples) - reach_idx
-    if watch_reason in ("target_changed", "winner_changed", "garden_doors") and watch_min < MIN_WATCH_MIN:
+    if (
+        watch_reason in ("target_changed", "schedule_changed", "winner_changed", "garden_doors")
+        and watch_min < MIN_WATCH_MIN
+    ):
         reasons.append(watch_reason)
     return samples, watch_min, watch_reason
 
@@ -275,6 +290,11 @@ def _after_target(samples: list[dict[str, Any]], reach_idx: int | None, target: 
     }
 
 
+def _target_reason(sample: dict[str, Any]) -> str:
+    """Why the target changed: a switch point of the schedule, or anything else."""
+    return "schedule_changed" if sample.get("by_schedule") else "target_changed"
+
+
 def _invalid_reasons(
     samples: list[dict[str, Any]], reach_idx: int | None, room_id: str | None, followed_room_id: str | None
 ) -> list[str]:
@@ -287,7 +307,9 @@ def _invalid_reasons(
         # "Off" is not another room: the winner turns Off as soon as the leading
         # room reaches its target, which every successful warm-up does
         ("winner_changed", any(s["area"] not in (first["area"], "Off") for s in samples)),
-        ("target_changed", any(s["target"] != first["target"] for s in samples)),
+        ("target_changed", any(s["target"] != first["target"] and not s.get("by_schedule") for s in samples)),
+        # A switch point during the warm-up: shown apart, the schedule is the user's (#119)
+        ("schedule_changed", any(s["target"] != first["target"] and s.get("by_schedule") for s in samples)),
         ("garden_doors", any(s["garden_paused"] for s in samples)),
         ("hot_water", len([1 for s in samples if s["dhw"]]) > DHW_MAX_MIN),
         ("target_not_reached", reach_idx is None),
@@ -458,7 +480,7 @@ def recommend(
         return None
 
     name, step, why = ACTIONS[v]
-    low, high = limits(name, last.get("max_ch"))
+    low, high = limits(name, last.get("max_ch"), schema_of(last))
     old = params[name]
     rec = {
         "verdict": v,
@@ -484,7 +506,12 @@ def recommend(
     return {**rec, "new": new}
 
 
-def per_room(episodes: list[Episode], params: dict[str, Any], rooms: list[tuple[str, str]]) -> list[dict[str, Any]]:
+def per_room(
+    episodes: list[Episode],
+    params: dict[str, Any],
+    rooms: list[tuple[str, str]],
+    params_of: Callable[[str], dict[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
     """
     PID advice for every room with at least CONSISTENT_EPISODES valid warm-ups
     (observe only). rooms is a list of (room_id, name). Each room is
@@ -501,7 +528,9 @@ def per_room(episodes: list[Episode], params: dict[str, Any], rooms: list[tuple[
                 "room_id": room_id,
                 "room": name,
                 "warm_ups": n,
-                "rec": recommend(episodes, params, room_id=room_id, room_name=name),
+                "rec": recommend(
+                    episodes, params_of(room_id) if params_of else params, room_id=room_id, room_name=name
+                ),
             }
         )
     return out

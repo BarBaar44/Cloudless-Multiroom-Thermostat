@@ -62,7 +62,7 @@ Done. Everything v2 needs to know, measured without changing how the house heats
 - **Cost per warm-up** ([#109](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/109)): the gas prices already on the learning features page feed a cost per warm-up and per day in the records, so v2 starts with a cost history.
 - **Docs you can read** ([#110](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/110)): the README shrinks to what it is, why, install and running in 10 minutes. Everything else moves to one page per feature in `docs/`, all with the same layout (in one sentence, when you want it, how to turn it on, settings, what you see on the card, common questions), plus getting started, hardware, upgrading, troubleshooting and a reference of every entity and service.
 - **Hold profile** ([#163](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/163)): how far a warm room keeps rising after a daytime reheat (the coast), per time of day and outdoor band, predicted and checked. Groundwork for stopping reheats early ([#164](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/164)).
-- **Heating curve learned** ([#167](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/167)): from the reheats that keep a warm room on target, the steady flow the house needs per outdoor band, predicted and checked, and a suggested flow limit per band. The values the heating curve in v2.2 starts from ([#75](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/75)).
+- **Heating curve learned** ([#167](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/167)): from the reheats that keep a warm room on target, the steady flow the house needs per outdoor band, predicted and checked, and a suggested flow limit per band. The values the heating curve in v2.2.0 starts from ([#75](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/75)).
 - **Deprecation notices** ([#111](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/111)): the log and README announce what v2 removes (the 21:00 report, the report sensor, the evening notification option, `experimental_report`).
 
 ## v2: the house runs itself
@@ -84,7 +84,7 @@ Released 2026-11-27, and in the Marketplace catalog. Milestone [v2.0.0](https://
 
 ### v2.0.x: a scheduler that is easy to use
 
-Small updates on v2.0 before v2.1, mostly the schedule editor: more drag and drop, fewer taps. v2.0.1 to v2.0.9 are done, milestones [v2.0.3](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/8?closed=1) and [v2.0.4](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/10?closed=1); what comes next is in milestone [v2.0.x](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/9).
+Small updates on v2.0 before v2.1, mostly the schedule editor: more drag and drop, fewer taps. v2.0.1 to v2.0.9 are done, milestones [v2.0.3](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/8?closed=1) and [v2.0.4](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/10?closed=1).
 
 - **Easier to start** (v2.0.1, v2.0.2): a new schedule starts with Eco, Warm from 07:00 to 22:00, Eco; switch rooms inside the editor with a room dropdown; tap a room in the Today view to open its schedule; tap a copied day again to undo; rooms that only heat along are labelled so.
 - **Drag to edit** (v2.0.3, [#191](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/pull/191), [#192](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/pull/192)): grips on every switch point, drag a whole block, tap twice to split, and paint a preset by dragging, also down over more days.
@@ -101,7 +101,7 @@ Small updates on v2.0 before v2.1, mostly the schedule editor: more drag and dro
 
 ### v2.1.0: safer valves, clearer decisions, in Dutch
 
-Milestone [v2.1.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/5), built in this order: Dutch first so every later change brings its Dutch text, then the decision sensor every later rule reports through, then the TRV work that builds on the command checks.
+Released 2026-12-09. Milestone [v2.1.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/5), built in this order: Dutch first so every later change brings its Dutch text, then the decision sensor every later rule reports through, then the TRV work that builds on the command checks.
 
 - **In Dutch** ([#236](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/236)): the integration's setup, options, entities, services and messages in Dutch, with a test that keeps every English text matched.
 - **Why this temperature** ([#219](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/219)): a sensor per room that says which rule set its target (schedule, override, away, window, sun assist, frost guard) and what was added on top, shown as one line in the card.
@@ -109,33 +109,61 @@ Milestone [v2.1.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/m
 - **No heat request into closed valves** ([#186](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/186)): when every TRV in the rooms that drive the heat source is closed, the heat request stops.
 - **Always open bypass room** ([#188](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/188)): an option that keeps one radiator fully open, for houses where every radiator has a TRV and there is no bypass.
 - **Exercise the valves** ([#217](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/217)): an option, off by default, that fully opens each TRV for a couple of minutes about once a week, one room at a time, at a moment the integration picks when nothing is heating. Keeps valves from sticking with limescale; the boiler never fires for it. Many TRVs can do this themselves, and the docs explain how.
-- **EMS boilers through EMS-ESP, out of beta** ([#255](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/255)): released as a beta in v2.0.9; fine tuned with the first EMS-ESP users.
-- **Balancing assistant for fanless radiators** ([#187](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/187)): a radiator with an inlet and an outlet sensor shows its ΔT and tells you when it is steady, so you can set the lockshield once, step by step. No valve writes: a TRV can't throttle the flow in a useful way ([#209](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/209)).
 - **DIYLess telemetry set up automatically** ([#258](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/258)): with a DIYLess on its stock firmware, one switch reads the boiler data over MQTT instead of 80 lines of YAML.
 
-### v2.1.1: warm when you need it, live learning data
+### v2.2.0: warm when you need it, a controller per room
 
-The step from "switch on at" to "be warm at". Built on the per room cooling and warm-up data from v1.9. Milestone [v2.1.1](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/11).
+Released 2026-12-11 (planned as v2.1.1, released as a minor for its size). The step from "switch on at" to "be warm at", and from one controller for the house to one per room. Built on the per room cooling, warm-up and heating curve data from v1.9. Built in this order: comfort times, the heating curve, the PID per room, then the rest. Milestone [v2.2.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/11).
 
-- **Live learning data** ([#119](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/119)): sensors per feature that update when their value changes, an `event` entity for automatic changes and other events, and history on request for the card. The 21:00 report goes, and the card gets a learning view.
 - **Comfort times** ([#155](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/155)): a switch point to a warmer preset means "be at this temperature by then". The room starts as late as its learned warm-up time allows, given the outdoor temperature and how far it cooled. Off by default per room until the room has enough warm-ups; the plain switch time stays the fallback.
-- **Early stop:** before a switch point to a cooler preset, stop heating when the room will coast to the end within a set margin.
 - **Show it:** the card and the room attributes show the planned start and why ("starts 06:20, needs 40 min at 3 °C outside").
+- **Heating curve from Home Assistant** ([#75](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/75)): the flow limit follows the outdoor temperature in fixed steps, starting from the values learned in v1.9 ([#167](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/167)), never changed during a warm-up. With a PID per room it is the upper bound for every room's flow request. Moved from v2.3.
+- **PID per room** ([#82](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/82)): each room calculates the flow it needs, the heat source gets the highest request, and each room starts from its own learned PID advice ([#101](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/101)), checked by probing. Calculating the values from the heat-up model follows in v2.3. Works out of the box with ESPHome `thermostat.yaml` (flow setpoint mode), DIYLess with its stock firmware (manual mode) and the OpenTherm Gateway (control setpoint override), ([#202](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/202) to [#204](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/204)). Only `thermostat.yaml` has a fail safe when Home Assistant stops; for the other two that is up to their firmware (a known, documented limit). One PID scale for every thermostat, so the learning works on all three. Existing installs keep the firmware PID until they switch. This is also the base for v3: the integration knows each room's demand, not only who wins. Moved from v2.3.
+- **PID advice on the PID per room** ([#297](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/297)): the PID advice, probing and applying it automatically, on each room's own PID values once the integration sets the flow.
+- **Live learning data** ([#119](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/119)): sensors per feature that update when their value changes, an `event` entity for automatic changes and other events, and history on request for the card. The 21:00 report goes, and the card gets a learning view. The night model takes its morning from the schedule ([#304](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/304)).
 - **Export learning data** ([#238](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/238)): a local file to look at and share yourself; nothing is ever sent anywhere.
 
-### v2.2: a controller per room, cooler water, a safe boiler
+### v2.2.1: easier to set up
 
-Milestone [v2.2.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/6).
+Released 2026-12-11. Milestone [v2.2.1](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/14). Fewer questions on day one, without taking any away.
 
-- **PID per room** ([#82](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/82), option B, if v1.9 shows rooms differ enough): each room calculates the flow it needs, the heat source gets the highest request, and each room's PID values are calculated from its own heat-up model ([#135](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/135)) for today's weather and tomorrow's forecast, set before a warm-up, and checked by probing. Works out of the box with ESPHome `thermostat.yaml` (flow setpoint mode), DIYLess with its stock firmware (manual mode) and the OpenTherm Gateway (control setpoint override), ([#202](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/202) to [#204](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/204)). Only `thermostat.yaml` has a fail safe when Home Assistant stops; for the other two that is up to their firmware (a known, documented limit). One PID scale for every thermostat, so the learning works on all three. Existing installs keep the firmware PID until they switch. This is also the base for v3: the integration knows each room's demand, not only who wins.
-- **Heating curve from Home Assistant** ([#75](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/75)): the flow limit follows the outdoor temperature in fixed steps, starting from the values learned in v1.9 ([#167](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/167)), never changed during a warm-up. With a PID per room it is the upper bound for every room's flow request.
+- **Fewer fields, more filled in** ([#308](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/308)): expert fields in closed sections, a new room's sensor and TRVs suggested from the area with its name, the learning page filled from the heat source's own device.
+- **Home Assistant quality scale Silver** ([#314](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/314)): unavailable devices logged once when they go and when they are back, and every module tested above 95 %.
+
+### v2.3: gains from a model, cooler water, a safe boiler
+
+Milestone [v2.3.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/6).
+
+- **Balancing assistant for fanless radiators** ([#187](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/187)): a radiator with an inlet and an outlet sensor shows its ΔT and tells you when it is steady, so you can set the lockshield once, step by step. No valve writes: a TRV can't throttle the flow in a useful way ([#209](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/209)). Moved from v2.1.0: waits for the hardware to test it on. Moved from v2.2.0: it waits for the inlet and outlet sensors on the first test radiator.
+- **PID values from the heat-up model** ([#135](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/135), steps 3 and 4): each room's PID values are calculated from its own heat-up model for today's weather and tomorrow's forecast, set before a warm-up, and checked by probing.
 - **Lowest flow that still meets comfort:** with comfort times known, the flow limit is lowered on mornings with time to spare, and judged on gas per degree-day, not only on comfort.
 - **Boiler profile and known quirks:** pick the boiler make and model at setup (a suggestion from the boiler's own OpenTherm code where it can be read, always confirmed by you); anything the integration would write to the boiler is checked against a list of known problems (first entry: never write the hot water temperature on an Atag E325EC). Unknown boilers have boiler writes off by default. It arrives here, with the first thing the integration writes to the boiler.
-- **Stop daytime reheats early** ([#164](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/164)): end a top-up at target minus the coast predicted by the hold profile, so a warm room lands on target instead of above it. Opt-in, with the same guardrails as applying the PID advice.
+- **Stop early: daytime reheats and before a cooler preset** ([#164](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/164)): end a top-up at target minus the coast predicted by the hold profile, so a warm room lands on target instead of above it. Opt-in, with the same guardrails as applying the PID advice. The same prediction stops heating before a switch point to a cooler preset when the room will coast to the end within a set margin (moved from v2.2.0).
 - **Buffer rooms for low load** ([#80](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/80), phase 2): an opt-in room option that heats along when the only driving room needs less than the boiler's minimum, measured on starts per hour with and without.
+- **Learning on from the start, observing only** ([#309](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/309)): new systems start with the learning features on; everything that writes (applying PID advice, the heating curve) stays off.
+- **Heat source found for you** ([#310](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/310)): setup offers the OTGW, DIYLess, EMS-ESP or `thermostat.yaml` it finds, always confirmed by you.
+- **What's missing** ([#311](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/311)): repairs that say what a missing or silent sensor costs, instead of asking for everything up front.
 
-### v2.3: the cheaper moment on gas
+### v2.4: try it first
 
+Two things a new user can try without changing anything: what the integration would do in their house, and whether the house is ready for a heat pump. Milestone [v2.4.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/12).
+
+- **Shadow mode** ([#282](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/282)): install the integration next to your current heating and let it run without writing anything. The card shows what it would have done against what your heating did (start and stop times, missed comfort, heating into closed valves), with estimates clearly labelled as such. Opt-in; when you are convinced, one switch hands it control.
+- **Learn before it controls:** in shadow mode, warm-ups are learned from when the existing thermostat starts heating, so a house that switches to control starts with learned warm-up times and PID values instead of defaults.
+- **Heat pump readiness** ([#288](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/288)): find out if your house is heat pump ready, without changing anything. Per room, the lowest flow temperature that still kept it warm and which radiators are too small for low temperature heating, from your own data. Works in shadow mode too.
+- **Shadow mode as the guided start** ([#312](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/312)): setup ends with control now or shadow first; from shadow, a switch to control with the learned values, so nobody is asked for PID gains.
+
+### v2.5: forecast, gas per room, the cheaper moment
+
+Milestone [v2.5.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/13).
+
+- **Forecast and solar gain** ([#284](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/284)): start later, or aim lower, when the forecast says warmth or sun is coming, from what each room learned it gains. Generalises sun assist, and takes over its fixed morning window: the forecast and each room's learned sun gain say which hours count, so no window by sunrise or solar noon is needed.
+- **Gas per room** ([#285](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/285)): the day's gas split over the rooms by their heat demand. An estimate: gas meters only give a daily total.
+- **Hot water keep-warm schedule** ([#287](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/287)): optional and off by default; keep-warm off at night and when nobody is home, through the OpenTherm hot water enable, never the hot water setpoint.
+- **Dynamic prices for electric heating** ([#286](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/286)): optional, only for an electric heat source: heat ahead in the cheapest hours within a comfort band. Groundwork for v3.
+- **Maintenance alerts** ([#289](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/289)): a falling boiler pressure trend, TRV batteries running low, and an optional bleed reminder.
+- **Monthly heating report** ([#290](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/290)): gas per degree-day for the month against earlier months and last year, with what changed in between.
+- **Export and import settings** ([#291](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/291)): a full backup of settings and learned values to bring back into Home Assistant. Shares its export code with the scrubbed learning data export ([#238](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/238)).
 - **Price aware starts:** when a comfort time can be met from either side of the 06:00 gas price change, start on the cheaper side, within the comfort margin.
 - **Lining up rooms:** schedules and comfort times of rooms that heat in the same hour are nudged together, so the boiler runs with more load and fewer starts.
 - **Savings you can check:** a cost and energy sensor per day and per room against a baseline (degree-day corrected), so every feature above shows what it saved, or that it didn't.
@@ -163,9 +191,9 @@ For houses without gas, and the house this integration ends up in once the boile
 
 ## Later, not planned yet
 
+- **EMS boilers through EMS-ESP, out of beta** ([#278](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/278)): beta since v2.0.9 ([#255](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/255)); leaves beta once a real EMS-ESP user has run it and reported back.
 - **Duty cycle for low load** in `thermostat.yaml` (burn at a fixed flow, then hold off longer than the anti-cycle time).
 - **Electric heaters per room** as a heat source of their own, for rooms a heat pump can't reach well.
-- **Sun based window for sun assist:** from sunrise to before solar noon instead of fixed times, for advanced users.
 - **Learned occupancy:** suggest schedule changes from presence history; never applied without a confirm.
 - **Top-up PID values:** only if the records show top-up overshoot changes with Kp and Ki (an open question from v1.6).
 

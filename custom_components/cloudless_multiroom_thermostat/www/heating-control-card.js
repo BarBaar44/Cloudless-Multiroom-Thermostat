@@ -62,9 +62,48 @@
  * Originally https://github.com/BarBaar44/Heating-Control-Card  (MIT)
  */
 
-const VERSION = "2.0.9";
+const VERSION = "2.2.1";
 
 const INTEGRATION = "cloudless_multiroom_thermostat";
+// The integration's learning entities (translation key: what the Learning view calls it).
+const LEARN_KEYS = {
+  learn_progress: "progress",
+  learn_warm_up: "warm_up",
+  learn_recommendation: "advice",
+  learn_night_prediction: "night",
+  learn_heat_up_model: "heatup",
+  learn_hold_profile: "hold",
+  learn_heating_curve: "curve",
+  learn_boiler_min_power: "minpower",
+  learning: "events",
+};
+const LEARN_FEATURES = [
+  ["gas", "Gas per degree-day"],
+  ["night", "Night cooldown model"],
+  ["pid", "PID advice"],
+];
+// Why a warm-up isn't used for the advice (invalid_reasons), in words
+const SKIP_TEXT = {
+  too_short: "too short",
+  other_room: "not the room to follow",
+  winner_changed: "another room took over",
+  target_changed: "target changed by hand",
+  schedule_changed: "schedule changed",
+  garden_doors: "window open",
+  hot_water: "long hot water run",
+  target_not_reached: "target not reached",
+  max_ch_changed: "flow limit changed",
+  heating_stopped: "heating stopped",
+};
+const HISTORY_DAYS = 14;
+const TABS = [
+  ["rooms", "Rooms"],
+  ["today", "Today"],
+  ["week", "Week"],
+  ["learning", "Learning"],
+];
+const HISTORY_ROWS = 12;
+
 // Room roles the integration sets (attribute `role`).
 const ROLES = ["winner", "passenger", "calls_for_heat", "waiting", "reached", "paused", "off"];
 
@@ -219,12 +258,17 @@ function carriedPreset(week, day) {
   return null;
 }
 
-// One day's switch points -> blocks [start, end, preset] in minutes, the
-// point in force at midnight carried over from earlier days.
+// One day's switch points -> blocks [start, end, preset, by] in minutes, the
+// point in force at midnight carried over from earlier days. `by` is set
+// for a "warm by" switch point (a comfort time): the room is warm by then.
 function dayBlocks(week, day, fallback) {
-  const pts = ((week && week[day]) || []).map((p) => [minutes(p.time), p.preset]);
+  const pts = ((week && week[day]) || []).map((p) => [minutes(p.time), p.preset, p.mode === "by"]);
   if (!pts.length || pts[0][0] > 0) pts.unshift([0, carriedPreset(week, day) || (pts[0] ? pts[0][1] : fallback)]);
-  return pts.map(([start, preset], i) => [start, i + 1 < pts.length ? pts[i + 1][0] : 1440, preset]);
+  return pts.map(([start, preset, by], i) => {
+    const b = [start, i + 1 < pts.length ? pts[i + 1][0] : 1440, preset];
+    if (by) b.push(true);
+    return b;
+  });
 }
 
 // A week of switch points -> per day blocks, Eco where nothing is known.
@@ -246,10 +290,11 @@ function merge(blocks) {
 // Paint [from, to) with a preset over a day's blocks.
 function paint(blocks, from, to, preset) {
   const out = [];
-  blocks.forEach(([a, e, p]) => {
-    if (e <= from || a >= to) out.push([a, e, p]);
+  blocks.forEach((b) => {
+    const [a, e, p] = b;
+    if (e <= from || a >= to) out.push(b.slice());
     else {
-      if (a < from) out.push([a, from, p]);
+      if (a < from) out.push([a, from, ...b.slice(2)]); // keeps its start, so its warm by too
       if (e > to) out.push([to, e, p]);
     }
   });
@@ -277,7 +322,10 @@ function moveBlock(blocks, i, start) {
   const len = e - a;
   const from = Math.min(Math.max(start, 0), 1440 - len);
   const base = blocks.map((b) => b.slice());
-  if (base.length > 1) base[i][2] = i > 0 ? base[i - 1][2] : base[i + 1][2];
+  if (base.length > 1) {
+    base[i][2] = i > 0 ? base[i - 1][2] : base[i + 1][2];
+    base[i].length = 3; // its warm by moves with it
+  }
   return paint(merge(base), from, from + len, p);
 }
 
@@ -300,7 +348,10 @@ const defaultWeek = () => Array.from({ length: 7 }, () => DEFAULT_DAY.map((p) =>
 
 // Blocks -> the integration's week: every day starts with an explicit
 // 00:00 point, so a day never depends on the one before it.
-const toWeek = (days) => days.map((blocks) => merge(blocks).map(([a, , p]) => ({ time: hm(a), preset: p })));
+const toWeek = (days) =>
+  days.map((blocks) =>
+    merge(blocks).map(([a, , p, by]) => ({ time: hm(a), preset: p, ...(by ? { mode: "by" } : {}) })),
+  );
 
 // Today's blocks [start, end, preset] in minutes from a week (Monday first),
 // with the point in force at midnight carried over from earlier days.
@@ -400,10 +451,22 @@ function currentPresetText(a, P, name) {
   return name(now);
 }
 
-// The preset now and the next change.
+// The preset now and the next change; a comfort time says when the room starts.
 function presetLine(a, P, name) {
+  const c = a.comfort;
+  if (c && c.started)
+    return {
+      text: `${name(c.preset)} by ${hhmm(c.at)} · warming up since ${hhmm(c.starts)}`,
+      icon: "mdi:clock-check-outline",
+      cls: "comfort",
+    };
   let text = currentPresetText(a, P, name);
-  if (a.next_change) text = `${text ? `${text} · ` : ""}${name(a.next_change.preset)} at ${hhmm(a.next_change.at)}`;
+  const n = a.next_change;
+  if (n) {
+    let next = `${name(n.preset)} ${n.mode === "by" ? "by" : "at"} ${hhmm(n.at)}`;
+    if (c && c.at === n.at) next += ` · starts ${hhmm(c.starts)}${c.learned ? "" : " (not learned yet)"}`;
+    text = `${text ? `${text} · ` : ""}${next}`;
+  }
   return { text: text || "Schedule", icon: "mdi:clock-outline", cls: "" };
 }
 
@@ -497,6 +560,27 @@ function blockTimesHtml(b, firstBlock, lastBlock, whole) {
           <div class="trow"><span class="hint">To</span><button class="adj" data-t="1" data-d="-1" aria-label="End 15 minutes earlier"${to}>−</button><b>${hm(b[1])}</b><button class="adj" data-t="1" data-d="1" aria-label="End 15 minutes later"${to}>+</button></div>`;
 }
 
+// Warm by: the block's preset is reached by its start time (a comfort time),
+// so the room starts early. Not for Off, which has nothing to warm up to.
+function byHtml(b) {
+  if (b[2] === "off") return "";
+  return `<label class="opt bytoggle"><input type="checkbox" class="bychk"${b[3] ? " checked" : ""}><span><b>Warm by ${hm(b[0])}</b><br><span class="hint">Starts early, as late as the room's learned warm-up allows</span></span></label>`;
+}
+
+function setBy(b, on) {
+  if (on && b[2] !== "off") b[3] = true;
+  else b.length = 3;
+}
+
+function wireBy(d, b, render) {
+  const chk = d.querySelector(".bytoggle .bychk");
+  if (chk)
+    chk.addEventListener("change", () => {
+      setBy(b, chk.checked);
+      render();
+    });
+}
+
 // The switch point (start of block k > 0) nearest to m0 within reach, or -1.
 function nearestPoint(blocks, m0, reach) {
   let k = -1;
@@ -554,9 +638,10 @@ function manualBack(m, P, isOff, a) {
 function listPointsHtml(blocks, options, P) {
   return blocks
     .map(
-      ([a, , p], i) => `<div class="pt" data-i="${i}">
+      ([a, , p, by], i) => `<div class="pt" data-i="${i}">
           <input type="time" step="900" aria-label="Time" value="${hm(a)}"${i === 0 ? " disabled" : ""}>
           <select aria-label="Preset">${options.map((k) => `<option value="${esc(k)}"${k === p ? " selected" : ""}>${esc(P[k].name)}${k !== "off" && P[k].temperature === null ? " (not used: Off)" : ""}</option>`).join("")}</select>
+          <label class="by" title="Warm by this time: the room starts early"><input type="checkbox" class="bychk"${by ? " checked" : ""}${p === "off" ? " disabled" : ""}>by</label>
           <button class="rm" aria-label="Remove switch point"${i === 0 ? " disabled" : ""}><ha-icon icon="mdi:close"></ha-icon></button></div>`,
     )
     .join("");
@@ -569,6 +654,25 @@ const editable = (s) => !!s && s.attributes.schedule_state !== undefined && s.at
 const dayPct = (m) => `${(Math.max(0, Math.min(1440, m)) / 1440) * 100}%`;
 
 // The Coming up list: rooms that change at the same time to the same preset share one line.
+// A warm-up that started less than 0.5 °C below target: the burner topping up (record `kind`).
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+function isTopUp(r) {
+  if (r.kind) return r.kind === "top_up";
+  return num(r.target) !== null && num(r.start_temp) !== null && r.target - r.start_temp < 0.5;
+}
+
+// "Today 06:15", or "Mon 8 06:15" (the history spans two weeks)
+function dayTime(iso) {
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "";
+  const day =
+    d.toDateString() === new Date().toDateString()
+      ? "Today"
+      : `${d.toLocaleDateString(undefined, { weekday: "short" })} ${d.getDate()}`;
+  return `${day} ${hhmm(iso)}`;
+}
+
 function comingHtml(coming) {
   coming.sort((x, y) => x.at - y.at);
   const grouped = [];
@@ -769,7 +873,8 @@ ${Object.values(COLORS)
   .choice { min-height: 48px; padding: 6px 12px; border-radius: 12px; font-size: 14px; font-weight: 700; flex-direction: column; align-items: flex-start; background: var(--card-background-color, #1c1c1c); color: var(--primary-text-color); }
   .choice small { font-size: 11px; font-weight: 500; opacity: .8; }
   .pts { display: flex; flex-direction: column; gap: 6px; }
-  .pt { display: grid; grid-template-columns: 96px 1fr 40px; gap: 6px; align-items: center; }
+  .pt { display: grid; grid-template-columns: 96px 1fr auto 40px; gap: 6px; align-items: center; }
+  .pt .by { display: flex; align-items: center; gap: 2px; font-size: 13px; color: var(--secondary-text-color); }
   .pt input[type="time"] { height: 40px; font: inherit; font-size: 15px; background: var(--hc-soft); color: inherit; border: 0; border-radius: 8px; padding: 0 6px; color-scheme: light dark; }
   .pt select { height: 40px; font: inherit; background: var(--hc-soft); color: inherit; border: 0; border-radius: 8px; padding: 0 6px; }
   .pt .rm { width: 40px; height: 40px; border-radius: 8px; background: var(--hc-soft); color: var(--secondary-text-color); }
@@ -786,6 +891,16 @@ ${Object.values(COLORS)
   .tbar .nosch { position: absolute; inset: 0; display: flex; align-items: center; padding-left: 8px; font-size: 11px; color: ${SUN}; background: repeating-linear-gradient(135deg, color-mix(in srgb, ${SUN} 10%, transparent) 0 6px, transparent 6px 12px); }
   .tticks { margin-left: 150px; }
   .coming { display: flex; flex-direction: column; gap: 6px; }
+  .learnv { display: flex; flex-direction: column; gap: 12px; }
+  .lsec { display: flex; flex-direction: column; gap: 6px; }
+  .lsec h4 { margin: 4px 0 0; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--secondary-text-color); font-weight: 500; }
+  .litem { display: grid; grid-template-columns: 22px 1fr; gap: 8px; align-items: start; font-size: 13px; cursor: pointer; }
+  .litem ha-icon { --mdc-icon-size: 18px; color: var(--secondary-text-color); }
+  .litem.proven ha-icon { color: var(--success-color, #43a047); }
+  .litem small, .wrow small { display: block; color: var(--secondary-text-color); font-size: 12px; }
+  .wrow { display: grid; grid-template-columns: 96px 1fr; gap: 8px; font-size: 13px; }
+  .wrow b { font-weight: 500; font-variant-numeric: tabular-nums; }
+  .wrow.skip span { color: var(--secondary-text-color); }
   .coming h4 { margin: 4px 0 0; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--secondary-text-color); font-weight: 500; }
   .citem { display: grid; grid-template-columns: 46px 10px 1fr; gap: 8px; align-items: center; font-size: 13px; }
   .citem b { font-variant-numeric: tabular-nums; }
@@ -992,13 +1107,12 @@ class HeatingControlCard extends HTMLElement {
         <div class="note" id="sched"><ha-icon icon="mdi:calendar-clock"></ha-icon><span>Central heating switch is off</span></div>
         <div class="note" id="warn"><ha-icon icon="mdi:alert"></ha-icon><span id="warnText"></span></div>
         <div class="tabs" id="tabs" role="tablist">
-          <button role="tab" class="tab on" data-v="rooms">Rooms</button>
-          <button role="tab" class="tab" data-v="today">Today</button>
-          <button role="tab" class="tab" data-v="week">Week</button>
+          ${TABS.map(([v, name]) => `<button role="tab" class="tab${v === "rooms" ? " on" : ""}" data-v="${v}">${name}</button>`).join("")}
         </div>
         <div class="rooms" id="rooms"></div>
         <div class="todayv" id="todayv"></div>
         <div class="weekv" id="weekv"></div>
+        <div class="learnv" id="learnv"></div>
       </ha-card>`;
     const $ = (id) => this.shadowRoot.getElementById(id);
     this._el = {
@@ -1025,6 +1139,7 @@ class HeatingControlCard extends HTMLElement {
       tabs: $("tabs"),
       weekv: $("weekv"),
       todayv: $("todayv"),
+      learnv: $("learnv"),
     };
     this._view = "rooms";
     this.shadowRoot.querySelectorAll(".tab").forEach((t) =>
@@ -1348,18 +1463,21 @@ class HeatingControlCard extends HTMLElement {
     return gs.attributes.until ? `Guest · until ${this._when(gs.attributes.until)}` : "Guest · on";
   }
 
-  // Views: Rooms, and Week and Today once a room has schedules.
+  // Views: Rooms, Week and Today once a room has schedules, Learning with the learning features on.
   _updateViews(house, scheduled) {
     const e = this._el;
-    e.tabs.style.display = scheduled.length ? "" : "none";
-    if (!scheduled.length) this._view = "rooms";
+    const learn = this._learningEntities();
+    const shown = { rooms: true, today: !!scheduled.length, week: !!scheduled.length, learning: !!learn.progress };
+    e.tabs.style.display = shown.today || shown.learning ? "" : "none";
+    if (!shown[this._view]) this._view = "rooms";
     this.shadowRoot.querySelectorAll(".tab").forEach((t) => {
+      t.style.display = shown[t.dataset.v] ? "" : "none";
       t.classList.toggle("on", t.dataset.v === this._view);
       t.setAttribute("aria-selected", t.dataset.v === this._view ? "true" : "false");
     });
-    e.rooms.style.display = this._view === "rooms" ? "" : "none";
-    e.weekv.style.display = this._view === "week" ? "" : "none";
-    e.todayv.style.display = this._view === "today" ? "" : "none";
+    const boxes = { rooms: e.rooms, today: e.todayv, week: e.weekv, learning: e.learnv };
+    Object.entries(boxes).forEach(([v, box]) => (box.style.display = this._view === v ? "" : "none"));
+    if (this._view === "learning") this._renderLearning(learn);
     if (this._view === "week") this._renderWeek(scheduled);
     if (this._view === "today")
       this._renderToday(
@@ -1715,6 +1833,161 @@ class HeatingControlCard extends HTMLElement {
     });
     const susp = !!anyRoom && this._state(anyRoom.entity).attributes.schedules_suspended === true;
     this._call(INTEGRATION, susp ? "resume_schedules" : "suspend_schedules", {});
+  }
+
+  // ------------------------------------------------------- learning view
+  // The integration's learning entities by LEARN_KEYS name (none without the learning features).
+  _learningEntities() {
+    const ents = this._hass.entities || {};
+    const out = {};
+    Object.keys(ents).forEach((k) => {
+      const key = ents[k].platform === INTEGRATION && LEARN_KEYS[ents[k].translation_key];
+      if (key && k.startsWith(key === "events" ? "event." : "sensor.")) out[key] = k;
+    });
+    return out;
+  }
+
+  // The heating system's config entry, from the device of one of its entities (null: ask for the only one).
+  _entryOf(entityId) {
+    const ent = (this._hass.entities || {})[entityId];
+    const dev = ent && ent.device_id && this._hass.devices && this._hass.devices[ent.device_id];
+    const entries = (dev && dev.config_entries) || [];
+    return entries.length === 1 ? entries[0] : null;
+  }
+
+  // The warm-ups of the last days, through get_learning_history. Fetched again after every learning
+  // event and every change of the warm-up sensor, so a finished warm-up shows up.
+  async _fetchHistory(L) {
+    const data = { kind: "warm_ups", days: HISTORY_DAYS };
+    const entry = this._entryOf(L.progress);
+    if (entry) data.config_entry_id = entry;
+    try {
+      const res = await this._hass.callWS({
+        type: "call_service",
+        domain: INTEGRATION,
+        service: "get_learning_history",
+        service_data: data,
+        return_response: true,
+      });
+      this._history = { records: (res && res.response && res.response.records) || [] };
+    } catch (err) {
+      this._history = { error: (err && err.message) || String(err) };
+    }
+    this._learnKey = null;
+    if (this._view === "learning") this._renderLearning(this._learningEntities());
+  }
+
+  _renderLearning(L) {
+    const S = (k) => this._state(L[k]);
+    const histKey = JSON.stringify([S("events") && S("events").state, S("warm_up") && S("warm_up").state]);
+    if (histKey !== this._histKey) {
+      this._histKey = histKey;
+      this._fetchHistory(L);
+    }
+    const key = JSON.stringify([
+      Object.keys(LEARN_KEYS).map((t) => {
+        const s = S(LEARN_KEYS[t]);
+        return s ? [s.state, s.attributes] : null;
+      }),
+      this._history,
+    ]);
+    if (key === this._learnKey) return;
+    this._learnKey = key;
+    const box = this._el.learnv;
+    box.innerHTML = `
+      <div class="lsec"><h4>Now</h4>${this._learnNow(L)}</div>
+      <div class="lsec"><h4>Progress</h4>${this._learnProgress(L)}</div>
+      <div class="lsec"><h4>Warm-ups, last ${HISTORY_DAYS} days</h4>${this._learnHistory()}</div>
+      ${this._learnModels(L)}`;
+    box.querySelectorAll("[data-e]").forEach((el) => el.addEventListener("click", () => this._moreInfo(el.dataset.e)));
+  }
+
+  _learnLine(entityId, icon, main, sub) {
+    return `<div class="litem" role="button" data-e="${esc(entityId)}"><ha-icon icon="${icon}"></ha-icon><span>${esc(main)}${sub ? `<small>${esc(sub)}</small>` : ""}</span></div>`;
+  }
+
+  _learnNow(L) {
+    const lines = [];
+    const wu = this._state(L.warm_up);
+    if (wu) {
+      const a = wu.attributes;
+      let text = "No warm-up right now";
+      if (wu.state === "warming_up")
+        text = `${a.room} warming up from ${fmt(a.start_temperature)}° to ${fmt(a.target)}° since ${hhmm(a.start)}`;
+      else if (wu.state === "watching") text = `${a.room} on target, watching the overshoot`;
+      lines.push(this._learnLine(L.warm_up, "mdi:radiator", text));
+    }
+    const adv = this._state(L.advice);
+    if (adv) {
+      const check = adv.attributes.check;
+      lines.push(this._learnLine(L.advice, "mdi:tune-variant", `PID advice: ${adv.state}`, check ? String(check) : ""));
+    }
+    const night = this._state(L.night);
+    if (night) {
+      const err = num(night.attributes.last_error);
+      const sub =
+        err === null ? "" : `Last night ended ${fmt(Math.abs(err))}° ${err >= 0 ? "above" : "below"} the prediction`;
+      const main = /^\d\d:\d\d$/.test(night.state)
+        ? `Night model: start the morning warm-up at ${night.state}`
+        : `Night model: ${night.state}`;
+      lines.push(this._learnLine(L.night, "mdi:weather-night", main, sub));
+    }
+    return lines.join("");
+  }
+
+  _learnProgress(L) {
+    const pr = this._state(L.progress);
+    const a = pr ? pr.attributes : {};
+    return LEARN_FEATURES.filter(([k]) => a[k])
+      .map(([k, name]) => {
+        const f = a[k];
+        return `<div class="litem${f.proven ? " proven" : ""}" role="button" data-e="${esc(L.progress)}"><ha-icon icon="${f.proven ? "mdi:check-circle" : "mdi:progress-clock"}"></ha-icon><span>${esc(name)} · ${f.proven ? "proven" : "learning"}${f.text ? `<small>${esc(f.text)}</small>` : ""}</span></div>`;
+      })
+      .join("");
+  }
+
+  _learnHistory() {
+    const h = this._history;
+    if (!h) return `<div class="hint">Loading…</div>`;
+    if (h.error) return `<div class="hint">Couldn't load the warm-ups: ${esc(h.error)}</div>`;
+    if (!h.records.length) return `<div class="hint">No warm-ups recorded yet.</div>`;
+    const recs = h.records;
+    const topUps = recs.filter(isTopUp).length;
+    const used = recs.filter((r) => r.valid && !isTopUp(r)).length;
+    const head = `<div class="dsub">${plural(recs.length - topUps, "warm-up")} (${used} used for the advice), ${plural(topUps, "top-up")}</div>`;
+    const rows = recs
+      .slice(-HISTORY_ROWS)
+      .reverse()
+      .map((r) => {
+        const kind = isTopUp(r) ? "Top-up" : "Warm-up";
+        let text;
+        if (!r.valid)
+          text = `Not used: ${(r.invalid_reasons || []).map((x) => SKIP_TEXT[x] || String(x).replace(/_/g, " ")).join(", ")}`;
+        else {
+          const over = num(r.overshoot);
+          text = `${fmt(r.start_temp)}° to ${fmt(r.target)}° in ${r.rise_min} min`;
+          if (over !== null) text += ` · overshoot ${over >= 0 ? "+" : ""}${fmt(over)}°`;
+        }
+        return `<div class="wrow${r.valid ? "" : " skip"}"><b>${esc(dayTime(r.start))}</b><span>${esc(r.area || "")} · ${kind}<small>${esc(text)}</small></span></div>`;
+      })
+      .join("");
+    return head + rows;
+  }
+
+  _learnModels(L) {
+    const lines = [
+      ["heatup", "mdi:chart-bell-curve-cumulative", "text"],
+      ["hold", "mdi:chart-timeline-variant", "text"],
+      ["curve", "mdi:chart-line", "text"],
+      ["minpower", "mdi:fire-circle", "text"],
+    ]
+      .map(([k, icon, attr]) => {
+        const s = this._state(L[k]);
+        const text = s && s.attributes[attr];
+        return text ? this._learnLine(L[k], icon, String(text).replace(/^- /, "")) : "";
+      })
+      .join("");
+    return lines ? `<div class="lsec"><h4>What it learned</h4>${lines}</div>` : "";
   }
 
   // ------------------------------------------------------------ week view
@@ -2355,6 +2628,7 @@ class HeatingControlCard extends HTMLElement {
           <div class="dtitle" style="font-size:16px">${DAY_NAMES[sd]} · ${hm(b[0])} to ${hm(b[1])}</div>
           ${blockTimesHtml(b, si === 0, si === day.length - 1, day.length === 1)}
           <div class="choices">${this._choicesHtml(b[2])}</div>
+          ${byHtml(b)}
           <div class="dbtns"><button class="btn split"${b[1] - b[0] < 2 * SNAP ? " disabled" : ""}>Split block</button><button class="btn rmblock"${day.length < 2 ? " disabled" : ""}>Remove block</button></div>
           <div class="dbtns"><button class="btn copyday">Copy day to…</button></div>
           <div class="chips copyto" style="display:none">${DAY_NAMES.map((n, d) => (d === sd ? "" : `<button class="chip${ed.also.has(d) ? " pick" : ""}" data-also="${d}">${n}</button>`)).join("")}</div>
@@ -2397,11 +2671,13 @@ class HeatingControlCard extends HTMLElement {
       c.addEventListener("click", () => {
         if (this._dragged()) return;
         ed.days[sd][si][2] = c.dataset.p;
+        if (c.dataset.p === "off") ed.days[sd][si].length = 3;
         ed.days[sd] = merge(ed.days[sd]);
         ed.sel = [sd, Math.min(si, ed.days[sd].length - 1)];
         this._renderWide();
       }),
     );
+    wireBy(d, ed.days[sd][si], () => this._renderWide());
     d.querySelector(".split").addEventListener("click", () => {
       const bl = ed.days[sd];
       const [a, e, p] = bl[si];
@@ -2414,6 +2690,7 @@ class HeatingControlCard extends HTMLElement {
     d.querySelector(".rmblock").addEventListener("click", () => {
       const bl = ed.days[sd];
       bl[si][2] = si > 0 ? bl[si - 1][2] : bl[si + 1][2];
+      bl[si].length = 3;
       ed.days[sd] = merge(bl);
       ed.sel = [sd, Math.max(0, si - 1)];
       this._renderWide();
@@ -2807,11 +3084,17 @@ class HeatingControlCard extends HTMLElement {
       const i = Number(row.dataset.i);
       row.querySelector("select").addEventListener("change", (ev) => {
         ed.days[day][i][2] = ev.target.value;
+        if (ev.target.value === "off") ed.days[day][i].length = 3;
         ed.days[day] = merge(ed.days[day]);
         copyAlso();
         this._renderList();
       });
-      row.querySelector("input").addEventListener("change", (ev) => {
+      row.querySelector(".bychk").addEventListener("change", (ev) => {
+        setBy(ed.days[day][i], ev.target.checked);
+        copyAlso();
+        this._renderList();
+      });
+      row.querySelector("input[type=time]").addEventListener("change", (ev) => {
         const m = snap(minutes(ev.target.value || "00:00"));
         const bl = ed.days[day];
         const lo = bl[i - 1][0] + SNAP;

@@ -9,9 +9,8 @@ the PID advice is written to the Kp/Ki numbers (autotune). It
   from the hourly forecast (night_core);
 * splits each day's gas into hot water and heating and reports heating gas
   per degree-day (gas_core);
-* writes a report every evening at 21:00 to the learning report sensor and,
-  depending on the notification option, posts events, a summary or the whole
-  report as a persistent notification.
+* keeps live sensors (models, learning progress, minimum power) up to date
+  and fires learning events for an automation to notify from (#119).
 
 All files live in <config>/cloudless_multiroom_thermostat/<entry_id>/.
 See docs/learning.md for what each part does and how mature it is.
@@ -21,7 +20,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
-from datetime import datetime, timedelta
+from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP, STATE_ON
@@ -44,6 +43,7 @@ from ..const import (
     CONF_HEAT_SOURCE_TYPE,
     CONF_LEARN_AUTO_APPLY,
     CONF_LEARN_DHW,
+    CONF_LEARN_DHW_SETPOINT,
     CONF_LEARN_FLAME,
     CONF_LEARN_FLOW_REQUEST,
     CONF_LEARN_GAS,
@@ -65,21 +65,24 @@ from ..const import (
     WINNER_OFF,
     signal_update,
 )
+from ..decision import SCHEDULE, room_decision
+from ..flow import GAIN_STEPS
 from ..util import parse_dt
 from . import autotune, curve_core, gas_core, heatup_core, hold_core, night_core, store, tuner_core
 from .records import Episode
 from .runner_common import _LOGGER, EPISODE_MAX_GAP_MIN, EPISODE_SAVE_MIN, _num, signal_learning
+from .runner_curve import CurveMixin
 
 if TYPE_CHECKING:
     from ..controller import HeatingController, Room
 
 
 from .runner_gas import GasMixin
+from .runner_live import LiveMixin
 from .runner_night import NightMixin
-from .runner_report import ReportMixin
 
 
-class LearningRunner(NightMixin, GasMixin, ReportMixin):
+class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
     """Observe-only diagnostics for one heating system."""
 
     def __init__(self, hass: HomeAssistant, controller: HeatingController) -> None:
@@ -96,6 +99,8 @@ class LearningRunner(NightMixin, GasMixin, ReportMixin):
         self.f_night_state = f"{self.dir}/night_state.json"
         self.f_gas_days = f"{self.dir}/gas_days.jsonl"
         self.f_episode_state = f"{self.dir}/episode_state.json"
+        self.f_live = f"{self.dir}/live.json"
+        # Replaced by live.json in v2.2.0; removed at start
         self.f_report = f"{self.dir}/report.json"
         self.signal = signal_learning(entry_id)
         # Values for the learning sensors: key -> (state, attributes)
@@ -104,13 +109,21 @@ class LearningRunner(NightMixin, GasMixin, ReportMixin):
         self._stop_unsub: CALLBACK_TYPE | None = None
         self._forecast_retry_unsub: CALLBACK_TYPE | None = None
         self._forecast_missing = False
-        # The boiler line of the last report: a report replaced by a forecast
-        # retry shows it again (the settings it compares are already stored)
-        self._boiler_line: str | None = None
+        # The last gas summary (read from statistics at the start and at 21:00)
+        self._gas: dict[str, Any] | None = None
+        # The automatic PID check in progress, shown with the advice
+        self._auto_status: str | None = None
+        self._night_error: dict[str, Any] = {}
         # The episode in progress is saved every few samples and on stop, so a
         # restart (an update) doesn't lose a warm-up; a long gap drops it.
         self._episode: dict[str, Any] | None = None
         self._per_room: list[dict[str, Any]] = []
+        # Heating curve applied (#75): outdoor samples for the mean, learned limits, last change
+        self._curve_samples: list[tuple[float, float]] = []
+        self.curve_learned: dict[str, float | None] = {}
+        self._curve_last_change: dict[str, Any] | None = None
+        # Heat-up records as last read, for comfort times (empty until read once)
+        self.heatup_records: list[dict[str, Any]] = []
         self._cooling: list[dict[str, Any]] = []
         self._last_target: float | None = None
         # The night in progress is saved every sample (long, restarts likely).
@@ -118,6 +131,8 @@ class LearningRunner(NightMixin, GasMixin, ReportMixin):
         self._heating_on: bool | None = None
         # Serialises read-modify-write of the night state file
         self._night_lock = asyncio.Lock()
+        # Serialises the live refresh (after a start, a warm-up, a night, at 21:00)
+        self._live_lock = asyncio.Lock()
         # Days already warned about missing burner history
         self._warned_no_burner: set[str] = set()
 
@@ -159,7 +174,19 @@ class LearningRunner(NightMixin, GasMixin, ReportMixin):
         """What the CH enable switch follows: some room that drives the heat source is set to heat and not held off."""
         return any(self.ctl.is_heating(room) and room.drives for room in self.ctl.rooms.values())
 
-    def _params(self) -> dict[str, float | None]:
+    @property
+    def _flow(self) -> bool:
+        """The PID runs in the integration (Flow from the integration): advice is on its own gains (#297)."""
+        return bool(self.ctl.flow.enabled)
+
+    def _params(self, room_id: str | None = None) -> dict[str, float | None]:
+        """The PID values the followed room (or room_id) runs on."""
+        if self._flow:
+            room = self.ctl.rooms.get(room_id or "") or self.room
+            if room is None:
+                return {"kp": None, "ki": None, "kd": None}
+            kp, ki, kd = self.ctl.flow.gains(room)
+            return {"kp": kp, "ki": ki, "kd": kd}
         return {"kp": self._float(CONF_LEARN_KP), "ki": self._float(CONF_LEARN_KI), "kd": self._float(CONF_LEARN_KD)}
 
     def _pid_entities(self) -> list[str]:
@@ -167,8 +194,8 @@ class LearningRunner(NightMixin, GasMixin, ReportMixin):
 
     @property
     def _pid_configured(self) -> bool:
-        """All three PID numbers set in the options (they may still have no value)."""
-        return len(self._pid_entities()) == 3
+        """All three PID numbers set in the options (they may still have no value), or the integration's PID."""
+        return self._flow or len(self._pid_entities()) == 3
 
     @property
     def _pid_unsupported(self) -> str | None:
@@ -181,6 +208,8 @@ class LearningRunner(NightMixin, GasMixin, ReportMixin):
         Input number helpers and numbers not in the entity registry are
         trusted: the docs allow helpers that mirror what was flashed.
         """
+        if self._flow:
+            return None  # the integration's own gains, on its own scale (#297)
         if self._s.get(CONF_HEAT_SOURCE_TYPE) != HEAT_SOURCE_CLIMATE:
             return "no PID advice for this heat source: it needs a firmware PID (Climate entity)"
         registry = er.async_get(self.hass)
@@ -211,14 +240,17 @@ class LearningRunner(NightMixin, GasMixin, ReportMixin):
         """
         if rec is None or not autotune.usable(rec):
             return rec
-        state = self.hass.states.get(self._entity(self._param_key(rec["param"])) or "")
-        step = _num(state.attributes.get("step")) if state else None
+        if self._flow:
+            step: float | None = GAIN_STEPS[rec["param"]]
+        else:
+            state = self.hass.states.get(self._entity(self._param_key(rec["param"])) or "")
+            step = _num(state.attributes.get("step")) if state else None
         if not step or step <= 0:
             return rec
         new = round(round(rec["new"] / step) * step, 10)
         if autotune.same(new, rec["old"]):
             new = round(rec["old"] + (step if rec["new"] > rec["old"] else -step), 10)
-        low, high = tuner_core.limits(rec["param"], rec.get("max_ch"))
+        low, high = tuner_core.limits(rec["param"], rec.get("max_ch"), rec.get("schema"))
         if not low <= new <= high:
             return {**rec, "new": rec["old"], "at_limit": True}
         return {**rec, "new": new}
@@ -270,6 +302,7 @@ class LearningRunner(NightMixin, GasMixin, ReportMixin):
             rec = heatup_core.record(ep, store.read_samples(self.dir, ep["start"]), records)
             store.append_episode(self.f_heatup, rec)
             records.append(rec)
+        self.heatup_records = records  # comfort times read the models from here
         return records
 
     def _update_hold(self) -> list[dict[str, Any]]:
@@ -306,6 +339,10 @@ class LearningRunner(NightMixin, GasMixin, ReportMixin):
         return records
 
     async def _async_write_param(self, name: str, value: float) -> bool:
+        if self._flow:
+            # The followed room's gain, where it comes from (its own value or the system's)
+            self.ctl.flow.set_gain(self.room, name, value)
+            return True
         entity_id = self._entity(self._param_key(name))
         if not entity_id:
             return False
@@ -378,6 +415,8 @@ class LearningRunner(NightMixin, GasMixin, ReportMixin):
         return {
             "t": dt_util.now().isoformat(timespec="seconds"),
             "target": self.ctl.effective_target(leader) if leader else winner.target,
+            # The target comes from a schedule switch point (a change then is "schedule_changed")
+            "by_schedule": bool(leader and room_decision(self.ctl, leader).reason == SCHEDULE),
             # Live temperature of the leading room (the PID process value while it wins)
             "room": leader.current if leader else None,
             "area": winner.name if winner.room_id else WINNER_OFF,
@@ -425,12 +464,14 @@ class LearningRunner(NightMixin, GasMixin, ReportMixin):
             async_track_time_interval(self.hass, self._async_night_sample, timedelta(minutes=night_core.SAMPLE_MIN))
         )
         self._unsubs.append(
-            async_track_time_change(self.hass, self._async_scheduled_report, hour=EXP_SUMMARY_HOUR, minute=0, second=0)
+            async_track_time_change(self.hass, self._async_evening, hour=EXP_SUMMARY_HOUR, minute=0, second=0)
         )
         self._unsubs.append(
             async_dispatcher_connect(self.hass, signal_update(self.ctl.entry.entry_id), self._on_controller_update)
         )
         self._unsubs.append(async_at_started(self.hass, self._async_on_started))
+        if boiler := [e for e in (self._entity(CONF_LEARN_MAX_CH), self._entity(CONF_LEARN_DHW_SETPOINT)) if e]:
+            self._unsubs.append(async_track_state_change_event(self.hass, boiler, self._on_boiler_change))
         if self._pid_entities():
             # An ESPHome device can connect long after Home Assistant started:
             # show the stored advice again once its numbers have values
@@ -459,7 +500,33 @@ class LearningRunner(NightMixin, GasMixin, ReportMixin):
     async def _async_on_started(self, _hass: HomeAssistant) -> None:
         await self._async_resume_night()
         self._heating_on = self._any_heating()
-        self.hass.async_create_background_task(self._async_gas_summary(), f"{DOMAIN} gas summary")
+        self.hass.async_create_background_task(self._async_after_start(), f"{DOMAIN} live learning data")
+        self.hass.async_create_background_task(self._async_refresh_curve(), f"{DOMAIN} heating curve")
+        self.hass.async_create_background_task(self._async_load_heatup(), f"{DOMAIN} heat-up models")
+
+    async def _async_after_start(self) -> None:
+        await self.async_refresh_live(gas=True)
+        await self.async_check_boiler()
+
+    @callback
+    def _on_boiler_change(self, event: Event[EventStateChangedData]) -> None:
+        new = event.data["new_state"]
+        if new is not None and new.state not in ("unknown", "unavailable"):
+            self.hass.async_create_task(self.async_check_boiler(), f"{DOMAIN} boiler settings")
+
+    async def _async_load_heatup(self) -> None:
+        """Read the heat-up models once at start, so comfort times can use them before the next warm-up."""
+        await self._async_extra(self._update_heatup, "the heat-up model")
+        if self.ctl.scheduler.data is not None:
+            self.ctl.scheduler.apply()
+
+    def heatup_model(self, room_id: str, outdoor: float | None) -> dict[str, Any] | None:
+        """The room's heat-up model for this outdoor temperature's band, once it has enough warm-ups."""
+        return heatup_core.room_model(self.heatup_records, room_id, tuner_core.outdoor_band(outdoor))
+
+    def comfort_inputs(self) -> tuple[float | None, float | None]:
+        """(outdoor temperature, flow limit) now, for comfort times."""
+        return self._float(CONF_LEARN_OUTDOOR), self._float(CONF_LEARN_MAX_CH)
 
     async def _io(self, func: Callable[..., Any], *args: Any) -> Any:
         return await self.hass.async_add_executor_job(func, *args)
@@ -470,6 +537,10 @@ class LearningRunner(NightMixin, GasMixin, ReportMixin):
 
     # ------------------------------------------------------------- episodes
     async def _async_tick(self, _now: Any = None) -> None:
+        await self._async_episode_tick()
+        await self._async_curve_tick()
+
+    async def _async_episode_tick(self) -> None:
         room_id = self._episode["room_id"] if self._episode else None
         s = self._sample(room_id)
         ch_enabled = self._any_heating()
@@ -490,6 +561,7 @@ class LearningRunner(NightMixin, GasMixin, ReportMixin):
                     "reached": None,
                     "room_id": self.ctl.winner.room_id,
                 }
+                self._publish_warm_up()
                 await self._async_save_episode()
             return
 
@@ -503,6 +575,7 @@ class LearningRunner(NightMixin, GasMixin, ReportMixin):
             and s["room"] >= s["target"]
         ):
             episode["reached"] = n - 1
+            self._publish_warm_up()
 
         watch_ended = (
             episode["reached"] is not None
@@ -547,22 +620,27 @@ class LearningRunner(NightMixin, GasMixin, ReportMixin):
         episode["samples"].extend([dict(last) for _ in range(max(gap - 1, 0))])
         self._episode = episode
         self._last_target = saved.get("last_target")
+        self._publish_warm_up()
         _LOGGER.info("Resumed episode started %s after %d minutes", episode["samples"][0]["t"], gap)
 
     async def _async_finish(self, extra_reasons: list[str]) -> None:
         ep, self._episode = self._episode, None
         if ep is None:
             return
+        self._publish_warm_up()
         await self._io(store.write_state, self.f_episode_state, {})
         params = self._params()
         record = tuner_core.analyse(
             ep["samples"],
-            params,
+            # The values the room that led it ran on (with the integration's PID every room has its own)
+            self._params(ep.get("room_id")) if self._flow else params,
             ep["reason"],
             extra_reasons,
             room_id=ep.get("room_id"),
             followed_room_id=self.room.room_id if self.room else None,
         )
+        if self._flow:
+            record["schema"] = tuner_core.SCHEMA_FLOW
         # Cost per warm-up: its gas at the price of its start
         prices = await self._async_prices(record["start"][:10])
         price = gas_core.price_at(prices, int(record["start"][11:13]))
@@ -574,6 +652,7 @@ class LearningRunner(NightMixin, GasMixin, ReportMixin):
         await self._async_extra(self._update_heatup, "the heat-up model")
         await self._async_extra(self._update_hold, "the hold profile")
         await self._async_extra(self._update_curve, "the heating curve")
+        await self._async_refresh_curve()
         history = await self._io(store.read_episodes, self.f_episodes)
         room = self.room
         tuner_state = await self._io(store.read_state, self.f_state)
@@ -585,6 +664,7 @@ class LearningRunner(NightMixin, GasMixin, ReportMixin):
             # Numbers not configured, or configured but without a value (the
             # device is offline): keep the stored advice instead of losing it
             rec = tuner_state.get("recommendation")
+        logged = autotune.log_lines(tuner_state.get("auto"), dt_util.now().date().isoformat())
         if self._auto:
             rec = self._round_to_step(rec)
             await self._async_autotune(history, params, rec, tuner_state)
@@ -593,6 +673,9 @@ class LearningRunner(NightMixin, GasMixin, ReportMixin):
         await self._io(store.write_state, self.f_state, tuner_state)
         self._per_room = self._advice_per_room(history)
         self._publish_episode(record, rec, tuner_state.get("auto"))
+        self._fire_warm_up(record)
+        self._fire_pid_changes(logged, tuner_state.get("auto"))
+        await self.async_refresh_live()
         _LOGGER.info(
             "Episode %s valid=%s overshoot=%s rec=%s",
             record["start"],
@@ -655,7 +738,8 @@ class LearningRunner(NightMixin, GasMixin, ReportMixin):
         if not all(v is not None for v in params.values()):
             return []
         rooms = [(r.room_id, r.name) for r in self.ctl.rooms.values()]
-        return tuner_core.per_room(history, params, rooms)
+        # With the integration's PID every room runs on its own gains
+        return tuner_core.per_room(history, params, rooms, self._params if self._flow else None)
 
     def _per_room_attr(self) -> list[dict[str, Any]]:
         followed = self.room.room_id if self.room else None
@@ -674,7 +758,31 @@ class LearningRunner(NightMixin, GasMixin, ReportMixin):
         self._set(
             "recommendation",
             self._rec_text(rec, auto_state)[:255],
-            {"mode": "auto" if self._auto_on else "observe", "per_room": self._per_room_attr()},
+            {
+                "mode": "auto" if self._auto_on else "observe",
+                # The automatic check in progress (probing, waiting for warm-ups on new values)
+                "check": self._auto_status,
+                "per_room": self._per_room_attr(),
+            },
+        )
+
+    def _publish_warm_up(self) -> None:
+        """The warm-up in progress: idle, warming up or watching (on target, watching the overshoot)."""
+        ep = self._episode
+        if ep is None:
+            self._set("warm_up", "idle", {})
+            return
+        first = ep["samples"][0]
+        self._set(
+            "warm_up",
+            "watching" if ep["reached"] is not None else "warming_up",
+            {
+                "room": first.get("area"),
+                "start": first.get("t"),
+                "start_temperature": first.get("room"),
+                "target": first.get("target"),
+                "reason": ep["reason"],
+            },
         )
 
     @callback
@@ -704,6 +812,6 @@ class LearningRunner(NightMixin, GasMixin, ReportMixin):
         if prediction:
             self._cooling = self._cooling_per_room(await self._io(store.read_episodes, self.f_nights))
             self._publish_prediction(prediction)
-        report = await self._io(store.read_state, self.f_report)
-        if report.get("at") and report.get("attrs"):
-            self._set("report", datetime.fromisoformat(report["at"]), report["attrs"])
+        if self._episode is None:
+            self._publish_warm_up()
+        await self._io(store.remove_file, self.f_report)

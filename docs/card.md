@@ -156,6 +156,17 @@ A refused change (a room without a schedule, for example) shows its reason at th
 
 The card writes only to the room climates, the single source of truth per room. Everything downstream (TRVs, the overshoot buffer for the winner, the boiler setpoint) is the integration's job, exactly as with any other change to a room. The rooms tell the card which one is the winner, each room's role and why a room is paused, so no extra sensor is needed.
 
+### Learning
+
+With the [learning features](learning.md) on, the card gets a **Learning** view (next to **Rooms**, also without schedules):
+
+- **Now:** the warm-up in progress (room, from and to, since when), the PID advice with the automatic check in progress, and the night model's start for the morning with how far off last night was.
+- **Progress:** gas per degree-day, the night model and the PID advice, each *learning* or *proven*, with what is still needed ([When a feature is proven](learning.md#when-a-feature-is-proven)).
+- **Warm-ups, last 14 days:** the last 12, newest first: warm-up or top-up, from and to in how many minutes and the overshoot, or why one isn't used for the advice (*schedule changed*, *target changed by hand*, *long hot water run* and so on). It comes from `get_learning_history` and refreshes when a warm-up ends.
+- **What it learned:** the heat-up model, hold profile, heating curve and boiler minimum power, one line each.
+
+Tap a line to open its sensor. All of it is read only: the learning settings stay in the integration's options.
+
 ## Common questions
 
 **The card shows "Custom element doesn't exist".** Reload the browser. On a dashboard in YAML mode, add the resource yourself, see [How it gets on your dashboard](#how-it-gets-on-your-dashboard).

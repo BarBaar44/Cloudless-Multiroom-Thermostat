@@ -33,7 +33,7 @@ Any other OpenTherm adapter with an ESP32 works the same way; [OpenTherm hardwar
 | Kp, Ki and Kd as number entities, applied at boot and on change | read; write only with **Apply PID advice automatically** | recommended | **PID Kp / Ki / Kd**: PID advice | No PID advice | `number:` `main_kp`, `main_ki`, `main_kd` and the `apply_pid_params` script |
 | Integral never below 0 | inside the thermostat | recommended | Faster mornings | The integral sinks overnight and has to unwind every morning | `climate:` `min_integral: 0` |
 | Requested flow temperature sensor | read | recommended | **Requested flow temperature**: [heating curve data](learning.md#heating-curve-data), [low-load detection](learning.md#low-load-detection) | Low-load detection falls back to the flow limit and misses cycling below it | `sensor: platform: template` `flow_request`, published by `ch_flow_request` |
-| PID integral sensor | read | optional | **PID integral** | Less detail in the report | `sensor: platform: pid` `INTEGRAL` |
+| PID integral sensor | read | optional | **PID integral** | Less detail in the warm-up records | `sensor: platform: pid` `INTEGRAL` |
 
 ### Boiler telemetry
 
@@ -42,9 +42,9 @@ Any other OpenTherm adapter with an ESP32 works the same way; [OpenTherm hardwar
 | Flame on, hot water active, central heating active | read | recommended | **Burner flame**, **Hot water active**, **Central heating active**: hot water split, warm-up flame starts, low-load detection | No hot water split, no flame starts | `binary_sensor: platform: opentherm` `flame_on`, `dhw_active`, `ch_active` |
 | Flow water temperature | read | recommended | **Flow water temperature**: warm-up records, heating curve data | No flow data per warm-up | `sensor: platform: opentherm` `t_boiler` |
 | Return water temperature | read | recommended | **Return water temperature**: [condensing share](learning.md#condensing-share) | No condensing share | `sensor: platform: opentherm` `t_ret` |
-| Hot water setpoint as a **read only** sensor | read | optional | **Boiler hot water setpoint** | Setting changes don't show in the report | `sensor: platform: opentherm` `t_dhw_set` |
+| Hot water setpoint as a **read only** sensor | read | optional | **Boiler hot water setpoint** | Setting changes don't show as a learning event | `sensor: platform: opentherm` `t_dhw_set` |
 | Modulation, CH pressure, fault indication | read (card) | optional | [Heating Control Card](card.md) | The card shows less | `rel_mod_level`, `ch_pressure`, `fault_indication` |
-| OpenTherm member ID (who made the boiler) | read | optional | **Boiler member ID**: evening report; later a boiler profile you confirm | You pick the boiler by hand when profiles arrive | `sensor: platform: opentherm` `device_id` |
+| OpenTherm member ID (who made the boiler) | read | optional | **Boiler member ID**: Boiler minimum power sensor; later a boiler profile you confirm | You pick the boiler by hand when profiles arrive | `sensor: platform: opentherm` `device_id` |
 | Maximum capacity and minimum modulation | read | optional | **Boiler maximum capacity**, **Boiler minimum modulation**: [boiler minimum power](learning.md#low-load-detection) | Minimum power is measured or set by hand | `max_capacity`, `min_mod_level` |
 
 ### Never
@@ -265,10 +265,11 @@ Without it the heartbeat keeps feeding the PID the last room temperature, so it 
 
 ## PID values by thermostat
 
-Which PID decides the flow temperature, and what it starts with, depends on the thermostat. Today the integration runs no PID of its own: it sends the winner's target and, for a firmware PID, the **Winning room temperature**.
+Which PID decides the flow temperature, and what it starts with, depends on the thermostat. With [Flow from the integration](#flow-from-the-integration-a-pid-per-room) on, the integration runs a PID per room itself (first row). Otherwise it sends the winner's target and, for a firmware PID, the **Winning room temperature**.
 
 | Thermostat | What sets the flow temperature | Starting values | PID advice |
 |---|---|---|---|
+| `thermostat.yaml`, stock DIYLess or the OpenTherm Gateway with **Flow from the integration** | The integration's PID per room; the heat source gets the highest request | Kp 70, Ki 0.3, Kd 0, in °C of flow | Yes, and **Apply PID advice automatically** |
 | ESPHome with `thermostat.yaml` | Firmware PID on the Winning room temperature | Kp 1.75, Ki 0.0075, Kd 0, for a flow limit of 40 °C | Yes, and **Apply PID advice automatically** |
 | ESPHome with your own config | Your PID | Your values | Only on the same scale: `climate: platform: pid`, output a fraction of the flow limit, Kp, Ki and Kd as number entities ([section 4](#4-flow-limit-and-pid-values-from-home-assistant)) |
 | DIYLess with its stock firmware | Its own PI loop | Kp 30, Ki 0.01 (DIYLess defaults, another scale) | No |
@@ -280,15 +281,31 @@ Which PID decides the flow temperature, and what it starts with, depends on the 
 
 **The PID advice knows one scale.** Its limits (Kp 0.3 to 1.5, Ki 0.0005 to 0.01 on a 0 to 100 °C range) fit an ESPHome PID. Another firmware's values can be 100 times off, and an automatic change on the wrong scale goes straight to your boiler. With anything other than the first two rows, leave **PID Kp / Ki / Kd** empty.
 
-### Where this is going
+### Flow from the integration: a PID per room
 
-In v2.2 the PID moves into the integration ([#82](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/82)): every room calculates the flow temperature it needs, and the heat source gets the highest request. The thermostat then only passes a flow setpoint to the boiler, so the PID values, their scale and the learning are the same whatever thermostat you have. Planned to work out of the box with:
+**Flow from the integration (PID per room)** (system settings, off by default, [#82](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/82)) moves the PID into the integration: every room calculates the flow temperature it needs, and the heat source gets the highest request of the rooms that drive it. The thermostat then only passes a flow setpoint to the boiler, so the PID values and their scale are the same whatever thermostat you have. Rooms that heat along only never set the flow. Existing installs keep the firmware PID until you turn it on.
 
-- **ESPHome with `thermostat.yaml`:** a flow setpoint mode ([#202](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/202)), with the same 5 minute fail safe as today.
-- **DIYLess with its stock firmware:** its manual mode, which takes a target boiler temperature over MQTT ([#203](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/203)).
-- **OpenTherm Gateway:** the control setpoint override ([#204](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/204)).
+- **ESPHome with `thermostat.yaml`** ([#202](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/202)): flash the current [`thermostat.yaml`](../thermostat.yaml), which adds the number *Central heating flow setpoint* and the switch *Central heating flow setpoint mode*. Point **Flow setpoint** at the number and **Flow setpoint mode** at the switch: the integration turns the mode on at start and off when the heating system stops, so the firmware PID takes over again. The setpoint is capped at the flow limit, and 5 minutes without a new value means 0 (boiler off).
+- **DIYLess with its stock firmware** ([#203](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/203)): point **Flow setpoint** at its manual mode climate (the target boiler temperature). It gets heat with the request as its target, or off when no room needs heat. To check on a real DIYLess: we tested this against Home Assistant only.
+- **OpenTherm Gateway** ([#204](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/204)): nothing more to set. The request goes out as the control setpoint override (`opentherm_gw.set_control_setpoint`) of the gateway the heat source belongs to; 0 hands control back to the room thermostat, also when the heating system stops.
 
-Existing installs keep the firmware PID until you switch.
+The request is sent again every minute, also when it didn't change.
+
+**Settings** (system settings, next to the heat source):
+
+| Setting | Default | What it does |
+|---|---|---|
+| Flow from the integration (PID per room) | Off | The switch |
+| Flow setpoint | | Where the flow goes (Climate heat source only): a number or a climate |
+| Flow setpoint mode | | `thermostat.yaml` only: the switch for flow setpoint mode |
+| Maximum flow temperature | 55 °C | The cap, when the learning features have no *Boiler maximum flow temperature* with a value (that one wins) |
+| PID Kp | 70 | °C of flow per °C below target (`thermostat.yaml`'s 1.75 at its 40 °C limit) |
+| PID Ki | 0.3 | °C of flow per °C per second below target (0.0075 x 40) |
+| PID Kd | 0 | °C of flow per °C/s the room rises |
+
+A room can have its own Kp, Ki and Kd (Edit room; empty: the system's). Heat only: the integral never goes below 0, doesn't build up while the request is at the cap, and starts from 0 again when the room stops heating. Each room's `flow` attribute shows its `request`, the `p`, `i` and `d` terms, its gains, and `sets_the_flow` for the room whose request goes to the boiler.
+
+**PID advice on the integration's own gains** ([#297](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/297)). With Flow from the integration on, the [PID advice](learning.md#pid-advice-with-flow-from-the-integration) judges the gains of the room to follow, and **Apply PID advice automatically** writes Kp or Ki where that room's value comes from: its own value in Edit room, or else the system setting. The firmware's PID values are no longer read or written. Planned next, for v2.3.0: **EMS-ESP** through the boiler's selected flow temperature ([#292](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/292)), once an EMS-ESP user can test it. A smart room thermostat that only takes a room target keeps its own PID, and the on/off relay has none.
 
 **When Home Assistant stops: a known limit.** With a flow setpoint, Home Assistant is the controller. `thermostat.yaml` turns the flow off after 5 minutes without Home Assistant. For DIYLess with its stock firmware and for the OpenTherm Gateway, what happens when the setpoints stop coming is up to their firmware, and it isn't documented: they may keep heating at the last flow temperature until Home Assistant is back. That is outside what the integration can control, and accepted. If you want the fail safe, flash ESPHome with `thermostat.yaml`: the board is the same for DIYLess.
 
@@ -298,12 +315,12 @@ Existing installs keep the firmware PID until you switch.
 
 | Thermostat | Heat source covered | Learning features | In practice |
 |---|---|---|---|
-| ESPHome with `thermostat.yaml` (DIYLess or any ESP32 OpenTherm adapter) | Full | All | The tested path |
-| DIYLess with its stock firmware | Full, with a Home Assistant automation (below) | Gas, night model, boiler telemetry read over MQTT with one switch (below); no PID advice | Works for heating; no PID advice |
+| ESPHome with `thermostat.yaml` (DIYLess or any ESP32 OpenTherm adapter) | Full, with its own PID or with Flow from the integration | All | The tested path, and the only one with a fail safe when Home Assistant stops |
+| DIYLess with its stock firmware | Full, with Flow from the integration (manual mode, [#203](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/203)), or with a Home Assistant automation (below) | Gas, night model, boiler telemetry read over MQTT with one switch (below); PID advice with Flow from the integration | Works for heating, with PID advice through Flow from the integration |
+| OpenTherm Gateway | Full, with Flow from the integration (control setpoint override, [#204](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/204)); otherwise target only, its room thermostat decides | Gas, night model, telemetry; PID advice with Flow from the integration | Full control with Flow from the integration; otherwise the room thermostat decides |
 | On/off relay | Full (the integration switches on and off) | Gas, night model; no PID, no flow data | No gentle low flow heating |
 | Smart room thermostat with its own sensor | Target only | Gas, night model | A cold bedroom can't start the boiler while the room with the thermostat is warm |
-| OpenTherm Gateway with its room thermostat | Target only | Gas, night model, telemetry | Same: the room thermostat decides |
-| EMS-ESP with its EMS room thermostat | Full (beta), with the room temperature input | Gas, night model, telemetry | Beta: the EMS thermostat regulates on the winning room ([below](#ems-esp-nefit-bosch-buderus-junkers)) |
+| EMS-ESP with its EMS room thermostat | Full (beta), with the room temperature input | Gas, night model, telemetry | Beta: the EMS thermostat regulates on the winning room ([below](#ems-esp-nefit-bosch-buderus-junkers)); flow setpoint planned for v2.3.0 ([#292](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/292)) |
 
 ### DIYLess with its stock firmware
 

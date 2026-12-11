@@ -1,0 +1,336 @@
+"""Flow from the integration (#82, #202 to #204): a PID per room, the highest request goes to the boiler."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+from unittest.mock import PropertyMock, patch
+
+import pytest
+from homeassistant.config_entries import ConfigSubentryData
+from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
+
+from custom_components.cloudless_multiroom_thermostat.const import DOMAIN
+from custom_components.cloudless_multiroom_thermostat.flow import MAX_DT_S, PidState, reset, step
+
+from .test_integration import HALLWAY, LIVING, OFFICE, SYSTEM, _states
+
+GAINS = (70.0, 0.3, 0.0)
+
+
+# ------------------------------------------------------------- pure rules
+def test_proportional_and_integral_in_flow_degrees() -> None:
+    s = PidState()
+    assert step(s, GAINS, 20.0, 19.5, 55.0, 0.0) == 35.0  # 70 x 0.5, no time yet
+    out = step(s, GAINS, 20.0, 19.5, 55.0, 60.0)
+    assert s.integral == pytest.approx(0.3 * 0.5 * 60)
+    assert out == pytest.approx(35.0 + 9.0)
+
+
+def test_heat_only_and_capped_at_the_limit() -> None:
+    s = PidState()
+    assert step(s, GAINS, 20.0, 21.0, 55.0, 0.0) == 0.0  # above target: no negative flow
+    step(s, GAINS, 20.0, 21.0, 55.0, 60.0)
+    assert s.integral == 0.0  # never below 0
+    s = PidState()
+    assert step(s, GAINS, 20.0, 18.0, 40.0, 0.0) == 40.0  # 140 capped
+    step(s, GAINS, 20.0, 18.0, 40.0, 60.0)
+    assert s.integral == 0.0  # anti-windup: no build-up at the limit
+
+
+def test_derivative_damps_a_fast_rise_and_long_gaps_count_less() -> None:
+    s = PidState()
+    step(s, (70.0, 0.0, 600.0), 20.0, 19.0, 80.0, 0.0)
+    out = step(s, (70.0, 0.0, 600.0), 20.0, 19.1, 80.0, 60.0)
+    assert out == pytest.approx(70 * 0.9 - 600 * 0.1 / 60)
+    s = PidState()
+    step(s, GAINS, 20.0, 19.0, 200.0, 0.0)
+    step(s, GAINS, 20.0, 19.0, 200.0, 3600.0)  # a restart: an hour counts as MAX_DT_S
+    assert s.integral == pytest.approx(0.3 * 1.0 * MAX_DT_S)
+    reset(s)
+    assert (s.integral, s.last_t) == (0.0, None)
+
+
+# ------------------------------------------------------------ in the house
+async def _house(hass: HomeAssistant, options: dict, data: dict | None = None) -> MockConfigEntry:
+    _states(hass)
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Heating",
+        data={**SYSTEM, **(data or {})},
+        options={"flow_from_integration": True, **options},
+        subentries_data=[
+            ConfigSubentryData(data=room, subentry_type="room", title=room["name"], unique_id=None)
+            for room in (LIVING, OFFICE, HALLWAY)
+        ],
+    )
+    entry.add_to_hass(hass)
+
+    async def _fake_call(self, domain, service, data, key=None):
+        return None
+
+    with patch("custom_components.cloudless_multiroom_thermostat.controller.HeatingController._call", _fake_call):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    return entry
+
+
+def _record(hass: HomeAssistant, domain: str, service: str) -> list[ServiceCall]:
+    calls: list[ServiceCall] = []
+
+    async def _handler(call: ServiceCall) -> None:
+        calls.append(call)
+
+    hass.services.async_register(domain, service, _handler)
+    return calls
+
+
+async def _heat(hass: HomeAssistant, entity: str, target: float) -> None:
+    ctl = next(iter(hass.config_entries.async_entries(DOMAIN))).runtime_data
+    room = next(r for r in ctl.rooms.values() if f"climate.{r.name.lower()}" == entity)
+    ctl.set_room_state(room.room_id, hvac_on=True, target=target, preset=None)
+    await ctl._async_apply()
+    await hass.async_block_till_done()
+
+
+async def test_thermostat_yaml_gets_the_highest_request(hass: HomeAssistant) -> None:
+    hass.states.async_set("number.flow_setpoint", "0", {"min": 0, "max": 80, "step": 0.5})
+    hass.states.async_set("switch.flow_mode", "off")
+    values = _record(hass, "number", "set_value")
+    entry = await _house(hass, {"flow_setpoint_entity": "number.flow_setpoint", "flow_mode_switch": "switch.flow_mode"})
+    ctl = entry.runtime_data
+    # The switch platform is set up with the integration: record its calls from here
+    mode = _record(hass, "switch", "turn_on")
+    off = _record(hass, "switch", "turn_off")
+    await ctl.flow.async_mode(True)
+    await hass.async_block_till_done()
+    assert [c.data["entity_id"] for c in mode] == ["switch.flow_mode"]
+    await _heat(hass, "climate.living", 19.0)  # living 18.0: 70 x 1 = 70, capped at 55
+    await _heat(hass, "climate.office", 18.0)  # office 17.0: 55 too
+    flow = [c.data["value"] for c in values if c.data["entity_id"] == "number.flow_setpoint"]
+    assert flow[-1] == 55.0
+    living = hass.states.get("climate.living").attributes["flow"]
+    assert living["request"] == 55.0
+    assert living["kp"] == 70.0
+    # Living close to target, office not: office's request wins
+    hass.states.async_set("sensor.living_temp", "18.9", {"device_class": "temperature"})
+    hass.states.async_set("sensor.office_temp", "17.8", {"device_class": "temperature"})
+    await ctl._async_apply()
+    await hass.async_block_till_done()
+    assert ctl.flow.request == pytest.approx(min(70 * 0.2 + ctl.flow.states[ctl.flow.driver].integral, 55), abs=0.1)
+    assert hass.states.get("climate.office").attributes["flow"]["sets_the_flow"] is True
+    # Sent again every minute, also unchanged (the firmware's fail safe needs it)
+    before = len(values)
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=1, seconds=5))
+    await hass.async_block_till_done()
+    ctl.flow._sent = (ctl.flow._sent[0], ctl.flow._sent[1] - 60)
+    await ctl._async_flow_tick()
+    assert len(values) > before
+    # Everybody off: 0
+    for room in ctl.rooms.values():
+        ctl.set_room_state(room.room_id, hvac_on=False)
+    await ctl._async_apply()
+    await hass.async_block_till_done()
+    assert values[-1].data["value"] == 0.0
+    # Unload: 0 and the thermostat back on its own PID
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert [c.data["entity_id"] for c in off] == ["switch.flow_mode"]
+
+
+async def test_a_room_with_its_own_gains_and_one_that_heats_along(hass: HomeAssistant) -> None:
+    hass.states.async_set("number.flow_setpoint", "0")
+    _record(hass, "number", "set_value")
+    entry = await _house(hass, {"flow_setpoint_entity": "number.flow_setpoint", "flow_max_temperature": 80})
+    ctl = entry.runtime_data
+    living = next(r for r in ctl.rooms.values() if r.name == "Living")
+    living.config["flow_kp"] = 20.0
+    hall = next(r for r in ctl.rooms.values() if r.name == "Hallway")
+    hall.config["drives_heat_source"] = False
+    await _heat(hass, "climate.living", 19.0)  # 1 °C below: 20
+    await _heat(hass, "climate.hallway", 21.0)  # 7 °C below, but heats along only
+    assert ctl.flow.request == 20.0
+    assert ctl.flow.gains(living) == (20.0, 0.3, 0.0)
+    assert hass.states.get("climate.hallway").attributes["flow"]["request"] == 0.0
+
+
+async def test_diyless_manual_climate(hass: HomeAssistant) -> None:
+    hass.states.async_set("climate.diyless_manual", "off", {"temperature": 40})
+    entry = await _house(hass, {"flow_setpoint_entity": "climate.diyless_manual"})
+    # The climate platform is set up with the integration: record its calls from here
+    temps = _record(hass, "climate", "set_temperature")
+    modes = _record(hass, "climate", "set_hvac_mode")
+    await _heat(hass, "climate.living", 19.0)
+    sent = [c.data for c in temps if c.data["entity_id"] == "climate.diyless_manual"]
+    assert sent[-1]["temperature"] == 55.0
+    assert sent[-1]["hvac_mode"] == "heat"
+    ctl = entry.runtime_data
+    for room in ctl.rooms.values():
+        ctl.set_room_state(room.room_id, hvac_on=False)
+    await ctl._async_apply()
+    await hass.async_block_till_done()
+    assert modes[-1].data == {"entity_id": "climate.diyless_manual", "hvac_mode": "off"}
+
+
+async def test_opentherm_gateway_control_setpoint(hass: HomeAssistant) -> None:
+    gw = MockConfigEntry(domain="opentherm_gw", data={"id": "gw1", "device": "socket://otgw:25238"})
+    gw.add_to_hass(hass)
+    er.async_get(hass).async_get_or_create(
+        "climate", "opentherm_gw", "gw1-thermostat", config_entry=gw, suggested_object_id="otgw"
+    )
+    hass.states.async_set("climate.otgw", "heat", {"temperature": 10})
+    calls = _record(hass, "opentherm_gw", "set_control_setpoint")
+    entry = await _house(hass, {}, {"heat_source_type": "otgw", "heat_source_entity": "climate.otgw"})
+    await _heat(hass, "climate.living", 19.0)
+    assert calls[-1].data == {"gateway_id": "gw1", "temperature": 55.0}
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert calls[-1].data == {"gateway_id": "gw1", "temperature": 0.0}  # hands control back
+
+
+async def test_off_by_default_and_not_for_a_relay(hass: HomeAssistant) -> None:
+    entry = await _house(hass, {"flow_from_integration": False})
+    assert entry.runtime_data.flow.enabled is False
+    assert "flow" not in hass.states.get("climate.living").attributes
+
+
+# ------------------------------------------------- PID advice on its own gains (#297)
+def test_limits_on_the_integration_scale() -> None:
+    from custom_components.cloudless_multiroom_thermostat.learning import progress, tuner_core
+
+    # The firmware limits times the flow limit, whatever the limit
+    assert tuner_core.limits("kp", 40.0, tuner_core.SCHEMA_FLOW) == (30.0, 150.0)
+    assert tuner_core.limits("ki", None, tuner_core.SCHEMA_FLOW) == (0.05, 1.0)
+    assert tuner_core.limits("kp", 40.0, 3) == (0.75, 3.75)
+    # Same controller as 1.75 at a 40 degC limit: no change in effective gains
+    flow = {"schema": tuner_core.SCHEMA_FLOW, "max_ch": 40.0, "params": {"kp": 70.0, "ki": 0.3, "kd": 0.0}}
+    firmware = {"schema": 3, "max_ch": 40.0, "params": {"kp": 1.75, "ki": 0.0075, "kd": 0.0}}
+    assert progress.effective_gains(flow) == progress.effective_gains(firmware)
+
+
+async def _advised_house(hass: HomeAssistant, tmp_path, own_kp: float | None = None):
+    hass.config.config_dir = str(tmp_path)
+    entry = await _house(hass, {"learning": True, "learn_auto_apply": True})
+    living = next(s.subentry_id for s in entry.subentries.values() if s.title == "Living")
+    if own_kp is not None:
+        sub = entry.subentries[living]
+        hass.config_entries.async_update_subentry(entry, sub, data={**sub.data, "flow_kp": own_kp})
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "learn_room": living})
+    await hass.async_block_till_done()
+    return entry, living
+
+
+async def test_advice_runs_on_the_followed_rooms_gains(hass: HomeAssistant, tmp_path) -> None:
+    entry, _living = await _advised_house(hass, tmp_path, own_kp=60.0)
+    runner = entry.runtime_data.learning
+    assert runner._pid_unsupported is None
+    assert runner._auto_on
+    assert runner._params() == {"kp": 60.0, "ki": 0.3, "kd": 0.0}  # its own Kp, the system's Ki
+    other = next(r.room_id for r in entry.runtime_data.rooms.values() if r.name == "Office")
+    assert runner._params(other) == {"kp": 70.0, "ki": 0.3, "kd": 0.0}
+    rec = {"param": "kp", "old": 60.0, "new": 66.3, "why": "slow", "at_limit": False, "schema": 4, "max_ch": 40.0}
+    assert runner._round_to_step(rec)["new"] == 66.5
+    rec = {"param": "ki", "old": 0.3, "new": 0.27, "why": "overshoot", "at_limit": False, "schema": 4}
+    assert runner._round_to_step(rec)["new"] == 0.27
+
+
+async def test_auto_apply_writes_the_gain_without_a_reload(hass: HomeAssistant, tmp_path) -> None:
+    """The Ki of the system and the room's own Kp are saved where they come from; nothing reloads."""
+    entry, _living = await _advised_house(hass, tmp_path, own_kp=60.0)
+    ctl = entry.runtime_data
+    runner = ctl.learning
+    assert await runner._async_write_param("ki", 0.27)
+    assert await runner._async_write_param("kp", 66.0)
+    await hass.async_block_till_done()
+    assert entry.runtime_data is ctl  # not reloaded
+    assert ctl.learning is runner
+    assert ctl.skip_reloads == 0
+    assert entry.options["flow_ki"] == 0.27
+    assert entry.subentries[_living].data["flow_kp"] == 66.0
+    assert ctl.flow.gains(ctl.rooms[_living]) == (66.0, 0.27, 0.0)
+    assert not ctl.flow.set_gain(ctl.rooms[_living], "kp", 66.0)  # unchanged: nothing saved
+
+
+async def test_a_warm_up_records_the_integration_scale(hass: HomeAssistant, tmp_path) -> None:
+    from custom_components.cloudless_multiroom_thermostat.learning import store, tuner_core
+
+    entry, living = await _advised_house(hass, tmp_path)
+    runner = entry.runtime_data.learning
+    now = dt_util.now()
+    sample = {
+        "t": now.isoformat(),
+        "target": 20.0,
+        "room": 18.0,
+        "area": "Living",
+        "flame": True,
+        "dhw": False,
+        "water": 45.0,
+        "ret": 35.0,
+        "max_ch": 40.0,
+        "flow_req": 40.0,
+        "people": 2,
+        "outdoor": 5.0,
+        "integral": None,
+        "garden_paused": False,
+        "gas": None,
+        "rooms": {},
+    }
+    runner._episode = {
+        "samples": [dict(sample) for _ in range(5)],
+        "reason": "cooled_down",
+        "reached": None,
+        "room_id": living,
+    }
+    await runner._async_finish([])
+    record = store.read_episodes(runner.f_episodes)[-1]
+    assert record["schema"] == tuner_core.SCHEMA_FLOW
+    assert record["params"] == {"kp": 70.0, "ki": 0.3, "kd": 0.0}
+
+
+# ------------------------------------------------- edge cases (quality scale test-coverage)
+async def test_bad_numbers_fall_back_and_a_known_gain_is_not_written_again(hass: HomeAssistant) -> None:
+    hass.states.async_set("number.flow_setpoint", "0")
+    hass.states.async_set("sensor.max_ch", "not a number")
+    entry = await _house(
+        hass, {"flow_setpoint_entity": "number.flow_setpoint", "flow_kp": "abc", "learn_max_ch": "sensor.max_ch"}
+    )
+    ctl = entry.runtime_data
+    living = next(r for r in ctl.rooms.values() if r.name == "Living")
+    assert ctl.flow.gains(living)[0] == 70.0  # "abc" is no gain: the default
+    assert ctl.flow.limit() == 55.0  # no number from the entity: the setting
+    assert ctl.flow.set_gain(None, "kp", 30.0) is True
+    await hass.async_block_till_done()
+    assert ctl.flow.set_gain(None, "kp", 30.0) is False
+
+
+async def test_a_room_that_is_gone_loses_its_pid(hass: HomeAssistant) -> None:
+    hass.states.async_set("number.flow_setpoint", "0")
+    entry = await _house(hass, {"flow_setpoint_entity": "number.flow_setpoint"})
+    ctl = entry.runtime_data
+    ctl.flow.states["gone"] = PidState()
+    ctl.flow.update([])
+    assert "gone" not in ctl.flow.states
+
+
+async def test_nothing_written_without_a_target_to_write_to(hass: HomeAssistant, caplog) -> None:
+    # Unavailable setpoint: skipped
+    hass.states.async_set("number.flow_setpoint", "unavailable")
+    values = _record(hass, "number", "set_value")
+    entry = await _house(hass, {"flow_setpoint_entity": "number.flow_setpoint"})
+    ctl = entry.runtime_data
+    await ctl.flow._async_write(40.0)
+    assert values == []
+    # A failing call (here: no such service) is logged, not raised
+    hass.states.async_set("input_number.flow", "0")
+    other = {**ctl.settings, "flow_setpoint_entity": "input_number.flow"}
+    with patch.object(type(ctl), "settings", new_callable=PropertyMock, return_value=other):
+        await ctl.flow._async_write(40.0)
+    assert "input_number.set_value failed" in caplog.text
+    # OpenTherm Gateway without a gateway entry: warned, nothing sent
+    otgw = {**ctl.settings, "heat_source_type": "otgw", "heat_source_entity": "climate.unknown_otgw"}
+    with patch.object(type(ctl), "settings", new_callable=PropertyMock, return_value=otgw):
+        assert ctl.flow.otgw_gateway_id() is None
+        await ctl.flow._async_write(40.0)
+    assert "no OpenTherm Gateway id found" in caplog.text

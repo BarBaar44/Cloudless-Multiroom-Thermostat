@@ -291,3 +291,14 @@ async def test_option_hidden_for_another_heat_source(hass: HomeAssistant) -> Non
     entry = await _setup(hass, {"learning": True}, diyless=False)
     result = await _learning_form(hass, entry)
     assert "learn_diyless" not in {str(k) for k in result["data_schema"].schema}
+
+
+async def test_start_failure_keeps_heating(hass: HomeAssistant, mqtt_mock, caplog) -> None:
+    from homeassistant.config_entries import ConfigEntryState
+
+    from custom_components.cloudless_multiroom_thermostat import diyless
+
+    with patch.object(diyless.DiylessTelemetry, "async_start", side_effect=RuntimeError("boom")):
+        entry = await _setup(hass, LEARN)
+    assert entry.state is ConfigEntryState.LOADED
+    assert "DIYLess boiler telemetry failed to start" in caplog.text

@@ -12,7 +12,7 @@ When you want to know how your house heats: what a degree colder costs in gas, h
 
 ## How to turn it on
 
-They are off by default. **Settings > Devices & services > Cloudless Multiroom Thermostat > Configure > Features**, switch on **Learning features (observe only)**, then fill in the entities on the next page (later under **Configure > Learning features**). Every entity is optional; each feature runs as soon as the entities it needs are set. [The entities on the settings page](#the-entities-on-the-settings-page) explains each one and where to get it.
+They are off by default. **Settings > Devices & services > Cloudless Multiroom Thermostat > Configure > Features**, switch on **Learning features (observe only)**, then fill in the entities on the next page (later under **Configure > Learning features**). Every entity is optional; each feature runs as soon as the entities it needs are set. Fields you never filled in come prefilled where Home Assistant already knows the answer: the flame, hot water, central heating, return water, boiler and PID entities from the heat source's own device, and the weather entity when you have exactly one. Nothing is saved until you save the page, and a field you cleared stays empty. [The entities on the settings page](#the-entities-on-the-settings-page) explains each one and where to get it.
 
 <p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/learning-settings.png" alt="The learning features page with the room to follow, comfort times, outdoor temperature, weather forecast and people at home" width="420"></p>
 
@@ -35,7 +35,6 @@ What a feature needs is not only data but proof: does the model predict well, do
 | Gas per degree-day | A full year of data (so a whole heating season), and with the boiler signals set, a measured (or set) hot-water rate | Serve as the official check for the other features |
 | Night cooldown model | At least 30 predicted nights; in every outdoor band that occurs (5 or more of those nights) the average error is 0.3 °C or less and no night is off by more than 0.6 °C. Bands that don't occur aren't waited for | Optimum start: begin heating at the predicted time, only in confirmed bands |
 | Warm-up episodes and PID advice | Confirmed in every outdoor band the house actually gets: each band with at least 5 of the last 30 warm-ups. A band is confirmed by [probing](#probing-values-that-get-no-advice) (neither a step up nor a step down was better, so the values were already right) or by a PID change (by hand or automatically): in that band, 5 or more valid episodes of the followed room after the change with less overshoot or a faster warm-up on average than the 5 before it in that band (or, when nothing before it can be compared, 5 that hold steady against a baseline of the first 5 after it), and gas per degree-day not worse | Set the PID values per outdoor band (gain scheduling) |
-| Evening report | The features it reports on are proven | Stay as it is |
 
 The night model counts its last 30 valid nights that had a prediction. A change is noticed when the effective gains of a warm-up differ from the warm-up before, whether you made it or [the advice was applied automatically](#applying-the-advice-automatically). Effective gains are Kp, Ki and Kd times what the PID output is multiplied by: the flow limit with `thermostat.yaml` (records from schema 3 on), otherwise 100. So a firmware change that rescales the output and the gains together, as `thermostat.yaml` did on 2026-11-07 (output times the flow limit instead of 0 to 100, Kp and Ki times 2.5), is the same controller and no change. There is one set of PID values for all weather, so a change is judged in every band it runs in: per band, its warm-ups on the new values against the 5 before the change in that band. One change can confirm several bands once the weather has varied; a later change replaces it.
 
@@ -47,7 +46,7 @@ Only warm-ups with the same boiler flow limit and the same record schema are com
 
 Only warm-ups count (top-ups are left out of the advice), so expect about one a day. Whether gas per degree-day got worse is left to you: one change does not move it enough to tell automatically.
 
-The [evening report](#evening-report) shows where each feature stands against these numbers. They are a starting point and may be adjusted as more data comes in.
+The [Learning progress sensor](#live-sensors-and-events) shows where each feature stands against these numbers. They are a starting point and may be adjusted as more data comes in.
 
 ## Where each feature stands
 
@@ -56,7 +55,7 @@ The [evening report](#evening-report) shows where each feature stands against th
 | [Gas per degree-day](#gas-per-degree-day) | **Checking**: running daily since October 2026, the figures are usable for comparing weeks | Gas meter, outdoor temperature. For the hot-water split also burner flame, hot water active, central heating active. Optional: people at home | `sensor.<system>_gas_per_degree_day`, plus [statistics sensors](#long-term-statistics) |
 | [Night cooldown model](#night-cooldown-model) | **Learning**: first back-test was 0.2 to 0.8 °C off | Outdoor temperature, weather forecast, a room to follow | `sensor.<system>_night_prediction`, plus [statistics sensors](#long-term-statistics) |
 | [Warm-up episodes and PID advice](#warm-up-episodes-and-pid-advice) | **Learning**: records reliably, advice not yet validated; applied only when you switch that on | Room to follow. Helpful: burner flame, outdoor temperature. For advice: Kp, Ki, Kd of a firmware PID (for example ESPHome) | `sensor.<system>_last_warm_up_overshoot`, `sensor.<system>_pid_advice`, plus [statistics sensors](#long-term-statistics) |
-| [Evening report](#evening-report) | **Checking**: a summary of the above | Any of the above | `sensor.<system>_learning_features_report` at 21:00, plus a notification as chosen |
+| [Live sensors and events](#live-sensors-and-events) | **Checking**: the above as it happens | Any of the above | `sensor.<system>_learning_progress`, the model sensors, `event.<system>_learning_events` |
 
 The stages:
 
@@ -97,6 +96,7 @@ The settings page asks for a lot of entities. You do not need all of them: each 
 | PID Kp, Ki, Kd | | | ✔ for advice (all three) |
 | PID integral | | | ○ |
 | Apply PID advice automatically | | | ○ (off: advice only) |
+| Heating curve: flow limit per outdoor band | | | ○ (off: the flow limit stays yours; see [Heating curve applied](#heating-curve-applied)) |
 | Gas price before / after 06:00 | ○ (cost per day) | ○ | ○ (cost per warm-up) |
 
 **A sensible start for most houses:** outdoor temperature, weather forecast and gas meter. That gives you gas per degree-day and the night model. The boiler fields only make sense with a smart (OpenTherm) boiler connection; the PID fields only with an ESPHome style PID.
@@ -116,6 +116,7 @@ The settings page asks for a lot of entities. You do not need all of them: each 
 
 - **What:** the time in the morning by which the followed room should be warm.
 - **Why:** the night prediction works out how cold the room will be at that time and when the heating would have to start to be warm by then.
+- **With a schedule:** when the room to follow has an active schedule, its morning comes from the schedule instead ([Night cooldown model](#night-cooldown-model)); these times are only used on a day without a warmer switch point.
 - **Required:** yes, with defaults you can keep.
 - **Where from:** your own routine.
 
@@ -171,7 +172,7 @@ With a DIYLess on its stock firmware as the heat source, **Read boiler telemetry
 
 - **What:** how much gas the boiler burns per minute while it makes hot water, in m³ per minute. **Leave it empty**: the integration measures it.
 - **Why:** in an hour with both heating and hot water (a combi boiler takes turns: hot water interrupts heating), the hot-water part of that hour's gas is its hot-water minutes times this rate. With the wrong rate, gas shifts between hot water and heating, and gas per degree-day is off.
-- **How it is measured:** from draws outside heating hours. A draw counts when the hours on both sides had no heating, no burner and no hot water, so no heating gas leaks in and gas the meter reports an hour late is still caught. The rate is the draws' total gas over their total hot-water minutes, from the last 60 split days. Until 60 minutes are collected the split uses **0.019 m³/min** (measured on one boiler, about 11 kW on hot water). The evening report says which rate is in use and how many minutes it is based on; the gas per degree-day sensor has it as attributes.
+- **How it is measured:** from draws outside heating hours. A draw counts when the hours on both sides had no heating, no burner and no hot water, so no heating gas leaks in and gas the meter reports an hour late is still caught. The rate is the draws' total gas over their total hot-water minutes, from the last 60 split days. Until 60 minutes are collected the split uses **0.019 m³/min** (measured on one boiler, about 11 kW on hot water). The gas per degree-day sensor says which rate is in use (`hot_water_rate`, `hot_water_rate_source`).
 - **Short draws are left out.** A draw under 3 minutes of hot water (washing hands, a quick rinse) is too noisy: the meter's resolution and the boiler's start-up dominate. If your house mostly has short draws, collecting 60 minutes takes longer.
 - **Built and tested in one house** where the boiler's hot water only goes to the bathroom (the kitchen has its own supply). Where the kitchen and other taps also use the boiler, the measured rate mixes showers with lower-flow draws. That should still be the right average for the split, but it has not been checked.
 - **Required:** no. Only matters when burner flame, hot water active and central heating active are set.
@@ -181,14 +182,14 @@ With a DIYLess on its stock firmware as the heat source, **Read boiler telemetry
 ### Flow water temperature, Return water temperature
 
 - **What:** two sensors in °C. *Flow* is the water leaving the boiler towards the radiators, *return* is the water coming back.
-- **Why:** recorded with each warm-up and shown in the report (highest flow, average return), so you can see how hard the boiler worked. A condensing boiler is most efficient when the return water stays below about 55 °C: then it recovers extra heat from its exhaust. With the return set, each warm-up also gets its [condensing share](#condensing-share).
+- **Why:** recorded with each warm-up and shown on the last warm-up overshoot sensor (highest flow, average return), so you can see how hard the boiler worked. A condensing boiler is most efficient when the return water stays below about 55 °C: then it recovers extra heat from its exhaust. With the return set, each warm-up also gets its [condensing share](#condensing-share).
 - **Required:** no. They do not affect the advice.
 - **Where from:** the same sources as the flame sensors: OpenTherm Gateway, ESPHome OpenTherm, DIYLess.
 
 ### Boiler maximum flow temperature, Boiler hot water setpoint
 
-- **What:** two entities in °C: the highest flow temperature the thermostat asks for, and the boiler's hot water setpoint (OpenTherm ID 56). They are only read, never written.
-- **Why:** the maximum flow temperature caps what the PID can ask for. Lower it from 50 to 40 °C and warm-ups get slower with less overshoot, whatever the PID values are. The PID advice limits also follow it (see [the PID values](#pid-kp-pid-ki-pid-kd)). Each warm-up stores the limit (`max_ch`), advice only combines warm-ups with the same limit, and the [progress check](#when-a-feature-is-proven) only compares warm-ups before and after a PID change that had the same limit. A warm-up during which the limit changed is skipped (`max_ch_changed`). Each gas day stores both settings in effect at the end of the day (`max_ch`, `dhw_setpoint` in `gas_days.jsonl`), so you can see what a lower hot water setpoint did to the hot-water gas. When either setting changes, the next evening report says so.
+- **What:** two entities in °C: the highest flow temperature the thermostat asks for, and the boiler's hot water setpoint (OpenTherm ID 56). They are only read, never written, except the flow limit by the [heating curve](#heating-curve-applied) when you turn that on. The hot water setpoint is never written.
+- **Why:** the maximum flow temperature caps what the PID can ask for. Lower it from 50 to 40 °C and warm-ups get slower with less overshoot, whatever the PID values are. The PID advice limits also follow it (see [the PID values](#pid-kp-pid-ki-pid-kd)). Each warm-up stores the limit (`max_ch`), advice only combines warm-ups with the same limit, and the [progress check](#when-a-feature-is-proven) only compares warm-ups before and after a PID change that had the same limit. A warm-up during which the limit changed is skipped (`max_ch_changed`). Each gas day stores both settings in effect at the end of the day (`max_ch`, `dhw_setpoint` in `gas_days.jsonl`), so you can see what a lower hot water setpoint did to the hot-water gas. When either setting changes, a `boiler_settings_changed` [learning event](#live-sensors-and-events) fires.
 - **Required:** no. Without them nothing changes; older records without `max_ch` are only compared with each other.
 - **Where from:** for the flow limit, the entity that sets the limit: with [`thermostat.yaml`](../thermostat.yaml) the **Central heating max flow temperature** number. The boiler's own maximum (ESPHome OpenTherm `max_t_set`, an OpenTherm Gateway) only fits when the thermostat really stops there; on the ATAG this was built on, the boiler followed requests above its panel maximum. For the hot water setpoint: ESPHome OpenTherm `t_dhw_set`, DIYLess, or an OpenTherm Gateway. **Don't make the hot water setpoint changeable from Home Assistant** just to see it: some boilers stop working when a thermostat sends it (see [Atag E325EC](boiler-notes.md#atag-e325ec-set-the-hot-water-temperature-on-the-boiler-never-from-the-thermostat-c1-51)).
 
@@ -202,14 +203,14 @@ With a DIYLess on its stock firmware as the heat source, **Read boiler telemetry
 ### Boiler member ID, Boiler maximum capacity, Boiler minimum modulation
 
 - **What:** sensors with what the boiler reports about itself over OpenTherm: its member ID (a number per manufacturer, ID 3), its maximum capacity in kW and its minimum modulation in % (ID 15). Only read.
-- **Why:** the evening report shows them on a "Boiler:" line. Capacity times minimum modulation gives the [boiler minimum power](#boiler-minimum-power) without measuring. The member ID is groundwork for boiler profiles (v2.2): it will only ever *suggest* a make, which you confirm ([#107](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/107)).
+- **Why:** `sensor.<system>_boiler_minimum_power` shows them in its `identity` attribute. Capacity times minimum modulation gives the [boiler minimum power](#boiler-minimum-power) without measuring. The member ID is groundwork for boiler profiles (v2.3): it will only ever *suggest* a make, which you confirm ([#107](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/107)).
 - **Required:** no. Not every boiler answers these messages; an unknown value is skipped, and a minimum modulation of 0 % (often "not supported") is ignored.
 - **Where from:** with [`thermostat.yaml`](../thermostat.yaml) the **Boiler member ID**, **Boiler maximum capacity** and **Boiler minimum modulation** sensors (read once at boot). An OpenTherm Gateway shows the member ID in its own integration. See [Thermostat requirements](thermostat.md).
 
 ### Boiler minimum power
 
 - **What:** the boiler's smallest burner power in kW (the minimum load in its manual).
-- **Why:** below it the boiler can only cycle. Shown in the evening report; buffer rooms (#80, after v2.0) will use it.
+- **Why:** below it the boiler can only cycle. Shown on `sensor.<system>_boiler_minimum_power`; buffer rooms (#80, after v2.0) will use it.
 - **Required:** no. Leave it empty and it comes from the boiler (maximum capacity times minimum modulation, when it reports them), otherwise it is [measured](#low-load-detection). Set it only to pin the value from the manual.
 
 ### PID Kp, PID Ki, PID Kd
@@ -253,7 +254,9 @@ When the heating goes off in the evening (no room that drives the heat source he
 - **The quiet part of the night** (from 01:00 until sunrise or until heating starts, windows closed, on the morning the night runs into: the next day, or the same day for a night that starts after midnight) follows Newton's law of cooling, `dT/dt = -k * (T_room - T_outdoor)`, with time constant tau = 1/k.
 - **The evening does not follow that law.** People, cooking and appliances keep a living room warm for a few hours after the heating stops, then it drops around bedtime. That part is learned as a plain number: the evening drop from 21:00 to 01:00. Only nights during which the heating was already off at 21:00 can measure it (the prediction applies it from 21:00); a night that starts later still teaches the cooling rate.
 
-At 21:00 it takes the hourly forecast and predicts the room temperature at your **comfort time** (weekday and weekend times are settings). From the warm-up speed of earlier morning warm-ups in a similar outdoor temperature, it says when heating would have to start to reach the room's **warm** temperature by then. The next morning the prediction is compared with what really happened.
+At 21:00 it takes the hourly forecast and predicts the room temperature at the morning time. From the warm-up speed of earlier morning warm-ups in a similar outdoor temperature, it says when heating would have to start to reach the morning temperature by then.
+
+**The morning** ([#304](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/304)): with an active schedule on the room to follow, the first switch point of the morning's day (tomorrow, or today for a prediction after midnight) to a preset warmer than the night's, at that preset's temperature. *Warm by* and *at* switch points count the same. A living room still on Warm at 21:00 waits for its Eco of the night first, so Warm at 22:00 the evening before is never the morning. Without an active schedule, or on a day that stays on the night's preset, it is your **comfort time** (weekday and weekend times are settings) and the room's **warm** temperature. The night prediction sensor says which in `comfort_from` (`schedule` or `settings`), with `comfort_at` and `morning_target`. The next morning the prediction is compared with what really happened.
 
 **Why still learning:** predictions start after 2 valid nights and 2 morning warm-ups. In the house it was built in, a back-test on the first 9 evenings was off by 0.2 to 0.8 °C. It needs many more nights before it can drive anything (for example an optimum start).
 
@@ -267,7 +270,7 @@ Night model: 30 of 30 predicted nights, 2 of 2 outdoor bands confirmed. below 0 
 
 Every night also samples every room, and fits each room's cooling by the same rules: quiet part only, its own windows closed (an open window makes that room's night invalid, reason `window`), enough difference with outside ([#102](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/102)). It is stored per room id in the night record (`rooms`), so renaming a room keeps its history.
 
-The time constant per room (median of its last 7 valid nights, after 2) is in the `cooling_per_room` attribute of `sensor.<system>_night_prediction` and in the evening report: "Cooling per room (time constant, higher keeps heat longer): Living Room 40 h (7 nights), Office 22 h (5 nights)". A room that cools fast needs to start earlier, and a well insulated room can coast longer. That is what comfort times per room and the buffer rooms will build on. Observe only: the prediction still uses the room to follow.
+The time constant per room (median of its last 7 valid nights, after 2) is in the `cooling_per_room` attribute of `sensor.<system>_night_prediction`. A room that cools fast needs to start earlier, and a well insulated room can coast longer. That is what comfort times per room and the buffer rooms will build on. Observe only: the prediction still uses the room to follow.
 
 ## Warm-up episodes and PID advice
 
@@ -286,7 +289,7 @@ An episode in progress survives a restart, such as one to install an update: it'
 Each episode is judged on time to target (more than 60 minutes is slow), overshoot (more than 0.4 °C), the dip below target afterwards (more than 0.4 °C) and flame starts per hour (more than 6 is short-cycling). A [low-load](#low-load-detection) warm-up is never called short-cycling or swinging: there the cycling comes from the boiler, not from the PID.
 
 - **Only episodes led by the room to follow count for the advice that can be applied.** Others are recorded (reason `other_room`), get [advice of their own](#advice-per-room), and count again if you follow their room later.
-- **Only warm-ups count, not top-ups.** An episode that starts less than 0.5 °C below target is a **top-up** (`kind: top_up`): the burner reheating a room that sits just below target. Top-ups are valid records, shown in the report with "top-up (not used for advice)", but the advice, the progress check and the automatic changes leave them out. On a boiler whose minimum output is well above the room's load, one burn overshoots whatever the PID values are, so top-ups would push Ki down for nothing. Since 1.5.0 the watch ends at the first reheat, so a quiet afternoon can produce several top-ups. Whether top-ups would gain from PID values of their own is an open question: the records keep them so that can be checked later. Older records are sorted the same way, from their target and start temperature.
+- **Only warm-ups count, not top-ups.** An episode that starts less than 0.5 °C below target is a **top-up** (`kind: top_up`): the burner reheating a room that sits just below target. Top-ups are valid records, shown in the `warm_up_finished` event with "top-up (not used for advice)", but the advice, the progress check and the automatic changes leave them out. On a boiler whose minimum output is well above the room's load, one burn overshoots whatever the PID values are, so top-ups would push Ki down for nothing. Since 1.5.0 the watch ends at the first reheat, so a quiet afternoon can produce several top-ups. Whether top-ups would gain from PID values of their own is an open question: the records keep them so that can be checked later. Older records are sorted the same way, from their target and start temperature.
 - **Disturbed episodes are skipped:** winner or target changed, or that room's window paused heating, before the room reached the target or within 20 minutes after; heating stopped in that time; more than 10 minutes of hot water; the boiler's maximum flow temperature changed; or shorter than 30 minutes.
 - **Advice needs agreement:** the last 2 valid episodes in the same outdoor band (below 0, 0 to 8, 8 to 15, above 15 °C) and with the same boiler maximum flow temperature must point the same way. Only records of one schema are compared, here and in the before and after comparison of a PID change. Schema 1 (before 1.5.0) watched 90 minutes, so it measured other heat too. Schema 3 (1.6.0) starts the history over once more: top-ups are left out, and with the flow limit number of `thermostat.yaml` the recorded limit is the one the thermostat really asks for, where a schema 2 record with limit 40 could have run with 50. Then exactly one value moves by 10%: overshoot means lower Ki; swinging or short-cycling means lower Kp; slow without overshoot means raise Kp. Hard limits: Kp 0.3 to 1.5, Ki 0.0005 to 0.01, Kd 0 to 2000 for a 0 to 100 °C flow range, scaled by 100 / the recorded flow limit when there is one. A value outside its range gets no advice ("outside the range the advice knows"): moving it into the range could go against the verdict, and it usually means another PID scale.
 - **Advice only appears when Kp, Ki and Kd are all set.** Without them the advice sensor says "no PID numbers configured". When they are set but have no value (the device is offline, or still connecting after a restart) it says "PID numbers unavailable", keeps the stored advice, and shows it again as soon as the numbers have values. Those limits fit an ESPHome PID climate driving an OpenTherm flow temperature; for another controller they may not make sense.
@@ -299,7 +302,7 @@ Every room that has led at least 2 valid warm-ups gets its own advice, judged on
 
 It answers a question for later: do rooms warm up so differently that each needs PID values of its own ([#82](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/82))? If the rooms keep getting the same advice, one set of values fits the house. If they don't, the advice per room is where each room's values start.
 
-You find it in the `per_room` attribute of `sensor.<system>_pid_advice` (room, whether it is the room to follow, number of warm-ups, advice) and in the PID section of the evening report, under "Per room (observe only, never applied)". Rooms with fewer warm-ups are left out; a room that does not drive the heat source never leads a warm-up, so it never shows up.
+You find it in the `per_room` attribute of `sensor.<system>_pid_advice` (room, whether it is the room to follow, number of warm-ups, advice). Rooms with fewer warm-ups are left out; a room that does not drive the heat source never leads a warm-up, so it never shows up.
 
 ### Applying the advice automatically
 
@@ -307,7 +310,7 @@ With **Apply PID advice automatically** on (off by default, on the learning feat
 
 Guardrails:
 
-- **One value, one small step:** the advice's own 10% step, rounded to the number's step, never outside the [limits](#pid-kp-pid-ki-pid-kd) for the current flow limit. Kd and the flow limit are never written.
+- **One value, one small step:** the advice's own 10% step, rounded to the number's step, never outside the [limits](#pid-kp-pid-ki-pid-kd) for the current flow limit. Kd is never written, and the flow limit only by the [heating curve](#heating-curve-applied).
 - **Its own warm-ups first:** a change is only made when the warm-ups the advice is based on ran on the current values. After a change, 2 valid warm-ups of the followed room in the same outdoor band, flow limit and schema decide whether it stays. Until then nothing else changes.
 - **Revert when not better:** the problem the advice acted on must be smaller on average than in the 2 warm-ups before (overshoot for Ki, flame starts or undershoot for swinging, warm-up time for slow), and the other one of a pair must not get worse. Otherwise the old value is written back, and that same change is never tried again.
 - **You can always take over:** change Kp, Ki or Kd yourself and the check in progress ends without a revert.
@@ -328,68 +331,66 @@ Advice only comes when a warm-up misses a target, so values that are already goo
 
 A confirmed optimum counts towards [proven](#when-a-feature-is-proven) the same way as a change that helped.
 
-The evening report shows every change (applied, probed, kept, reverted, dropped, inconclusive, failed), confirmed optima and the check or probe in progress. The PID advice sensor's `mode` attribute says `auto` or `observe`.
+Every change (applied, probed, kept, reverted, dropped, inconclusive, failed) is a `pid_changed` [learning event](#live-sensors-and-events). The PID advice sensor's `mode` attribute says `auto` or `observe`, and its `check` attribute the check or probe in progress.
 
-Turning it on doesn't change the 21:00 report's other parts or any other feature: they stay observe only.
+Turning it on doesn't change any other feature: they stay observe only.
 
-## Evening report
+### PID advice with Flow from the integration
 
-> **Moves in v2.1.1:** the 21:00 report, this report sensor, the Evening notification option and the `experimental_report` service stay in v2.0 and go in v2.1.1. The information moves to live sensors (with long-term statistics), events and a learning view in the card ([#119](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/119)). Don't build new dashboards or automations on the report.
+With [Flow from the integration](thermostat.md#flow-from-the-integration-a-pid-per-room) on, every room runs its own PID in the integration and the advice works on those gains instead of the firmware's. **PID Kp, PID Ki, PID Kd** on this page are not needed and not read.
 
-Every evening at 21:00 the report is written to **`sensor.<system>_learning_features_report`**. It lists today's warm-up episodes, the current PID values and advice, a line when the boiler's maximum flow temperature or hot water setpoint changed since the last report, the last night, tonight's prediction, gas per degree-day and the learning progress of each feature (when it is proven), with a link to this page. Call the service `cloudless_multiroom_thermostat.experimental_report` to get it on demand as a notification (it then shows the stored prediction instead of making a new one). "Since the last report" means since the last 21:00 report: a report on demand shows a boiler change but doesn't count as a report, so the evening report still shows it.
+- **Which gains:** the ones the room actually runs on: its own Kp, Ki or Kd from Edit room, or else the system's. The advice and the automatic changes follow the room to follow; [advice per room](#advice-per-room) judges every other room on its own gains, observe only.
+- **Where a change goes:** Apply PID advice automatically writes the new value where the followed room's value comes from: the room's own setting when it has one, otherwise the system setting (which every room without its own value shares). The value shows in the form at once; the integration doesn't reload for it.
+- **Limits:** the gains are in °C of flow, so the limits are the ones above times 100: Kp 30 to 150, Ki 0.05 to 1, Kd 0 to 200000, whatever the flow limit. Steps are rounded to 0.5 for Kp, 0.001 for Ki.
+- **A history of its own:** warm-ups with Flow from the integration on are stored as schema 4 and only compared with each other. Turning it on starts the PID advice, its checks and the [heating curve data](#heating-curve-data) over, the same as a new schema; turning it off goes back to the firmware's history.
 
-### The report sensor
+## Live sensors and events
 
-The state is the time of the last report. The attributes hold the report by section, so a dashboard can show all of it or only a part:
+Since v2.2.0 ([#119](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/119)) there is no 21:00 report. Each part of it is a sensor that updates when its data changes, and what used to be a line about a change is an event.
 
-| Attribute | Content |
-|---|---|
-| `text` | The whole report (Markdown) |
-| `summary` | Up to three short lines: warm-ups today, PID advice, night start and gas per degree-day |
-| `events` | What happened since the last evening report (see below); empty on a quiet day |
-| `warm_ups`, `pid`, `automatic_changes`, `night`, `progress` | Lines of each section |
-| `boiler`, `gas` | One line each (`boiler` is empty when nothing changed) |
+| Sensor | State | Attributes | Updated |
+|---|---|---|---|
+| `sensor.<system>_warm_up` | Idle, Warming up, or On target, watching the overshoot | `room`, `start`, `start_temperature`, `target`, `reason` | when a warm-up starts, reaches target and ends |
+| `sensor.<system>_learning_progress` | Features proven (of 3) | `features`, and per feature (`gas`, `night`, `pid`): `proven` and `text` | after every warm-up, night, at 21:00 |
+| `sensor.<system>_heat_up_model` | Outdoor bands with a fitted model, all rooms | `rooms` (model and errors per band), `text` | after every warm-up |
+| `sensor.<system>_hold_profile` | Top-ups recorded, all rooms | `rooms` (coast per time of day), `text` | after every warm-up or top-up |
+| `sensor.<system>_heating_curve_learned` | Outdoor bands with a learned steady flow | `room`, `limit`, `bands`, `text`, `flow_at_limit` | after every warm-up or top-up |
+| `sensor.<system>_boiler_minimum_power` | kW | `source`, `burner_minutes`, `member_id`, `max_capacity`, `min_modulation`, `text`, `identity` | after every warm-up |
 
-The sensor keeps its last report over a restart. It only holds the latest report; the history stays in the files below, and the trends in Home Assistant's long-term statistics of the gas per degree-day and last warm-up overshoot sensors (plot them with a statistics graph card).
+The night prediction sensor also has `last_error` and `last_night`: how far off the last prediction was. The PID advice sensor has `check`. Each `text` attribute is the line the report used to show, for a Markdown card.
 
-A Markdown card that shows the report (for a system called "Heating"):
+**Events.** `event.<system>_learning_events` fires when something happens:
+
+| Event type | When | Data |
+|---|---|---|
+| `warm_up_finished` | a warm-up or top-up ended | `room`, `start`, `valid`, `invalid_reasons`, `overshoot`, `rise_min`, `text` |
+| `pid_changed` | [Apply PID advice automatically](#applying-the-advice-automatically) applied, kept, reverted or probed a value | `text` |
+| `boiler_settings_changed` | the maximum flow temperature or hot water setpoint changed | `before`, `after`, `text` |
+| `feature_proven`, `feature_needs_more_data` | a feature became [proven](#when-a-feature-is-proven), or needs more data again | `feature`, `text` |
+| `file_moved_aside` | an unreadable learning file was moved aside | `file`, `text` |
+
+To get a notification, trigger an automation on it (for a system called "Heating"):
 
 ```yaml
-type: markdown
-title: Learning features
-content: >
-  {{ state_attr('sensor.heating_learning_features_report', 'text') }}
-
-  *{{ as_timestamp(states('sensor.heating_learning_features_report')) | timestamp_custom('%a %d %b %H:%M') }}*
+triggers:
+  - trigger: state
+    entity_id: event.heating_learning_events
+    not_from: unavailable
+conditions:
+  - condition: template
+    value_template: "{{ trigger.to_state.attributes.event_type != 'warm_up_finished' }}"
+actions:
+  - action: persistent_notification.create
+    data:
+      title: Heating learning
+      message: "{{ trigger.to_state.attributes.text }}"
 ```
 
-Only the summary and events, for a smaller card:
+**History.** The service `cloudless_multiroom_thermostat.get_learning_history` returns the records of one learning file (`kind`: `warm_ups`, `nights`, `heat_up`, `hold`, `heating_curve` or `gas_days`) from the last `days` (default 14, 0 for everything), without the minute samples. It is for the Heating Control Card and scripts; nothing leaves Home Assistant. The card's [Learning view](card.md#learning) shows these sensors and the warm-ups of the last 14 days.
 
-```yaml
-type: markdown
-content: >
-  {{ state_attr('sensor.heating_learning_features_report', 'summary') | join('\n\n') }}
-  {% set events = state_attr('sensor.heating_learning_features_report', 'events') %}
-  {% if events %}
+**21:00.** The night model still predicts at 21:00, because it measures the evening drop from then. If the weather forecast is unavailable, it tries again at 22:00 and 23:00, predicting as of 21:00. A restart in between cancels the retries.
 
-  **Today:**
-
-  {{ events | join('\n') }}
-  {% endif %}
-```
-
-### Evening notification
-
-The option **Evening notification** on the learning features page decides what the 21:00 report posts as a persistent notification:
-
-- **Events only** (default): only when something happened that day: an automatic PID change applied, kept, reverted, dropped, inconclusive or failed; a boiler setting changed; a feature proved itself or needs more data again; an unreadable learning file was moved aside. A quiet day posts nothing.
-- **Short summary**: up to three lines every evening, plus the events.
-- **Full report**: the whole report every evening, as before 1.7.0.
-- **Off**: no notification. The sensor and the report on demand still work.
-
-The time is fixed at 21:00 because the night model measures the evening drop from 21:00.
-
-If the weather forecast is unavailable at 21:00, the report says there is no prediction and the forecast is tried again at 22:00 and 23:00. When a retry works, the prediction is made as of 21:00 (the room temperature then, with the new forecast) and the report is replaced (the sensor, and the notification with Short summary or Full report). A restart of Home Assistant in between cancels the retries.
+**A switch point during a warm-up** makes the warm-up invalid with reason `schedule_changed` (a change by hand stays `target_changed`), so you can tell the schedule's doing from your own.
 
 ## Heat-up model per room
 
@@ -403,7 +404,7 @@ Every warm-up keeps its minute samples (since 1.8.3). From them each warm-up get
 - Heat-up model per room: Living Room (0 to 8 °C: dead time 12 min, time constant 95 min, gain 0.081, reaches target within 9 min of the prediction (6 predicted); 8 to 15 °C: 3 of 5 warm-ups fitted)
 ```
 
-The same is in the `heatup` attribute of the report sensor; the records are in `heatup.jsonl`.
+The same is in the `rooms` attribute of `sensor.<system>_heat_up_model`; the records are in `heatup.jsonl`.
 
 **What it is for:** calculating PID gains per room and per forecast instead of finding them by trial and error. That changes the heating, so it waits for a PID per room after v2.0 ([#82](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/82)). Until then this only learns and checks itself.
 
@@ -425,7 +426,7 @@ Each top-up with kept minute samples gets a record: the coast (room peak after t
 - Coast after top-ups (rise after the burner stops): Living Room, 38 top-ups: before 10:00 0.25 °C (10), predicted within 0.05; 10:00 to 13:00 0.39 °C (14), predicted within 0.15; 13:00 to 15:00 0.33 °C (9), predicted within 0.13; after 15:00 0.77 °C (5)
 ```
 
-The same is in the `hold` attribute of the report sensor; the records are in `hold.jsonl`.
+The same is in the `rooms` attribute of `sensor.<system>_hold_profile`; the records are in `hold.jsonl`.
 
 **What it is for:** stopping a top-up early by the predicted coast, so the room lands on target instead of above it ([#164](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/164), after v2.0). That changes the heating, so this only learns and checks itself until then.
 
@@ -436,8 +437,8 @@ The same is in the `hold` attribute of the report sensor; the records are in `ho
 **Question it answers:** what did the heating cost? Kept now so v2 starts with a cost history ([#109](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/109)). Needs the [gas price sensors](#gas-price-tomorrow-before-0600--after-0600) and a gas meter.
 
 - **Prices:** the price sensors as they were at 21:00 the evening before, when they give the coming day's prices (the night prediction reads them at the same moment). Before 06:00 the first price applies, from 06:00 the second. They are read from Home Assistant's history, so a day or warm-up that is processed more than about 10 days later (the recorder's default) gets no cost.
-- **Per warm-up:** `gas_price` (at its start) and `cost` (its gas use times that price), in the evening report ("gas 0.8 m3 cost 1.12") and as attributes of the last warm-up overshoot sensor. The gas comes from the meter at the start and end of the warm-up, so with a meter that reports every few minutes it is an estimate.
-- **Per day:** `gas_price_before6`, `gas_price_after6` and `cost` in `gas_days.jsonl`: each hour's gas at the price of that hour. Shown with the day's gas in the evening report. Stored with the [hot water split](#burner-flame-hot-water-active-central-heating-active), so it needs those three sensors too.
+- **Per warm-up:** `gas_price` (at its start) and `cost` (its gas use times that price), in the `warm_up_finished` event text ("gas 0.8 m3 cost 1.12") and as attributes of the last warm-up overshoot sensor. The gas comes from the meter at the start and end of the warm-up, so with a meter that reports every few minutes it is an estimate.
+- **Per day:** `gas_price_before6`, `gas_price_after6` and `cost` in `gas_days.jsonl`: each hour's gas at the price of that hour. Stored with the [hot water split](#burner-flame-hot-water-active-central-heating-active), so it needs those three sensors too.
 
 The amount is in the unit of the price sensors (for example euro). A fixed price contract works too: point both fields at the same sensor (a template sensor with your price).
 
@@ -458,9 +459,9 @@ Each warm-up stores:
 
 Samples are one a minute, so burns and pauses are rounded to whole minutes. Burns with hot water, and burns cut off at the start or end of the warm-up, are left out.
 
-**What it changes:** a low-load warm-up never gets the verdict "swinging or short-cycling", so the advice never lowers Kp for it and **Apply PID advice automatically** never acts on it. Overshoot and a slow rise still count. The evening report marks it: "low load: 6.5 starts/h, burns 3.4 min, off 5.1 min (not a PID problem)".
+**What it changes:** a low-load warm-up never gets the verdict "swinging or short-cycling", so the advice never lowers Kp for it and **Apply PID advice automatically** never acts on it. Overshoot and a slow rise still count. The `warm_up_finished` event text marks it: "low load: 6.5 starts/h, burns 3.4 min, off 5.1 min (not a PID problem)".
 
-**Boiler minimum power:** measured from low-load warm-ups without hot water, where the boiler burns at its minimum: gas used over burner minutes, converted with the calorific value of Dutch gas (9.77 kWh/m³). It needs a gas meter and 60 burner minutes in low-load warm-ups; until then the report says "measuring". A gas meter that reports every few minutes makes this an estimate. The [setting](#boiler-minimum-power) replaces it, and so does what the boiler reports ([maximum capacity and minimum modulation](#boiler-member-id-boiler-maximum-capacity-boiler-minimum-modulation)): setting first, then the boiler, then measured. The report shows the line once there is a low-load warm-up or a value.
+**Boiler minimum power:** measured from low-load warm-ups without hot water, where the boiler burns at its minimum: gas used over burner minutes, converted with the calorific value of Dutch gas (9.77 kWh/m³). It needs a gas meter and 60 burner minutes in low-load warm-ups; until then `sensor.<system>_boiler_minimum_power` has source "measuring". A gas meter that reports every few minutes makes this an estimate. The [setting](#boiler-minimum-power) replaces it, and so does what the boiler reports ([maximum capacity and minimum modulation](#boiler-member-id-boiler-maximum-capacity-boiler-minimum-modulation)): setting first, then the boiler, then measured. 
 
 **Why still learning:** observe only; nothing changes in the heating. What helps against low load (buffer rooms, a fixed burn and pause in the firmware) comes after v2.0 (#80).
 
@@ -468,7 +469,7 @@ Samples are one a minute, so burns and pauses are rounded to whole minutes. Burn
 
 **Question it answers:** how much of the burner time was the boiler condensing? A condensing boiler gets up to about 10% more heat out of the same gas when the return water is below about 55 °C, because the water vapour in its exhaust then condenses on the heat exchanger ([#105](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/105)).
 
-Each warm-up stores the share of minutes the burner heated (not hot water) with the return below 55 °C (`condensing_pct`). The evening report shows it per warm-up ("condensing 74%"), the last warm-up overshoot sensor has it as an attribute, and `sensor.<system>_last_warm_up_condensing_share` keeps it in the [long-term statistics](#long-term-statistics).
+Each warm-up stores the share of minutes the burner heated (not hot water) with the return below 55 °C (`condensing_pct`). The last warm-up overshoot sensor shows it per warm-up ("condensing 74%"), the last warm-up overshoot sensor has it as an attribute, and `sensor.<system>_last_warm_up_condensing_share` keeps it in the [long-term statistics](#long-term-statistics).
 
 Together with the [heating curve data](#heating-curve-data) it lets a lower flow limit be judged on gas, not only on comfort: a lower limit usually raises the share. Needs the [return water temperature](#flow-water-temperature-return-water-temperature).
 
@@ -483,7 +484,7 @@ Two things have to be known first ([#104](https://github.com/BarBaar44/Cloudless
 1. **Does the flow stay at the limit?** Each warm-up stores the minutes the real flow ran more than 2 °C above the flow limit (`flow_above_limit_min`), its average while the burner heated (`water_avg`), and, with the [requested flow temperature](#requested-flow-temperature) set, the same for the request. A request above the limit means the thermostat asks for too much; a request at the limit with the real flow above it means the boiler overshoots its own setpoint, which happens when its smallest flame is more than the radiators can take. Minutes with hot water are left out.
 2. **Warm-ups at one fixed limit across the weather.** Keep the flow limit the same for a while and let the cold and mild mornings come.
 
-The evening report has a line for it, for example:
+The sensor's `text` attribute has a line for it, for example:
 
 ```
 Heating curve data at flow limit 40 °C: 14 warm-ups (outdoor below 0: 2, 0 to 8: 10, 8 to 15: 2, above 15: 0 °C). Flow more than 2 °C above the limit in 3 of 14 (highest 49 °C); requested flow above the limit in 0 of 14
@@ -505,19 +506,34 @@ Left out: intervals shorter than 10 minutes or longer than 3 hours, a target cha
 
 **Suggested limit.** Per band with 5 hold flows: the upper quartile of the last 18 hold flows plus 5 °C headroom for warm-ups, rounded up to the flow limit number's step (0.5 °C, inside 25 to 80 °C). The upper quartile keeps sunny hours, which need less, from pulling it down. When warm-ups at the current limit ask on average 90% of it or more, they already use it in full: then the suggestion is never below the current limit, as a lower one would make them slower.
 
-The evening report has a line for it, for example:
+The sensor's `text` attribute has a line for it, for example:
 
 ```
 - Heating curve (learned, never applied): Living Room, now 40 °C. Outdoor 0 to 8 °C: holds at 26.5 °C (31), predicted within 1.2, warm-ups ask 72% of the limit (9), suggested limit 33 °C; 8 to 15 °C: holds at 24 °C (12), predicted within 0.9, warm-ups ask 55% of the limit (3), suggested limit 30.5 °C
 ```
 
-The same is in the `curve` attribute of the report sensor; the records are in `curve.jsonl`. It sits next to [Heating curve data](#heating-curve-data), which checks that the flow stays at the limit.
+The same is in `sensor.<system>_heating_curve_learned`; the records are in `curve.jsonl`. It sits next to [Heating curve data](#heating-curve-data), which checks that the flow stays at the limit.
 
 **Known limits:** treating radiator output as proportional to the water's temperature above the room is a simplification (radiators give off a bit more when hotter, fan convectors are closer to it). The 5 °C headroom is a first guess, to be checked against warm-ups once a limit is applied. Sun on holds lowers the burner time; only the upper quartile guards against that.
 
-**What it is for:** the starting values of the heating curve in v2.2.0 ([#75](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/75)). That changes the heating, so this only learns and checks itself until then. The integration never writes the flow limit.
+**What it is for:** the values the [heating curve](#heating-curve-applied) uses for a band you leave empty. On its own it only learns and checks itself.
 
 **Why still learning:** a first model, observe only.
+
+## Heating curve applied
+
+**What it does:** with **Heating curve: flow limit per outdoor band** on (learning features page, off by default), the **Boiler maximum flow temperature** follows the outdoor temperature in fixed steps, one value per outdoor band (below 0, 0 to 8, 8 to 15, above 15 °C) ([#75](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/75)). Cooler water on mild days, more when it freezes.
+
+- **Which value:** the one you set for the band on the same page, or else the [learned limit](#heating-curve-learned) for it. A band with neither keeps the limit as it is.
+- **Which outdoor temperature:** the mean of the last 3 hours, so a passing shower or a sunny hour doesn't move it, and a temperature near a band edge doesn't make it flip.
+- **When:** checked every minute, changed only between episodes: never during a warm-up or a top-up.
+- **Needs:** the outdoor temperature, and a Boiler maximum flow temperature that is a `number` or `input_number` (with [`thermostat.yaml`](thermostat.md) the *Central heating max flow temperature* number). A sensor there is read, never written.
+
+`sensor.<system>_heating_curve_flow_limit` (only with the option on) shows the limit the curve wants now, with `outdoor_mean`, `band`, `source` (`set` or `learned`), `status` (`changed`, `at_value`, `waiting_for_episode`, `no_outdoor_temperature`, `no_value_for_band`, `flow_limit_not_writable`, `write_failed`), the `flow_limit` now, the `last_change` and the `learned` limits per band.
+
+**The PID and the limit.** With `thermostat.yaml` the PID output is a share of the flow limit, so a lower limit also makes the PID respond more gently. The PID advice already keeps warm-ups apart per outdoor band and flow limit, and with the curve on those are the same groups, so advice and [Apply PID advice automatically](#applying-the-advice-automatically) only compare warm-ups at the same limit. The PID values themselves are not rescaled when the limit changes: with the PID per room ([#82](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/82)) the integration works out the flow in degrees itself, and that coupling goes away.
+
+**Why still learning:** it acts, but its values come from a first model; judge it on gas per degree-day and flame starts per hour, not on condensing alone.
 
 ## Long-term statistics
 
@@ -544,7 +560,17 @@ Everything stays on your Home Assistant. Files are stored in `config/cloudless_m
 
 - `episodes.jsonl`, `nights.jsonl`, `gas_days.jsonl`, `heatup.jsonl`, `hold.jsonl`, `curve.jsonl`: append-only, one JSON record per line.
 - `samples/<YYYY-MM>/<start>.json.gz`: the minute samples of each episode (warm-ups and top-ups, every room), gzipped, one file per episode. `episodes.jsonl` only keeps a summary of each, and Home Assistant keeps raw history for about 10 days, so these are what a future model of how each room heats up learns from ([#135](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/135)). Each sample also holds every room's temperature and target (`rooms`). Expect a few MB a year.
-- `state.json`, `night_state.json`, `episode_state.json`, `report.json`: small state files (`episode_state.json` holds the warm-up episode in progress, `report.json` the last report and what the next evening compares against for events).
+- `state.json`, `night_state.json`, `episode_state.json`, `live.json`: small state files (`episode_state.json` holds the warm-up episode in progress, `live.json` what the next learning progress check compares against for events). `report.json` from before v2.2.0 is removed.
+
+### Export your learning data
+
+The learning features are tuned on one house. To help them fit other houses you can share your data, if you want to ([#238](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/238)). Nothing is ever sent anywhere: the action `cloudless_multiroom_thermostat.export_learning_data` only writes a file on your Home Assistant, in `config/cloudless_multiroom_thermostat/export/`, with a README next to it that says what is in it.
+
+- **What is in it:** the records of the learning files (warm-ups, nights, heat-up model, hold profile, heating curve, gas days) and the minute samples of each warm-up and top-up from the last `days` (default 14), and the settings that shape them: heat source type, number of rooms, which rooms drive the heat source, the flow limit, the PID values and whether the advice is applied.
+- **What is taken out:** rooms are `room_1`, `room_2`; no room names, areas or entity IDs; every time is the day since the start of the export with the weekday and local time (`d3 Thu 06:30`); no gas prices, costs or how many people were home. The export stops without writing anything if a room name or entity ID would still be in it.
+- **What you can add:** `house_type`, `build_year`, `radiators` and `boiler`, all optional.
+
+The action returns the file's path and how many records it holds. Open the file (it is plain JSON) before you share it, for example in a GitHub discussion.
 
 Switching the features off stops all sampling; the files and your entity choices are kept, so switching back on continues where it left off. Delete the folder to start over.
 

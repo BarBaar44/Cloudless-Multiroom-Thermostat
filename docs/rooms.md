@@ -10,8 +10,8 @@ Always: rooms are the core of the integration. Add every room you want to heat, 
 
 On the integration page, **Add room**. Two steps:
 
-1. **Name and temperatures.**
-2. **Sensors and valves** for that room.
+1. **Name and temperatures.** Only the name, Eco, Warm and Drives the heat source show; the rest sits under **Advanced**, closed, with defaults that suit most rooms.
+2. **Sensors and valves** for that room. When Home Assistant has an area with the room's name, its temperature sensor, TRVs and their external temperature inputs and selects come filled in. Check them before you save: a sensor on the TRV itself is never suggested, and when an area has more than one other temperature sensor, none is.
 
 <p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/add-room.png" alt="Add room, step 1: name, eco and warm temperature, overshoot buffer, drives the heat source, target range" width="420"></p>
 
@@ -19,7 +19,7 @@ The gear next to a room edits it, with the same two steps. To put a room in an a
 
 ## Settings
 
-**Step 1: name and temperatures**
+**Step 1: name and temperatures** (from Minimum target down: under **Advanced**)
 
 | Setting | Default | What it does |
 |---|---|---|
@@ -32,6 +32,7 @@ The gear next to a room edits it, with the same two steps. To put a room in an a
 | Maximum target | 25 °C | Highest target you can set |
 | Target step | 0.5 °C | Step of the target in the UI and on the card |
 | Change by hand lasts | 3 h | Only with scheduling off: a change by hand ends after this time and the room goes back to how it was. 0: until you change it again. See [Changes by hand](schedules.md#changes-by-hand) |
+| Comfort time: start without a model | 60 min | How early a *warm by* switch point starts until the room has learned its warm-up. See [Comfort times](schedules.md#comfort-times-warm-by) |
 
 **Step 2: sensors and valves**
 
