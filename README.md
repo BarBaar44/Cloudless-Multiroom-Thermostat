@@ -44,7 +44,7 @@ Every thermostat that takes a flow setpoint gets full multi-room control. With *
 | On/off relay | Full (the integration switches) | Gas, night model | No (no PID) |
 | Smart room thermostat with its own sensor | Target only | Gas, night model | No: it only takes a room target and keeps its own PID |
 
-**When Home Assistant stops.** With a flow setpoint, Home Assistant is the controller. `thermostat.yaml` turns the boiler off 5 minutes after losing Home Assistant; what stock DIYLess and the OpenTherm Gateway do is up to their firmware. Flow from the integration is tested with `thermostat.yaml`; stock DIYLess and the OpenTherm Gateway are built to their documentation, and feedback from a house that runs one is welcome. [PID values by thermostat](docs/thermostat.md#pid-values-by-thermostat) explains the starting values and the known limits.
+**When Home Assistant stops.** With a flow setpoint, Home Assistant is the controller. `thermostat.yaml` turns the boiler off 5 minutes after losing Home Assistant; what stock DIYLess and the OpenTherm Gateway do is up to their firmware. [PID values by thermostat](docs/thermostat.md#pid-values-by-thermostat) explains the starting values and the known limits.
 
 ## Running in 10 minutes
 
