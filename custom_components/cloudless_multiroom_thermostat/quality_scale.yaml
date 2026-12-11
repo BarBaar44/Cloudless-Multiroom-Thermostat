@@ -39,12 +39,12 @@ rules:
   docs-configuration-parameters: done
   docs-installation-parameters: done
   entity-unavailable:
-    status: done
+    status: exempt
     comment: >-
-      The only device the integration talks to itself, the DIYLess boiler over MQTT, makes its
-      entities unavailable when it goes offline. Everything else reads Home Assistant entities: a
-      room climate stays available when its temperature sensor is gone (current temperature unknown,
+      The integration reads Home Assistant entities, not a device or service of its own. A room
+      climate stays available when its temperature sensor is gone (current temperature unknown,
       like generic_thermostat), because its target, presets and schedule still work and are needed.
+      The DIYLess boiler telemetry over MQTT does go unavailable when the boiler is offline.
   integration-owner: done
   log-when-unavailable: done
   parallel-updates: done
