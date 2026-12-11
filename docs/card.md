@@ -1,8 +1,10 @@
-# Heating Control Card
+# Cloudless Thermostat Card
+
+Formerly called Heating Control Card. The card type stays `custom:heating-control-card`, so existing dashboards keep working.
 
 **In one sentence:** a dashboard card that shows every room and what the boiler is doing, and lets you set rooms to Heat or Off and change their targets.
 
-<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card.png" alt="Heating Control Card" width="412"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card.png" alt="Cloudless Thermostat Card" width="412"></p>
 
 ## When you want it
 
@@ -26,7 +28,7 @@ lovelace:
 ```
 
 
-**Had the separate Heating Control Card installed?** Remove it in the Marketplace, and remove its entry under **Settings > Dashboards > ⋮ > Resources** if it is still there. Your dashboards keep working: the card type stays `custom:heating-control-card`. The log warns while both copies are installed.
+**Had the separate Cloudless Thermostat Card installed?** Remove it in the Marketplace, and remove its entry under **Settings > Dashboards > ⋮ > Resources** if it is still there. Your dashboards keep working: the card type stays `custom:heating-control-card`. The log warns while both copies are installed.
 
 When you remove the last heating system, the integration removes its resource again.
 
@@ -105,11 +107,11 @@ Preset colours (Eco, Warm and your own) are not set here but per preset with the
 
 It shows every room with its temperature, target, Heat/Off and [role](rooms.md#what-you-see-on-the-card), highlights the room the boiler heats for, and shows the boiler state: heating, pumping or hot water, modulation, faults and pressure warnings.
 
-<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-examples.png" alt="Heating Control Card in six states: hot water, cold tap, idle, heating, all rooms, boiler fault" width="720"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-examples.png" alt="Cloudless Thermostat Card in six states: hot water, cold tap, idle, heating, all rooms, boiler fault" width="720"></p>
 
 With several rooms every room shows its role, and the room the boiler heats for is highlighted. On the right the hallway is below target but does not drive the boiler, so heating stays off:
 
-<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-roles.png" alt="Three Heating Control Cards showing every room role" width="900"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-roles.png" alt="Three Cloudless Thermostat Cards showing every room role" width="900"></p>
 
 ### Schedules
 

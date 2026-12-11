@@ -24,7 +24,7 @@ While open, the room is held off: it can't win, and its TRVs get the off tempera
 
 ## What you see on the card
 
-<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-window.png" alt="Heating Control Card with the Master Bedroom paused because its window is open" width="412"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-window.png" alt="Cloudless Thermostat Card with the Master Bedroom paused because its window is open" width="412"></p>
 
 The room shows as **Paused** with the reason window. The room gets a **Window** binary sensor that follows the delays, so it shows what the heating acts on, not the raw sensor.
 

@@ -1,0 +1,17 @@
+# "Heating" dashboard in the test Home Assistant (sidebar), with the
+# Cloudless Thermostat Card pointed at the simulator's boiler entities.
+# YAML dashboard: edit here and reload the browser.
+title: Heating
+views:
+  - title: Heating
+    path: heating
+    type: panel
+    cards:
+      - type: custom:heating-control-card
+        boiler: binary_sensor.sim_central_heating_active
+        hot_water: binary_sensor.sim_hot_water_active
+        flame: binary_sensor.sim_boiler_flame
+        modulation: sensor.sim_boiler_relative_modulation
+        ch_enabled: switch.sim_ch_enabled
+        fault: null
+        pressure: null
