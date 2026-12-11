@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Under the hood: Home Assistant's quality scale, Silver met** ([#314](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/314)). A room temperature sensor, TRV, heat source or central heating switch that goes unavailable is now logged once when it goes and once when it is back, at info level, instead of not at all. Every module of the integration is now tested above 95 % (97.7 % in total), and CI checks that per module. Nothing changes in how the heating works. See [Troubleshooting](docs/troubleshooting.md#rooms).
+
 ## 2.2.0
 
 Warm when you need it, and a controller per room. Rooms can be warm *by* a time instead of switching on at it, the integration can run a PID per room, the flow limit can follow the weather, and the learning data is live instead of in an evening report. Planned as v2.1.1, released as v2.2.0 because of its size; what was planned for v2.2 and later moves up one version on the [roadmap](ROADMAP.md).

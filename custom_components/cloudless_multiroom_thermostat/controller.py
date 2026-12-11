@@ -139,6 +139,7 @@ from .logic import (
     trv_target,
 )
 from .trv_check import CLAMPED, PERSON, TrvChecks
+from .util import UnavailableLog
 from .valves import POSITION_ATTRS, ValveGuard, trv_closed
 
 if TYPE_CHECKING:
@@ -251,6 +252,8 @@ class HeatingController:
         self._started = False
         self._stopping = False  # no recompute scheduled after the debouncer is cancelled
         self._warned_selects: set[str] = set()
+        self._unavailable = UnavailableLog(_LOGGER)
+        self._inputs: dict[str, str] = {}  # entity -> what it is, for the unavailable log
         self._remote_sent_at = float("-inf")
         self._remote_timer: CALLBACK_TYPE | None = None
         self._remote_last: float | None = None
@@ -420,6 +423,7 @@ class HeatingController:
         for room in self.rooms.values():
             cfg = room.config
             sensor = cfg[CONF_TEMP_SENSOR]
+            self._inputs[sensor] = f"{room.name} temperature sensor"
             self._read_temperature(room)
             self._unsubs.append(
                 async_track_state_change_event(self.hass, [sensor], self._make_temp_listener(room.room_id))
@@ -431,6 +435,7 @@ class HeatingController:
                     async_track_state_change_event(self.hass, windows, self._make_window_listener(room.room_id))
                 )
             for trv in cfg.get(CONF_TRVS) or []:
+                self._inputs[trv] = f"{room.name} TRV"
                 watched[trv] = self._make_trv_listener(room.room_id)
             for number in cfg.get(CONF_EXT_TEMP) or []:
                 watched[number] = self._make_ext_listener(room.room_id)
@@ -458,8 +463,9 @@ class HeatingController:
         self.scheduler.async_start()
 
     def _watch_heat_source(self, watched: dict[str, Callable[[Event[EventStateChangedData]], None]]) -> None:
-        for key in (CONF_HEAT_SOURCE_ENTITY, CONF_CH_SWITCH):
+        for key, what in ((CONF_HEAT_SOURCE_ENTITY, "Heat source"), (CONF_CH_SWITCH, "Central heating switch")):
             if self.settings.get(key):
+                self._inputs.setdefault(self.settings[key], what)
                 watched.setdefault(self.settings[key], self._on_device_change)
         control = self.remote_control_entity
         if control:
@@ -467,6 +473,8 @@ class HeatingController:
 
     async def _async_on_started(self, _hass: HomeAssistant) -> None:
         self._started = True
+        for entity_id, what in self._inputs.items():
+            self._unavailable.check(what, entity_id, self.hass.states.get(entity_id))
         if self.flow.enabled:
             await self.flow.async_mode(True)
         self._update_remote_repair()
@@ -500,7 +508,8 @@ class HeatingController:
     # ------------------------------------------------------------ listeners
     def _make_temp_listener(self, room_id: str) -> Callable[[Event[EventStateChangedData]], None]:
         @callback
-        def _listener(_event: Event[EventStateChangedData]) -> None:
+        def _listener(event: Event[EventStateChangedData]) -> None:
+            self._check_input(event)
             room = self.rooms[room_id]
             self._read_temperature(room)
             if self._started:
@@ -513,6 +522,7 @@ class HeatingController:
     def _make_trv_listener(self, room_id: str) -> Callable[[Event[EventStateChangedData]], None]:
         @callback
         def _listener(event: Event[EventStateChangedData]) -> None:
+            self._check_input(event)
             new = event.data["new_state"]
             if new is not None and new.state not in _BAD_STATES:
                 self._trv_report(self.rooms[room_id], new.entity_id, new.attributes)
@@ -619,8 +629,19 @@ class HeatingController:
             self.request_recompute()
 
     @callback
-    def _on_device_change(self, _event: Event[EventStateChangedData]) -> None:
+    def _on_device_change(self, event: Event[EventStateChangedData]) -> None:
+        self._check_input(event)
         self.request_recompute()
+
+    def _check_input(self, event: Event[EventStateChangedData]) -> None:
+        """Log an input that goes unavailable or comes back (quality scale: log-when-unavailable).
+
+        Before Home Assistant has started, entities still come up one by one;
+        _async_on_started checks them all once it has.
+        """
+        entity_id = event.data["entity_id"]
+        if self._started and entity_id in self._inputs:
+            self._unavailable.check(self._inputs[entity_id], entity_id, event.data["new_state"])
 
     @callback
     def _on_remote_control_change(self, _event: Event[EventStateChangedData]) -> None:

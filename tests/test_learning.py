@@ -5,12 +5,12 @@ from __future__ import annotations
 import json
 import os
 from datetime import timedelta
-from unittest.mock import PropertyMock, patch
+from unittest.mock import AsyncMock, PropertyMock, patch
 
 import pytest
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigEntryState, ConfigSubentryData
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
@@ -467,12 +467,15 @@ async def test_gas_split_from_recorder_data(hass: HomeAssistant) -> None:
     with (
         patch.object(runner, "_async_statistics", side_effect=fake_stats),
         patch.object(runner, "_async_history", side_effect=fake_history),
+        patch.object(runner, "_async_prices", return_value=(1.0, 1.2)),
     ):
         await runner._async_store_gas_splits(now)
 
     days = await runner._async_read_gas_days()
     day = days[day0.date().isoformat()]
     assert day["away"] is False
+    assert (day["gas_price_before6"], day["gas_price_after6"]) == (1.0, 1.2)
+    assert "cost" in day
     assert day["heating_gas"] == pytest.approx(0.6, abs=0.001)
     assert day["dhw_gas"] == pytest.approx(0.05, abs=0.001)
     assert day["ch_min"] == 180
@@ -741,7 +744,8 @@ def _events(hass: HomeAssistant, entry) -> list[tuple[str, dict]]:
     from custom_components.cloudless_multiroom_thermostat.learning.runner_common import signal_learning_event
 
     fired: list[tuple[str, dict]] = []
-    async_dispatcher_connect(hass, signal_learning_event(entry.entry_id), lambda t, d: fired.append((t, d)))
+    # A callback runs at once; a plain lambda would go to the executor and race the asserts
+    async_dispatcher_connect(hass, signal_learning_event(entry.entry_id), callback(lambda t, d: fired.append((t, d))))
     return fired
 
 
@@ -2022,3 +2026,148 @@ def test_switch_point_during_a_warm_up_is_schedule_changed() -> None:
     assert "schedule_changed" in reasons
     assert "target_changed" not in reasons
     assert "target_changed" in tuner_core._invalid_reasons([first, by_hand], 1, "a", "a")
+
+
+# ------------------------------------------------- edge cases (quality scale test-coverage)
+def test_common_parsers() -> None:
+    from custom_components.cloudless_multiroom_thermostat.learning import runner_common as common
+
+    assert common._parse_time("not a time", "07:30:00").hour == 7
+    noon = dt_util.parse_datetime("2026-12-01T12:00:00+00:00")
+    assert common._stat_dt(noon.timestamp()) == noon
+    assert common._stat_dt("2026-12-01T12:00:00+00:00") == noon
+    assert common._stat_dt(noon) is noon
+
+    class St:
+        def __init__(self, minutes: int, state: str) -> None:
+            self.last_changed = noon + timedelta(minutes=minutes)
+            self.state = state
+
+    states = [St(0, "1.5"), St(5, "unknown"), St(10, "2.5")]
+    assert common._value_at(states, noon + timedelta(minutes=7)) == 1.5  # unknown is skipped
+    assert common._value_at(states, noon - timedelta(minutes=1)) is None
+
+
+async def test_night_resume_drops_finishes_or_resumes(hass: HomeAssistant, caplog) -> None:
+    caplog.set_level("INFO")
+    entry = await _setup(hass, EXP)
+    runner = entry.runtime_data.learning
+    night = {"samples": [runner._night_sample()], "gas_start": None, "room_id": "another room"}
+    store.write_state(runner.f_night_state, {"night": night})
+    await runner._async_resume_night()
+    assert runner._night is None
+    assert "the room to follow changed" in caplog.text
+
+    store.write_state(runner.f_night_state, {"night": {**night, "room_id": _living_id(entry)}})
+    await runner._async_resume_night()
+    assert runner._night is not None
+    assert "Resumed night started" in caplog.text
+
+    with patch.object(runner, "_any_heating", return_value=True):
+        await runner._async_resume_night()
+    assert runner._night is None  # heating again: finished (too short to be a night)
+    assert "is not a night" in caplog.text
+    await runner._async_finish_night("heating_on")  # nothing to finish
+    await runner._async_night_sample()  # no night: nothing to sample
+
+
+async def test_night_times_out_in_the_day(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
+    entry = await _setup(hass, EXP)
+    runner = entry.runtime_data.learning
+    freezer.move_to(dt_util.as_utc(dt_util.now().replace(hour=12, minute=0)))
+    runner._night = {"samples": [runner._night_sample()], "gas_start": None, "room_id": _living_id(entry)}
+    await runner._async_night_sample()
+    assert runner._night is None
+
+
+async def test_predict_and_curve_without_a_room(hass: HomeAssistant, caplog) -> None:
+    entry = await _setup(hass, {**EXP, "learn_curve": True})
+    runner = entry.runtime_data.learning
+    with patch.object(type(runner), "room", new_callable=PropertyMock, return_value=None):
+        assert await runner._async_predict() is None
+        assert runner._read_curve_learned() == {}
+    with patch.object(runner, "_read_curve_learned", side_effect=OSError("disk")):
+        await runner._async_refresh_curve()
+    assert "Could not read the learned heating curve" in caplog.text
+    # A flow limit that can't be written is reported, not raised
+    hass.states.async_set("input_number.limit", "40")
+    result = await runner._async_write_limit("input_number.limit", 45.0, 40.0, "0_8")
+    assert result == "write_failed"
+    assert "Could not set the flow limit" in caplog.text
+
+
+async def test_gas_prices_and_away(hass: HomeAssistant) -> None:
+    entry = await _setup(
+        hass, {**EXP, "learn_gas_price_before6": "sensor.price_low", "learn_gas_price_after6": "sensor.price_high"}
+    )
+    runner = entry.runtime_data.learning
+    date = (dt_util.now() - timedelta(days=1)).date().isoformat()
+    when = runner_mod.dt_util.utcnow() - timedelta(days=3)
+
+    class St:
+        def __init__(self, state: str) -> None:
+            self.last_changed = when
+            self.state = state
+
+    async def history(ids, start, end):
+        return {"sensor.price_low": [St("1.10")], "sensor.price_high": [St("1.30")]}
+
+    with patch.object(runner, "_async_history", side_effect=history):
+        assert await runner._async_prices(date) == (1.10, 1.30)
+    with patch.object(runner, "_async_history", side_effect=RuntimeError("no recorder")):
+        assert await runner._async_prices(date) is None
+    with patch.object(runner, "_entity", return_value=None):
+        assert await runner._async_prices(date) is None
+        assert runner._away([], date) is False
+
+
+async def test_gas_split_only_flags_days_already_split(hass: HomeAssistant) -> None:
+    entry = await _setup(hass, EXP)
+    runner = entry.runtime_data.learning
+    now = dt_util.now()
+    midnight = dt_util.start_of_local_day(now)
+    window = [(midnight - timedelta(days=n)).date().isoformat() for n in range(6, 0, -1)]
+    for date in window:
+        store.append_episode(runner.f_gas_days, {"date": date, "dhw_gas": 0.1, "away": False})
+    history = AsyncMock(return_value={})
+    with patch.object(runner, "_async_history", history), patch.object(runner, "_async_statistics", AsyncMock()):
+        await runner._async_store_gas_splits(now)  # every day split and flagged: nothing to read
+        assert history.call_count == 0
+        os.remove(runner.f_gas_days)
+        for date in window[1:]:
+            store.append_episode(runner.f_gas_days, {"date": date, "dhw_gas": 0.1, "away": False})
+        store.append_episode(runner.f_gas_days, {"date": window[0], "dhw_gas": 0.1})  # split, not flagged
+        await runner._async_store_gas_splits(now)
+    assert history.call_count == 1
+    assert (await runner._async_read_gas_days())[window[0]]["away"] is False
+
+
+async def test_history_service_needs_one_system(hass: HomeAssistant) -> None:
+    from homeassistant.exceptions import ServiceValidationError
+
+    await _setup(hass, EXP)
+    second = MockConfigEntry(domain=DOMAIN, title="Second", data=SYSTEM, options=EXP)
+    second.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(second.entry_id)
+    await hass.async_block_till_done()
+    with pytest.raises(ServiceValidationError) as err:
+        await hass.services.async_call(
+            DOMAIN, "get_learning_history", {"kind": "warm_ups"}, blocking=True, return_response=True
+        )
+    assert err.value.translation_key == "which_system"
+
+
+async def test_learning_stop_failure_after_a_failed_start_keeps_heating(hass: HomeAssistant) -> None:
+    with (
+        patch.object(runner_mod.LearningRunner, "async_start", side_effect=RuntimeError("boom")),
+        patch.object(runner_mod.LearningRunner, "async_stop", side_effect=RuntimeError("again")),
+    ):
+        entry = await _setup(hass, EXP)
+        assert entry.state is ConfigEntryState.LOADED
+
+
+async def test_entry_from_a_newer_version_is_left_alone(hass: HomeAssistant) -> None:
+    entry = MockConfigEntry(domain=DOMAIN, title="Heating", data=SYSTEM, version=2)
+    entry.add_to_hass(hass)
+    assert not await hass.config_entries.async_setup(entry.entry_id)
+    assert entry.state is ConfigEntryState.MIGRATION_ERROR
