@@ -33,7 +33,7 @@ Any other OpenTherm adapter with an ESP32 works the same way; [OpenTherm hardwar
 | Kp, Ki and Kd as number entities, applied at boot and on change | read; write only with **Apply PID advice automatically** | recommended | **PID Kp / Ki / Kd**: PID advice | No PID advice | `number:` `main_kp`, `main_ki`, `main_kd` and the `apply_pid_params` script |
 | Integral never below 0 | inside the thermostat | recommended | Faster mornings | The integral sinks overnight and has to unwind every morning | `climate:` `min_integral: 0` |
 | Requested flow temperature sensor | read | recommended | **Requested flow temperature**: [heating curve data](learning.md#heating-curve-data), [low-load detection](learning.md#low-load-detection) | Low-load detection falls back to the flow limit and misses cycling below it | `sensor: platform: template` `flow_request`, published by `ch_flow_request` |
-| PID integral sensor | read | optional | **PID integral** | Less detail in the report | `sensor: platform: pid` `INTEGRAL` |
+| PID integral sensor | read | optional | **PID integral** | Less detail in the warm-up records | `sensor: platform: pid` `INTEGRAL` |
 
 ### Boiler telemetry
 
@@ -42,9 +42,9 @@ Any other OpenTherm adapter with an ESP32 works the same way; [OpenTherm hardwar
 | Flame on, hot water active, central heating active | read | recommended | **Burner flame**, **Hot water active**, **Central heating active**: hot water split, warm-up flame starts, low-load detection | No hot water split, no flame starts | `binary_sensor: platform: opentherm` `flame_on`, `dhw_active`, `ch_active` |
 | Flow water temperature | read | recommended | **Flow water temperature**: warm-up records, heating curve data | No flow data per warm-up | `sensor: platform: opentherm` `t_boiler` |
 | Return water temperature | read | recommended | **Return water temperature**: [condensing share](learning.md#condensing-share) | No condensing share | `sensor: platform: opentherm` `t_ret` |
-| Hot water setpoint as a **read only** sensor | read | optional | **Boiler hot water setpoint** | Setting changes don't show in the report | `sensor: platform: opentherm` `t_dhw_set` |
+| Hot water setpoint as a **read only** sensor | read | optional | **Boiler hot water setpoint** | Setting changes don't show as a learning event | `sensor: platform: opentherm` `t_dhw_set` |
 | Modulation, CH pressure, fault indication | read (card) | optional | [Heating Control Card](card.md) | The card shows less | `rel_mod_level`, `ch_pressure`, `fault_indication` |
-| OpenTherm member ID (who made the boiler) | read | optional | **Boiler member ID**: evening report; later a boiler profile you confirm | You pick the boiler by hand when profiles arrive | `sensor: platform: opentherm` `device_id` |
+| OpenTherm member ID (who made the boiler) | read | optional | **Boiler member ID**: Boiler minimum power sensor; later a boiler profile you confirm | You pick the boiler by hand when profiles arrive | `sensor: platform: opentherm` `device_id` |
 | Maximum capacity and minimum modulation | read | optional | **Boiler maximum capacity**, **Boiler minimum modulation**: [boiler minimum power](learning.md#low-load-detection) | Minimum power is measured or set by hand | `max_capacity`, `min_mod_level` |
 
 ### Never

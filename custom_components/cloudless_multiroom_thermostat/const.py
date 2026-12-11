@@ -149,13 +149,6 @@ def curve_key(band: str) -> str:
     return f"learn_curve_{band}"
 
 
-CONF_LEARN_NOTIFY: Final = "learn_notify"  # what the 21:00 report posts as a notification
-NOTIFY_OFF: Final = "off"
-NOTIFY_EVENTS: Final = "events"  # only when something happened: PID change, boiler setting, maturity, file
-NOTIFY_SUMMARY: Final = "summary"  # three lines, plus events
-NOTIFY_FULL: Final = "full"
-NOTIFY_MODES: Final = [NOTIFY_OFF, NOTIFY_EVENTS, NOTIFY_SUMMARY, NOTIFY_FULL]
-DEFAULT_NOTIFY: Final = NOTIFY_EVENTS
 CONF_LEARN_GAS_BEFORE6: Final = "learn_gas_price_before6"
 CONF_LEARN_GAS_AFTER6: Final = "learn_gas_price_after6"
 EXP_ENTITY_KEYS: Final = (
@@ -185,7 +178,7 @@ DEFAULT_COMFORT_WEEKDAY: Final = "07:30:00"
 DEFAULT_COMFORT_WEEKEND: Final = "08:00:00"
 DEFAULT_DHW_RATE: Final = 0.019  # until measured; measured on one boiler, about 11 kW on hot water
 EXP_SUMMARY_HOUR: Final = 21  # fixed: the night model measures the evening drop from 21:00
-SERVICE_EXPERIMENTAL_REPORT: Final = "experimental_report"
+SERVICE_GET_LEARNING_HISTORY: Final = "get_learning_history"
 DOCS_LEARNING_URL: Final = "https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/docs/learning.md"
 
 # Presets
