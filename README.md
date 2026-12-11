@@ -20,7 +20,7 @@ Other integrations put a smart controller on the boiler. This one puts a [virtua
 - **Any number of rooms**, each with its own target, presets and window sensors.
 - **A week schedule per room**, run by the integration itself: presets of your own, changes by hand that expire, suspend for the whole house and a guest mode.
 - **Sun assist:** rooms that get sun wait for it on a sunny, mild morning.
-- **One heat source**, as an on/off relay, an OpenTherm thermostat (ESPHome, DIYLess), an OpenTherm Gateway or EMS-ESP. Full multi-room control needs a relay or an OpenTherm controller without its own room sensor; from v2.2.0 also stock DIYLess and the OpenTherm Gateway, see [Which thermostat](#which-thermostat) and [Hardware](docs/hardware.md).
+- **One heat source**, as an on/off relay, an OpenTherm thermostat (ESPHome, DIYLess), an OpenTherm Gateway or EMS-ESP. Full multi-room control needs a relay, an OpenTherm controller without its own room sensor, or a thermostat that takes a flow setpoint (stock DIYLess, the OpenTherm Gateway), see [Which thermostat](#which-thermostat) and [Hardware](docs/hardware.md).
 - **Presence aware:** rooms go off or to eco when everybody is away, and come back when someone is home.
 - **Open window detection** per room.
 - **Its own dashboard card**, included.
@@ -33,18 +33,18 @@ The **Heating Control Card** shows every room with its temperature, target, Heat
 
 What you get depends on the thermostat that drives your boiler. [Thermostat requirements](docs/thermostat.md) has the details per capability, and what to add to your own ESPHome config.
 
-Today one thermostat gets everything: ESPHome with `thermostat.yaml`. From v2.2.0 the PID moves into the integration ([#82](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/82)): every room calculates the flow temperature it needs and the heat source only passes it on. Then every thermostat that takes a flow setpoint gets full multi-room control and the same learning, without an automation of your own. It is a system setting, off by default, and the PID advice then tunes the integration's own PID values ([#297](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/297)).
+Every thermostat that takes a flow setpoint gets full multi-room control. With **Flow from the integration** (a system setting, off by default) every room calculates the flow temperature it needs with a PID of its own, the heat source gets the highest request, and the PID advice tunes those values per room ([Thermostat requirements](docs/thermostat.md#flow-from-the-integration-a-pid-per-room)).
 
-| Thermostat | Multi-room control | Learning features | PID advice | From v2.2.0 ([#82](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/82)) |
-|---|---|---|---|---|
-| ESPHome with [`thermostat.yaml`](thermostat.yaml) (DIYLess or any ESP32 OpenTherm adapter) | Full | All | Yes, optionally applied automatically | Same, with a PID per room. Still the only one that turns the boiler off 5 minutes after losing Home Assistant |
-| DIYLess with its stock firmware | Full, with a Home Assistant automation | Gas, night model, boiler telemetry through MQTT sensors | No (another PID scale) | **Full, out of the box, with PID advice** (manual mode, [#203](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/203)) |
-| OpenTherm Gateway with its room thermostat | Target only | Gas, night model, boiler telemetry | No | **Full, with PID advice** (control setpoint override, [#204](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/204)) |
-| EMS-ESP (Nefit, Bosch, Buderus, Junkers) with its EMS room thermostat | Full (beta), with the room temperature input | Gas, night model, boiler telemetry | No | Unchanged. Flow setpoint with PID advice planned for v2.3.0 ([#292](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/292)), once an EMS-ESP user can test it. [Setup and fail safe](docs/thermostat.md#ems-esp-nefit-bosch-buderus-junkers); feedback in [#255](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/255) |
-| On/off relay | Full (the integration switches) | Gas, night model | No (no PID) | Unchanged: no PID to tune |
-| Smart room thermostat with its own sensor | Target only | Gas, night model | No | Unchanged: it only takes a room target and keeps its own PID, which the integration can't tune |
+| Thermostat | Multi-room control | Learning features | PID advice |
+|---|---|---|---|
+| ESPHome with [`thermostat.yaml`](thermostat.yaml) (DIYLess or any ESP32 OpenTherm adapter) | Full, with its own PID or with Flow from the integration | All | Yes, optionally applied automatically |
+| DIYLess with its stock firmware | Full, with Flow from the integration (manual mode, [#203](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/203)) | Gas, night model, boiler telemetry over MQTT with one switch | Yes, with Flow from the integration |
+| OpenTherm Gateway | Full, with Flow from the integration (control setpoint override, [#204](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/204)); otherwise its room thermostat decides | Gas, night model, boiler telemetry | Yes, with Flow from the integration |
+| EMS-ESP (Nefit, Bosch, Buderus, Junkers) with its EMS room thermostat | Full (beta), with the room temperature input | Gas, night model, boiler telemetry | Not yet: flow setpoint planned for v2.3.0 ([#292](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/292)), once an EMS-ESP user can test it. [Setup and fail safe](docs/thermostat.md#ems-esp-nefit-bosch-buderus-junkers); feedback in [#255](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/255) |
+| On/off relay | Full (the integration switches) | Gas, night model | No (no PID) |
+| Smart room thermostat with its own sensor | Target only | Gas, night model | No: it only takes a room target and keeps its own PID |
 
-With a flow setpoint, Home Assistant is the controller. What stock DIYLess and the OpenTherm Gateway do when Home Assistant stops is up to their firmware. [PID values by thermostat](docs/thermostat.md#pid-values-by-thermostat) explains the starting values and the known limits.
+**When Home Assistant stops.** With a flow setpoint, Home Assistant is the controller. `thermostat.yaml` turns the boiler off 5 minutes after losing Home Assistant; what stock DIYLess and the OpenTherm Gateway do is up to their firmware. Flow from the integration is tested with `thermostat.yaml`; stock DIYLess and the OpenTherm Gateway are built to their documentation, and feedback from a house that runs one is welcome. [PID values by thermostat](docs/thermostat.md#pid-values-by-thermostat) explains the starting values and the known limits.
 
 ## Running in 10 minutes
 
