@@ -113,7 +113,7 @@ Upgraded from before the Features page? Features you used stay on: a presence en
 
 ## Check that it works
 
-1. Add the [Heating Control Card](card.md) to a dashboard (reload the browser once after installing).
+1. Add the [Cloudless Thermostat Card](card.md) to a dashboard (reload the browser once after installing).
 2. Set a room to **Heat** with a target above its temperature. It shows as the winner, and the heat source gets its target (or switches on, with an on/off switch).
 3. Set the target below the temperature. The room shows as reached and the heat source gets the off temperature.
 

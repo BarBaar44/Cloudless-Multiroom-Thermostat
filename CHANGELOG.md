@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **The card is now called Cloudless Thermostat Card**, so it is easy to find under **Add card**. Searching for "heating" still finds it. The card type stays `custom:heating-control-card`: existing dashboards keep working.
+- **Test Home Assistant** (`dev/`): a **Heating** dashboard in the sidebar holds the card, set up for the simulator, so it no longer has to be added by hand.
+
 ## 2.2.1
 
 Easier to set up: fewer fields on day one, more filled in for you, and Home Assistant's quality scale Silver.

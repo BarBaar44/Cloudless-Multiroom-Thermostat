@@ -421,7 +421,7 @@ def main() -> None:
     speed = args.speed if args.speed is not None else (1 if args.learning else None)
     if speed is not None:
         set_speed(api, speed)
-    print("Done. Open the Heating Control Card: Rooms, Today and Week.")
+    print("Done. Open Heating in the sidebar: the Cloudless Thermostat Card, with Rooms, Today and Week.")
 
 
 if __name__ == "__main__":

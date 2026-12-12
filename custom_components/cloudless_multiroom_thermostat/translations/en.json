@@ -777,7 +777,7 @@
     },
     "get_learning_history": {
       "name": "Get learning history",
-      "description": "Returns the records of one learning file (warm-ups, nights, heat-up model, hold profile, heating curve or gas days) from the last days, for the Heating Control Card or a script. Nothing leaves Home Assistant.",
+      "description": "Returns the records of one learning file (warm-ups, nights, heat-up model, hold profile, heating curve or gas days) from the last days, for the Cloudless Thermostat Card or a script. Nothing leaves Home Assistant.",
       "fields": {
         "config_entry_id": {
           "name": "Heating system",

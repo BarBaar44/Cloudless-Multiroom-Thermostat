@@ -9,7 +9,7 @@
 | [Sun assist](sun-assist.md) | Rooms that get sun wait for the sun on a sunny morning |
 | [Away](away.md) | What happens when everybody leaves |
 | [Windows](windows.md) | Open window detection per room |
-| [Heating Control Card](card.md) | The dashboard card and its options |
+| [Cloudless Thermostat Card](card.md) | The dashboard card and its options |
 | [Learning features](learning.md) | Optional features that learn how your house heats |
 | [Hardware](hardware.md) | Heat sources, DIYLess, `thermostat.yaml`, TRVs and sensors |
 | [Thermostat requirements](thermostat.md) | What the thermostat must offer, and how to add it to your own ESPHome config |

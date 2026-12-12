@@ -1,5 +1,5 @@
 /*
- * Heating Control Card
+ * Cloudless Thermostat Card
  * One Lovelace card for every room of Cloudless Multiroom Thermostat and the
  * boiler behind them. Ships with the integration, which serves this file and
  * registers it as a dashboard resource:
@@ -3642,9 +3642,9 @@ window.customCards = window.customCards || [];
 if (!window.customCards.some((c) => c.type === "heating-control-card"))
   window.customCards.push({
     type: "heating-control-card",
-    name: "Heating Control Card",
+    name: "Cloudless Thermostat Card",
     description:
-      "Every room of Cloudless Multiroom Thermostat, the room the boiler heats for, boiler status and pressure warning.",
+      "Heating control for every room of Cloudless Multiroom Thermostat (formerly Heating Control Card): the room the boiler heats for, boiler status and pressure warning.",
     preview: true,
   });
 

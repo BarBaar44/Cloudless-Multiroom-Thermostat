@@ -43,7 +43,7 @@ Any other OpenTherm adapter with an ESP32 works the same way; [OpenTherm hardwar
 | Flow water temperature | read | recommended | **Flow water temperature**: warm-up records, heating curve data | No flow data per warm-up | `sensor: platform: opentherm` `t_boiler` |
 | Return water temperature | read | recommended | **Return water temperature**: [condensing share](learning.md#condensing-share) | No condensing share | `sensor: platform: opentherm` `t_ret` |
 | Hot water setpoint as a **read only** sensor | read | optional | **Boiler hot water setpoint** | Setting changes don't show as a learning event | `sensor: platform: opentherm` `t_dhw_set` |
-| Modulation, CH pressure, fault indication | read (card) | optional | [Heating Control Card](card.md) | The card shows less | `rel_mod_level`, `ch_pressure`, `fault_indication` |
+| Modulation, CH pressure, fault indication | read (card) | optional | [Cloudless Thermostat Card](card.md) | The card shows less | `rel_mod_level`, `ch_pressure`, `fault_indication` |
 | OpenTherm member ID (who made the boiler) | read | optional | **Boiler member ID**: Boiler minimum power sensor; later a boiler profile you confirm | You pick the boiler by hand when profiles arrive | `sensor: platform: opentherm` `device_id` |
 | Maximum capacity and minimum modulation | read | optional | **Boiler maximum capacity**, **Boiler minimum modulation**: [boiler minimum power](learning.md#low-load-detection) | Minimum power is measured or set by hand | `max_capacity`, `min_mod_level` |
 
@@ -350,7 +350,7 @@ The thermostat publishes its state as one JSON message on `diyless_thermostat_<M
 | `CHState` | Boiler central heating | **Central heating active** |
 | `CHTemperature` | Boiler flow temperature | **Flow water temperature** |
 | `CHSetpoint` | Boiler requested flow temperature | **Requested flow temperature** |
-| `FlameLevel`, `CHPressure`, `FaultState` | Boiler modulation, Boiler water pressure, Boiler fault | The [Heating Control Card](card.md): point its `modulation`, `pressure` and `fault` at them |
+| `FlameLevel`, `CHPressure`, `FaultState` | Boiler modulation, Boiler water pressure, Boiler fault | The [Cloudless Thermostat Card](card.md): point its `modulation`, `pressure` and `fault` at them |
 
 When the thermostat reports offline (`"ot": "offline"` on the avail topic) the sensors go unavailable; a field missing from the message, or `null`, stays unknown. Without MQTT set up nothing changes: a warning in the log, and the sensors stay unavailable.
 
@@ -364,7 +364,7 @@ When the thermostat reports offline (`"ot": "offline"` on the avail topic) the s
 | `CHTemperature` | **Flow water temperature** | sensor |
 | `CHRetTemp` | **Return water temperature** | sensor |
 | `CHSetpoint` | **Requested flow temperature** | sensor |
-| `FlameLevel`, `CHPressure`, `FaultState` | [Heating Control Card](card.md) | sensor, sensor, binary sensor |
+| `FlameLevel`, `CHPressure`, `FaultState` | [Cloudless Thermostat Card](card.md) | sensor, sensor, binary sensor |
 
 ```yaml
 mqtt:
@@ -477,4 +477,4 @@ Running EMS-ESP with a room thermostat? Try it and tell us how your thermostat f
 
 ---
 
-Related: [Learning features](learning.md), [Heating Control Card](card.md), [`thermostat.yaml`](../thermostat.yaml).
+Related: [Learning features](learning.md), [Cloudless Thermostat Card](card.md), [`thermostat.yaml`](../thermostat.yaml).
