@@ -44,6 +44,10 @@
  *    sends only this one bit, not the code on the boiler display, so the
  *    card does not try to interpret it.
  *
+ * Boiler view (#317): the boiler entities above plus flow_temp, return_temp and flow_setpoint over
+ *  history_hours, from the recorder (history/history_during_period), with each room's role over the same
+ *  period from the room climates' history. Read only.
+ *
  * Schedules (the integration runs them; the card shows and edits):
  *  - Each row gets a schedule line and a today strip from the room's
  *    attributes schedule_state, schedule (the week), next_change, override,
@@ -101,6 +105,7 @@ const TABS = [
   ["today", "Today"],
   ["week", "Week"],
   ["learning", "Learning"],
+  ["boiler", "Boiler"],
 ];
 const HISTORY_ROWS = 12;
 
@@ -122,6 +127,12 @@ const DEFAULTS = {
   fault: "binary_sensor.main_thermostat_fault_indication",
   // Optional water meter in L/min; null hides the flow entirely.
   water_flow: null,
+  // Boiler view: flow and return water temperature, and how many hours back (0 or null: no Boiler view).
+  flow_temp: "sensor.thermostat_water_temperature",
+  return_temp: "sensor.thermostat_return_water_temperature",
+  // What the flow was asked to be, e.g. the integration's flow setpoint (Flow from the integration).
+  flow_setpoint: "number.thermostat_central_heating_flow_setpoint",
+  history_hours: 24,
   step: null,
   on_mode: null,
   show_off: true,
@@ -654,9 +665,156 @@ const editable = (s) => !!s && s.attributes.schedule_state !== undefined && s.at
 const dayPct = (m) => `${(Math.max(0, Math.min(1440, m)) / 1440) * 100}%`;
 
 // The Coming up list: rooms that change at the same time to the same preset share one line.
-// A warm-up that started less than 0.5 °C below target: the burner topping up (record `kind`).
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
+/* ---------- Boiler view (#317) ---------- */
+
+// Fetch the boiler history again after this many ms while the Boiler view is open.
+const BOILER_REFRESH_MS = 5 * 60 * 1000;
+// Periods offered in the Boiler view, in hours.
+const BOILER_PERIODS = [6, 24, 72, 168];
+// A condensing boiler condenses with its return water below about this temperature.
+const CONDENSING_RETURN = 55;
+// Burns shorter than this on average, with at least SHORT_CYCLE_STARTS starts, count as short cycling.
+const SHORT_BURN_MIN = 10;
+const SHORT_CYCLE_STARTS = 6;
+
+// Room roles drawn in the Boiler view, with the words for them.
+const ROOM_LANES = [
+  ["winner", "Drives the boiler"],
+  ["calls_for_heat", "Calls for heat"],
+  ["passenger", "Heats along"],
+];
+
+// What the legend of the Boiler view can hide and show, one tap each.
+const BOILER_SERIES = [
+  "flow",
+  "ret",
+  "set",
+  "fire",
+  "dhw",
+  "dem",
+  "mod",
+  "cond",
+  "winner",
+  "calls_for_heat",
+  "passenger",
+];
+
+// Recorder history (compressed: s = state, a = attributes, lu/lc = seconds) as [ms, value] points,
+// oldest first. pick takes the value from a point: the state, or for a room its role.
+function histPoints(list, pick = (p) => p.s) {
+  return (list || [])
+    .map((p) => [Math.round(Number(p.lu ?? p.lc) * 1000), String(pick(p))])
+    .filter(([t]) => !isNaN(t))
+    .sort((a, b) => a[0] - b[0]);
+}
+
+// The state at every moment of [t0, t1] as [from, to, state] spans.
+function histSpans(points, t0, t1) {
+  const out = [];
+  points.forEach(([t, s], i) => {
+    const a = Math.max(t, t0);
+    const b = Math.min(i + 1 < points.length ? points[i + 1][0] : t1, t1);
+    if (b > a) out.push([a, b, s]);
+  });
+  return out;
+}
+
+// Walk [t0, t1] in pieces where none of the series changes: fn(from, to, states) with the state of each
+// series (undefined where it has no history). Linear in the number of points.
+function walkSpans(series, t0, t1, fn) {
+  const cuts = [...new Set([t0, t1, ...series.flat().flatMap(([a, b]) => [a, b])])].sort((a, b) => a - b);
+  const idx = series.map(() => 0);
+  for (let i = 0; i < cuts.length - 1; i++) {
+    const a = cuts[i];
+    const states = series.map((sp, k) => {
+      while (idx[k] < sp.length && sp[idx[k]][1] <= a) idx[k]++;
+      const cur = sp[idx[k]];
+      return cur && cur[0] <= a ? cur[2] : undefined;
+    });
+    fn(a, cuts[i + 1], states);
+  }
+}
+
+// Merged spans per value: { winner: [[a, b], ...], ... }.
+function spansByValue(spans) {
+  const out = {};
+  spans.forEach(([a, b, v]) => addSpan((out[v] = out[v] || []), a, b));
+  return out;
+}
+
+const spanMs = (spans) => (spans || []).reduce((sum, [a, b]) => sum + (b - a), 0);
+
+// Add [a, b] to merged spans.
+function addSpan(spans, a, b) {
+  const last = spans[spans.length - 1];
+  if (last && last[1] === a) last[1] = b;
+  else spans.push([a, b]);
+}
+
+// "3 h 20 min", "45 min"
+function duration(ms) {
+  const m = Math.round(ms / 60000);
+  return m >= 60 ? `${Math.floor(m / 60)} h ${pad(m % 60)} min` : `${m} min`;
+}
+
+// While the burner fires for heating: the time with a known return (and below CONDENSING_RETURN), and
+// flow minus return weighted by time.
+function addHeating(st, ms, flow, ret) {
+  st.heatMs += ms;
+  const r = num(ret);
+  const f = num(flow);
+  if (r === null) return;
+  st.retMs += ms;
+  if (r < CONDENSING_RETURN) st.condMs += ms;
+  if (f === null) return;
+  st.dtMs += ms;
+  st.dtSum += (f - r) * ms;
+}
+
+// What the boiler history says: burner spans and starts, demand, hot water, and the heating numbers.
+function boilerStats(sp, t0, t1) {
+  const st = { burn: [], dem: [], dhw: [], starts: 0, heatMs: 0, retMs: 0, condMs: 0, dtMs: 0, dtSum: 0 };
+  const hasFlame = sp.flame.length > 0;
+  let wasOn = null;
+  walkSpans([sp.boiler, sp.flame, sp.hot_water, sp.flow_temp, sp.return_temp], t0, t1, (a, b, s) => {
+    const [ch, fl, dhw, flow, ret] = s;
+    const known = hasFlame ? fl !== undefined : ch !== undefined;
+    const on = (hasFlame ? fl : ch) === "on";
+    if (on && wasOn === false) st.starts++;
+    if (known) wasOn = on;
+    if (ch === "on") addSpan(st.dem, a, b);
+    if (!on) return;
+    addSpan(st.burn, a, b);
+    if (dhw === "on") addSpan(st.dhw, a, b);
+    else addHeating(st, b - a, flow, ret);
+  });
+  st.burnMs = spanMs(st.burn);
+  return st;
+}
+
+// An SVG path for numeric points scaled into a 0..100 x 0..H box, as steps: a value holds until the next
+// one, like the recorder keeps it. Unavailable values, and with skipZero a 0 (no flow asked), break the line.
+function linePath(points, t0, t1, lo, hi, H, skipZero = false) {
+  const x = (t) => (((Math.min(t1, Math.max(t, t0)) - t0) / (t1 - t0)) * 100).toFixed(2);
+  let d = "";
+  let pen = false;
+  points.forEach(([t, s]) => {
+    const v = num(s);
+    if (pen) d += `H${x(t)}`;
+    if (v === null || (skipZero && v <= 0) || t > t1) {
+      pen = false;
+      return;
+    }
+    const y = (H - ((Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo)) * H).toFixed(2);
+    d += pen ? `V${y}` : `M${x(t)} ${y}`;
+    pen = true;
+  });
+  return pen ? `${d}H100` : d;
+}
+
+// A warm-up that started less than 0.5 °C below target: the burner topping up (record `kind`).
 function isTopUp(r) {
   if (r.kind) return r.kind === "top_up";
   return num(r.target) !== null && num(r.start_temp) !== null && r.target - r.start_temp < 0.5;
@@ -901,6 +1059,43 @@ ${Object.values(COLORS)
   .wrow { display: grid; grid-template-columns: 96px 1fr; gap: 8px; font-size: 13px; }
   .wrow b { font-weight: 500; font-variant-numeric: tabular-nums; }
   .wrow.skip span { color: var(--secondary-text-color); }
+  .boilv { display: flex; flex-direction: column; gap: 8px; }
+${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }`).join("\n")}
+  .blane { display: grid; grid-template-columns: 40px 1fr; gap: 6px; font-size: 10px; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
+  .bchart { position: relative; height: 150px; border-radius: 6px; background: var(--hc-soft); overflow: hidden; cursor: pointer; }
+  .bchart.small { height: 50px; }
+  .bchart svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .bchart path { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+  .bchart path.flow { stroke: var(--hc-fire); }
+  .bchart path.ret { stroke: var(--hc-water); }
+  .bchart path.mod { stroke: var(--hc-accent); }
+  .bchart path.set { stroke: var(--primary-text-color); stroke-width: 1; stroke-dasharray: 4 3; opacity: .6; }
+  .bchart > b.cond { position: absolute; left: 0; right: 0; border-top: 1px dotted var(--hc-water); opacity: .7; }
+  .bchart > i { position: absolute; }
+  .bchart > i.dem { top: 0; bottom: 0; background: color-mix(in srgb, var(--hc-fire) 14%, transparent); }
+  .bchart > i.fire, .bchart > i.dhw { bottom: 3px; height: 8px; border-radius: 2px; }
+  .baxis { display: flex; flex-direction: column; justify-content: space-between; text-align: right; }
+  .boilv .ticks { margin-left: 46px; }
+  .blegend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--secondary-text-color); }
+  .blegend .lg { display: inline-flex; align-items: center; min-height: 28px; padding: 0 8px; border-radius: 14px; font-size: 12px; color: var(--primary-text-color); background: var(--hc-soft); }
+  .blegend .lg.off { opacity: .45; text-decoration: line-through; }
+  .blegend i { display: inline-block; width: 12px; height: 4px; border-radius: 2px; margin-right: 4px; vertical-align: 3px; }
+  .bchart > i.fire, .blegend i.fire, .blegend i.flow { background: var(--hc-fire); }
+  .bchart > i.dhw, .blegend i.dhw { background: var(--hc-dhw); }
+  .blegend i.ret { background: var(--hc-water); }
+  .blegend i.mod { background: var(--hc-accent); }
+  .blegend i.set { height: 0; border-top: 2px dashed var(--primary-text-color); opacity: .6; }
+  .rlanes { display: flex; flex-direction: column; gap: 3px; margin-left: 46px; }
+  .rlane { position: relative; height: 18px; border-radius: 4px; background: var(--hc-soft); overflow: hidden; cursor: pointer; }
+  .rlane i { position: absolute; top: 0; bottom: 0; }
+  .rlane span { position: absolute; left: 2px; top: 0; line-height: 18px; font-size: 11px; color: var(--primary-text-color); white-space: nowrap; padding: 0 4px; border-radius: 3px; background: color-mix(in srgb, var(--card-background-color, #fff) 70%, transparent); }
+  .rlane i.winner, .blegend i.winner { background: var(--hc-heat); }
+  .rlane i.calls_for_heat, .blegend i.calls_for_heat { background: color-mix(in srgb, var(--hc-heat) 45%, transparent); }
+  .rlane i.passenger, .blegend i.passenger { background: repeating-linear-gradient(135deg, var(--hc-heat) 0 3px, transparent 3px 6px); opacity: .7; }
+  .blegend i.winner, .blegend i.calls_for_heat, .blegend i.passenger { height: 10px; vertical-align: -1px; }
+  .blegend i.cond { height: 0; border-top: 2px dotted var(--hc-water); }
+  .blegend i.fire, .blegend i.dhw, .blegend i.dem { height: 10px; vertical-align: -1px; }
+  .blegend i.dem { background: color-mix(in srgb, var(--hc-fire) 25%, transparent); }
   .coming h4 { margin: 4px 0 0; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--secondary-text-color); font-weight: 500; }
   .citem { display: grid; grid-template-columns: 46px 10px 1fr; gap: 8px; align-items: center; font-size: 13px; }
   .citem b { font-variant-numeric: tabular-nums; }
@@ -1113,6 +1308,7 @@ class HeatingControlCard extends HTMLElement {
         <div class="todayv" id="todayv"></div>
         <div class="weekv" id="weekv"></div>
         <div class="learnv" id="learnv"></div>
+        <div class="boilv" id="boilv"></div>
       </ha-card>`;
     const $ = (id) => this.shadowRoot.getElementById(id);
     this._el = {
@@ -1140,6 +1336,7 @@ class HeatingControlCard extends HTMLElement {
       weekv: $("weekv"),
       todayv: $("todayv"),
       learnv: $("learnv"),
+      boilv: $("boilv"),
     };
     this._view = "rooms";
     this.shadowRoot.querySelectorAll(".tab").forEach((t) =>
@@ -1148,6 +1345,11 @@ class HeatingControlCard extends HTMLElement {
         this._update();
       }),
     );
+    this._bindHead($);
+  }
+
+  // Taps on the header, pills and notes.
+  _bindHead($) {
     $("spill").addEventListener("click", () => this._suspendTap());
     $("gpill").addEventListener("click", () => this._guestDialog());
     $("nosched").addEventListener("click", () => this._noSchedDialog());
@@ -1467,17 +1669,24 @@ class HeatingControlCard extends HTMLElement {
   _updateViews(house, scheduled) {
     const e = this._el;
     const learn = this._learningEntities();
-    const shown = { rooms: true, today: !!scheduled.length, week: !!scheduled.length, learning: !!learn.progress };
-    e.tabs.style.display = shown.today || shown.learning ? "" : "none";
+    const shown = {
+      rooms: true,
+      today: !!scheduled.length,
+      week: !!scheduled.length,
+      learning: !!learn.progress,
+      boiler: this._boilerEntities().length > 0,
+    };
+    e.tabs.style.display = shown.today || shown.learning || shown.boiler ? "" : "none";
     if (!shown[this._view]) this._view = "rooms";
     this.shadowRoot.querySelectorAll(".tab").forEach((t) => {
       t.style.display = shown[t.dataset.v] ? "" : "none";
       t.classList.toggle("on", t.dataset.v === this._view);
       t.setAttribute("aria-selected", t.dataset.v === this._view ? "true" : "false");
     });
-    const boxes = { rooms: e.rooms, today: e.todayv, week: e.weekv, learning: e.learnv };
+    const boxes = { rooms: e.rooms, today: e.todayv, week: e.weekv, learning: e.learnv, boiler: e.boilv };
     Object.entries(boxes).forEach(([v, box]) => (box.style.display = this._view === v ? "" : "none"));
     if (this._view === "learning") this._renderLearning(learn);
+    if (this._view === "boiler") this._renderBoiler();
     if (this._view === "week") this._renderWeek(scheduled);
     if (this._view === "today")
       this._renderToday(
@@ -1875,6 +2084,293 @@ class HeatingControlCard extends HTMLElement {
     }
     this._learnKey = null;
     if (this._view === "learning") this._renderLearning(this._learningEntities());
+  }
+
+  // The boiler entities the Boiler view draws, that exist in Home Assistant (none: no Boiler view).
+  _boilerEntities() {
+    const c = this._config;
+    if (!(num(c.history_hours) > 0)) return [];
+    const keys = ["boiler", "flame", "hot_water", "flow_temp", "return_temp", "flow_setpoint", "modulation"];
+    return [...new Set(keys.map((k) => c[k]).filter((id) => id && this._state(id)))];
+  }
+
+  // Hours shown: the period picked in the view, else history_hours.
+  _boilerHours() {
+    return this._boilerPick || num(this._config.history_hours);
+  }
+
+  // The boiler entities over the period, from the recorder. Fetched when the view opens, when the period
+  // changes and every few minutes while it stays open.
+  async _fetchBoiler(ids) {
+    const end = Date.now();
+    const start = end - this._boilerHours() * 3600000;
+    this._boilerAt = end;
+    const ask = (entityIds, attributes) =>
+      entityIds.length
+        ? this._hass.callWS({
+            type: "history/history_during_period",
+            start_time: new Date(start).toISOString(),
+            end_time: new Date(end).toISOString(),
+            entity_ids: entityIds,
+            minimal_response: !attributes,
+            no_attributes: !attributes,
+            significant_changes_only: false,
+          })
+        : Promise.resolve({});
+    // The rooms with their attributes: the role (drives, calls for heat, heats along) is one.
+    const rooms = this._rooms().map((r) => r.entity);
+    try {
+      const [res, roomRes] = await Promise.all([ask(ids, false), ask(rooms, true)]);
+      this._boilerHist = { start, end, data: res || {}, rooms: roomRes || {} };
+    } catch (err) {
+      this._boilerHist = { error: (err && err.message) || String(err) };
+    }
+    this._boilerKey = null;
+    if (this._view === "boiler") this._renderBoiler();
+  }
+
+  _renderBoiler() {
+    const ids = this._boilerEntities();
+    const idsKey = JSON.stringify([ids, this._rooms().map((r) => r.entity), this._boilerHours()]);
+    if (idsKey !== this._boilerIds || !this._boilerAt || Date.now() - this._boilerAt > BOILER_REFRESH_MS) {
+      if (idsKey !== this._boilerIds) this._boilerHist = null;
+      this._boilerIds = idsKey;
+      this._fetchBoiler(ids);
+    }
+    const key = JSON.stringify([idsKey, this._boilerHist && (this._boilerHist.end || this._boilerHist.error)]);
+    if (key === this._boilerKey) return;
+    this._boilerKey = key;
+    const box = this._el.boilv;
+    this._boilerHide = this._boilerHide || new Set();
+    box.innerHTML = this._boilerPeriods() + this._boilerHtml();
+    box.querySelectorAll("[data-e]").forEach((el) => el.addEventListener("click", () => this._moreInfo(el.dataset.e)));
+    box.querySelectorAll(".lg").forEach((el) =>
+      el.addEventListener("click", () => {
+        const k = el.dataset.k;
+        if (this._boilerHide.has(k)) this._boilerHide.delete(k);
+        else this._boilerHide.add(k);
+        this._applyBoilerHide();
+      }),
+    );
+    this._applyBoilerHide();
+    box.querySelectorAll("[data-h]").forEach((el) =>
+      el.addEventListener("click", () => {
+        this._boilerPick = Number(el.dataset.h);
+        this._renderBoiler();
+      }),
+    );
+  }
+
+  _boilerPeriods() {
+    const cur = this._boilerHours();
+    const hours = [...new Set([...BOILER_PERIODS, num(this._config.history_hours)])].sort((a, b) => a - b);
+    const name = (h) => (h % 24 === 0 && h > 24 ? `${h / 24} days` : `${h} h`);
+    return `<div class="chips">${hours.map((h) => `<button class="chip${h === cur ? " on" : ""}" data-h="${h}">${name(h)}</button>`).join("")}</div>`;
+  }
+
+  _boilerHtml() {
+    const h = this._boilerHist;
+    if (!h) return `<div class="hint">Loading…</div>`;
+    if (h.error) return `<div class="hint">Couldn't load the boiler history: ${esc(h.error)}</div>`;
+    const c = this._config;
+    const { start: t0, end: t1, data } = h;
+    const pts = {};
+    const sp = {};
+    ["boiler", "flame", "hot_water", "flow_temp", "return_temp", "flow_setpoint", "modulation"].forEach((k) => {
+      pts[k] = c[k] && data[c[k]] ? histPoints(data[c[k]]) : [];
+      sp[k] = histSpans(pts[k], t0, t1);
+    });
+    const stats = boilerStats(sp, t0, t1);
+    const lanes = this._roomLanes(h.rooms || {}, t0, t1);
+    const temps = [pts.flow_temp, pts.return_temp, pts.flow_setpoint];
+    const vals = temps
+      .flat()
+      .map(([, s]) => num(s))
+      .filter((v) => v !== null && v > 0);
+    const lo = vals.length ? Math.floor(Math.min(...vals) / 10) * 10 : 10;
+    const hi = Math.max(vals.length ? Math.ceil(Math.max(...vals) / 10) * 10 : 60, lo + 20);
+    const parts = [
+      this._boilerFacts(stats, pts, lanes),
+      this._chart(
+        [
+          ["set", pts.flow_setpoint],
+          ["flow", pts.flow_temp],
+          ["ret", pts.return_temp],
+        ],
+        t0,
+        t1,
+        lo,
+        hi,
+        "°",
+        this._boilerBands(stats, t0, t1) + this._condLine(lo, hi, pts.return_temp.length),
+        c.flow_temp || c.flame || c.boiler,
+      ),
+    ];
+    if (pts.modulation.length)
+      parts.push(this._chart([["mod", pts.modulation]], t0, t1, 0, 100, "%", "", c.modulation, true));
+    parts.push(this._roomLanesHtml(lanes, t0, t1));
+    const at = (t) => {
+      const iso = new Date(t).toISOString();
+      return t1 - t0 > 86400000 ? dayTime(iso) : hhmm(iso);
+    };
+    parts.push(`<div class="ticks"><span>${at(t0)}</span><span>${at(t0 + (t1 - t0) / 2)}</span><span>now</span></div>`);
+    parts.push(this._boilerLegend(pts, lanes.length > 0));
+    return parts.join("");
+  }
+
+  // The numbers that say how the boiler runs: burner time and starts (short cycling), the time it
+  // condenses, and the spread between flow and return.
+  _boilerFacts(st, pts, lanes) {
+    const flame = pts.flame.length > 0;
+    const rooms = this._roomFacts(lanes);
+    if (!flame && !pts.boiler.length)
+      return `<div class="lsec"><div class="hint">No burner history in the recorder.</div>${rooms}</div>`;
+    return `<div class="lsec">${this._burnFact(st, flame)}${this._condFact(st)}${this._spreadFact(st)}${rooms}</div>`;
+  }
+
+  // Per room, over the period: its role as merged spans, from the room climate's role attribute.
+  _roomLanes(data, t0, t1) {
+    return this._rooms()
+      .map((r) => {
+        const pts = histPoints(data[r.entity], (p) => (p.a && p.a.role) || "");
+        return { entity: r.entity, label: r.label, roles: spansByValue(histSpans(pts, t0, t1)) };
+      })
+      .filter((l) => ROOM_LANES.some(([role]) => l.roles[role]));
+  }
+
+  // Who the boiler ran for: the time each room drove it, and the time rooms heated along.
+  _roomFacts(lanes) {
+    const list = (role) =>
+      lanes
+        .map((l) => [l, spanMs(l.roles[role])])
+        .filter(([, ms]) => ms >= 60000)
+        .sort((x, y) => y[1] - x[1])
+        .map(([l, ms]) => `${l.label} ${duration(ms)}`)
+        .join(", ");
+    const drove = list("winner");
+    const along = list("passenger");
+    if (!drove && !along) return "";
+    const first = lanes[0].entity;
+    return this._learnLine(
+      first,
+      "mdi:home-thermometer",
+      drove ? `Drove the boiler: ${drove}` : "No room drove the boiler",
+      along ? `Heated along: ${along}` : "",
+    );
+  }
+
+  // A lane per room under the chart: driving the boiler, calling for heat, heating along.
+  _roomLanesHtml(lanes, t0, t1) {
+    if (!lanes.length) return "";
+    const pct = (t) => ((t - t0) / (t1 - t0)) * 100;
+    const rows = lanes.map((l) => {
+      const bars = ROOM_LANES.flatMap(([role]) =>
+        (l.roles[role] || []).map(
+          ([a, b]) =>
+            `<i class="${role}" data-s="${role}" style="left:${pct(a).toFixed(2)}%;width:${(pct(b) - pct(a)).toFixed(2)}%"></i>`,
+        ),
+      ).join("");
+      return `<div class="rlane" role="button" data-e="${esc(l.entity)}">${bars}<span>${esc(l.label)}</span></div>`;
+    });
+    return `<div class="rlanes">${rows.join("")}</div>`;
+  }
+
+  _burnFact(st, flame) {
+    const c = this._config;
+    const avg = st.starts ? st.burnMs / st.starts / 60000 : null;
+    const sub = avg === null ? "" : `On average ${fmt(avg, 0)} min a burn`;
+    const short = st.starts >= SHORT_CYCLE_STARTS && avg !== null && avg < SHORT_BURN_MIN;
+    return this._learnLine(
+      flame ? c.flame : c.boiler,
+      short ? "mdi:alert" : "mdi:fire",
+      `${flame ? "Burner on" : "Central heating on"} ${duration(st.burnMs)} · ${plural(st.starts, "start")}`,
+      short ? `${sub}: short cycling. A lower flow limit can help.` : sub,
+    );
+  }
+
+  _condFact(st) {
+    if (!st.retMs) return "";
+    const share = Math.round((st.condMs / st.retMs) * 100);
+    return this._learnLine(
+      this._config.return_temp,
+      "mdi:water-thermometer",
+      `Condensing ${share} % of the heating time`,
+      `Return below ${CONDENSING_RETURN}°${share < 100 ? ": cooler water saves gas" : ""}`,
+    );
+  }
+
+  _spreadFact(st) {
+    if (!st.dtMs) return "";
+    const dt = st.dtSum / st.dtMs;
+    return this._learnLine(
+      this._config.flow_temp,
+      "mdi:thermometer-lines",
+      `Flow ${fmt(dt)}° above return while heating`,
+      dt < 5 ? "A small spread: the water flows fast or the radiators take little heat" : "",
+    );
+  }
+
+  // Behind the lines: demand (central heating active) shaded, and along the bottom the flame,
+  // amber while it fires for hot water.
+  _boilerBands(st, t0, t1) {
+    const pct = (t) => ((t - t0) / (t1 - t0)) * 100;
+    const bars = (cls, spans) =>
+      spans.map(
+        ([a, b]) =>
+          `<i class="${cls}" data-s="${cls}" style="left:${pct(a).toFixed(2)}%;width:${(pct(b) - pct(a)).toFixed(2)}%"></i>`,
+      );
+    return [...bars("dem", st.dem), ...bars("fire", st.burn), ...bars("dhw", st.dhw)].join("");
+  }
+
+  // The condensing limit as a dotted line, when it falls inside the scale.
+  _condLine(lo, hi, hasReturn) {
+    if (!hasReturn || CONDENSING_RETURN <= lo || CONDENSING_RETURN >= hi) return "";
+    return `<b class="cond" data-s="cond" style="top:${(((hi - CONDENSING_RETURN) / (hi - lo)) * 100).toFixed(2)}%"></b>`;
+  }
+
+  _chart(series, t0, t1, lo, hi, unit, bands, entity, small = false) {
+    const H = 100;
+    const paths = series
+      .filter(([, p]) => p.length)
+      .map(
+        ([cls, p]) =>
+          `<path class="${cls}" data-s="${cls}" d="${linePath(p, t0, t1, lo, hi, H, cls === "set")}"></path>`,
+      )
+      .join("");
+    const mid = Math.round((lo + hi) / 2);
+    return `<div class="blane"${small ? ` data-s="${series[0][0]}"` : ""}><div class="baxis"><span>${hi}${unit}</span><span>${mid}${unit}</span><span>${lo}${unit}</span></div><div class="bchart${small ? " small" : ""}" role="button" data-e="${esc(entity || "")}">${bands}<svg viewBox="0 0 100 ${H}" preserveAspectRatio="none">${paths}</svg></div></div>`;
+  }
+
+  // The legend, each item a toggle: one tap hides or shows that line, band or room role.
+  _boilerLegend(pts, rooms) {
+    const rows = [
+      ["flow", "Flow", "flow_temp"],
+      ["ret", "Return", "return_temp"],
+      ["set", "Flow asked", "flow_setpoint"],
+      ["fire", "Flame", pts.flame.length ? "flame" : "boiler"],
+      ["dhw", "Hot water", "hot_water"],
+      ["dem", "Demand", "boiler"],
+      ["mod", "Modulation", "modulation"],
+      ["cond", `Condensing below ${CONDENSING_RETURN}°`, "return_temp"],
+    ]
+      .filter(([, , k]) => pts[k].length)
+      .concat(rooms ? ROOM_LANES.map(([role, text]) => [role, text]) : []);
+    const hide = this._boilerHide;
+    const items = rows.map(
+      ([k, text]) =>
+        `<button class="lg${hide.has(k) ? " off" : ""}" data-k="${k}" aria-pressed="${!hide.has(k)}"><i class="${k}"></i>${esc(text)}</button>`,
+    );
+    return `<div class="blegend">${items.join("")}</div>`;
+  }
+
+  _applyBoilerHide() {
+    const box = this._el.boilv;
+    BOILER_SERIES.forEach((k) => box.classList.toggle(`off-${k}`, this._boilerHide.has(k)));
+    box.querySelectorAll(".lg").forEach((el) => {
+      const off = this._boilerHide.has(el.dataset.k);
+      el.classList.toggle("off", off);
+      el.setAttribute("aria-pressed", String(!off));
+    });
   }
 
   _renderLearning(L) {
@@ -3525,6 +4021,10 @@ const SCHEMA = [
   { name: "pressure", selector: { entity: { domain: "sensor" } } },
   { name: "fault", selector: { entity: { domain: "binary_sensor" } } },
   { name: "water_flow", selector: { entity: { domain: "sensor" } } },
+  { name: "flow_temp", selector: { entity: { domain: "sensor" } } },
+  { name: "return_temp", selector: { entity: { domain: "sensor" } } },
+  { name: "flow_setpoint", selector: { entity: { domain: ["number", "sensor", "input_number"] } } },
+  { name: "history_hours", selector: { number: { min: 0, max: 168, step: 1, mode: "box", unit_of_measurement: "h" } } },
   {
     type: "expandable",
     name: "colors",
@@ -3566,6 +4066,10 @@ const LABELS = {
   pressure: "CH water pressure",
   fault: "Boiler fault indication",
   water_flow: "Water flow (L/min, optional)",
+  flow_temp: "Flow water temperature (Boiler view)",
+  return_temp: "Return water temperature (Boiler view)",
+  flow_setpoint: "Flow setpoint (Boiler view, optional)",
+  history_hours: "Boiler view: hours of history (0: no Boiler view)",
   pressure_min: "Low pressure threshold",
   pressure_max: "High pressure threshold",
   step: "Setpoint step",
