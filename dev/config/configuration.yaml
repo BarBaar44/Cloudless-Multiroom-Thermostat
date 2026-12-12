@@ -16,6 +16,17 @@ homeassistant:
   # en by default. Dutch: CMT_LANGUAGE=nl in dev/.env (create-vm.sh --language nl writes it)
   language: !env_var CMT_LANGUAGE en
 
+# Sidebar "Heating": the Cloudless Thermostat Card on the sim (heating-dashboard.yaml).
+# The main dashboards stay in storage mode, so the integration adds the card's resource.
+lovelace:
+  dashboards:
+    heating-test:
+      mode: yaml
+      title: Heating
+      icon: mdi:radiator
+      show_in_sidebar: true
+      filename: heating-dashboard.yaml
+
 # Toggle these from the UI to test window pause and presence
 input_boolean:
   sim_living_room_garden_door:

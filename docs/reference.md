@@ -119,7 +119,7 @@ The room climates also take the standard climate services: `climate.set_hvac_mod
 
 ## Card
 
-The integration serves the [Heating Control Card](card.md) at `/cloudless_multiroom_thermostat/heating-control-card.js` and adds it to the dashboard resources at startup. Card type: `custom:heating-control-card`.
+The integration serves the [Cloudless Thermostat Card](card.md) at `/cloudless_multiroom_thermostat/heating-control-card.js` and adds it to the dashboard resources at startup. Card type: `custom:heating-control-card`.
 
 ## Files
 

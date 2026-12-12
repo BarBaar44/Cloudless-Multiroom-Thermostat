@@ -1,4 +1,4 @@
-"""The bundled Heating Control Card: static path and dashboard resource."""
+"""The bundled Cloudless Thermostat Card: static path and dashboard resource."""
 
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -63,7 +63,7 @@ async def test_old_separate_card_is_reported_not_removed(hass: HomeAssistant, re
     await frontend.async_setup_frontend(hass)
     assert old in _urls(resources)
     assert await _url(hass) in _urls(resources)
-    assert "separately installed Heating Control Card" in caplog.text
+    assert "separately installed Cloudless Thermostat Card" in caplog.text
 
 
 async def test_yaml_mode_only_logs(hass: HomeAssistant, caplog) -> None:
@@ -72,7 +72,7 @@ async def test_yaml_mode_only_logs(hass: HomeAssistant, caplog) -> None:
     hass.http.async_register_static_paths = AsyncMock()
     await frontend.async_setup_frontend(hass)
     hass.http.async_register_static_paths.assert_awaited_once()
-    assert "add the Heating Control Card yourself" in caplog.text
+    assert "add the Cloudless Thermostat Card yourself" in caplog.text
 
 
 async def test_without_web_server_or_dashboards_nothing_happens(hass: HomeAssistant) -> None:
@@ -114,7 +114,7 @@ async def test_remove_errors_never_raise(hass: HomeAssistant, resources, caplog)
     await frontend.async_setup_frontend(hass)
     resources.async_delete_item = AsyncMock(side_effect=RuntimeError("boom"))
     await frontend.async_remove_frontend(hass)
-    assert "Could not remove the Heating Control Card resource" in caplog.text
+    assert "Could not remove the Cloudless Thermostat Card resource" in caplog.text
 
 
 async def test_without_lovelace_module_nothing_happens(hass: HomeAssistant) -> None:
