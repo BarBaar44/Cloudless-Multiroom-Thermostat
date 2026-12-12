@@ -1617,8 +1617,12 @@ const tabsShown = (c) =>
   [...c.shadowRoot.querySelectorAll(".tab")].filter((t) => t.style.display !== "none").map((t) => t.dataset.v);
 
 test("learning view: a tab only with the learning features, next to Rooms without schedules", () => {
-  assert.strictEqual(render(intHass({ [LIVING]: room("Living Room", 20, 21) }))._el.tabs.style.display, "none");
-  const c = render(learnHass());
+  const noBoiler = { history_hours: 0 };
+  assert.strictEqual(
+    render(intHass({ [LIVING]: room("Living Room", 20, 21) }), noBoiler)._el.tabs.style.display,
+    "none",
+  );
+  const c = render(learnHass(), noBoiler);
   assert.strictEqual(c._el.tabs.style.display, "");
   same(tabsShown(c), ["rooms", "learning"]);
   c._view = "week"; // not offered without schedules
@@ -1691,6 +1695,177 @@ test("learning view: two systems on one device ask without an entry; errors and 
   c2.hass = h2;
   await new Promise((r) => setTimeout(r, 0));
   assert(c2._el.learnv.textContent.includes("No warm-ups recorded yet."));
+});
+
+/* ---------------- boiler view (#317) ---------------- */
+
+const FLOW = "sensor.thermostat_water_temperature";
+const RET = "sensor.thermostat_return_water_temperature";
+const SET = "number.thermostat_central_heating_flow_setpoint";
+
+// History points: [minutes before now, state] -> compressed recorder rows
+function hist(rows, attr) {
+  const now = Date.now() / 1000;
+  return rows.map(([min, s]) => (attr ? { s: "heat", a: { role: s }, lu: now - min * 60 } : { s, lu: now - min * 60 }));
+}
+
+function boilerHass(o = {}) {
+  const h = intHass({ [LIVING]: room("Living Room", 20, 21), [OFFICE]: room("Office", 19, 20) }, "heating", {
+    extra: { [FLOW]: st(45), [RET]: st(35), [SET]: st(50) },
+  });
+  // 8 short burns of 5 min in the last 2 hours; hot water in the first one; demand all along
+  const flame = [[1440, "off"]];
+  for (let i = 0; i < 8; i++) flame.push([120 - i * 15, "on"], [115 - i * 15, "off"]);
+  const data = {
+    [B.boiler]: hist([
+      [1440, "off"],
+      [125, "on"],
+    ]),
+    [B.flame]: hist(flame),
+    [B.dhw]: hist([
+      [1440, "off"],
+      [120, "on"],
+      [115, "off"],
+    ]),
+    [FLOW]: hist([
+      [1440, "30"],
+      [120, "50"],
+      [60, "unavailable"],
+      [55, "45"],
+    ]),
+    [RET]: hist([
+      [1440, "25"],
+      [120, "40"],
+      [90, "60"],
+      [70, "38"],
+    ]),
+    [SET]: hist([[1440, "50"]]),
+    [B.mod]: hist([
+      [1440, "0"],
+      [120, "40"],
+    ]),
+  };
+  const rooms = {
+    [LIVING]: hist(
+      [
+        [1440, "reached"],
+        [125, "winner"],
+      ],
+      true,
+    ),
+    [OFFICE]: hist(
+      [
+        [1440, "off"],
+        [125, "passenger"],
+        [30, "calls_for_heat"],
+      ],
+      true,
+    ),
+  };
+  h.ws = [];
+  h.callWS = async (msg) => {
+    h.ws.push(msg);
+    if (o.fail) throw new Error("no recorder");
+    if (msg.no_attributes) return o.data || data;
+    return o.rooms || rooms;
+  };
+  return h;
+}
+
+test("boiler view: a tab with the boiler entities, none with history_hours 0", () => {
+  same(tabsShown(render(boilerHass())), ["rooms", "boiler"]);
+  assert.strictEqual(render(boilerHass(), { history_hours: 0 })._el.tabs.style.display, "none");
+});
+
+test("boiler view: burns, short cycling, condensing, spread, rooms that drove and heated along", async () => {
+  const h = boilerHass();
+  const c = render(h);
+  c.shadowRoot.querySelector('.tab[data-v="boiler"]').click();
+  assert(c._el.boilv.textContent.includes("Loading"));
+  await new Promise((r) => setTimeout(r, 0));
+  assert.strictEqual(h.ws.length, 2);
+  const [b, r] = h.ws;
+  assert.strictEqual(b.type, "history/history_during_period");
+  assert(b.minimal_response && b.no_attributes && !r.no_attributes && !r.minimal_response);
+  same(b.entity_ids.slice().sort(), [B.boiler, B.dhw, B.flame, B.mod, SET, FLOW, RET].sort());
+  same(r.entity_ids, [LIVING, OFFICE]);
+  assert(Math.abs(new Date(b.end_time) - new Date(b.start_time) - 24 * 3600000) < 1000);
+  const t = c._el.boilv.textContent;
+  assert(t.includes("Burner on 40 min · 8 starts"), t);
+  assert(t.includes("On average 5 min a burn: short cycling"), t);
+  // Heating burns (not hot water): 35 min with a return; 10 min of it at 60°
+  assert(t.includes("Condensing 71 % of the heating time"), t);
+  assert(t.includes("Flow above return") || /Flow \d+\.\d° above return/.test(t), t);
+  assert(t.includes("Drove the boiler: Living Room 2 h 05 min"), t);
+  assert(t.includes("Heated along: Office 1 h 35 min"), t);
+  assert.strictEqual(c._el.boilv.querySelectorAll(".rlane").length, 2);
+  assert(c._el.boilv.querySelector("path.flow").getAttribute("d").split("M").length > 2, "line breaks at unavailable");
+  assert(c._el.boilv.querySelector("path.set") && c._el.boilv.querySelector("path.mod"));
+  assert(c._el.boilv.querySelector('i.dhw[data-s="dhw"]') && c._el.boilv.querySelector("b.cond"));
+  // One tap hides a series, another shows it; kept over a new render
+  const lg = () => c._el.boilv.querySelector('.lg[data-k="passenger"]');
+  lg().click();
+  assert(c._el.boilv.classList.contains("off-passenger") && lg().classList.contains("off"));
+  c._boilerKey = null;
+  c.hass = h;
+  assert(c._el.boilv.classList.contains("off-passenger") && lg().getAttribute("aria-pressed") === "false");
+  lg().click();
+  assert(!c._el.boilv.classList.contains("off-passenger"));
+  // Same states: nothing fetched again; a tap opens the entity
+  c.hass = h;
+  assert.strictEqual(h.ws.length, 2);
+  const seen = [];
+  c.addEventListener("hass-more-info", (ev) => seen.push(ev.detail.entityId));
+  c._el.boilv.querySelector(".rlane").click();
+  same(seen, [LIVING]);
+  // Another period: fetched again, with days on the time axis
+  c._el.boilv.querySelector('.chip[data-h="72"]').click();
+  await new Promise((res) => setTimeout(res, 0));
+  assert.strictEqual(h.ws.length, 4);
+  assert(Math.abs(new Date(h.ws[2].end_time) - new Date(h.ws[2].start_time) - 72 * 3600000) < 1000);
+  assert(c._el.boilv.querySelector('.chip.on[data-h="72"]'));
+  assert(/\S+ \d+ \d\d:\d\d/.test(c._el.boilv.querySelector(".ticks span").textContent));
+  // After a few minutes open: fetched again
+  c._boilerAt -= 6 * 60 * 1000;
+  c.hass = h;
+  assert.strictEqual(h.ws.length, 6);
+});
+
+test("boiler view: errors, no burner history, no flame, no rooms, no temperatures are said", async () => {
+  const run = async (o, config = {}) => {
+    const h = boilerHass(o);
+    const c = render(h, config);
+    c._view = "boiler";
+    c.hass = h;
+    await new Promise((r) => setTimeout(r, 0));
+    return c._el.boilv;
+  };
+  assert((await run({ fail: true })).textContent.includes("Couldn't load the boiler history: no recorder"));
+  const empty = await run({ data: {}, rooms: {} });
+  assert(empty.textContent.includes("No burner history in the recorder."));
+  assert(!empty.querySelector(".rlanes") && !empty.querySelector("path"));
+  // Without a flame entity: central heating on counts, no pumping or condensing line
+  const now = hist([
+    [1440, "off"],
+    [60, "on"],
+  ]);
+  const ch = await run({ data: { [B.boiler]: now }, rooms: {} }, { flame: null });
+  assert(ch.textContent.includes("Central heating on 1 h 00 min · 1 start"), ch.textContent);
+  assert(!ch.textContent.includes("Condensing"));
+  // Rooms that never drove: says so
+  const along = await run({
+    data: { [B.boiler]: now },
+    rooms: {
+      [LIVING]: hist(
+        [
+          [1440, "off"],
+          [60, "passenger"],
+        ],
+        true,
+      ),
+    },
+  });
+  assert(along.textContent.includes("No room drove the boiler"), along.textContent);
 });
 
 chain.then(

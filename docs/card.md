@@ -66,6 +66,10 @@ All options are optional:
 | `fault` | `binary_sensor.main_thermostat_fault_indication` |
 | `pressure` | `sensor.thermostat_water_pressure_in_ch_circuit` |
 | `water_flow` | none. A sensor in L/min, e.g. `sensor.watermeterkit_water_meter_kit_current_usage` |
+| `flow_temp` | `sensor.thermostat_water_temperature`, the flow water temperature in the [Boiler view](#boiler) |
+| `return_temp` | `sensor.thermostat_return_water_temperature`, the return water temperature in the Boiler view |
+| `flow_setpoint` | `number.thermostat_central_heating_flow_setpoint`, the flow asked for, in the Boiler view |
+| `history_hours` | `24`. The period the Boiler view opens with; `0` hides the Boiler view |
 | `pressure_min` | `1.4` (bar) |
 | `pressure_max` | `2.7` (bar) |
 | `step` | each room's `target_temp_step`, else `0.5` |
@@ -169,6 +173,19 @@ With the [learning features](learning.md) on, the card gets a **Learning** view 
 
 Tap a line to open its sensor. All of it is read only: the learning settings stay in the integration's options.
 
+### Boiler
+
+When the boiler entities exist, the card gets a **Boiler** view: what the boiler did over the last 24 hours (or 6 hours, 3 days, 7 days: tap a period), and for which rooms. It reads Home Assistant's own history (the recorder), so it works back as far as the recorder keeps.
+
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-boiler.png" alt="Boiler view" width="412"></p>
+
+- **The numbers on top:** burner time and number of starts, with the average burn. Six starts or more at under 10 minutes a burn is marked as **short cycling**. **Condensing** is the share of heating time with the return below 55 °C (hot water runs left out): the lower your water, the more the boiler condenses and the less gas it uses. **Flow above return** is the average spread while heating. **Drove the boiler** and **Heated along** say per room how long it was the room that made the boiler run, or got heat while another room did.
+- **The chart:** flow, return and the flow asked for (dashed), demand (central heating active) shaded, the flame along the bottom (amber for hot water), and the 55 °C condensing line.
+- **Modulation** below it, and a lane per room: drives the boiler, calls for heat, heats along. This comes from the rooms' own role, the same one the Rooms view shows.
+- **The legend is a switch:** tap an item to hide it, tap again to show it. Tap the chart or a room lane to open its entity.
+
+Missing entities just leave their part out: without a flame entity, central heating active counts as burning.
+
 ## Common questions
 
 **The card shows "Custom element doesn't exist".** Reload the browser. On a dashboard in YAML mode, add the resource yourself, see [How it gets on your dashboard](#how-it-gets-on-your-dashboard).
@@ -176,6 +193,8 @@ Tap a line to open its sensor. All of it is read only: the learning settings sta
 **The header says "Thermostat offline".** The boiler or flame entity is unavailable: check the thermostat in ESPHome.
 
 **The boiler state never changes.** The boiler entity defaults are the names of an ESPHome OpenTherm thermostat built from [`thermostat.yaml`](../thermostat.yaml). Point the boiler options at your own entities, or set them to `null`.
+
+**The Boiler view says "No burner history in the recorder".** The boiler and flame entities have no history: check that the recorder keeps them (an `exclude` in `recorder:` drops them), or point `boiler` and `flame` at your own entities.
 
 **Can I show one room but keep the header for the whole house?** Yes: list that room under `thermostats`. The header still says which room the boiler heats for.
 
