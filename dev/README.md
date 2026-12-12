@@ -50,11 +50,13 @@ All of it lives in `config/custom_components/heating_sim/model.py`, without Home
 
 ## Start
 
-Two options: Docker on any machine, or a VM in Virtual Machine Manager (libvirt/KVM). Both run the code of the branch you have checked out, and v2 work is merged into `dev` first, so start from `dev`.
+Two options: Docker on any machine, or a VM in Virtual Machine Manager (libvirt/KVM). Both run the code of the branch you have checked out.
+
+**Branches:** `dev` is always in line with `main` (a workflow merges `main` into `dev` after every push to `main`), so `dev` runs the latest release plus these test tools. **To test a change, start from its own branch**: `--branch feat/my-change` for the VM, or `git checkout feat/my-change` for Docker.
 
 ### Get the code
 
-Needs `git`. Clone the repo on the `dev` branch (the default branch, `main`, is the last release and its scripts lack newer options such as `--language`):
+Needs `git`. Clone the repo on the `dev` branch:
 
 ```bash
 git clone -b dev https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat.git ~/Cloudless-Multiroom-Thermostat
@@ -136,7 +138,7 @@ It asks for your sudo password (disks live in `/var/lib/libvirt/images`), downlo
 More examples:
 
 ```bash
-./create-vm.sh --branch main --name cmt-main   # another branch, in its own VM
+./create-vm.sh --branch feat/my-change --name cmt-feat   # test a branch, in its own VM
 ./create-vm.sh --auto-apply                    # also let it apply PID advice by itself
 ./create-vm.sh --help                          # all options
 ```
