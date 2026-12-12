@@ -65,7 +65,7 @@ Open http://localhost:8124 (port 8124 so it never clashes with a real HA on 8123
 
 The integration is mounted read only from `../custom_components/`, so after changing its code: `docker compose restart`.
 
-**In Dutch:** put `CMT_LANGUAGE=nl` in `dev/.env` (next to `docker-compose.yaml`) and `docker compose up -d`. Home Assistant's language then is Dutch, so the integration's setup, options, entities and messages show in Dutch. Your profile's language must be on the server language (Profile > Language), or on Nederlands. The Heating Control Card stays English for now.
+**In Dutch:** put `CMT_LANGUAGE=nl` in `dev/.env` (next to `docker-compose.yaml`) and `docker compose up -d`. Home Assistant's language then is Dutch, so the integration's setup, options, entities and messages show in Dutch. Your profile's language must be on the server language (Profile > Language), or on Nederlands. The Cloudless Thermostat Card stays English for now.
 
 ### Option 2: VM in Virtual Machine Manager (Fedora)
 
@@ -113,7 +113,7 @@ It creates "Sim heating" the v2 way: setup with the heat source and the first ro
 
 ## Things to try
 
-- **Schedules (v2).** Add the Heating Control Card to a dashboard (it is registered by the integration: Add card > Heating Control Card). Rooms shows each room's schedule line and today strip; Today shows the whole house and what comes next; Week shows one room's week. Tap a day to edit (drag on a wide screen, a list on a phone), **Presets…** for the presets dialog, tap a target for **Keep this until**. At speed 30 a day passes in 48 minutes, so switch points come by quickly.
+- **Schedules (v2).** Open **Heating** in the sidebar: it holds the Cloudless Thermostat Card, set up for the sim (`config/heating-dashboard.yaml`). On another dashboard: Add card > Cloudless Thermostat Card. Rooms shows each room's schedule line and today strip; Today shows the whole house and what comes next; Week shows one room's week. Tap a day to edit (drag on a wide screen, a list on a phone), **Presets…** for the presets dialog, tap a target for **Keep this until**. At speed 30 a day passes in 48 minutes, so switch points come by quickly.
 - **Rooms without a schedule:** add the Guest Room or the Bathroom with Add room and pick **Scheduling off**, or try the upgrade path below.
 - **Suspend and guest mode:** the header pills. Turn off `input_boolean.sim_somebody_home` with a change by hand on a room: it ends at once, unless Keep when everyone is away was ticked; with guest mode on nothing pauses.
 - **Sun assist:** the Office waits for the sun at 08:00 on a sunny, mild forecast and checks its temperature an hour later (Configure > Sun assist).

@@ -25,9 +25,9 @@ Other integrations put a smart controller on the boiler. This one puts a [virtua
 - **Open window detection** per room.
 - **Its own dashboard card**, included.
 
-<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-schedules.png" alt="Heating Control Card: every room with its schedule line and today strip, the Office heating with a change by hand until 13:15" width="412"> <img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-week.png" alt="Heating Control Card Week view: the Living Room's week in Eco and Warm" width="412"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-schedules.png" alt="Cloudless Thermostat Card: every room with its schedule line and today strip, the Office heating with a change by hand until 13:15" width="412"> <img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-week.png" alt="Cloudless Thermostat Card Week view: the Living Room's week in Eco and Warm" width="412"></p>
 
-The **Heating Control Card** shows every room with its temperature, target, Heat/Off, role and schedule, highlights the room the boiler heats for, and shows the boiler state: heating, pumping or hot water, modulation, faults and pressure warnings. Its Today and Week views and the schedule editor (drag on a tablet, a list on a phone) are where you make the schedules. It comes with the integration, no separate install: [docs/card.md](docs/card.md).
+The **Cloudless Thermostat Card** shows every room with its temperature, target, Heat/Off, role and schedule, highlights the room the boiler heats for, and shows the boiler state: heating, pumping or hot water, modulation, faults and pressure warnings. Its Today and Week views and the schedule editor (drag on a tablet, a list on a phone) are where you make the schedules. It comes with the integration, no separate install: [docs/card.md](docs/card.md).
 
 ## Which thermostat
 
@@ -74,7 +74,7 @@ Set a room to Heat and give it a target above its temperature: it becomes the wi
 | [Sun assist](docs/sun-assist.md) | Rooms that get sun wait for the sun on a sunny morning |
 | [Away](docs/away.md) | What happens when everybody leaves |
 | [Windows](docs/windows.md) | Open window detection per room |
-| [Heating Control Card](docs/card.md) | The dashboard card and its options |
+| [Cloudless Thermostat Card](docs/card.md) | The dashboard card and its options |
 | [Learning features](docs/learning.md) | Optional features that learn how your house heats |
 | [Hardware](docs/hardware.md) | Heat sources, DIYLess, `thermostat.yaml`, TRVs and sensors |
 | [Thermostat requirements](docs/thermostat.md) | What the thermostat must offer, and how to add it to your own ESPHome config |

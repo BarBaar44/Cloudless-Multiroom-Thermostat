@@ -1,4 +1,4 @@
-"""Serve the bundled Heating Control Card and register it as a dashboard resource.
+"""Serve the bundled Cloudless Thermostat Card and register it as a dashboard resource.
 
 The card lives in ``www/`` next to this file. It is served from the
 integration's own static path and added to the dashboard resources (storage
@@ -60,7 +60,7 @@ async def async_setup_frontend(hass: HomeAssistant) -> None:
     try:
         await _async_setup_frontend(hass)
     except Exception:  # the card must never block the heating
-        _LOGGER.exception("Could not set up the Heating Control Card; the heating itself is not affected")
+        _LOGGER.exception("Could not set up the Cloudless Thermostat Card; the heating itself is not affected")
 
 
 async def _async_setup_frontend(hass: HomeAssistant) -> None:
@@ -78,7 +78,7 @@ async def _async_setup_frontend(hass: HomeAssistant) -> None:
     resources = await _async_resources(hass)
     if resources is None:
         _LOGGER.info(
-            "Dashboards use YAML mode: add the Heating Control Card yourself as a resource, url %s, type module",
+            "Dashboards use YAML mode: add the Cloudless Thermostat Card yourself as a resource, url %s, type module",
             url,
         )
         return
@@ -92,7 +92,7 @@ async def _async_setup_frontend(hass: HomeAssistant) -> None:
             ours = item
         else:
             _LOGGER.warning(
-                "A separately installed Heating Control Card is also loaded (%s). The card now ships with "
+                "A separately installed Cloudless Thermostat Card is also loaded (%s). The card now ships with "
                 "Cloudless Multiroom Thermostat: remove the old card in the Marketplace and its "
                 "dashboard resource, so only one copy loads",
                 item_url,
@@ -113,4 +113,4 @@ async def async_remove_frontend(hass: HomeAssistant) -> None:
             if item.get("url", "").split("?", 1)[0] == CARD_URL:
                 await resources.async_delete_item(item["id"])
     except Exception:
-        _LOGGER.exception("Could not remove the Heating Control Card resource")
+        _LOGGER.exception("Could not remove the Cloudless Thermostat Card resource")
