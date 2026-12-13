@@ -1868,6 +1868,74 @@ test("boiler view: errors, no burner history, no flame, no rooms, no temperature
   assert(along.textContent.includes("No room drove the boiler"), along.textContent);
 });
 
+test("boiler view: drag to zoom, tap opens, pan, zoom out, ctrl + scroll, reset; numbers follow (#317)", async () => {
+  const h = boilerHass();
+  const c = render(h);
+  c._view = "boiler";
+  c.hass = h;
+  await new Promise((r) => setTimeout(r, 0));
+  const box = c._el.boilv;
+  assert(box.textContent.includes("Drag across the chart to zoom in"));
+  const chart = () => {
+    const el = box.querySelector(".bchart");
+    el.getBoundingClientRect = () => ({ left: 0, width: 100, top: 0, height: 150 });
+    return el;
+  };
+  const ptr = (el, type, x) => el.dispatchEvent(new w.MouseEvent(type, { clientX: x, bubbles: true }));
+  const { start, end } = c._boilerHist;
+  const day = end - start;
+  // A tap opens the flow temperature
+  const seen = [];
+  c.addEventListener("hass-more-info", (ev) => seen.push(ev.detail.entityId));
+  let el = chart();
+  ptr(el, "pointerdown", 10);
+  ptr(el, "pointerup", 12);
+  same(seen, [FLOW]);
+  // A drag shows the stretch, then zooms to it: the last quarter, the short burns
+  el = chart();
+  ptr(el, "pointerdown", 75);
+  ptr(el, "pointermove", 100);
+  assert(el.querySelector(".bsel").style.width === "25px");
+  ptr(el, "pointerup", 100);
+  same(c._boilerView, [start + day * 0.75, end]);
+  assert(box.querySelector(".bzoom").textContent.includes("now"), box.querySelector(".bzoom").textContent);
+  assert(box.textContent.includes("Burner on 40 min · 8 starts"), box.textContent);
+  assert.strictEqual(h.ws.length, 2, "no new fetch");
+  // Earlier: the burns are out of view, the numbers say so
+  box.querySelector('[data-z="left"]').click();
+  same(c._boilerView, [start + day * 0.625, start + day * 0.875]);
+  assert(box.textContent.includes("Burner on 0 min · 0 starts"), box.textContent);
+  assert(!box.querySelector(".ticks").textContent.includes("now"));
+  box.querySelector('[data-z="right"]').click();
+  box.querySelector('[data-z="right"]').click();
+  same(c._boilerView, [start + day * 0.75, end]);
+  box.querySelector('[data-z="out"]').click();
+  same(c._boilerView, [start + day * 0.5, end]);
+  // ctrl + scroll zooms around the pointer; a plain scroll is left to the page
+  el = chart();
+  el.dispatchEvent(new w.WheelEvent("wheel", { deltaY: -1, clientX: 100, cancelable: true }));
+  same(c._boilerView, [start + day * 0.5, end]);
+  chart().dispatchEvent(new w.WheelEvent("wheel", { deltaY: -1, ctrlKey: true, clientX: 100, cancelable: true }));
+  assert(Math.abs(end - c._boilerView[0] - (day * 0.5) / 1.25) < 1000, c._boilerView);
+  chart().dispatchEvent(new w.WheelEvent("wheel", { deltaY: 1, ctrlKey: true, clientX: 0, cancelable: true }));
+  // Never narrower than 10 minutes; a cancelled drag leaves no selection
+  c._setBoilerView([start + 1000, start + 2000]);
+  assert.strictEqual(c._boilerView[1] - c._boilerView[0], 10 * 60 * 1000);
+  el = chart();
+  ptr(el, "pointerdown", 10);
+  ptr(el, "pointermove", 40);
+  ptr(el, "pointercancel", 40);
+  assert(!el.querySelector(".bsel"));
+  ptr(el, "pointermove", 50);
+  ptr(el, "pointerup", 50);
+  // The whole period back; another period starts unzoomed
+  box.querySelector('[data-z="reset"]').click();
+  assert.strictEqual(c._boilerView, null);
+  c._setBoilerView([start, start + day / 2]);
+  box.querySelector('.chip[data-h="6"]').click();
+  assert.strictEqual(c._boilerView, null);
+});
+
 chain.then(
   () => {
     console.log(`\n${n} tests passed`);

@@ -673,6 +673,18 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const BOILER_REFRESH_MS = 5 * 60 * 1000;
 // Periods offered in the Boiler view, in hours.
 const BOILER_PERIODS = [6, 24, 72, 168];
+// Zoom: the shortest window, and what one ctrl+wheel step or the zoom out button does.
+const BOILER_MIN_ZOOM_MS = 10 * 60 * 1000;
+const BOILER_WHEEL_ZOOM = 1.25;
+
+// A view window [a, b] inside [t0, t1], at least BOILER_MIN_ZOOM_MS wide (null: the whole period).
+function clampView(a, b, t0, t1) {
+  let w = Math.max(b - a, BOILER_MIN_ZOOM_MS);
+  if (w >= t1 - t0) return null;
+  let s = Math.min(Math.max(a, t0), t1 - w);
+  return [s, s + w];
+}
+
 // A condensing boiler condenses with its return water below about this temperature.
 const CONDENSING_RETURN = 55;
 // Burns shorter than this on average, with at least SHORT_CYCLE_STARTS starts, count as short cycling.
@@ -1062,7 +1074,12 @@ ${Object.values(COLORS)
   .boilv { display: flex; flex-direction: column; gap: 8px; }
 ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }`).join("\n")}
   .blane { display: grid; grid-template-columns: 40px 1fr; gap: 6px; font-size: 10px; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
-  .bchart { position: relative; height: 150px; border-radius: 6px; background: var(--hc-soft); overflow: hidden; cursor: pointer; }
+  .bchart { position: relative; height: 150px; border-radius: 6px; background: var(--hc-soft); overflow: hidden; cursor: crosshair; touch-action: pan-y; user-select: none; }
+  .bchart > .bsel { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--primary-text-color) 18%, transparent); border-left: 1px solid var(--primary-text-color); border-right: 1px solid var(--primary-text-color); pointer-events: none; }
+  .bzoom { display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .bzoom span { flex: 1; }
+  .bzoom .zb { width: 34px; height: 34px; border-radius: 10px; background: var(--hc-soft); color: var(--primary-text-color); }
+  .bzoom .zb ha-icon { --mdc-icon-size: 20px; }
   .bchart.small { height: 50px; }
   .bchart svg { position: absolute; inset: 0; width: 100%; height: 100%; }
   .bchart path { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
@@ -2133,17 +2150,30 @@ class HeatingControlCard extends HTMLElement {
     const ids = this._boilerEntities();
     const idsKey = JSON.stringify([ids, this._rooms().map((r) => r.entity), this._boilerHours()]);
     if (idsKey !== this._boilerIds || !this._boilerAt || Date.now() - this._boilerAt > BOILER_REFRESH_MS) {
-      if (idsKey !== this._boilerIds) this._boilerHist = null;
+      if (idsKey !== this._boilerIds) {
+        this._boilerHist = null;
+        this._boilerView = null;
+      }
       this._boilerIds = idsKey;
       this._fetchBoiler(ids);
     }
-    const key = JSON.stringify([idsKey, this._boilerHist && (this._boilerHist.end || this._boilerHist.error)]);
+    const key = JSON.stringify([
+      idsKey,
+      this._boilerHist && (this._boilerHist.end || this._boilerHist.error),
+      this._boilerView,
+    ]);
     if (key === this._boilerKey) return;
     this._boilerKey = key;
     const box = this._el.boilv;
     this._boilerHide = this._boilerHide || new Set();
     box.innerHTML = this._boilerPeriods() + this._boilerHtml();
-    box.querySelectorAll("[data-e]").forEach((el) => el.addEventListener("click", () => this._moreInfo(el.dataset.e)));
+    box
+      .querySelectorAll("[data-e]:not(.bchart)")
+      .forEach((el) => el.addEventListener("click", () => this._moreInfo(el.dataset.e)));
+    this._bindBoilerCharts(box);
+    box
+      .querySelectorAll("[data-z]")
+      .forEach((el) => el.addEventListener("click", () => this._boilerZoom(el.dataset.z)));
     box.querySelectorAll(".lg").forEach((el) =>
       el.addEventListener("click", () => {
         const k = el.dataset.k;
@@ -2156,6 +2186,7 @@ class HeatingControlCard extends HTMLElement {
     box.querySelectorAll("[data-h]").forEach((el) =>
       el.addEventListener("click", () => {
         this._boilerPick = Number(el.dataset.h);
+        this._boilerView = null;
         this._renderBoiler();
       }),
     );
@@ -2173,7 +2204,9 @@ class HeatingControlCard extends HTMLElement {
     if (!h) return `<div class="hint">Loading…</div>`;
     if (h.error) return `<div class="hint">Couldn't load the boiler history: ${esc(h.error)}</div>`;
     const c = this._config;
-    const { start: t0, end: t1, data } = h;
+    const { start: p0, end: p1, data } = h;
+    // Zoomed: everything below, the numbers too, is about the window shown.
+    const [t0, t1] = this._boilerView || [p0, p1];
     const pts = {};
     const sp = {};
     ["boiler", "flame", "hot_water", "flow_temp", "return_temp", "flow_setpoint", "modulation"].forEach((k) => {
@@ -2190,6 +2223,7 @@ class HeatingControlCard extends HTMLElement {
     const lo = vals.length ? Math.floor(Math.min(...vals) / 10) * 10 : 10;
     const hi = Math.max(vals.length ? Math.ceil(Math.max(...vals) / 10) * 10 : 60, lo + 20);
     const parts = [
+      this._boilerZoomBar(t0, t1, p1),
       this._boilerFacts(stats, pts, lanes),
       this._chart(
         [
@@ -2209,13 +2243,94 @@ class HeatingControlCard extends HTMLElement {
     if (pts.modulation.length)
       parts.push(this._chart([["mod", pts.modulation]], t0, t1, 0, 100, "%", "", c.modulation, true));
     parts.push(this._roomLanesHtml(lanes, t0, t1));
+    parts.push(this._boilerTicks(t0, t1, p1));
+    parts.push(this._boilerLegend(pts, lanes.length > 0));
+    return parts.join("");
+  }
+
+  // Time axis: hours, or day and hour over more than a day; "now" at the end when it reaches now.
+  _boilerTicks(t0, t1, p1) {
     const at = (t) => {
       const iso = new Date(t).toISOString();
       return t1 - t0 > 86400000 ? dayTime(iso) : hhmm(iso);
     };
-    parts.push(`<div class="ticks"><span>${at(t0)}</span><span>${at(t0 + (t1 - t0) / 2)}</span><span>now</span></div>`);
-    parts.push(this._boilerLegend(pts, lanes.length > 0));
-    return parts.join("");
+    return `<div class="ticks"><span>${at(t0)}</span><span>${at(t0 + (t1 - t0) / 2)}</span><span>${t1 >= p1 ? "now" : at(t1)}</span></div>`;
+  }
+
+  // Zoomed: the window shown, pan left and right, zoom out, back to the whole period. Else how to zoom.
+  _boilerZoomBar(t0, t1, p1) {
+    if (!this._boilerView) return `<div class="hint">Drag across the chart to zoom in, or ctrl + scroll.</div>`;
+    const at = (t) => (p1 - t0 > 86400000 ? dayTime(new Date(t).toISOString()) : hhmm(new Date(t).toISOString()));
+    const btn = (z, icon, label) =>
+      `<button class="zb" data-z="${z}" title="${label}" aria-label="${label}"><ha-icon icon="${icon}"></ha-icon></button>`;
+    return `<div class="bzoom"><span>${esc(at(t0))} – ${esc(t1 >= p1 ? "now" : at(t1))}</span>${btn("left", "mdi:chevron-left", "Earlier")}${btn("right", "mdi:chevron-right", "Later")}${btn("out", "mdi:magnify-minus-outline", "Zoom out")}${btn("reset", "mdi:arrow-expand-horizontal", "Whole period")}</div>`;
+  }
+
+  // Zoom and pan over the fetched period; no new fetch, the numbers follow the window.
+  _boilerZoom(z) {
+    const h = this._boilerHist;
+    const [a, b] = this._boilerView || [h.start, h.end];
+    const w = b - a;
+    const moves = {
+      left: [a - w / 2, b - w / 2],
+      right: [a + w / 2, b + w / 2],
+      out: [a - w / 2, b + w / 2],
+    };
+    this._setBoilerView(z === "reset" ? null : moves[z]);
+  }
+
+  _setBoilerView(win) {
+    const h = this._boilerHist;
+    this._boilerView = win && clampView(win[0], win[1], h.start, h.end);
+    this._boilerKey = null;
+    this._renderBoiler();
+  }
+
+  // On a chart: drag across to zoom to that stretch (a short tap opens the entity), ctrl + scroll zooms
+  // around the pointer.
+  _bindBoilerCharts(box) {
+    const h = this._boilerHist;
+    if (!h || !h.end) return;
+    const [t0, t1] = this._boilerView || [h.start, h.end];
+    const timeAt = (el, x) => {
+      const r = el.getBoundingClientRect();
+      return t0 + (r.width ? Math.min(1, Math.max(0, (x - r.left) / r.width)) : 0) * (t1 - t0);
+    };
+    box.querySelectorAll(".bchart").forEach((el) => {
+      let start = null;
+      const sel = document.createElement("div");
+      sel.className = "bsel";
+      el.addEventListener("pointerdown", (ev) => {
+        start = ev.clientX;
+        if (el.setPointerCapture && ev.pointerId !== undefined) el.setPointerCapture(ev.pointerId);
+      });
+      el.addEventListener("pointermove", (ev) => {
+        if (start === null) return;
+        const r = el.getBoundingClientRect();
+        sel.style.left = `${Math.min(start, ev.clientX) - r.left}px`;
+        sel.style.width = `${Math.abs(ev.clientX - start)}px`;
+        if (!sel.parentNode) el.appendChild(sel);
+      });
+      el.addEventListener("pointerup", (ev) => {
+        if (start === null) return;
+        const x0 = start;
+        start = null;
+        sel.remove();
+        if (Math.abs(ev.clientX - x0) < 8) this._moreInfo(el.dataset.e);
+        else this._setBoilerView([timeAt(el, Math.min(x0, ev.clientX)), timeAt(el, Math.max(x0, ev.clientX))]);
+      });
+      el.addEventListener("pointercancel", () => {
+        start = null;
+        sel.remove();
+      });
+      el.addEventListener("wheel", (ev) => {
+        if (!ev.ctrlKey && !ev.metaKey) return;
+        ev.preventDefault();
+        const at = timeAt(el, ev.clientX);
+        const f = ev.deltaY > 0 ? BOILER_WHEEL_ZOOM : 1 / BOILER_WHEEL_ZOOM;
+        this._setBoilerView([at - (at - t0) * f, at + (t1 - at) * f]);
+      });
+    });
   }
 
   // The numbers that say how the boiler runs: burner time and starts (short cycling), the time it
