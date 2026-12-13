@@ -27,7 +27,8 @@ async def test_nothing_missing_with_everything_set(hass: HomeAssistant) -> None:
     await _tick(hass)
     assert _issue(hass, "no_outdoor", entry) is None
     assert _issue(hass, "no_flame", entry) is None
-    assert _issue(hass, "silent_inputs", entry) is None
+    assert _issue(hass, "heating_inputs", entry) is None
+    assert _issue(hass, "other_inputs", entry) is None
 
 
 async def test_learning_off_asks_for_nothing(hass: HomeAssistant) -> None:
@@ -74,16 +75,21 @@ async def test_fix_flow_for_a_removed_system_aborts(hass: HomeAssistant) -> None
     assert result["reason"] == "system_gone"
 
 
-async def test_quiet_sensor_and_trv_raise_a_repair_until_they_report(hass: HomeAssistant, freezer) -> None:
+async def test_quiet_sensor_and_trv_raise_repairs_until_they_report(hass: HomeAssistant, freezer) -> None:
     entry = await _setup(hass, EXP)
     freezer.tick(timedelta(hours=7))
     await _tick(hass)
-    issue = _issue(hass, "silent_inputs", entry)
-    assert issue is not None
-    assert not issue.is_fixable
-    inputs = issue.translation_placeholders["inputs"]
-    assert "- Living temperature sensor: sensor.living_temp (7 h)" in inputs
-    assert "- Office TRV: climate.trv_office (7 h)" in inputs
+    heating = _issue(hass, "heating_inputs", entry)
+    assert heating is not None
+    assert heating.severity == ir.IssueSeverity.ERROR
+    assert (
+        "- Living temperature sensor: sensor.living_temp (quiet for 7 h)" in heating.translation_placeholders["inputs"]
+    )
+    other = _issue(hass, "other_inputs", entry)
+    assert other is not None
+    assert other.severity == ir.IssueSeverity.WARNING
+    assert "- Office TRV: climate.trv_office (quiet for 7 h)" in other.translation_placeholders["inputs"]
+    assert "garden_door" not in other.translation_placeholders["inputs"]  # reports on a change only
 
     # Each reports again (same value counts: it reported)
     for entity_id in ("sensor.living_temp", "sensor.office_temp"):
@@ -93,14 +99,31 @@ async def test_quiet_sensor_and_trv_raise_a_repair_until_they_report(hass: HomeA
         hass.states.async_set(trv, "heat", TRV_ATTRS, force_update=True)
     freezer.tick(timedelta(minutes=16))
     await _tick(hass)
-    assert _issue(hass, "silent_inputs", entry) is None
+    assert _issue(hass, "heating_inputs", entry) is None
+    assert _issue(hass, "other_inputs", entry) is None
 
 
-async def test_removed_sensor_is_reported_as_not_found(hass: HomeAssistant, freezer) -> None:
+async def test_heat_source_and_window_gone_or_unavailable(hass: HomeAssistant, freezer) -> None:
     entry = await _setup(hass, EXP)
-    hass.states.async_remove("climate.trv_office")
-    freezer.tick(timedelta(minutes=16))
+    freezer.tick(timedelta(minutes=9))
     await _tick(hass)
-    issue = _issue(hass, "silent_inputs", entry)
-    assert issue is not None
-    assert issue.translation_placeholders["inputs"] == "- Office TRV: climate.trv_office (not found)"
+    hass.states.async_remove("climate.boiler")
+    hass.states.async_set("switch.ch_enabled", "unavailable")
+    hass.states.async_set("binary_sensor.garden_door", "unavailable")
+    hass.states.async_set("sensor.office_temp", "unknown")
+    freezer.tick(timedelta(minutes=6))  # the 15 minute check
+    await _tick(hass)
+    heating = _issue(hass, "heating_inputs", entry)
+    assert heating is not None
+    assert heating.translation_placeholders["inputs"] == "- Heat source: climate.boiler (not found)"  # a drop waits
+
+    freezer.tick(timedelta(minutes=15))
+    await _tick(hass)
+    lines = _issue(hass, "heating_inputs", entry).translation_placeholders["inputs"].split("\n")
+    assert lines == [
+        "- Heat source: climate.boiler (not found)",
+        "- Central heating switch: switch.ch_enabled (unavailable for 21 min)",
+        "- Office temperature sensor: sensor.office_temp (unknown for 21 min)",
+    ]
+    other = _issue(hass, "other_inputs", entry).translation_placeholders["inputs"]
+    assert other == "- Living window sensor: binary_sensor.garden_door (unavailable for 21 min)"

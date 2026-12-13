@@ -1009,9 +1009,13 @@
         }
       }
     },
-    "silent_inputs": {
-      "title": "Sensoren of TRV's stil in {system}",
-      "description": "Deze hebben al uren niets gemeld, of zijn niet gevonden:\n{inputs}\n\nEen ruimte waarvan de temperatuursensor stil is, verwarmt op een oude temperatuur; een stille TRV krijgt zijn doeltemperatuur misschien niet. Controleer de batterij en de verbinding (Zigbee, wifi) van het apparaat, of kies een andere entiteit bij Ruimte bewerken. Dit verdwijnt vanzelf zodra ze weer melden."
+    "heating_inputs": {
+      "title": "Verwarming werkt niet goed in {system}",
+      "description": "Deze zijn nodig om te verwarmen, en zijn weg, niet beschikbaar of stil:\n{inputs}\n\nZonder de CV of zijn schakelaars kan de ketel niet aan- of uitgezet worden zoals de ruimtes vragen; een ruimte zonder werkende temperatuursensor verwarmt op een oude temperatuur. Controleer de voeding, batterij en verbinding van het apparaat, of kies een andere entiteit in de systeeminstellingen of bij Ruimte bewerken. Dit verdwijnt vanzelf zodra ze weer werken."
+    },
+    "other_inputs": {
+      "title": "Sensoren of TRV's werken niet in {system}",
+      "description": "Deze zijn weg, niet beschikbaar of stil:\n{inputs}\n\nEen TRV krijgt zijn doeltemperatuur misschien niet; een externe temperatuurinvoer of sensorselectie kan de TRV niet op de ruimtetemperatuur houden; een raamsensor kan zijn ruimte niet pauzeren; aanwezigheid kan niet naar afwezig schakelen. Controleer de batterij en de verbinding (Zigbee, wifi) van het apparaat, of kies een andere entiteit bij Ruimte bewerken of in de instellingen. Dit verdwijnt vanzelf zodra ze weer werken."
     }
   }
 }

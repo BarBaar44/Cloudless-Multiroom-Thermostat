@@ -45,9 +45,10 @@ Instead of asking for every optional sensor up front, the integration raises a r
 |---|---|---|---|
 | No outdoor temperature | Learning features on, no **Outdoor temperature** set | Gas per degree-day and the night model don't run; warm-ups aren't sorted by weather; comfort times and the heating curve can't follow the weather | Pick the sensor in the repair. It is stored in the learning settings |
 | No burner flame sensor | Learning features on, no **Burner flame** set (and no DIYLess telemetry giving one) | Short cycling can't be seen in the warm-ups; the day's gas can't be split into hot water and heating | Pick the sensor in the repair |
-| Sensors or TRVs gone quiet | A room temperature sensor or TRV hasn't reported for 6 hours, or isn't found | A room heats on an old temperature; a TRV may not get its target | Check the device's battery and connection, or pick another entity in **Edit room**. Goes away once it reports |
+| Heating can't work right (error) | Something needed to heat is gone, unavailable for 10 minutes, or quiet: the heat source, the central heating switch, with Flow from the integration the flow setpoint and its mode switch, and each room temperature sensor (also when `unknown`) | The boiler can't be started or stopped as the rooms ask; a room heats on an old temperature | Check the device's power, battery and connection, or pick another entity in the settings or **Edit room**. Goes away once it works |
+| Sensors or TRVs not working (warning) | The same for the rest: TRVs, their external temperature inputs and sensor selects, window sensors (Windows feature on), presence (Presence feature on), and the heat source's room temperature input and mode | A TRV may not get its target or stay on the room temperature; a window can't pause its room; presence can't switch to away | The same |
 
-The checks run every 15 minutes and at start.
+Unavailable counts after 10 minutes, so a restart or a short drop raises nothing. Room temperature sensors and TRVs report on their own all the time, so they also count when they haven't reported for 6 hours; other entities only report on a change, so for them only gone or unavailable counts. The checks run every 15 minutes and at start.
 
 ## Learning features
 

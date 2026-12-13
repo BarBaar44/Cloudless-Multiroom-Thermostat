@@ -1009,9 +1009,13 @@
         }
       }
     },
-    "silent_inputs": {
-      "title": "Sensors or TRVs gone quiet in {system}",
-      "description": "These have not reported for hours, or are not found:\n{inputs}\n\nA room whose temperature sensor is quiet heats on an old temperature; a quiet TRV may not get its target. Check the device's battery and connection (Zigbee, Wi-Fi), or pick another entity in Edit room. This goes away by itself once they report again."
+    "heating_inputs": {
+      "title": "Heating can't work right in {system}",
+      "description": "These are needed to heat, and are gone, unavailable or quiet:\n{inputs}\n\nWithout the heat source or its switches the boiler can't be started or stopped as the rooms ask; a room without a working temperature sensor heats on an old temperature. Check the device's power, battery and connection, or pick another entity in the system settings or Edit room. This goes away by itself once they work again."
+    },
+    "other_inputs": {
+      "title": "Sensors or TRVs not working in {system}",
+      "description": "These are gone, unavailable or quiet:\n{inputs}\n\nA TRV may not get its target; an external temperature input or sensor select can't keep the TRV on the room temperature; a window sensor can't pause its room; presence can't switch to away. Check the device's battery and connection (Zigbee, Wi-Fi), or pick another entity in Edit room or the settings. This goes away by itself once they work again."
     }
   }
 }
