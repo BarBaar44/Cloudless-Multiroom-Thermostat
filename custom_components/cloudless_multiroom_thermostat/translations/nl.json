@@ -97,14 +97,18 @@
           "external_temperature_inputs": "Externe temperatuurinvoer van TRV's",
           "external_sensor_selects": "Keuze externe sensor van TRV's",
           "trv_changes_by_hand": "Wijzigingen op de TRV tellen als met de hand",
-          "bypass": "Altijd open (bypass)"
+          "bypass": "Altijd open (bypass)",
+          "pump_switch": "Pomp (vloerverwarming)",
+          "pump_weekly_run": "Pomp wekelijks laten draaien"
         },
         "data_description": {
           "trvs": "Optioneel. Een ruimte zonder TRV's voegt alleen warmtevraag toe.",
           "external_temperature_inputs": "Optioneel. Getalentiteiten die de kamertemperatuur ontvangen (bijvoorbeeld Sonoff TRVZB of Shelly BLU TRV).",
           "external_sensor_selects": "Optioneel. Select-entiteiten die een TRV de externe temperatuur laten gebruiken (Sonoff TRVZB: de select temperatuursensor). Blijft op de externe optie zolang de kamersensor werkt.",
           "trv_changes_by_hand": "Aan: een doeltemperatuur die op de TRV zelf is ingesteld (de knop of de eigen app) wordt een wijziging met de hand op de ruimte, alsof die van de Cloudless Thermostat Card kwam. Uit: de TRV krijgt de doeltemperatuur van de ruimte terug.",
-          "bypass": "Houdt de TRV's van deze ruimte altijd helemaal open, wat de ruimte ook doet, zodat het water altijd een weg heeft: voor een huis waar elke radiator een TRV heeft en er geen bypass is. De ruimte stuurt de CV nooit aan; ze verwarmt mee zodra een andere ruimte dat doet. Op een Sonoff TRVZB wordt de kraan ook vast open gezet (openen 100, sluiten 0)."
+          "bypass": "Houdt de TRV's van deze ruimte altijd helemaal open, wat de ruimte ook doet, zodat het water altijd een weg heeft: voor een huis waar elke radiator een TRV heeft en er geen bypass is. De ruimte stuurt de CV nooit aan; ze verwarmt mee zodra een andere ruimte dat doet. Op een Sonoff TRVZB wordt de kraan ook vast open gezet (openen 100, sluiten 0).",
+          "pump_switch": "Optioneel. Een schakelaar die de pomp van deze ruimte aanstuurt, bijvoorbeeld voor vloerverwarming. De pomp draait zolang de ruimte om warmte vraagt (start 0,3 °C onder haar doeltemperatuur, of op de hysterese van een CV met schakelaar, stopt bij de doeltemperatuur), ook als de ruimte meeverwarmt, en staat anders uit. Stel de schakelaar zelf zo in dat hij na een stroomstoring of herstart uit opkomt, zodat de pomp uit staat als Home Assistant niet draait.",
+          "pump_weekly_run": "Standaard uit, alleen met een pomp. Heeft de pomp een week niet gedraaid, dan draait hij een paar minuten zodat hij niet vastloopt, op hetzelfde rustige moment als Radiatorkranen bewegen (overdag, geen warmtevraag, geen schakelmoment binnenkort). De ketel stookt er nooit voor en elke warmtevraag stopt het. Laat het uit als je pomp dit zelf doet (veel moderne pompen, zoals Grundfos Alpha of Wilo Yonos, doen dat)."
         }
       },
       "room_schedule": {
@@ -405,14 +409,18 @@
             "external_temperature_inputs": "Externe temperatuurinvoer van TRV's",
             "external_sensor_selects": "Keuze externe sensor van TRV's",
             "trv_changes_by_hand": "Wijzigingen op de TRV tellen als met de hand",
-            "bypass": "Altijd open (bypass)"
+            "bypass": "Altijd open (bypass)",
+            "pump_switch": "Pomp (vloerverwarming)",
+            "pump_weekly_run": "Pomp wekelijks laten draaien"
           },
           "data_description": {
             "trvs": "Optioneel. Een ruimte zonder TRV's voegt alleen warmtevraag toe.",
             "external_temperature_inputs": "Optioneel. Getalentiteiten die de kamertemperatuur ontvangen (bijvoorbeeld Sonoff TRVZB of Shelly BLU TRV).",
             "external_sensor_selects": "Optioneel. Select-entiteiten die een TRV de externe temperatuur laten gebruiken (Sonoff TRVZB: de select temperatuursensor). Blijft op de externe optie zolang de kamersensor werkt.",
             "trv_changes_by_hand": "Aan: een doeltemperatuur die op de TRV zelf is ingesteld (de knop of de eigen app) wordt een wijziging met de hand op de ruimte, alsof die van de Cloudless Thermostat Card kwam. Uit: de TRV krijgt de doeltemperatuur van de ruimte terug.",
-            "bypass": "Houdt de TRV's van deze ruimte altijd helemaal open, wat de ruimte ook doet, zodat het water altijd een weg heeft: voor een huis waar elke radiator een TRV heeft en er geen bypass is. De ruimte stuurt de CV nooit aan; ze verwarmt mee zodra een andere ruimte dat doet. Op een Sonoff TRVZB wordt de kraan ook vast open gezet (openen 100, sluiten 0)."
+            "bypass": "Houdt de TRV's van deze ruimte altijd helemaal open, wat de ruimte ook doet, zodat het water altijd een weg heeft: voor een huis waar elke radiator een TRV heeft en er geen bypass is. De ruimte stuurt de CV nooit aan; ze verwarmt mee zodra een andere ruimte dat doet. Op een Sonoff TRVZB wordt de kraan ook vast open gezet (openen 100, sluiten 0).",
+            "pump_switch": "Optioneel. Een schakelaar die de pomp van deze ruimte aanstuurt, bijvoorbeeld voor vloerverwarming. De pomp draait zolang de ruimte om warmte vraagt (start 0,3 °C onder haar doeltemperatuur, of op de hysterese van een CV met schakelaar, stopt bij de doeltemperatuur), ook als de ruimte meeverwarmt, en staat anders uit. Stel de schakelaar zelf zo in dat hij na een stroomstoring of herstart uit opkomt, zodat de pomp uit staat als Home Assistant niet draait.",
+            "pump_weekly_run": "Standaard uit, alleen met een pomp. Heeft de pomp een week niet gedraaid, dan draait hij een paar minuten zodat hij niet vastloopt, op hetzelfde rustige moment als Radiatorkranen bewegen (overdag, geen warmtevraag, geen schakelmoment binnenkort). De ketel stookt er nooit voor en elke warmtevraag stopt het. Laat het uit als je pomp dit zelf doet (veel moderne pompen, zoals Grundfos Alpha of Wilo Yonos, doen dat)."
           }
         },
         "schedule": {

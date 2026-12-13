@@ -97,14 +97,18 @@
           "external_temperature_inputs": "TRV external temperature inputs",
           "external_sensor_selects": "TRV external sensor selects",
           "trv_changes_by_hand": "Changes on the TRV count as by hand",
-          "bypass": "Always open (bypass)"
+          "bypass": "Always open (bypass)",
+          "pump_switch": "Pump (floor heating)",
+          "pump_weekly_run": "Weekly pump run"
         },
         "data_description": {
           "trvs": "Optional. A room without TRVs only adds heat demand.",
           "external_temperature_inputs": "Optional. Number entities that receive the room temperature (for example Sonoff TRVZB or Shelly BLU TRV).",
           "external_sensor_selects": "Optional. Select entities that tell a TRV to use the external temperature (Sonoff TRVZB: temperature sensor select). Kept on the remote option while the room sensor works.",
           "trv_changes_by_hand": "On: a target set on the TRV itself (its knob or its own app) becomes a change by hand on the room, as if it came from the card. Off: the TRV gets the room's target back.",
-          "bypass": "Holds this room's TRVs fully open at all times, whatever the room's state, so water always has a way through: for a house where every radiator has a TRV and there is no bypass. The room never drives the heat source; it heats along whenever another room does. On a Sonoff TRVZB the valve is also fixed open (valve opening 100, closing 0)."
+          "bypass": "Holds this room's TRVs fully open at all times, whatever the room's state, so water always has a way through: for a house where every radiator has a TRV and there is no bypass. The room never drives the heat source; it heats along whenever another room does. On a Sonoff TRVZB the valve is also fixed open (valve opening 100, closing 0).",
+          "pump_switch": "Optional. A switch that runs this room's pump, for example for floor heating. It runs while the room asks for heat (start 0.3 °C below its target, or at the hysteresis of a switch heat source, stop at the target), also when the room heats along, and is off otherwise. Set the switch itself to come up off after a power cut or restart, so the pump is off when Home Assistant isn't running.",
+          "pump_weekly_run": "Off by default, only with a pump. When the pump hasn't run for a week, it runs a few minutes so it doesn't seize, at the same quiet moment as Exercise the TRV valves (daytime, no heat asked, no schedule change soon). The boiler never fires for it and any heat demand stops it. Leave it off when your pump does this itself (many modern pumps, such as Grundfos Alpha or Wilo Yonos, do)."
         }
       },
       "room_schedule": {
@@ -405,14 +409,18 @@
             "external_temperature_inputs": "TRV external temperature inputs",
             "external_sensor_selects": "TRV external sensor selects",
             "trv_changes_by_hand": "Changes on the TRV count as by hand",
-            "bypass": "Always open (bypass)"
+            "bypass": "Always open (bypass)",
+            "pump_switch": "Pump (floor heating)",
+            "pump_weekly_run": "Weekly pump run"
           },
           "data_description": {
             "trvs": "Optional. A room without TRVs only adds heat demand.",
             "external_temperature_inputs": "Optional. Number entities that receive the room temperature (for example Sonoff TRVZB or Shelly BLU TRV).",
             "external_sensor_selects": "Optional. Select entities that tell a TRV to use the external temperature (Sonoff TRVZB: temperature sensor select). Kept on the remote option while the room sensor works.",
             "trv_changes_by_hand": "On: a target set on the TRV itself (its knob or its own app) becomes a change by hand on the room, as if it came from the card. Off: the TRV gets the room's target back.",
-            "bypass": "Holds this room's TRVs fully open at all times, whatever the room's state, so water always has a way through: for a house where every radiator has a TRV and there is no bypass. The room never drives the heat source; it heats along whenever another room does. On a Sonoff TRVZB the valve is also fixed open (valve opening 100, closing 0)."
+            "bypass": "Holds this room's TRVs fully open at all times, whatever the room's state, so water always has a way through: for a house where every radiator has a TRV and there is no bypass. The room never drives the heat source; it heats along whenever another room does. On a Sonoff TRVZB the valve is also fixed open (valve opening 100, closing 0).",
+            "pump_switch": "Optional. A switch that runs this room's pump, for example for floor heating. It runs while the room asks for heat (start 0.3 °C below its target, or at the hysteresis of a switch heat source, stop at the target), also when the room heats along, and is off otherwise. Set the switch itself to come up off after a power cut or restart, so the pump is off when Home Assistant isn't running.",
+            "pump_weekly_run": "Off by default, only with a pump. When the pump hasn't run for a week, it runs a few minutes so it doesn't seize, at the same quiet moment as Exercise the TRV valves (daytime, no heat asked, no schedule change soon). The boiler never fires for it and any heat demand stops it. Leave it off when your pump does this itself (many modern pumps, such as Grundfos Alpha or Wilo Yonos, do)."
           }
         },
         "schedule": {

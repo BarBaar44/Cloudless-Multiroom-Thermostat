@@ -43,6 +43,8 @@ The gear next to a room edits it, with the same two steps. To put a room in an a
 | TRV external temperature inputs | none | Optional. Number entities that receive the room temperature, for example on a Sonoff TRVZB or Shelly BLU TRV |
 | TRV external sensor selects | none | Optional. Select entities that tell a TRV to use the external temperature, for example the Sonoff TRVZB temperature sensor select. See below |
 | Always open (bypass) | off | Holds the room's TRVs fully open at all times. See below |
+| Pump (floor heating) | none | Optional. A switch that runs this room's pump while it asks for heat. See [Floor heating pump](#floor-heating-pump) |
+| Weekly pump run | off | Runs the pump a few minutes when it hasn't run for a week. See [Floor heating pump](#floor-heating-pump) |
 | Changes on the TRV count as by hand | on | A target set on the TRV itself (its knob or its own app) becomes a change by hand on the room. Off: the TRV gets the room's target back. See below |
 | Window and door sensors | none | Optional. See [Windows](windows.md) |
 | Window open delay | 120 s | See [Windows](windows.md) |
@@ -90,6 +92,18 @@ When every radiator has a TRV, nothing guarantees water a way through while the 
 - its **Why this target** says `bypass`, and the card shows *Bypass · always open*.
 
 A good candidate is a hallway or a bathroom: a room that may always be warm. Other TRVs at their highest target can still close when their own sensor reads above it; in practice that doesn't happen at 30 °C.
+
+### Floor heating pump
+
+A floor heating group often has its own pump. Give the room a **Pump (floor heating)** switch (a `switch` or `input_boolean`) and the integration runs it with the room:
+
+- on while the room asks for heat: it starts when the room is 0.3 °C below its target (with an on/off switch heat source: its **Hysteresis**), and stops at the target. The same rule as an on/off heat source, for this room alone;
+- also when the room only heats along (**Drives the heat source** off);
+- off when the room is off, paused, off because nobody is home, has an open window, has no temperature, or when [every valve is closed](how-it-works.md#closed-valves).
+
+The pump only follows the room: whether the boiler runs is still decided by the rooms that drive it. Set the switch itself to come up **off** after a power cut or restart (on a Shelly: *Default state: off*; in ESPHome: `restore_mode: ALWAYS_OFF`), so the pump is off when Home Assistant isn't running.
+
+**Weekly pump run** (off by default, needs a pump): a pump that hasn't run for a week runs a few minutes so it doesn't seize. It uses the [valve exercise](how-it-works.md#exercising-the-valves) slot, with or without **Exercise the TRV valves** on: daytime, no heat asked, no schedule change soon, one room at a time, the boiler never fires, and any heat demand stops it. The room's TRVs open along, so the water has a way through. A week in which the pump ran for heat counts. Many modern pumps (Grundfos Alpha, Wilo Yonos) do this themselves; then leave it off.
 
 ### What the integration sends to a TRV, and what it hears back
 

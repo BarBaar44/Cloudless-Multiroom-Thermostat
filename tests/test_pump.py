@@ -1,0 +1,139 @@
+"""A room's pump switch for floor heating, and its weekly run (#324)."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+from unittest.mock import patch
+
+import pytest
+from homeassistant.core import HomeAssistant
+
+from custom_components.cloudless_multiroom_thermostat.logic import RoomDemand, pump_should_run
+
+from . import test_integration
+from .test_integration import SENSOR_STEP, _heat, _room_step, _tick
+
+setup = test_integration.setup
+PUMP = "switch.floor_pump"
+
+
+@pytest.fixture(autouse=True)
+def daytime():
+    with patch("custom_components.cloudless_multiroom_thermostat.controller.quiet_hour", lambda _now: True):
+        yield
+
+
+def test_pump_follows_the_room_with_hysteresis() -> None:
+    def demand(current: float, heating: bool = True, drives: bool = True) -> RoomDemand:
+        return RoomDemand("r", "Room", heating, 19.0, current, drives)
+
+    assert pump_should_run(demand(18.5), False, 0.3)
+    assert not pump_should_run(demand(18.8), False, 0.3)  # not yet below the hysteresis
+    assert pump_should_run(demand(18.8), True, 0.3)  # running: keeps on up to the target
+    assert not pump_should_run(demand(19.0), True, 0.3)
+    assert pump_should_run(demand(18.0, drives=False), False, 0.3)  # heating along counts too
+    assert not pump_should_run(demand(18.0, heating=False), True, 0.3)
+    assert not pump_should_run(RoomDemand("r", "Room", True, 19.0, None), True, 0.3)  # no temperature: off
+
+
+async def _pump_on(hass: HomeAssistant, entry, room: str = "Office", **extra) -> None:
+    hass.states.async_set(PUMP, "off")
+    sub = next(s for s in entry.subentries.values() if s.title == room)
+    hass.config_entries.async_update_subentry(entry, sub, data={**sub.data, "pump_switch": PUMP, **extra})
+    await hass.config_entries.async_reload(entry.entry_id)
+    await _tick(hass)
+
+
+async def test_pump_runs_while_the_room_asks_for_heat(hass: HomeAssistant, setup) -> None:
+    entry, calls = setup
+    await _pump_on(hass, entry)
+    assert calls.last(PUMP) is None  # room off, pump already off: nothing sent
+
+    await _heat(hass, "climate.office")  # 18 vs 17
+    assert calls.last(PUMP)[0] == "turn_on"
+    hass.states.async_set(PUMP, "on")
+    await _tick(hass)
+    assert "Office pump" in entry.runtime_data._inputs.values()
+
+    hass.states.async_set("sensor.office_temp", "18.0", {"device_class": "temperature"})
+    await _tick(hass)
+    assert calls.last(PUMP)[0] == "turn_off"  # at target
+
+
+async def test_pump_runs_for_a_room_that_heats_along(hass: HomeAssistant, setup) -> None:
+    entry, calls = setup
+    await _pump_on(hass, entry, "Hallway")
+    await _heat(hass, "climate.hallway")  # 18 vs 14, never drives the boiler
+    assert hass.states.get("sensor.heating_winning_room").state == "Off"
+    assert calls.last(PUMP)[0] == "turn_on"
+
+
+async def test_weekly_run_without_valve_exercise(hass: HomeAssistant, setup, freezer) -> None:
+    entry, calls = setup
+    await _pump_on(hass, entry, pump_weekly_run=True)
+    ctl = entry.runtime_data
+    office = next(r for r in ctl.rooms.values() if r.name == "Office")
+    assert ctl.exercise.room_id == office.room_id  # the only room with something to exercise
+    assert calls.last(PUMP)[0] == "turn_on"
+    assert calls.last("climate.trv_office")[1]["temperature"] == 30.0  # water has a way through
+    assert hass.states.get("sensor.heating_winning_room").state == "Off"  # the boiler stays off
+    hass.states.async_set(PUMP, "on")
+
+    freezer.tick(timedelta(minutes=4))
+    await _tick(hass)
+    assert PUMP in ctl.exercise.last
+    assert "climate.trv_office" not in ctl.exercise.last  # valve exercise itself is off
+    assert ctl.exercise.room_id is None
+    assert calls.last(PUMP)[0] == "turn_off"
+
+
+async def test_heat_asked_stops_the_weekly_run(hass: HomeAssistant, setup) -> None:
+    entry, calls = setup
+    await _pump_on(hass, entry, pump_weekly_run=True)
+    hass.states.async_set(PUMP, "on")
+    await _heat(hass, "climate.living")
+    ctl = entry.runtime_data
+    assert ctl.exercise.room_id is None
+    assert PUMP not in ctl.exercise.last
+    assert calls.last(PUMP)[0] == "turn_off"  # Office itself doesn't ask
+
+
+async def test_pump_that_ran_needs_no_weekly_run(hass: HomeAssistant, setup) -> None:
+    entry, _calls = setup
+    hass.states.async_set(PUMP, "on")
+    sub = next(s for s in entry.subentries.values() if s.title == "Office")
+    hass.config_entries.async_update_subentry(
+        entry, sub, data={**sub.data, "pump_switch": PUMP, "pump_weekly_run": True}
+    )
+    await _heat(hass, "climate.office")  # the pump runs for heat
+    ctl = entry.runtime_data
+    assert PUMP in ctl.exercise.last
+    first = ctl.exercise.last[PUMP]
+    await _tick(hass)
+    assert ctl.exercise.last[PUMP] == first  # saved at most once an hour
+
+    await hass.services.async_call("climate", "set_hvac_mode", {"entity_id": "climate.office", "hvac_mode": "off"})
+    await _tick(hass)
+    assert ctl.exercise.room_id is None  # ran this week: nothing to do
+
+
+async def test_no_weekly_run_by_default(hass: HomeAssistant, setup) -> None:
+    entry, _calls = setup
+    await _pump_on(hass, entry)
+    assert entry.runtime_data.exercise.room_id is None
+
+
+async def test_room_form_sets_and_clears_the_pump(hass: HomeAssistant, setup) -> None:
+    entry, _ = setup
+    office = next(s for s in entry.subentries.values() if s.title == "Office")
+    flows = hass.config_entries.subentries
+    for sensors, expected in (
+        ({**SENSOR_STEP, "pump_switch": PUMP, "pump_weekly_run": True}, PUMP),
+        (SENSOR_STEP, None),
+    ):
+        result = await entry.start_subentry_reconfigure_flow(hass, office.subentry_id)
+        result = await flows.async_configure(result["flow_id"], _room_step("Office"))
+        result = await flows.async_configure(result["flow_id"], sensors)
+        assert result["reason"] == "reconfigure_successful"
+        await hass.async_block_till_done()
+        assert entry.subentries[office.subentry_id].data.get("pump_switch") == expected

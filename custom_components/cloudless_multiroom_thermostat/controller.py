@@ -78,6 +78,8 @@ from .const import (
     CONF_MIN_TEMP,
     CONF_OFF_TEMP,
     CONF_PRESENCE,
+    CONF_PUMP,
+    CONF_PUMP_RUN,
     CONF_ROOM_NAME,
     CONF_SKIP_UNCHANGED,
     CONF_SOURCE_CONTROL,
@@ -132,6 +134,7 @@ from .logic import (
     RoomDemand,
     Winner,
     clamp,
+    pump_should_run,
     remote_option,
     round_to_step,
     select_winner,
@@ -217,6 +220,23 @@ class Room:
     def drives(self) -> bool:
         """False for a room that heats along but must never run the heat source (a bypass room never does)."""
         return not self.bypass and bool(self.config.get(CONF_DRIVES_SOURCE, DEFAULT_DRIVES_SOURCE))
+
+    @property
+    def pump(self) -> str | None:
+        """The room's pump switch (floor heating, #324), if it has one."""
+        return self.config.get(CONF_PUMP) or None
+
+    @property
+    def pump_run(self) -> bool:
+        """The pump also runs a few minutes once a week, in the valve exercise slot (#324)."""
+        return self.pump is not None and bool(self.config.get(CONF_PUMP_RUN, False))
+
+    def exercised(self, valves: bool) -> list[str]:
+        """What a weekly exercise of this room moves: its TRVs (valve exercise on) and its pump (weekly run on)."""
+        out = list(self.config.get(CONF_TRVS) or []) if valves and not self.bypass else []
+        if self.pump_run:
+            out.append(self.pump)
+        return out
 
     @property
     def bypass(self) -> bool:
@@ -437,6 +457,9 @@ class HeatingController:
             for trv in cfg.get(CONF_TRVS) or []:
                 self._inputs[trv] = f"{room.name} TRV"
                 watched[trv] = self._make_trv_listener(room.room_id)
+            if room.pump:
+                self._inputs[room.pump] = f"{room.name} pump"
+                watched[room.pump] = self._on_device_change
             for number in cfg.get(CONF_EXT_TEMP) or []:
                 watched[number] = self._make_ext_listener(room.room_id)
             for select in cfg.get(CONF_EXT_SELECT) or []:
@@ -798,6 +821,7 @@ class HeatingController:
                 else:
                     await self._sync_trv(trv, target, is_winner, room.buffer, force)
 
+        await self._sync_pumps(demands)
         await self._sync_heat_source(demands, force)
         if self.flow.enabled:
             self._demands = demands
@@ -922,16 +946,19 @@ class HeatingController:
         now = dt_util.utcnow()
         if ex.room_id is not None:
             room = self.rooms.get(ex.room_id)
-            if room is None or self.winner.room_id is not None or not self._exercise_on():
+            if room is None or self.winner.room_id is not None or not room.exercised(self._exercise_on()):
                 _LOGGER.info("Valve exercise stopped: heat is asked, or it was switched off")
                 ex.stop()
             elif ex.until is not None and now >= ex.until:
                 _LOGGER.info("%s: valves exercised", room.name)
-                ex.finish(room.config.get(CONF_TRVS) or [], now)
+                ex.finish(room.exercised(self._exercise_on()), now)
             return
         room = self._exercise_candidate(now)
         if room is not None:
-            _LOGGER.info("%s: exercising its valves (fully open for a few minutes, the boiler stays off)", room.name)
+            _LOGGER.info(
+                "%s: exercising its valves and pump (open or running for a few minutes, the boiler stays off)",
+                room.name,
+            )
             ex.start(room.room_id, now)
             if self._exercise_timer is not None:
                 self._exercise_timer()
@@ -947,7 +974,10 @@ class HeatingController:
 
     def _exercise_candidate(self, now: Any) -> Room | None:
         """The room whose valves are due, at a quiet moment: daytime, no heat asked, no schedule change soon."""
-        if not self._exercise_on() or not self._started or self.winner.room_id is not None:
+        valves = self._exercise_on()
+        if not self._started or self.winner.room_id is not None:
+            return None
+        if not valves and not any(room.pump_run for room in self.rooms.values()):
             return None
         if not quiet_hour(dt_util.as_local(now)):
             return None
@@ -958,11 +988,11 @@ class HeatingController:
         candidates = [
             room
             for room in self.rooms.values()
-            if not room.bypass and room.config.get(CONF_TRVS) and due(room.config[CONF_TRVS], self.exercise.last, now)
+            if room.exercised(valves) and due(room.exercised(valves), self.exercise.last, now)
         ]
         # The room that waited longest first
         return min(
-            candidates, key=lambda r: min(self.exercise.last.get(t, "") for t in r.config[CONF_TRVS]), default=None
+            candidates, key=lambda r: min(self.exercise.last.get(t, "") for t in r.exercised(valves)), default=None
         )
 
     # ------------------------------------------------- bypass room (#188)
@@ -1034,6 +1064,24 @@ class HeatingController:
         if self._in_flight(entity_id, service):
             return
         await self._call("homeassistant", service, {ATTR_ENTITY_ID: entity_id})
+
+    async def _sync_pumps(self, demands: list[RoomDemand]) -> None:
+        """A room's pump runs while the room asks for heat, with the heat source's hysteresis (#324).
+
+        Also during the room's weekly exercise. Off otherwise: a room that is off, paused,
+        without a temperature, or held off because every valve is closed.
+        """
+        hysteresis = float(self.settings.get(CONF_HYSTERESIS, DEFAULT_HYSTERESIS))
+        for demand in demands:
+            room = self.rooms.get(demand.room_id)
+            if room is None or room.pump is None:
+                continue
+            state = self.hass.states.get(room.pump)
+            is_on = state is not None and state.state == STATE_ON
+            for_heat = pump_should_run(demand, is_on, hysteresis)
+            if is_on and for_heat:
+                self.exercise.seen_running(room.pump, dt_util.utcnow())
+            await self._sync_switch(room.pump, for_heat or self.exercise.room_id == room.room_id)
 
     async def _sync_heat_source(self, demands: list[RoomDemand], force: bool) -> None:
         settings = self.settings
