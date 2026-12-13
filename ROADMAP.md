@@ -130,6 +130,13 @@ Released 2026-12-11. Milestone [v2.2.1](https://github.com/BarBaar44/Cloudless-M
 - **Fewer fields, more filled in** ([#308](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/308)): expert fields in closed sections, a new room's sensor and TRVs suggested from the area with its name, the learning page filled from the heat source's own device.
 - **Home Assistant quality scale Silver** ([#314](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/314)): unavailable devices logged once when they go and when they are back, and every module tested above 95 %.
 
+### v2.2.2: the boiler view and one-click export
+
+Released 2026-12-13. A small release between milestones.
+
+- **Boiler view in the card** ([#317](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/317)): burner time and starts with short cycling marked, condensing share, flow/return spread and which room drove the boiler, with zoom and pan.
+- **One-click learning data export**: a button that writes the anonymized file and links a download and a prefilled issue; nothing is sent ([guide](docs/share-learning-data.md)).
+
 ### v2.3: gains from a model, cooler water, a safe boiler
 
 Milestone [v2.3.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/6).

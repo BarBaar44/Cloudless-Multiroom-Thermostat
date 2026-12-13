@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 2.2.2
+
+See what your boiler did, and share your learning data in one click: a Boiler view in the card, and an export button that prepares the file and the issue for you.
 
 - **Boiler view in the card** ([#317](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/317)). A new **Boiler** tab shows what the boiler did over 6 hours to 7 days: flow, return and flow asked, demand, flame and hot water, modulation, and a lane per room for when it drove the boiler, called for heat or heated along. On top: burner time and starts (short cycling marked), how much of the heating time the boiler condensed, the flow/return spread and how long each room drove the boiler or heated along. Drag across the chart (or ctrl + scroll) to zoom in, with the numbers following what you see; tap a legend item to hide or show it. New card options `flow_temp`, `return_temp`, `flow_setpoint` and `history_hours` (`0` hides the view). See [Boiler](docs/card.md#boiler).
 - **The card is now called Cloudless Thermostat Card**, so it is easy to find under **Add card**. Searching for "heating" still finds it. The card type stays `custom:heating-control-card`: existing dashboards keep working.
