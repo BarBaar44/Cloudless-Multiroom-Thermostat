@@ -470,6 +470,7 @@ class CloudlessMultiroomThermostatFlow(ConfigFlow, domain=DOMAIN):
             return self.async_create_entry(
                 title=title,
                 data=self._data,
+                options=self._learning_defaults(),
                 subentries=[
                     ConfigSubentryData(
                         data=room, subentry_type=SUBENTRY_ROOM, title=room[CONF_ROOM_NAME], unique_id=None
@@ -481,6 +482,23 @@ class CloudlessMultiroomThermostatFlow(ConfigFlow, domain=DOMAIN):
             data_schema=initial_schedule_schema(),
             description_placeholders={"room": self._room[CONF_ROOM_NAME]},
         )
+
+    def _learning_defaults(self) -> dict[str, Any]:
+        """A new system starts with learning on, observing only (#309).
+
+        Fields fill from the heat source's own device, like the learning page
+        does. Nothing that writes is turned on: Apply PID advice automatically
+        and the heating curve stay off. Existing systems keep what they have.
+        """
+        source = self._data.get(CONF_HEAT_SOURCE_ENTITY)
+        diyless = diyless_mac(self.hass, source) is not None
+        options: dict[str, Any] = {FEATURE_LEARNING: True}
+        if diyless:
+            options[CONF_LEARN_DIYLESS] = True
+        if self.hass.states.get("zone.home"):
+            options[CONF_LEARN_PEOPLE] = "zone.home"
+        options.update(learning_suggestions(self.hass, None if diyless else source))
+        return options
 
 
 def initial_schedule_schema() -> vol.Schema:
