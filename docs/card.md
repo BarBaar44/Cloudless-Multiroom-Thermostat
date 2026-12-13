@@ -183,6 +183,8 @@ When the boiler entities exist, the card gets a **Boiler** view: what the boiler
 - **The chart:** flow, return and the flow asked for (dashed), demand (central heating active) shaded, the flame along the bottom (amber for hot water), and the 55 °C condensing line.
 - **Modulation** below it, and a lane per room: drives the boiler, calls for heat, heats along. This comes from the rooms' own role, the same one the Rooms view shows.
 - **Zoom in:** drag across the chart to zoom to that stretch, or ctrl + scroll over it. The numbers on top then count only what you see, so you can zoom into one evening or one burn. Arrows move earlier or later, the magnifier zooms out, the last button shows the whole period again. Zooming uses the history already loaded: for more than 7 days, pick a longer `history_hours`.
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-boiler-zoom.png" alt="Boiler view zoomed in on a morning" width="412"></p>
+
 - **The legend is a switch:** tap an item to hide it, tap again to show it. Tap the chart (without dragging) or a room lane to open its entity.
 
 Missing entities just leave their part out: without a flame entity, central heating active counts as burning.
