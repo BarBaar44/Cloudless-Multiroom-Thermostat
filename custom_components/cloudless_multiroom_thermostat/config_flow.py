@@ -176,7 +176,8 @@ DEFAULT_TITLE = "Heating"
 # Collapsed form sections (#308): fields with good defaults stay out of sight
 SECTION_ADVANCED = "advanced"
 SECTION_FLOW = "flow"
-SECTIONS = (SECTION_ADVANCED, SECTION_FLOW)
+SECTION_PUMP = "pump"  # floor heating pump (#324): out of sight for radiator-only rooms
+SECTIONS = (SECTION_ADVANCED, SECTION_FLOW, SECTION_PUMP)
 
 
 def _section(fields: dict[Any, Any], collapsed: bool = True) -> section:
@@ -385,7 +386,7 @@ class CloudlessMultiroomThermostatFlow(ConfigFlow, domain=DOMAIN):
 
     async def async_step_room_sensors(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
-            self._room.update(user_input)
+            self._room.update(flatten(user_input))
             return await self.async_step_room_schedule()
         return self.async_show_form(
             step_id="room_sensors",
@@ -721,14 +722,9 @@ ROOM_SCHEMA = vol.Schema(
 
 
 # Step 2: sensors and valves; window fields only with the Windows feature on
-def sensors_schema(windows: bool) -> vol.Schema:
-    fields: dict[Any, Any] = {
-        vol.Required(CONF_TEMP_SENSOR): _entities("sensor", device_class="temperature"),
-        vol.Optional(CONF_TRVS, default=[]): _entities("climate", multiple=True),
-        vol.Optional(CONF_EXT_TEMP, default=[]): _entities("number", multiple=True),
-        vol.Optional(CONF_EXT_SELECT, default=[]): _entities("select", multiple=True),
-        vol.Required(CONF_TRV_BY_HAND, default=DEFAULT_TRV_BY_HAND): selector.BooleanSelector(),
-        vol.Required(CONF_BYPASS, default=False): selector.BooleanSelector(),
+def pump_schema() -> dict[Any, Any]:
+    """The room's floor heating pump (#324)."""
+    return {
         vol.Optional(CONF_PUMP): _entities(["switch", "input_boolean"]),
         vol.Required(CONF_PUMP_OVERRUN, default=0): selector.NumberSelector(
             selector.NumberSelectorConfig(
@@ -738,6 +734,17 @@ def sensors_schema(windows: bool) -> vol.Schema:
         vol.Optional(CONF_PUMP_RETURN): _entities("sensor", device_class="temperature"),
         vol.Required(CONF_PUMP_RUN, default=False): selector.BooleanSelector(),
     }
+
+
+def sensors_schema(windows: bool, pump_open: bool = False) -> vol.Schema:
+    fields: dict[Any, Any] = {
+        vol.Required(CONF_TEMP_SENSOR): _entities("sensor", device_class="temperature"),
+        vol.Optional(CONF_TRVS, default=[]): _entities("climate", multiple=True),
+        vol.Optional(CONF_EXT_TEMP, default=[]): _entities("number", multiple=True),
+        vol.Optional(CONF_EXT_SELECT, default=[]): _entities("select", multiple=True),
+        vol.Required(CONF_TRV_BY_HAND, default=DEFAULT_TRV_BY_HAND): selector.BooleanSelector(),
+        vol.Required(CONF_BYPASS, default=False): selector.BooleanSelector(),
+    }
     if windows:
         fields.update(
             {
@@ -746,6 +753,8 @@ def sensors_schema(windows: bool) -> vol.Schema:
                 vol.Required(CONF_WINDOW_CLOSE_DELAY, default=DEFAULT_WINDOW_CLOSE_DELAY): _seconds(),
             }
         )
+    # Closed unless the room has a pump: most rooms have radiators only
+    fields[vol.Required(SECTION_PUMP, default=dict)] = _section(pump_schema(), collapsed=not pump_open)
     return vol.Schema(fields)
 
 
@@ -847,6 +856,7 @@ class RoomSubentryFlow(ConfigSubentryFlow):
             # "area" was stored by an earlier version; drop it on edit. Fields
             # of a feature that is off (windows) aren't in the form: keep them.
             kept = dict(self._get_reconfigure_subentry().data) if self._editing else {}
+            user_input = flatten(user_input)
             data = {**kept, **{k: v for k, v in self._data.items() if k != "area"}, **user_input}
             data.pop("area", None)
             for key in (CONF_PUMP, CONF_PUMP_RETURN):
@@ -863,8 +873,9 @@ class RoomSubentryFlow(ConfigSubentryFlow):
         suggested = self._current or room_suggestions(
             self.hass, self._data[CONF_ROOM_NAME], self._get_entry().data.get(CONF_HEAT_SOURCE_ENTITY)
         )
+        schema = sensors_schema(self._windows_on(), pump_open=bool(suggested.get(CONF_PUMP)))
         return self.async_show_form(
             step_id="sensors",
-            data_schema=self.add_suggested_values_to_schema(sensors_schema(self._windows_on()), suggested),
+            data_schema=self.add_suggested_values_to_schema(schema, nest(schema, suggested)),
             description_placeholders={"room": self._data[CONF_ROOM_NAME]},
         )

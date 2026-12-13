@@ -34,7 +34,7 @@ The gear next to a room edits it, with the same two steps. To put a room in an a
 | Change by hand lasts | 3 h | Only with scheduling off: a change by hand ends after this time and the room goes back to how it was. 0: until you change it again. See [Changes by hand](schedules.md#changes-by-hand) |
 | Comfort time: start without a model | 60 min | How early a *warm by* switch point starts until the room has learned its warm-up. See [Comfort times](schedules.md#comfort-times-warm-by) |
 
-**Step 2: sensors and valves**
+**Step 2: sensors and valves** (the pump fields: under **Floor heating pump**, closed unless the room has a pump)
 
 | Setting | Default | What it does |
 |---|---|---|

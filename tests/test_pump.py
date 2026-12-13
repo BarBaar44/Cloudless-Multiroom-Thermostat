@@ -128,11 +128,13 @@ async def test_room_form_sets_and_clears_the_pump(hass: HomeAssistant, setup) ->
     office = next(s for s in entry.subentries.values() if s.title == "Office")
     flows = hass.config_entries.subentries
     for sensors, expected in (
-        ({**SENSOR_STEP, "pump_switch": PUMP, "pump_return_sensor": "sensor.floor_return"}, PUMP),
+        ({**SENSOR_STEP, "pump": {"pump_switch": PUMP, "pump_return_sensor": "sensor.floor_return"}}, PUMP),
         (SENSOR_STEP, None),
     ):
         result = await entry.start_subentry_reconfigure_flow(hass, office.subentry_id)
         result = await flows.async_configure(result["flow_id"], _room_step("Office"))
+        pump = next(v for k, v in result["data_schema"].schema.items() if str(k) == "pump")
+        assert pump.options["collapsed"] is (expected == PUMP)  # open once the room has a pump
         result = await flows.async_configure(result["flow_id"], sensors)
         assert result["reason"] == "reconfigure_successful"
         await hass.async_block_till_done()
