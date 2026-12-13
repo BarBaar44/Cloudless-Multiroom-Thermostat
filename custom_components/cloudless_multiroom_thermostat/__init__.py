@@ -10,7 +10,7 @@ import probatio as vol
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
-from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -54,6 +54,7 @@ PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
     Platform.SWITCH,
     Platform.EVENT,
+    Platform.BUTTON,
 ]
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -139,6 +140,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         schema=EXPORT_SCHEMA,
         supports_response=SupportsResponse.OPTIONAL,
     )
+    from .learning.export import register_download
+
+    register_download(hass)
     return True
 
 
@@ -394,18 +398,13 @@ async def async_remove_entry(hass: HomeAssistant, entry: CMTConfigEntry) -> None
 
 def _export_handler(hass: HomeAssistant) -> Callable[[ServiceCall], Coroutine[Any, Any, ServiceResponse]]:
     async def _export(call: ServiceCall) -> ServiceResponse:
-        from .learning.export import async_export
+        from .learning.export import async_export_and_notify
 
         entry = _system(hass, call)
         runner = entry.runtime_data.learning
         if runner is None:
             raise ServiceValidationError(translation_domain=DOMAIN, translation_key="no_learning")
-        try:
-            result = await async_export(runner, call.data["days"], dict(call.data))
-        except (OSError, ValueError) as err:
-            raise HomeAssistantError(
-                translation_domain=DOMAIN, translation_key="export_failed", translation_placeholders={"error": str(err)}
-            ) from err
+        result = await async_export_and_notify(runner, call.data["days"], dict(call.data))
         return result if call.return_response else None
 
     return _export

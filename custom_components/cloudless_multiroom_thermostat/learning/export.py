@@ -15,7 +15,12 @@ import os
 import re
 from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Any
+from urllib.parse import urlencode
 
+from homeassistant.components import persistent_notification
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.translation import async_get_translations
 from homeassistant.util import dt as dt_util
 
 from ..const import CONF_HEAT_SOURCE_TYPE, CONF_LEARN_AUTO_APPLY, CONF_LEARN_MAX_CH, DOMAIN
@@ -25,6 +30,10 @@ if TYPE_CHECKING:
     from .runner import LearningRunner
 
 EXPORT_DIR = "export"
+ISSUE_URL = "https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/new"
+DOWNLOAD_URL = f"/api/{DOMAIN}/export"
+FILE_NAME = re.compile(r"^learning-data-\d{8}-\d{4}\.json$")
+LINK_VALID = timedelta(days=1)
 SCHEMA = 1
 FILES = {
     "warm_ups": "episodes.jsonl",
@@ -216,3 +225,75 @@ async def async_export(runner: LearningRunner, days: int, house: dict[str, Any])
         "gas_days": len(export["gas_days"]),
         "samples": len(export["samples"]),
     }
+
+
+def issue_url(result: dict[str, Any]) -> str:
+    """A new Learning data issue, prefilled: one issue per export. Nothing is posted by the integration."""
+    query = {
+        "template": "learning-data.yml",
+        "title": f"Learning data: {result['days']} days, {result['warm_ups']} warm-ups",
+    }
+    return f"{ISSUE_URL}?{urlencode(query)}"
+
+
+async def async_export_and_notify(runner: LearningRunner, days: int, house: dict[str, Any]) -> dict[str, Any]:
+    """Write the export and tell the user where it is: a download link and a prefilled issue link.
+
+    The one-click export (the button) and the action both end here. Errors become a
+    HomeAssistantError that says nothing was written.
+    """
+    hass = runner.hass
+    try:
+        result = await async_export(runner, days, house)
+    except (OSError, ValueError) as err:
+        raise HomeAssistantError(
+            translation_domain=DOMAIN, translation_key="export_failed", translation_placeholders={"error": str(err)}
+        ) from err
+    result["issue_url"] = issue_url(result)
+    download = _download_link(hass, os.path.basename(result["path"]))
+    texts = await async_get_translations(hass, hass.config.language, "exceptions", {DOMAIN})
+    key = f"component.{DOMAIN}.exceptions"
+    message = texts.get(f"{key}.export_ready.message", "{path}").format(
+        path=result["path"], warm_ups=result["warm_ups"], issue_url=result["issue_url"]
+    )
+    if download:
+        message += "\n\n" + texts.get(f"{key}.export_download.message", "{url}").format(url=download)
+    persistent_notification.async_create(
+        hass,
+        message,
+        title=texts.get(f"{key}.export_ready_title.message", "Learning data"),
+        notification_id=f"{DOMAIN}_export_{runner.ctl.entry.entry_id}",
+    )
+    return result
+
+
+def _download_link(hass: HomeAssistant, name: str) -> str | None:
+    """A signed link to the file, valid a day; none without the web server (tests)."""
+    if getattr(hass, "http", None) is None:
+        return None
+    from homeassistant.components.http.auth import async_sign_path
+
+    return async_sign_path(hass, f"{DOWNLOAD_URL}/{name}", LINK_VALID)
+
+
+def register_download(hass: HomeAssistant) -> None:
+    """Serve export files by name, behind Home Assistant's login (or a signed link)."""
+    if getattr(hass, "http", None) is None:
+        return
+    from aiohttp import web
+    from homeassistant.components.http import HomeAssistantView
+
+    folder = hass.config.path(DOMAIN, EXPORT_DIR)
+
+    class ExportView(HomeAssistantView):
+        url = DOWNLOAD_URL + "/{name}"
+        name = f"api:{DOMAIN}:export"
+        requires_auth = True
+
+        async def get(self, request: web.Request, name: str) -> web.StreamResponse:
+            path = os.path.join(folder, name)
+            if not FILE_NAME.fullmatch(name) or not await hass.async_add_executor_job(os.path.isfile, path):
+                return web.Response(status=404)
+            return web.FileResponse(path, headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+    hass.http.register_view(ExportView())
