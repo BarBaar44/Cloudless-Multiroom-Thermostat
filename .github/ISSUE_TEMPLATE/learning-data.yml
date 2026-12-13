@@ -20,6 +20,11 @@ body:
     attributes:
       label: What did you notice?
       description: What went wrong or could be better, and when. Use the room numbers and times from the file, for example "room_2 is cold at d5 Tue 07:00".
+  - type: textarea
+    id: house
+    attributes:
+      label: About your house
+      description: Optional. House type, build year, radiators, boiler, for example "terraced house, 1985, panel radiators, Remeha Calenta 25". No address.
   - type: input
     id: related
     attributes:
