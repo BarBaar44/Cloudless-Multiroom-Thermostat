@@ -76,6 +76,7 @@ Set a room to Heat and give it a target above its temperature: it becomes the wi
 | [Windows](docs/windows.md) | Open window detection per room |
 | [Cloudless Thermostat Card](docs/card.md) | The dashboard card and its options |
 | [Learning features](docs/learning.md) | Optional features that learn how your house heats |
+| [Share your learning data](docs/share-learning-data.md) | Send anonymized data when something needs improving, step by step |
 | [Hardware](docs/hardware.md) | Heat sources, DIYLess, `thermostat.yaml`, TRVs and sensors |
 | [Thermostat requirements](docs/thermostat.md) | What the thermostat must offer, and how to add it to your own ESPHome config |
 | [Boiler notes](docs/boiler-notes.md) | Known problems with specific boilers |
