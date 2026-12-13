@@ -428,13 +428,27 @@ function rowRole(st, ctx) {
   return { role: r.role, icon: r.icon, along: !!r.along };
 }
 
+// The weekly run, so valves that open or a floor that runs in summer have a reason
+// on screen. It lasts a few minutes and the boiler stays off. Null otherwise.
+function exerciseLine(d) {
+  const adj = d.adjustments || [];
+  const valves = adj.includes("valve_exercise");
+  const floor = adj.includes("pump_run");
+  if (valves && floor) return { text: "Weekly run · valves and floor heating", icon: "mdi:valve", cls: "exercise" };
+  if (valves) return { text: "Valve exercise · open a few minutes", icon: "mdi:valve", cls: "exercise" };
+  if (floor) return { text: "Floor heating weekly run · a few minutes", icon: "mdi:heating-coil", cls: "exercise" };
+  return null;
+}
+
 // A rule above the schedule that changes the target the row shows: a bypass room is
 // always open, away lowers it to eco, or Off still heats to the off temperature
-// against frost. Null otherwise (the
+// against frost. The weekly run goes first while it lasts. Null otherwise (the
 // role and the schedule line already say the rest).
 function decisionLine(a) {
   const d = a.decision;
   if (!d) return null;
+  const exercise = exerciseLine(d);
+  if (exercise) return exercise;
   if (d.reason === "bypass") return { text: "Bypass · always open", icon: "mdi:valve-open", cls: "bypass" };
   if (d.reason === "away_eco")
     return { text: `Away · lowered to ${degrees(d.target)}`, icon: "mdi:home-export-outline", cls: "away" };

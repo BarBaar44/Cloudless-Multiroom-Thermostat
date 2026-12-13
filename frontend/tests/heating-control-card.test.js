@@ -602,6 +602,23 @@ test("decision line: away lowered to eco, frost guard; other reasons keep the sc
   assert.strictEqual(schedLine(c, "Hallway").text, "Suspended · holds 15°");
 });
 
+test("weekly run: valve exercise and floor heating run say why, before other lines", () => {
+  const ex = (adjustments, reason = "schedule") => sched({ decision: { reason, target: 15, params: {}, adjustments } });
+  const c = render(
+    intHass({
+      [LIVING]: room("Living Room", 18, 19, ex(["valve_exercise"])),
+      [OFFICE]: room("Office", 18, 19, ex(["pump_run"])),
+      [HALL]: room("Hallway", 18, 19, ex(["valve_exercise", "pump_run"], "away_eco")),
+      "climate.gang": room("Gang", 18, 19, ex(["heats_along"])),
+    }),
+  );
+  assert.strictEqual(schedLine(c, "Living Room").text, "Valve exercise · open a few minutes");
+  assert.strictEqual(schedLine(c, "Office").text, "Floor heating weekly run · a few minutes");
+  assert.strictEqual(schedLine(c, "Hallway").text, "Weekly run · valves and floor heating");
+  assert.notStrictEqual(schedLine(c, "Gang").text, "Weekly run · valves and floor heating");
+  assert(schedLine(c, "Office").cls.includes("exercise"));
+});
+
 test("v1 rooms (no schedule attributes) show no schedule line or pills", () => {
   const c = render(intHass({ [LIVING]: room("Living Room", 20, 19) }));
   assert(!schedLine(c, "Living Room").cls.includes("show"));

@@ -979,12 +979,12 @@ class HeatingController:
         now = dt_util.utcnow()
         if ex.room_id is not None:
             room = self.rooms.get(ex.room_id)
-            if room is None or self.winner.room_id is not None or not room.exercised(self._exercise_on()):
+            if room is None or self.winner.room_id is not None or not room.exercised(self.exercise_on()):
                 _LOGGER.info("Valve exercise stopped: heat is asked, or it was switched off")
                 ex.stop()
             elif ex.until is not None and now >= ex.until:
                 _LOGGER.info("%s: valves exercised", room.name)
-                ex.finish(room.exercised(self._exercise_on()), now)
+                ex.finish(room.exercised(self.exercise_on()), now)
             return
         room = self._exercise_candidate(now)
         if room is not None:
@@ -1002,12 +1002,12 @@ class HeatingController:
         self._exercise_timer = None
         self.request_recompute()
 
-    def _exercise_on(self) -> bool:
+    def exercise_on(self) -> bool:
         return bool(self.settings.get(CONF_VALVE_EXERCISE, False))
 
     def _exercise_candidate(self, now: Any) -> Room | None:
         """The room whose valves are due, at a quiet moment: daytime, no heat asked, no schedule change soon."""
-        valves = self._exercise_on()
+        valves = self.exercise_on()
         if not self._started or self.winner.room_id is not None:
             return None
         if not valves and not any(room.pump_run for room in self.rooms.values()):

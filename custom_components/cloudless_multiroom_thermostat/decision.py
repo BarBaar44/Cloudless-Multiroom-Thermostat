@@ -184,7 +184,12 @@ def _adjustments(ctl: HeatingController, room: Room) -> list[str]:
     if not room.drives:
         out.append("heats_along")
     if ctl.exercise.room_id == room.room_id:
-        out.append("valve_exercise")
+        # What the weekly run moves, so the card can say why valves open or the floor runs
+        moved = room.exercised(ctl.exercise_on())
+        if any(entity_id != room.pump for entity_id in moved):
+            out.append("valve_exercise")
+        if room.pump_run:
+            out.append("pump_run")
     if ctl.valve_guard.stopped and ctl.is_heating(room):
         out.append("valves_closed")
     if ctl.feature(FEATURE_PRESENCE) and not ctl.presence_home and ctl.scheduler.guest_active():

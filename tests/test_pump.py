@@ -77,6 +77,10 @@ async def test_weekly_run_without_valve_exercise(hass: HomeAssistant, setup, fre
     assert calls.last(PUMP)[0] == "turn_on"
     assert calls.last("climate.trv_office")[1]["temperature"] == 30.0  # water has a way through
     assert hass.states.get("sensor.heating_winning_room").state == "Off"  # the boiler stays off
+    # The card says why the floor runs: the weekly run, not a valve exercise
+    adjustments = hass.states.get("climate.office").attributes["decision"]["adjustments"]
+    assert "pump_run" in adjustments
+    assert "valve_exercise" not in adjustments
     hass.states.async_set(PUMP, "on")
 
     freezer.tick(timedelta(minutes=4))
