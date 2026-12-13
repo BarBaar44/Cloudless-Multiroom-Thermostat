@@ -53,7 +53,9 @@ The first button opens the repository in the Marketplace of your Home Assistant,
 
 One heating system has one heat source. Setup asks for the heat source and your first room, nothing more; everything else is a switch on the **Features** page afterwards.
 
-**1. Name and heat source type.**
+**1. Name and heat source.**
+
+**Found for you** ([#310](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/310)): when Home Assistant already has a heat source the integration knows, setup lists it: an OpenTherm Gateway climate, a DIYLess thermostat, an EMS-ESP climate, or the climate of an ESPHome [`thermostat.yaml`](hardware.md#esphome-opentherm-thermostat-thermostatyaml) (recognised by its flow setpoint). Nothing is picked for you. Pick yours, and the next page comes filled in with what was found on its device (for `thermostat.yaml` the flow setpoint, the flow setpoint mode switch and the central heating switch; for EMS-ESP `remotetemp` and `control`). Check it and save. A heat source another heating system already uses is not listed. Pick **Something else** for any other heat source, or when you're not sure: then you choose the type below, as without a find.
 
 | Type | Use it for | What it receives |
 |---|---|---|

@@ -70,14 +70,22 @@ from .const import (
     CONF_ECO_TEMP,
     CONF_EXT_SELECT,
     CONF_EXT_TEMP,
+    CONF_FLOW_SETPOINT,
     CONF_HEARTBEAT_MIN,
     CONF_HEAT_SOURCE_ENTITY,
     CONF_HEAT_SOURCE_TYPE,
     CONF_HYSTERESIS,
+    CONF_LEARN_FLOW_REQUEST,
+    CONF_LEARN_RETURN,
+    CONF_LEARN_WATER,
     CONF_MAX_TEMP,
     CONF_MIN_TEMP,
     CONF_OFF_TEMP,
     CONF_PRESENCE,
+    CONF_PUMP,
+    CONF_PUMP_OVERRUN,
+    CONF_PUMP_RETURN,
+    CONF_PUMP_RUN,
     CONF_ROOM_NAME,
     CONF_SKIP_UNCHANGED,
     CONF_SOURCE_CONTROL,
@@ -118,6 +126,8 @@ from .const import (
     PAUSE_WINDOW,
     PRESET_ECO,
     PRESET_WARM,
+    PUMP_RETURN_MARGIN,
+    PUMP_RETURN_MAX_MIN,
     RECOMPUTE_COOLDOWN_S,
     REMOTE_TEMP_MIN_INTERVAL_S,
     REMOTE_TEMP_RELEASE,
@@ -132,6 +142,7 @@ from .logic import (
     RoomDemand,
     Winner,
     clamp,
+    pump_should_run,
     remote_option,
     round_to_step,
     select_winner,
@@ -219,6 +230,37 @@ class Room:
         return not self.bypass and bool(self.config.get(CONF_DRIVES_SOURCE, DEFAULT_DRIVES_SOURCE))
 
     @property
+    def pump(self) -> str | None:
+        """The room's pump switch (floor heating, #324), if it has one."""
+        return self.config.get(CONF_PUMP) or None
+
+    @property
+    def pump_run(self) -> bool:
+        """The pump also runs a few minutes once a week, in the valve exercise slot (#324)."""
+        return self.pump is not None and bool(self.config.get(CONF_PUMP_RUN, False))
+
+    @property
+    def pump_overrun(self) -> float:
+        """Seconds the pump may keep running after the room stopped asking for heat (#324).
+
+        Either the overrun minutes, or with a return temperature sensor (the form takes one
+        of the two) until the return has cooled, at most a built-in hour so a sensor stuck
+        warm can't run the pump forever.
+        """
+        if not self.pump:
+            return 0.0
+        if self.config.get(CONF_PUMP_RETURN):
+            return 60.0 * PUMP_RETURN_MAX_MIN
+        return 60.0 * float(self.config.get(CONF_PUMP_OVERRUN) or 0)
+
+    def exercised(self, valves: bool) -> list[str]:
+        """What a weekly exercise of this room moves: its TRVs (valve exercise on) and its pump (weekly run on)."""
+        out = list(self.config.get(CONF_TRVS) or []) if valves and not self.bypass else []
+        if self.pump_run:
+            out.append(self.pump)
+        return out
+
+    @property
     def bypass(self) -> bool:
         """Always open: the TRVs are held fully open whatever the room's state (#188)."""
         return bool(self.config.get(CONF_BYPASS, False))
@@ -262,6 +304,10 @@ class HeatingController:
         self._valve_timer: CALLBACK_TYPE | None = None
         self.exercise = ValveExercise(hass, entry.entry_id)
         self._exercise_timer: CALLBACK_TYPE | None = None
+        self._pump_for_heat: set[str] = set()  # rooms whose pump runs for heat (#324)
+        self._pump_known: set[str] = set()
+        self._pump_until: dict[str, float] = {}  # room -> end of its pump overrun, clock seconds
+        self._pump_timer: CALLBACK_TYPE | None = None
         self._debouncer = Debouncer(
             hass,
             _LOGGER,
@@ -356,13 +402,44 @@ class HeatingController:
             return state is not None and state.state == STATE_ON
         return self.winner.room_id is not None
 
+    @property
+    def driving_room_id(self) -> str | None:
+        """The room whose request the heat source follows: with Flow from the integration
+        the room that sets the flow, else the winner (#342)."""
+        if self.flow.enabled and self.flow.driver is not None and self.flow.request > 0:
+            return self.flow.driver
+        return self.winner.room_id
+
+    def boiler_entities(self) -> dict[str, str]:
+        """The flow, return and flow setpoint entities the integration knows, for the card's Boiler view (#343).
+
+        From the learning page (an empty field falls back to the DIYLess telemetry)
+        and the flow setpoint of Flow from the integration. A climate flow setpoint
+        (DIYLess manual) has no number to draw: the requested flow sensor stands in.
+        """
+
+        def learned(key: str) -> str | None:
+            if self.learning is not None:
+                return self.learning._entity(key)
+            return self.settings.get(key) or None
+
+        setpoint = self.settings.get(CONF_FLOW_SETPOINT) or None
+        if setpoint is not None and setpoint.split(".")[0] not in ("number", "sensor", "input_number"):
+            setpoint = None
+        found = {
+            "flow_temp": learned(CONF_LEARN_WATER),
+            "return_temp": learned(CONF_LEARN_RETURN),
+            "flow_setpoint": setpoint or learned(CONF_LEARN_FLOW_REQUEST),
+        }
+        return {key: str(entity_id) for key, entity_id in found.items() if entity_id}
+
     def role(self, room: Room) -> str:
         """Role in the two-tier model, for the card and hvac_action."""
         if not room.hvac_on or self.preset_off(room):
             return "off"
         if self.pause_reason(room):
             return "paused"
-        if self.winner.room_id == room.room_id:
+        if self.driving_room_id == room.room_id:
             return "winner"
         target = self.effective_target(room)
         # Rounded like select_winner, so a room 0.01 below target doesn't call for heat nobody gives
@@ -437,6 +514,7 @@ class HeatingController:
             for trv in cfg.get(CONF_TRVS) or []:
                 self._inputs[trv] = f"{room.name} TRV"
                 watched[trv] = self._make_trv_listener(room.room_id)
+            self._watch_pump(room, watched)
             for number in cfg.get(CONF_EXT_TEMP) or []:
                 watched[number] = self._make_ext_listener(room.room_id)
             for select in cfg.get(CONF_EXT_SELECT) or []:
@@ -461,6 +539,16 @@ class HeatingController:
             # The PID per room steps every minute and the request is sent again (fail safes)
             self._unsubs.append(async_track_time_interval(self.hass, self._async_flow_tick, timedelta(minutes=1)))
         self.scheduler.async_start()
+
+    def _watch_pump(self, room: Room, watched: dict[str, Callable[[Event[EventStateChangedData]], None]]) -> None:
+        """A room's pump switch and its return temperature (#324)."""
+        if not room.pump:
+            return
+        self._inputs[room.pump] = f"{room.name} pump"
+        watched[room.pump] = self._on_device_change
+        if ret := room.config.get(CONF_PUMP_RETURN):
+            self._inputs[ret] = f"{room.name} pump return temperature"
+            watched[ret] = self._on_device_change
 
     def _watch_heat_source(self, watched: dict[str, Callable[[Event[EventStateChangedData]], None]]) -> None:
         for key, what in ((CONF_HEAT_SOURCE_ENTITY, "Heat source"), (CONF_CH_SWITCH, "Central heating switch")):
@@ -498,6 +586,9 @@ class HeatingController:
         if self._exercise_timer is not None:
             self._exercise_timer()
             self._exercise_timer = None
+        if self._pump_timer is not None:
+            self._pump_timer()
+            self._pump_timer = None
         await self.exercise.async_flush()
         if self._remote_timer:
             self._remote_timer()
@@ -798,6 +889,7 @@ class HeatingController:
                 else:
                     await self._sync_trv(trv, target, is_winner, room.buffer, force)
 
+        await self._sync_pumps(demands)
         await self._sync_heat_source(demands, force)
         if self.flow.enabled:
             self._demands = demands
@@ -922,16 +1014,19 @@ class HeatingController:
         now = dt_util.utcnow()
         if ex.room_id is not None:
             room = self.rooms.get(ex.room_id)
-            if room is None or self.winner.room_id is not None or not self._exercise_on():
+            if room is None or self.winner.room_id is not None or not room.exercised(self.exercise_on()):
                 _LOGGER.info("Valve exercise stopped: heat is asked, or it was switched off")
                 ex.stop()
             elif ex.until is not None and now >= ex.until:
                 _LOGGER.info("%s: valves exercised", room.name)
-                ex.finish(room.config.get(CONF_TRVS) or [], now)
+                ex.finish(room.exercised(self.exercise_on()), now)
             return
         room = self._exercise_candidate(now)
         if room is not None:
-            _LOGGER.info("%s: exercising its valves (fully open for a few minutes, the boiler stays off)", room.name)
+            _LOGGER.info(
+                "%s: exercising its valves and pump (open or running for a few minutes, the boiler stays off)",
+                room.name,
+            )
             ex.start(room.room_id, now)
             if self._exercise_timer is not None:
                 self._exercise_timer()
@@ -942,12 +1037,15 @@ class HeatingController:
         self._exercise_timer = None
         self.request_recompute()
 
-    def _exercise_on(self) -> bool:
+    def exercise_on(self) -> bool:
         return bool(self.settings.get(CONF_VALVE_EXERCISE, False))
 
     def _exercise_candidate(self, now: Any) -> Room | None:
         """The room whose valves are due, at a quiet moment: daytime, no heat asked, no schedule change soon."""
-        if not self._exercise_on() or not self._started or self.winner.room_id is not None:
+        valves = self.exercise_on()
+        if not self._started or self.winner.room_id is not None:
+            return None
+        if not valves and not any(room.pump_run for room in self.rooms.values()):
             return None
         if not quiet_hour(dt_util.as_local(now)):
             return None
@@ -958,11 +1056,11 @@ class HeatingController:
         candidates = [
             room
             for room in self.rooms.values()
-            if not room.bypass and room.config.get(CONF_TRVS) and due(room.config[CONF_TRVS], self.exercise.last, now)
+            if room.exercised(valves) and due(room.exercised(valves), self.exercise.last, now)
         ]
         # The room that waited longest first
         return min(
-            candidates, key=lambda r: min(self.exercise.last.get(t, "") for t in r.config[CONF_TRVS]), default=None
+            candidates, key=lambda r: min(self.exercise.last.get(t, "") for t in r.exercised(valves)), default=None
         )
 
     # ------------------------------------------------- bypass room (#188)
@@ -1034,6 +1132,65 @@ class HeatingController:
         if self._in_flight(entity_id, service):
             return
         await self._call("homeassistant", service, {ATTR_ENTITY_ID: entity_id})
+
+    async def _sync_pumps(self, demands: list[RoomDemand]) -> None:
+        """A room's pump runs while the room asks for heat, with the heat source's hysteresis (#324).
+
+        Also during the room's weekly exercise, and for the room's pump overrun after it
+        stopped asking (floor heating: the warm water spreads through the floor). Off
+        otherwise: a room that is off, paused, without a temperature, or held off because
+        every valve is closed.
+        """
+        hysteresis = float(self.settings.get(CONF_HYSTERESIS, DEFAULT_HYSTERESIS))
+        now = _clock()
+        for demand in demands:
+            room = self.rooms.get(demand.room_id)
+            if room is None or room.pump is None:
+                continue
+            state = self.hass.states.get(room.pump)
+            is_on = state is not None and state.state == STATE_ON
+            # After a start the pump's own state says whether it was running for heat
+            was_for_heat = room.room_id in self._pump_for_heat if room.room_id in self._pump_known else is_on
+            self._pump_known.add(room.room_id)
+            for_heat = pump_should_run(demand, was_for_heat, hysteresis)
+            if for_heat:
+                self._pump_for_heat.add(room.room_id)
+                self._pump_until.pop(room.room_id, None)
+                if is_on:
+                    self.exercise.seen_running(room.pump, dt_util.utcnow())
+            else:
+                self._pump_for_heat.discard(room.room_id)
+                if was_for_heat and room.pump_overrun > 0:
+                    self._pump_until[room.room_id] = now + room.pump_overrun
+                    self._arm_pump_timer(room.pump_overrun)
+            overrun = self._pump_until.get(room.room_id)
+            if overrun is not None and (now >= overrun or self._return_cooled(room)):
+                self._pump_until.pop(room.room_id)
+                overrun = None
+            await self._sync_switch(room.pump, for_heat or overrun is not None or self.exercise.room_id == room.room_id)
+
+    def _return_cooled(self, room: Room) -> bool:
+        """The floor loop's return is back near the room temperature: nothing left to spread.
+
+        Without a return sensor, or while it or the room temperature can't be read, False:
+        the overrun minutes decide on their own.
+        """
+        entity_id = room.config.get(CONF_PUMP_RETURN)
+        state = self.hass.states.get(entity_id) if entity_id else None
+        value = _float(state.state) if state is not None else None
+        if value is None or room.current is None:
+            return False
+        return value - room.current <= PUMP_RETURN_MARGIN
+
+    def _arm_pump_timer(self, seconds: float) -> None:
+        if self._pump_timer is not None:
+            self._pump_timer()
+        self._pump_timer = async_call_later(self.hass, seconds + 1, self._pump_due)
+
+    @callback
+    def _pump_due(self, _now: Any) -> None:
+        self._pump_timer = None
+        self.request_recompute()
 
     async def _sync_heat_source(self, demands: list[RoomDemand], force: bool) -> None:
         settings = self.settings

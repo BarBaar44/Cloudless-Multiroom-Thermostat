@@ -12,7 +12,7 @@ When you want to know how your house heats: what a degree colder costs in gas, h
 
 ## How to turn it on
 
-They are off by default. **Settings > Devices & services > Cloudless Multiroom Thermostat > Configure > Features**, switch on **Learning features (observe only)**, then fill in the entities on the next page (later under **Configure > Learning features**). Every entity is optional; each feature runs as soon as the entities it needs are set. Fields you never filled in come prefilled where Home Assistant already knows the answer: the flame, hot water, central heating, return water, boiler and PID entities from the heat source's own device, and the weather entity when you have exactly one. Nothing is saved until you save the page, and a field you cleared stays empty. [The entities on the settings page](#the-entities-on-the-settings-page) explains each one and where to get it.
+A new system starts with them on, observing only, filled with what Home Assistant already knows; systems set up before v2.3.0 keep what they had. To switch them on or off: **Settings > Devices & services > Cloudless Multiroom Thermostat > Configure > Features**, **Learning features (observe only)**. Fill in the entities on the next page (later under **Configure > Learning features**). Every entity is optional; each feature runs as soon as the entities it needs are set. Fields you never filled in come prefilled where Home Assistant already knows the answer: the flame, hot water, central heating, return water, boiler and PID entities from the heat source's own device, and the weather entity when you have exactly one. Nothing is saved until you save the page, and a field you cleared stays empty. [The entities on the settings page](#the-entities-on-the-settings-page) explains each one and where to get it.
 
 <p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/learning-settings.png" alt="The learning features page with the room to follow, comfort times, outdoor temperature, weather forecast and people at home" width="420"></p>
 
@@ -63,7 +63,7 @@ The stages:
 - **Checking**: the numbers are useful and are being checked against what really happens; details may still change.
 - **Proven**: it cleared its bar (see [When a feature is proven](#when-a-feature-is-proven)) and may act on the heating once you allow it. None has got there yet.
 
-The stages describe the learning features only: they learn and monitor, they don't run the heating. They are optional and off by default; the heating control itself (rooms, TRVs, winner, heat source, schedules) does not depend on them.
+The stages describe the learning features only: they learn and monitor, they don't run the heating. They are optional (on for a new system, but never acting unless you allow it); the heating control itself (rooms, TRVs, winner, heat source, schedules) does not depend on them.
 
 The analysis has run in one house (an Atag boiler on OpenTherm with an ESPHome PID) since October 2026; the stages above describe that analysis. If something looks wrong, please [open an issue](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues).
 

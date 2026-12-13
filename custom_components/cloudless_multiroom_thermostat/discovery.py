@@ -1,4 +1,4 @@
-"""Suggestions for the setup forms, from what Home Assistant already knows (#308).
+"""Suggestions for the setup forms, from what Home Assistant already knows (#308, #310).
 
 Everything here only fills in form fields the user then sees and saves; nothing
 is stored or acted on. A field gets a suggestion only when exactly one entity
@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable
+from dataclasses import dataclass, field
 from typing import Any, Final
 
 from homeassistant.core import HomeAssistant
@@ -17,8 +18,11 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 from .const import (
+    CONF_CH_SWITCH,
     CONF_EXT_SELECT,
     CONF_EXT_TEMP,
+    CONF_FLOW_MODE_SWITCH,
+    CONF_FLOW_SETPOINT,
     CONF_LEARN_CH_ACTIVE,
     CONF_LEARN_DHW,
     CONF_LEARN_DHW_SETPOINT,
@@ -35,10 +39,15 @@ from .const import (
     CONF_LEARN_OUTDOOR,
     CONF_LEARN_RETURN,
     CONF_LEARN_WEATHER,
+    CONF_SOURCE_CONTROL,
+    CONF_SOURCE_ROOM_TEMP,
     CONF_TEMP_SENSOR,
     CONF_TRVS,
     DOMAIN,
+    HEAT_SOURCE_CLIMATE,
+    HEAT_SOURCE_OTGW,
 )
+from .diyless import diyless_mac
 
 _WORD = re.compile(r"[a-z0-9]+")
 _LIMITS: Final = frozenset({"bound", "upper", "lower"})
@@ -186,3 +195,88 @@ def room_suggestions(hass: HomeAssistant, room_name: str, heat_source: str | Non
         if selects:
             suggestions[CONF_EXT_SELECT] = selects
     return suggestions
+
+
+# ---------------------------------------------------------------- heat sources (#310)
+KIND_OTGW: Final = "OpenTherm Gateway"
+KIND_DIYLESS: Final = "DIYLess"
+KIND_EMS_ESP: Final = "EMS-ESP"
+KIND_THERMOSTAT_YAML: Final = "ESPHome thermostat.yaml"
+_EMS_ESP: Final = re.compile(r"ems[-_ ]?esp", re.IGNORECASE)
+
+# Entities on the thermostat's own device, by the names thermostat.yaml and EMS-ESP give them
+_FLOW_SETPOINT = _Rule("number", [{"flow", "setpoint"}], {"max", "maximum", "mode", *_LIMITS})
+_FLOW_MODE = _Rule("switch", [{"flow", "setpoint", "mode"}])
+_CH_ENABLE = _Rule("switch", [{"central", "heating", "enabled"}, {"ch", "enable"}])
+_REMOTE_TEMP = _Rule("number", [{"remotetemp"}, {"remote", "temp"}, {"remote", "temperature"}])
+_CONTROL = _Rule("select", [{"control"}])
+
+
+@dataclass(frozen=True)
+class FoundSource:
+    """A heat source recognised at setup: shown as a choice, used only when the user picks it."""
+
+    kind: str
+    entity_id: str
+    source_type: str
+    fields: dict[str, str] = field(default_factory=dict)
+
+    def label(self, hass: HomeAssistant) -> str:
+        state = hass.states.get(self.entity_id)
+        name = state.attributes.get("friendly_name") if state else None
+        return f"{self.kind}: {name} ({self.entity_id})" if name else f"{self.kind}: {self.entity_id}"
+
+
+def _is_ems_esp(entry: er.RegistryEntry, device: Any) -> bool:
+    texts: list[str | None] = [entry.unique_id, entry.entity_id]
+    if device is not None:
+        texts += [device.manufacturer, device.model, device.name]
+        texts += [str(identifier) for _domain, identifier in device.identifiers]
+    return any(_EMS_ESP.search(text) for text in texts if text)
+
+
+def _on_device(siblings: list[tuple[er.RegistryEntry, set[str]]], rules: dict[str, _Rule]) -> dict[str, str]:
+    """Fields filled from the device's entities, each only when exactly one fits."""
+    out: dict[str, str] = {}
+    for key, rule in rules.items():
+        if found := _the_one([entry.entity_id for entry, words in siblings if rule.fits(entry, words)]):
+            out[key] = found
+    return out
+
+
+def heat_sources(hass: HomeAssistant, taken: Iterable[str] = ()) -> list[FoundSource]:
+    """The supported heat sources Home Assistant knows, not in use by another heating system.
+
+    Only ones recognised for sure: an OpenTherm Gateway climate, a DIYLess
+    thermostat (its MAC), an EMS-ESP climate, and an ESPHome climate with the
+    flow setpoint of thermostat.yaml on its device. Any other climate stays
+    for "Something else": it could be a TRV.
+    """
+    entities = er.async_get(hass)
+    devices = dr.async_get(hass)
+    used = set(taken)
+    found: list[FoundSource] = []
+    for entry in sorted(entities.entities.values(), key=lambda e: e.entity_id):
+        if entry.domain != "climate" or entry.disabled_by or entry.platform == DOMAIN or entry.entity_id in used:
+            continue
+        device = devices.async_get(entry.device_id) if entry.device_id else None
+        siblings = (
+            [(e, _words(e)) for e in er.async_entries_for_device(entities, entry.device_id) if not e.disabled_by]
+            if entry.device_id
+            else []
+        )
+        if entry.platform == "opentherm_gw":
+            found.append(FoundSource(KIND_OTGW, entry.entity_id, HEAT_SOURCE_OTGW))
+        elif diyless_mac(hass, entry.entity_id):
+            found.append(FoundSource(KIND_DIYLESS, entry.entity_id, HEAT_SOURCE_CLIMATE))
+        elif _is_ems_esp(entry, device):
+            fields = _on_device(siblings, {CONF_SOURCE_ROOM_TEMP: _REMOTE_TEMP, CONF_SOURCE_CONTROL: _CONTROL})
+            found.append(FoundSource(KIND_EMS_ESP, entry.entity_id, HEAT_SOURCE_CLIMATE, fields))
+        elif entry.platform == "esphome":
+            fields = _on_device(
+                siblings,
+                {CONF_FLOW_SETPOINT: _FLOW_SETPOINT, CONF_FLOW_MODE_SWITCH: _FLOW_MODE, CONF_CH_SWITCH: _CH_ENABLE},
+            )
+            if CONF_FLOW_SETPOINT in fields:
+                found.append(FoundSource(KIND_THERMOSTAT_YAML, entry.entity_id, HEAT_SOURCE_CLIMATE, fields))
+    return found

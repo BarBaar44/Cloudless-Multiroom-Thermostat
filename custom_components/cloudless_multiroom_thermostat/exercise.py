@@ -1,4 +1,4 @@
-"""Exercise the TRV valves (#217): open each valve fully about once a week, without firing the boiler.
+"""Exercise the TRV valves (#217) and room pumps (#324) about once a week, without firing the boiler.
 
 A valve that doesn't move for a long time can stick with limescale. With the
 system option on, the integration picks a quiet moment itself: daytime, no room
@@ -9,7 +9,10 @@ for it. As soon as any room asks for heat, the exercise stops.
 
 Skipped: bypass rooms (open anyway), rooms without TRVs, and TRVs that were
 seen fully open in the last week (where the TRV reports its valve opening).
-The last exercise per TRV is kept in a small store, so it survives a restart.
+A room's pump switch (floor heating) with its weekly run on runs along with
+the room's exercise, in the same slot; a pump that ran for heat that week is
+skipped. The last exercise per TRV and pump is kept in a small store, so it
+survives a restart.
 """
 
 from __future__ import annotations
@@ -29,6 +32,7 @@ QUIET_BEFORE_CHANGE: Final = timedelta(hours=1)  # no schedule change this soon
 DAY_FROM: Final = 10  # local hours: the motors don't wake anyone
 DAY_UNTIL: Final = 17
 SEEN_OPEN_AT: Final = 90.0  # % : a reported valve opening this high counts as exercised
+SEEN_RUNNING_EVERY: Final = timedelta(hours=1)
 _STORE_VERSION: Final = 1
 
 
@@ -87,6 +91,13 @@ class ValveExercise:
 
     def stop(self) -> None:
         self.room_id, self.until = None, None
+
+    def seen_running(self, pump: str, now: datetime) -> None:
+        """A pump that ran for heat needs no run this week (saved at most once an hour)."""
+        last = self.last.get(pump)
+        if last is None or now - datetime.fromisoformat(last) >= SEEN_RUNNING_EVERY:
+            self.last[pump] = now.isoformat()
+            self._save()
 
     def seen_open(self, trv: str, opening: Any, now: datetime) -> None:
         """A TRV that reports its valve fully open needs no exercise this week."""

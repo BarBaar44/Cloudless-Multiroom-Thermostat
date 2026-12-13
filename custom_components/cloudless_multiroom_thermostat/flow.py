@@ -189,10 +189,15 @@ class FlowControl:
 
     # ------------------------------------------------------------- control
     def update(self, demands: list[RoomDemand], now: float | None = None) -> float:
-        """Step every room that heats and drives the heat source; the highest request wins."""
+        """Step every room that heats and drives the heat source; the highest request wins.
+
+        On a tie (common when requests are capped at the flow limit) the
+        current winner keeps it, so the card shows the room that drives (#342).
+        """
         now = time.monotonic() if now is None else now
         limit = self.limit()
         best, driver = 0.0, None
+        winner = self.ctl.winner.room_id
         for d in demands:
             state = self.states.setdefault(d.room_id, PidState())
             room = self.ctl.rooms.get(d.room_id)
@@ -200,7 +205,7 @@ class FlowControl:
                 reset(state)
                 continue
             out = step(state, self.gains(room), d.target, d.current, limit, now)
-            if out > best:
+            if out > best or (out == best and out > 0 and d.room_id == winner):
                 best, driver = out, d.room_id
         for room_id in [r for r in self.states if r not in self.ctl.rooms]:
             del self.states[room_id]

@@ -6,6 +6,16 @@
         "description": "One heating system has one heat source. Setup asks for the heat source and your first room; everything else (presence and away, windows, guest mode, learning features) is on the Features page afterwards: Configure on this integration.",
         "data": {
           "name": "Name",
+          "heat_source_type": "Heat source type",
+          "heat_source_found": "Heat source"
+        },
+        "data_description": {
+          "heat_source_found": "Found in Home Assistant: a supported heat source that no other heating system uses yet. Pick yours, and the next page comes filled in for you to check before you save. Not in the list, or not sure? Pick Something else and choose the type yourself."
+        }
+      },
+      "heat_source_type": {
+        "title": "Heat source type",
+        "data": {
           "heat_source_type": "Heat source type"
         }
       },
@@ -105,11 +115,29 @@
           "external_sensor_selects": "Optional. Select entities that tell a TRV to use the external temperature (Sonoff TRVZB: temperature sensor select). Kept on the remote option while the room sensor works.",
           "trv_changes_by_hand": "On: a target set on the TRV itself (its knob or its own app) becomes a change by hand on the room, as if it came from the card. Off: the TRV gets the room's target back.",
           "bypass": "Holds this room's TRVs fully open at all times, whatever the room's state, so water always has a way through: for a house where every radiator has a TRV and there is no bypass. The room never drives the heat source; it heats along whenever another room does. On a Sonoff TRVZB the valve is also fixed open (valve opening 100, closing 0)."
+        },
+        "sections": {
+          "pump": {
+            "name": "Floor heating pump",
+            "description": "Only for a room with its own pump, such as a floor heating group.",
+            "data": {
+              "pump_switch": "Pump (floor heating)",
+              "pump_overrun_minutes": "Pump overrun",
+              "pump_return_sensor": "Pump return temperature",
+              "pump_weekly_run": "Weekly pump run"
+            },
+            "data_description": {
+              "pump_switch": "Optional. A switch that runs this room's pump, for example for floor heating. It runs while the room asks for heat (start 0.3 °C below its target, or at the hysteresis of a switch heat source, stop at the target), also when the room heats along, and is off otherwise. Set the switch itself to come up off after a power cut or restart, so the pump is off when Home Assistant isn't running.",
+              "pump_overrun_minutes": "How many minutes the pump keeps circulating after the room stopped asking for heat, so the warm water in a floor spreads evenly. 0: no overrun. A new heat demand carries on as normal. With a pump, fill in this or the return temperature, not both.",
+              "pump_return_sensor": "The return temperature of the floor loop, instead of the overrun minutes. After the room stopped asking for heat, the pump keeps circulating until the return is within 2 °C of the room temperature, as the heat has then been given off; at most an hour, also while the sensor can't be read.",
+              "pump_weekly_run": "Off by default, only with a pump. When the pump hasn't run for a week, it runs a few minutes so it doesn't seize, at the same quiet moment as Exercise the TRV valves (daytime, no heat asked, no schedule change soon). The boiler never fires for it and any heat demand stops it. Leave it off when your pump does this itself (many modern pumps, such as Grundfos Alpha or Wilo Yonos, do)."
+            }
+          }
         }
       },
       "room_schedule": {
         "title": "Schedule",
-        "description": "Last step for {room}. A room always starts with a schedule: Warm from 07:00 to 22:00 and Eco the rest of the day, every day, which you change on the card later. Or turn scheduling off: then the room is yours. After this, turn on what else you want under Configure > Features.",
+        "description": "Last step for {room}. A room always starts with a schedule: Warm from 07:00 to 22:00 and Eco the rest of the day, every day, which you change on the card later. Or turn scheduling off: then the room is yours. Learning starts on, observing only: it changes nothing in the heating. After this, turn on what else you want under Configure > Features.",
         "data": {
           "initial_schedule": "Start with"
         }
@@ -117,6 +145,9 @@
     },
     "abort": {
       "already_configured": "This heat source already belongs to a heating system. Add the rooms there instead."
+    },
+    "error": {
+      "pump_overrun_one": "With a pump, fill in either the overrun minutes (0: no overrun) or the return temperature, not both."
     }
   },
   "options": {
@@ -413,6 +444,24 @@
             "external_sensor_selects": "Optional. Select entities that tell a TRV to use the external temperature (Sonoff TRVZB: temperature sensor select). Kept on the remote option while the room sensor works.",
             "trv_changes_by_hand": "On: a target set on the TRV itself (its knob or its own app) becomes a change by hand on the room, as if it came from the card. Off: the TRV gets the room's target back.",
             "bypass": "Holds this room's TRVs fully open at all times, whatever the room's state, so water always has a way through: for a house where every radiator has a TRV and there is no bypass. The room never drives the heat source; it heats along whenever another room does. On a Sonoff TRVZB the valve is also fixed open (valve opening 100, closing 0)."
+          },
+          "sections": {
+            "pump": {
+              "name": "Floor heating pump",
+              "description": "Only for a room with its own pump, such as a floor heating group.",
+              "data": {
+                "pump_switch": "Pump (floor heating)",
+                "pump_overrun_minutes": "Pump overrun",
+                "pump_return_sensor": "Pump return temperature",
+                "pump_weekly_run": "Weekly pump run"
+              },
+              "data_description": {
+                "pump_switch": "Optional. A switch that runs this room's pump, for example for floor heating. It runs while the room asks for heat (start 0.3 °C below its target, or at the hysteresis of a switch heat source, stop at the target), also when the room heats along, and is off otherwise. Set the switch itself to come up off after a power cut or restart, so the pump is off when Home Assistant isn't running.",
+                "pump_overrun_minutes": "How many minutes the pump keeps circulating after the room stopped asking for heat, so the warm water in a floor spreads evenly. 0: no overrun. A new heat demand carries on as normal. With a pump, fill in this or the return temperature, not both.",
+                "pump_return_sensor": "The return temperature of the floor loop, instead of the overrun minutes. After the room stopped asking for heat, the pump keeps circulating until the return is within 2 °C of the room temperature, as the heat has then been given off; at most an hour, also while the sensor can't be read.",
+                "pump_weekly_run": "Off by default, only with a pump. When the pump hasn't run for a week, it runs a few minutes so it doesn't seize, at the same quiet moment as Exercise the TRV valves (daytime, no heat asked, no schedule change soon). The boiler never fires for it and any heat demand stops it. Leave it off when your pump does this itself (many modern pumps, such as Grundfos Alpha or Wilo Yonos, do)."
+              }
+            }
           }
         },
         "schedule": {
@@ -427,7 +476,8 @@
         "max_below_min": "Maximum must be higher than minimum.",
         "preset_out_of_range": "Must be between minimum and maximum.",
         "name_exists": "A room with this name already exists.",
-        "name_required": "Enter a room name."
+        "name_required": "Enter a room name.",
+        "pump_overrun_one": "With a pump, fill in either the overrun minutes (0: no overrun) or the return temperature, not both."
       },
       "abort": {
         "reconfigure_successful": "Room updated."
@@ -440,6 +490,11 @@
         "switch": "On/off switch (relay boiler)",
         "climate": "Climate entity (ESPHome, DIYLess, other thermostat)",
         "otgw": "OpenTherm Gateway (OTGW)"
+      }
+    },
+    "heat_source_found": {
+      "options": {
+        "other": "Something else"
       }
     },
     "away_mode": {
