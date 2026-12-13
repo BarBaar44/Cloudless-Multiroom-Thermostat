@@ -977,12 +977,11 @@
     },
     "no_outdoor": {
       "title": "No outdoor temperature in {system}",
-      "description": "The learning features are on, but no outdoor temperature is set. Without it, gas per degree-day and the night model don't run, warm-ups are learned as if the weather were always the same, and comfort times and the heating curve can't follow the weather.\n\nSubmit to pick the sensor (your boiler's outdoor sensor, a weather station, or a template on your weather entity's temperature). It goes into the learning settings, where you can change it later.",
       "fix_flow": {
         "step": {
           "init": {
             "title": "Outdoor temperature for {system}",
-            "description": "The sensor that gives the outdoor temperature.",
+            "description": "The learning features are on, but no outdoor temperature is set. Without it, gas per degree-day and the night model don't run, warm-ups are learned as if the weather were always the same, and comfort times and the heating curve can't follow the weather.\n\nPick the sensor below (your boiler's outdoor sensor, a weather station, or a template on your weather entity's temperature). It goes into the learning settings, where you can change it later.",
             "data": {
               "learn_outdoor": "Outdoor temperature"
             }
@@ -995,12 +994,11 @@
     },
     "no_flame": {
       "title": "No burner flame sensor in {system}",
-      "description": "The learning features are on, but no burner flame sensor is set. Without it, short cycling can't be seen in the warm-ups, and the day's gas can't be split into hot water and heating.\n\nSubmit to pick the flame sensor (OpenTherm Gateway, thermostat.yaml and EMS-ESP have one). It goes into the learning settings, where you can change it later.",
       "fix_flow": {
         "step": {
           "init": {
             "title": "Burner flame for {system}",
-            "description": "The binary sensor that is on while the burner burns.",
+            "description": "The learning features are on, but no burner flame sensor is set. Without it, short cycling can't be seen in the warm-ups, and the day's gas can't be split into hot water and heating.\n\nPick the flame sensor below (OpenTherm Gateway, thermostat.yaml and EMS-ESP have one). It goes into the learning settings, where you can change it later.",
             "data": {
               "learn_flame": "Burner flame"
             }

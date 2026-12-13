@@ -977,12 +977,11 @@
     },
     "no_outdoor": {
       "title": "Geen buitentemperatuur in {system}",
-      "description": "De leerfuncties staan aan, maar er is geen buitentemperatuur ingesteld. Zonder die draaien gas per graaddag en het nachtmodel niet, worden opwarmingen geleerd alsof het weer altijd hetzelfde is, en kunnen comforttijden en de stooklijn het weer niet volgen.\n\nVerstuur om de sensor te kiezen (de buitensensor van je CV, een weerstation, of een template op de temperatuur van je weerentiteit). Hij komt in de instellingen van de leerfuncties, waar je hem later kunt wijzigen.",
       "fix_flow": {
         "step": {
           "init": {
             "title": "Buitentemperatuur voor {system}",
-            "description": "De sensor die de buitentemperatuur geeft.",
+            "description": "De leerfuncties staan aan, maar er is geen buitentemperatuur ingesteld. Zonder die draaien gas per graaddag en het nachtmodel niet, worden opwarmingen geleerd alsof het weer altijd hetzelfde is, en kunnen comforttijden en de stooklijn het weer niet volgen.\n\nKies hieronder de sensor (de buitensensor van je CV, een weerstation, of een template op de temperatuur van je weerentiteit). Hij komt in de instellingen van de leerfuncties, waar je hem later kunt wijzigen.",
             "data": {
               "learn_outdoor": "Buitentemperatuur"
             }
@@ -995,12 +994,11 @@
     },
     "no_flame": {
       "title": "Geen brandervlam-sensor in {system}",
-      "description": "De leerfuncties staan aan, maar er is geen sensor voor de brandervlam ingesteld. Zonder die is pendelen in de opwarmingen niet te zien, en kan het gas van de dag niet verdeeld worden over warm water en verwarming.\n\nVerstuur om de vlamsensor te kiezen (OpenTherm Gateway, thermostat.yaml en EMS-ESP hebben er een). Hij komt in de instellingen van de leerfuncties, waar je hem later kunt wijzigen.",
       "fix_flow": {
         "step": {
           "init": {
             "title": "Brandervlam voor {system}",
-            "description": "De binaire sensor die aan is zolang de brander brandt.",
+            "description": "De leerfuncties staan aan, maar er is geen sensor voor de brandervlam ingesteld. Zonder die is pendelen in de opwarmingen niet te zien, en kan het gas van de dag niet verdeeld worden over warm water en verwarming.\n\nKies hieronder de vlamsensor (OpenTherm Gateway, thermostat.yaml en EMS-ESP hebben er een). Hij komt in de instellingen van de leerfuncties, waar je hem later kunt wijzigen.",
             "data": {
               "learn_flame": "Brandervlam"
             }
