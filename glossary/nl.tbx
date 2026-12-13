@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dutch glossary: the decided terms for nl.json. Weblate uses it as the project glossary
+     (suggestions in the editor, the "Does not follow glossary" check) and
+     tests/test_translations.py fails on every forbidden term. See docs/translating.md. -->
+<!DOCTYPE martif PUBLIC "ISO 12200:1999A//DTD MARTIF core (DXFcdV04)//EN" "TBXcdv04.dtd">
+<martif type="TBX" xml:lang="en">
+ <martifHeader><fileDesc><sourceDesc><p>Cloudless Multiroom Thermostat</p></sourceDesc></fileDesc></martifHeader>
+ <text>
+  <body>
+   <termEntry weblate-flags="terminology">
+    <descrip>Week schedule of a room. Het schema, de schema's.</descrip>
+    <langSet xml:lang="en">
+     <tig><term>schedule</term></tig>
+     <tig><term>schedules</term></tig>
+    </langSet>
+    <langSet xml:lang="nl">
+     <tig><term>schema</term></tig>
+     <tig><term>schema's</term></tig>
+     <tig><term>planning</term><termNote type="administrativeStatus">forbidden</termNote></tig>
+     <tig><term>planningen</term><termNote type="administrativeStatus">forbidden</termNote></tig>
+    </langSet>
+   </termEntry>
+   <termEntry weblate-flags="terminology">
+    <descrip>Room setting in the advanced section.</descrip>
+    <langSet xml:lang="en">
+     <tig><term>overshoot buffer</term></tig>
+    </langSet>
+    <langSet xml:lang="nl">
+     <tig><term>Doorschietbuffer</term></tig>
+     <tig><term>overschrijdingsbuffer</term><termNote type="administrativeStatus">forbidden</termNote></tig>
+    </langSet>
+   </termEntry>
+   <termEntry weblate-flags="terminology">
+    <descrip>A room in the integration. Standard compounds such as kamertemperatuur stay.</descrip>
+    <langSet xml:lang="en">
+     <tig><term>room</term></tig>
+     <tig><term>rooms</term></tig>
+    </langSet>
+    <langSet xml:lang="nl">
+     <tig><term>ruimte</term></tig>
+     <tig><term>ruimtes</term></tig>
+     <tig><term>kamer</term><termNote type="administrativeStatus">forbidden</termNote></tig>
+     <tig><term>kamers</term><termNote type="administrativeStatus">forbidden</termNote></tig>
+    </langSet>
+   </termEntry>
+   <termEntry weblate-flags="terminology">
+    <descrip>The boiler / central heating. De CV.</descrip>
+    <langSet xml:lang="en">
+     <tig><term>heat source</term></tig>
+     <tig><term>heat sources</term></tig>
+    </langSet>
+    <langSet xml:lang="nl">
+     <tig><term>CV</term></tig>
+     <tig><term>warmtebron</term><termNote type="administrativeStatus">forbidden</termNote></tig>
+     <tig><term>warmtebronnen</term><termNote type="administrativeStatus">forbidden</termNote></tig>
+    </langSet>
+   </termEntry>
+   <termEntry weblate-flags="terminology">
+    <descrip>Heat source type that is a thermostat (climate entity).</descrip>
+    <langSet xml:lang="en">
+     <tig><term>climate entity</term></tig>
+    </langSet>
+    <langSet xml:lang="nl">
+     <tig><term>Soort thermostaat</term></tig>
+     <tig><term>klimaatentiteit</term><termNote type="administrativeStatus">forbidden</termNote></tig>
+     <tig><term>klimaatentiteiten</term><termNote type="administrativeStatus">forbidden</termNote></tig>
+    </langSet>
+   </termEntry>
+   <termEntry weblate-flags="terminology">
+    <descrip>De doeltemperatuur, doeltemperaturen. Never a bare 'doel'.</descrip>
+    <langSet xml:lang="en">
+     <tig><term>target</term></tig>
+     <tig><term>target temperature</term></tig>
+     <tig><term>target temperatures</term></tig>
+    </langSet>
+    <langSet xml:lang="nl">
+     <tig><term>doeltemperatuur</term></tig>
+     <tig><term>doeltemperaturen</term></tig>
+     <tig><term>doel</term><termNote type="administrativeStatus">forbidden</termNote></tig>
+     <tig><term>doelen</term><termNote type="administrativeStatus">forbidden</termNote></tig>
+    </langSet>
+   </termEntry>
+   <termEntry weblate-flags="terminology">
+    <descrip>Moment in a schedule where the temperature changes.</descrip>
+    <langSet xml:lang="en">
+     <tig><term>switch point</term></tig>
+     <tig><term>switch points</term></tig>
+    </langSet>
+    <langSet xml:lang="nl">
+     <tig><term>schakelmoment</term></tig>
+     <tig><term>schakelmomenten</term></tig>
+    </langSet>
+   </termEntry>
+   <termEntry weblate-flags="terminology">
+    <descrip>Where things show: 'dashboard'. Our own card: 'Heating Control Card'. Home Assistant's own 'Markdown-kaart' stays.</descrip>
+    <langSet xml:lang="en">
+     <tig><term>card</term></tig>
+    </langSet>
+    <langSet xml:lang="nl">
+     <tig><term>dashboard</term></tig>
+     <tig><term>Heating Control Card</term></tig>
+     <tig><term>kaart</term><termNote type="administrativeStatus">forbidden</termNote></tig>
+     <tig><term>kaarten</term><termNote type="administrativeStatus">forbidden</termNote></tig>
+    </langSet>
+   </termEntry>
+   <termEntry>
+    <descrip>Product name, not translated.</descrip>
+    <descrip type="Translation needed">No</descrip>
+    <langSet xml:lang="en">
+     <tig><term>Heating Control Card</term></tig>
+    </langSet>
+   </termEntry>
+  </body>
+ </text>
+</martif>
