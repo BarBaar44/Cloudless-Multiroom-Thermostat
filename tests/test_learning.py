@@ -2173,3 +2173,40 @@ async def test_entry_from_a_newer_version_is_left_alone(hass: HomeAssistant) -> 
     entry.add_to_hass(hass)
     assert not await hass.config_entries.async_setup(entry.entry_id)
     assert entry.state is ConfigEntryState.MIGRATION_ERROR
+
+
+async def test_boiler_entities_for_the_card(hass: HomeAssistant) -> None:
+    """The Boiler view's flow, return and flow setpoint, from what the integration knows (#343)."""
+    entry = await _setup(
+        hass,
+        {
+            **EXP,
+            "learn_water": "sensor.flow",
+            "learn_return": "sensor.return",
+            "learn_flow_request": "sensor.flow_request",
+        },
+    )
+    attrs = hass.states.get("sensor.heating_winning_room").attributes
+    assert attrs["boiler_entities"] == {
+        "flow_temp": "sensor.flow",
+        "return_temp": "sensor.return",
+        "flow_setpoint": "sensor.flow_request",
+    }
+    ctl = entry.runtime_data
+    settings = ctl.settings
+    with patch.object(
+        type(ctl),
+        "settings",
+        new_callable=PropertyMock,
+        return_value={**settings, "flow_setpoint_entity": "number.flow"},
+    ):
+        assert ctl.boiler_entities()["flow_setpoint"] == "number.flow"  # Flow from the integration
+    with patch.object(
+        type(ctl),
+        "settings",
+        new_callable=PropertyMock,
+        return_value={**settings, "flow_setpoint_entity": "climate.dl"},
+    ):
+        assert ctl.boiler_entities()["flow_setpoint"] == "sensor.flow_request"  # a climate has no number to draw
+    with patch.object(ctl, "learning", None):
+        assert ctl.boiler_entities()["flow_temp"] == "sensor.flow"  # from the settings without the runner

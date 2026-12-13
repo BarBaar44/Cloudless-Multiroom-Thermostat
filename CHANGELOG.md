@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **The Boiler view finds your flow and return entities** ([#343](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/343)). Without card options, the card now takes the flow and return water temperature from the learning page and the flow setpoint from Flow from the integration (else the requested flow temperature), so a differently named thermostat shows the return line, the condensing share and *Flow asked* without setting anything by hand. Card options still win.
+
 ## 2.2.2
 
 See what your boiler did, and share your learning data in one click: a Boiler view in the card, and an export button that prepares the file and the issue for you.

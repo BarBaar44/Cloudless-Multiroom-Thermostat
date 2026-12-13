@@ -141,6 +141,9 @@ const DEFAULTS = {
   colors: null,
 };
 
+// Boiler view options the integration fills in when the card config leaves them out (#343).
+const BOILER_FROM_INTEGRATION = ["flow_temp", "return_temp", "flow_setpoint"];
+
 // colors key -> CSS variable and default.
 const COLORS = {
   heating: ["--hc-fire", "#ff5722"],
@@ -1259,6 +1262,7 @@ class HeatingControlCard extends HTMLElement {
     if (c.colors != null && (typeof c.colors !== "object" || Array.isArray(c.colors)))
       throw new Error("colors must be a map, e.g. hot_water: orange");
     this._config = c;
+    this._own = { ...config };
     this._applyColors(c.colors || {});
     this._rows.forEach((r) => {
       clearTimeout(r.timer);
@@ -1272,6 +1276,7 @@ class HeatingControlCard extends HTMLElement {
 
   set hass(hass) {
     this._hass = hass;
+    this._boilerFromIntegration();
     this._update();
   }
 
@@ -2101,6 +2106,20 @@ class HeatingControlCard extends HTMLElement {
     }
     this._learnKey = null;
     if (this._view === "learning") this._renderLearning(this._learningEntities());
+  }
+
+  // Flow, return and flow setpoint the integration knows (the learning page, Flow from the integration),
+  // for the options the card config leaves out; the card options still win (#343).
+  _boilerFromIntegration() {
+    if (!this._config || !this._hass) return;
+    const ents = this._hass.entities || {};
+    const winner = Object.keys(ents).find(
+      (k) => ents[k].platform === INTEGRATION && ents[k].translation_key === "winner" && k.startsWith("sensor."),
+    );
+    const known = (winner && this._state(winner) && this._state(winner).attributes.boiler_entities) || {};
+    BOILER_FROM_INTEGRATION.forEach((k) => {
+      if (this._own[k] === undefined) this._config[k] = known[k] || DEFAULTS[k];
+    });
   }
 
   // The boiler entities the Boiler view draws, that exist in Home Assistant (none: no Boiler view).
