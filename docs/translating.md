@@ -34,22 +34,20 @@ To change a term, edit `glossary/nl.tbx` in a pull request (or the glossary in W
 
 ## Weblate setup (maintainer, once)
 
-On [Hosted Weblate](https://hosted.weblate.org/), sign in with GitHub, then:
+The project is [cloudless-multiroom-thermostat](https://hosted.weblate.org/projects/cloudless-multiroom-thermostat/) on Hosted Weblate (Libre plan, set up 2026-12-13). How it was set up, for reference:
 
-1. **Add project**: name *Cloudless Multiroom Thermostat*, website the GitHub repository. Ask for the free Libre hosting plan.
-2. **Add component** *Integration*, from version control:
-   - Version control system: **GitHub pull request** (Weblate pushes to its own fork and opens a PR; it needs no write access here)
+1. **Project**: *Ask for Libre hosting* on hosted.weblate.org, translation license Apache-2.0.
+2. **Component *Integration*** (*Add new translation component → From version control*):
+   - Version control system: **GitHub pull request** (Weblate pushes to its own fork and opens a PR; leave push URL and push branch empty)
    - Repository: `https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat`, branch `main`
-   - File format: **JSON nested structure file**
-   - File mask: `custom_components/cloudless_multiroom_thermostat/translations/*.json`
-   - Monolingual base language file: `custom_components/cloudless_multiroom_thermostat/translations/en.json`
-   - Translation flags: `placeholders:r"\{[a-z_]+\}", check-glossary`
-3. **Add component** *Glossary*, same repository (choose "from existing component" to share the clone):
-   - File format: **TBX file**, file mask `glossary/*.tbx`, source language English
-   - Turn on **Use as a glossary**
-4. **Add-ons** on *Integration*: **Customize JSON output** with indentation 2 and sorting off, so Weblate keeps the file layout and the diffs small.
-5. **Automatic suggestions** (project settings): turn on the Weblate translation memory; add DeepL with a free DeepL API key for machine translation suggestions.
-6. **Webhook**: in the GitHub repository, *Settings → Webhooks → Add webhook*, payload URL `https://hosted.weblate.org/hooks/github/`, content type `application/json`, just the push event. Weblate then pulls every change on `main` right away.
+   - File format **JSON nested structure file**, file mask `custom_components/cloudless_multiroom_thermostat/translations/*.json`
+   - Monolingual base language file and template for new translations: `custom_components/cloudless_multiroom_thermostat/translations/en.json`; *Edit base file* off
+   - *Settings → Files → File format parameters*: JSON indentation **2**, do not sort keys
+   - *Settings → Translation → Translation flags*: `placeholders:r"\{[a-z_]+\}", check-glossary`
+   - Add-on *Squash Git commits*: one commit per Weblate PR
+3. **Component *Terms*** (*From an existing component*: Integration, so it shares the clone): *Use as a glossary* on, file format **TermBase eXchange file**, file mask `glossary/*.tbx`. Weblate's own empty project glossary stays alongside it; add terms to *Terms*, which is the file in this repository.
+4. **Webhook** in GitHub (*Settings → Webhooks*): `https://hosted.weblate.org/hooks/github/`, `application/json`, push events only.
+5. **Optional**: machine translation suggestions via DeepL (free API key) under the project's *Automatic suggestions*.
 
 ### Working with Weblate pull requests
 
