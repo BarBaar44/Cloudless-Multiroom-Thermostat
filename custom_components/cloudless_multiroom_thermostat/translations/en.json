@@ -109,7 +109,7 @@
       },
       "room_schedule": {
         "title": "Schedule",
-        "description": "Last step for {room}. A room always starts with a schedule: Warm from 07:00 to 22:00 and Eco the rest of the day, every day, which you change on the card later. Or turn scheduling off: then the room is yours. After this, turn on what else you want under Configure > Features.",
+        "description": "Last step for {room}. A room always starts with a schedule: Warm from 07:00 to 22:00 and Eco the rest of the day, every day, which you change on the card later. Or turn scheduling off: then the room is yours. Learning starts on, observing only: it changes nothing in the heating. After this, turn on what else you want under Configure > Features.",
         "data": {
           "initial_schedule": "Start with"
         }

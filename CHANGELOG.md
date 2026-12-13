@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Learning on by default for new systems** ([#309](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/309)). A heating system set up from now on starts with the learning features on, observing only, with the fields Home Assistant already knows filled in. *Apply PID advice automatically* and the heating curve stay off. Existing systems keep what they have.
+
 ## 2.2.2
 
 See what your boiler did, and share your learning data in one click: a Boiler view in the card, and an export button that prepares the file and the issue for you.

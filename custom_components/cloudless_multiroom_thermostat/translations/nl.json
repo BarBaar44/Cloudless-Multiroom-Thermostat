@@ -109,7 +109,7 @@
       },
       "room_schedule": {
         "title": "Schema",
-        "description": "Laatste stap voor {room}. Een ruimte begint altijd met een schema: Warm van 07:00 tot 22:00 en Eco de rest van de dag, elke dag, totdat je dit aanpast. Of zet schema uit: dan regel je de ruimte zelf, met de hand of met je eigen automatiseringen. Zet daarna onder Configureren > Functies aan wat je verder wilt.",
+        "description": "Laatste stap voor {room}. Een ruimte begint altijd met een schema: Warm van 07:00 tot 22:00 en Eco de rest van de dag, elke dag, totdat je dit aanpast. Of zet schema uit: dan regel je de ruimte zelf, met de hand of met je eigen automatiseringen. De leerfuncties staan aan en observeren alleen: ze veranderen niets aan de verwarming. Zet daarna onder Configureren > Functies aan wat je verder wilt.",
         "data": {
           "initial_schedule": "Begin met"
         }
