@@ -6,6 +6,16 @@
         "description": "Eén verwarmingssysteem heeft één CV. De installatie vraagt om de CV en de eerste ruimte; alle andere functionaliteiten (aanwezigheid en afwezig, ramen, gastmodus, leerfuncties) staan daarna op de pagina Functies: Configureren bij deze integratie.",
         "data": {
           "name": "Naam",
+          "heat_source_type": "Soort CV",
+          "heat_source_found": "CV"
+        },
+        "data_description": {
+          "heat_source_found": "Gevonden in Home Assistant: een ondersteunde CV die nog geen ander verwarmingssysteem gebruikt. Kies de jouwe, dan is de volgende pagina al ingevuld en controleer je die voordat je opslaat. Staat hij er niet bij, of twijfel je? Kies Iets anders en kies zelf de soort."
+        }
+      },
+      "heat_source_type": {
+        "title": "Soort CV",
+        "data": {
           "heat_source_type": "Soort CV"
         }
       },
@@ -440,6 +450,11 @@
         "switch": "Aan/uit-schakelaar (ketel met relais)",
         "climate": "Soort thermostaat (ESPHome, DIYLess, andere thermostaat)",
         "otgw": "OpenTherm Gateway (OTGW)"
+      }
+    },
+    "heat_source_found": {
+      "options": {
+        "other": "Iets anders"
       }
     },
     "away_mode": {

@@ -6,6 +6,16 @@
         "description": "One heating system has one heat source. Setup asks for the heat source and your first room; everything else (presence and away, windows, guest mode, learning features) is on the Features page afterwards: Configure on this integration.",
         "data": {
           "name": "Name",
+          "heat_source_type": "Heat source type",
+          "heat_source_found": "Heat source"
+        },
+        "data_description": {
+          "heat_source_found": "Found in Home Assistant: a supported heat source that no other heating system uses yet. Pick yours, and the next page comes filled in for you to check before you save. Not in the list, or not sure? Pick Something else and choose the type yourself."
+        }
+      },
+      "heat_source_type": {
+        "title": "Heat source type",
+        "data": {
           "heat_source_type": "Heat source type"
         }
       },
@@ -440,6 +450,11 @@
         "switch": "On/off switch (relay boiler)",
         "climate": "Climate entity (ESPHome, DIYLess, other thermostat)",
         "otgw": "OpenTherm Gateway (OTGW)"
+      }
+    },
+    "heat_source_found": {
+      "options": {
+        "other": "Something else"
       }
     },
     "away_mode": {

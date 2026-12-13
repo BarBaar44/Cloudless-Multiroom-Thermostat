@@ -29,6 +29,9 @@ CONF_NO_SCHEDULE_TEMP: Final = "temperature_without_schedule"
 # Climate heat source only (beta, #255): a number on the thermostat that takes the
 # room temperature it regulates on (EMS-ESP remotetemp), and the select that puts
 # the thermostat on that remote temperature (EMS-ESP control)
+# Setup offers the heat sources it recognises (#310); "other" keeps the form as before
+CONF_HEAT_SOURCE_FOUND: Final = "heat_source_found"
+FOUND_OTHER: Final = "other"
 CONF_SOURCE_ROOM_TEMP: Final = "heat_source_room_temperature"
 CONF_SOURCE_CONTROL: Final = "heat_source_control"
 

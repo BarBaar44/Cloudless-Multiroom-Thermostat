@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Heat source found for you** ([#310](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/310)). Setup lists the supported heat sources Home Assistant already has (OpenTherm Gateway, DIYLess, EMS-ESP, ESPHome `thermostat.yaml`) and no other heating system uses. Picking one fills in the heat source page, including the flow setpoint, flow mode and central heating switch of `thermostat.yaml` and the room temperature input and mode of EMS-ESP, for you to check and save. Nothing is picked for you; **Something else** keeps the form as before. See [Getting started](docs/getting-started.md#the-heating-system).
+
 ## 2.2.2
 
 See what your boiler did, and share your learning data in one click: a Boiler view in the card, and an export button that prepares the file and the issue for you.
