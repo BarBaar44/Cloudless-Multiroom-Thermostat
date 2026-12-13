@@ -108,19 +108,19 @@
         },
         "sections": {
           "pump": {
-            "name": "Vloerverwarmingspomp",
-            "description": "Alleen voor een ruimte met een eigen pomp, zoals een vloerverwarmingsgroep.",
+            "name": "Vloerverwarming",
+            "description": "Alleen voor een ruimte met vloerverwarming.",
             "data": {
-              "pump_switch": "Pomp (vloerverwarming)",
-              "pump_overrun_minutes": "Nadraaitijd pomp",
-              "pump_return_sensor": "Retourtemperatuur pomp",
-              "pump_weekly_run": "Pomp wekelijks laten draaien"
+              "pump_switch": "Vloerverwarming (schakelaar)",
+              "pump_overrun_minutes": "Nadraaitijd vloerverwarming",
+              "pump_return_sensor": "Retourtemperatuur vloerverwarming",
+              "pump_weekly_run": "Vloerverwarming wekelijks laten draaien"
             },
             "data_description": {
-              "pump_switch": "Optioneel. Een schakelaar die de pomp voor deze ruimte aanstuurt, bijvoorbeeld voor vloerverwarming. Deze is ingeschakeld zolang de ruimte om warmte vraagt (startend bij 0,3 °C onder de doeltemperatuur, of op basis van de hysterese van een CV met schakelaar, en stoppend bij het bereiken van de doeltemperatuur) – ook wanneer de ruimte meeverwarmt – en is in alle andere gevallen uitgeschakeld. Zorg ervoor dat de schakelaar na een stroomonderbreking of herstart standaard in de uit-stand staat, zodat de pomp niet draait wanneer Home Assistant niet actief is.",
-              "pump_overrun_minutes": "Alleen met vloerverwarming. Aantal minuten dat de pomp blijft pompen nadat de ruimte niet meer om warmte vraagt, zodat het warme water in de vloer zich gelijkmatig verdeelt. 0: uit. Een nieuwe warmtevraag gaat gewoon door. Vul dit of de retourtemperatuur in, niet allebei.",
-              "pump_return_sensor": "De retourtemperatuur van de vloerverwarming, in plaats van de nadraaitijd. Nadat de ruimte niet meer om warmte vraagt, blijft de pomp pompen tot de retour binnen 2 °C van de ruimtetemperatuur is. Maximaal een uur, ook als de sensor niet te lezen is.",
-              "pump_weekly_run": "Standaard uitgeschakeld; alleen in combinatie met een pomp. Als de pomp een week lang niet heeft gedraaid, wordt deze voor enkele minuten geactiveerd om vastlopen te voorkomen. Dit gebeurt op hetzelfde stille moment waarop ook de thermostatische radiatorkranen (TRV's) worden geactiveerd (overdag, geen warmtevraag, geen schakelmoment binnenkort). De CV slaat hiervoor nooit aan, en zodra er een warmtevraag is, stopt deze actie direct. Laat de functie uitgeschakeld als je pomp dit proces zelf al regelt (veel moderne pompen, zoals Grundfos Alpha of Wilo Yonos, doen dat)."
+              "pump_switch": "Optioneel. De schakelaar die de vloerverwarming van deze ruimte aanzet. Die staat aan zolang de ruimte om warmte vraagt (vanaf 0,3 °C onder de doeltemperatuur, of op de hysterese van een CV met schakelaar, tot de doeltemperatuur), ook als de ruimte meeverwarmt, en staat anders uit. Zorg dat de schakelaar na een stroomonderbreking of herstart uit opkomt, zodat de vloerverwarming uit staat als Home Assistant niet draait.",
+              "pump_overrun_minutes": "Alleen met vloerverwarming. Aantal minuten dat de vloerverwarming blijft doorlopen nadat de ruimte niet meer om warmte vraagt, zodat het warme water zich gelijkmatig door de vloer verdeelt. 0: uit. Een nieuwe warmtevraag gaat gewoon door. Vul dit of de retourtemperatuur in, niet allebei.",
+              "pump_return_sensor": "De retourtemperatuur van de vloerverwarming, in plaats van de nadraaitijd. Nadat de ruimte niet meer om warmte vraagt, blijft de vloerverwarming doorlopen tot de retour binnen 2 °C van de ruimtetemperatuur is. Maximaal een uur, ook als de sensor niet te lezen is.",
+              "pump_weekly_run": "Standaard uit; alleen met vloerverwarming. Heeft de vloerverwarming een week niet gedraaid, dan draait ze een paar minuten zodat de pomp niet vastloopt, op hetzelfde rustige moment als Radiatorkranen bewegen (overdag, geen warmtevraag, geen schakelmoment binnenkort). De CV slaat hiervoor nooit aan en elke warmtevraag stopt het. Laat het uit als de pomp van je vloerverwarming dit zelf doet (veel moderne pompen, zoals Grundfos Alpha of Wilo Yonos, doen dat)."
             }
           }
         }
@@ -137,7 +137,7 @@
       "already_configured": "Deze CV hoort al bij een verwarmingssysteem. Voeg de ruimtes daar toe."
     },
     "error": {
-      "pump_overrun_one": "Vul bij een pomp de nadraaitijd (0: niet nadraaien) of de retourtemperatuur in, niet allebei."
+      "pump_overrun_one": "Vul bij vloerverwarming de nadraaitijd (0: niet nadraaien) of de retourtemperatuur in, niet allebei."
     }
   },
   "options": {
@@ -437,19 +437,19 @@
           },
           "sections": {
             "pump": {
-              "name": "Vloerverwarmingspomp",
-              "description": "Alleen voor een ruimte met een eigen pomp, zoals een vloerverwarmingsgroep.",
+              "name": "Vloerverwarming",
+              "description": "Alleen voor een ruimte met vloerverwarming.",
               "data": {
-                "pump_switch": "Pomp (vloerverwarming)",
-                "pump_overrun_minutes": "Nadraaitijd pomp",
-                "pump_return_sensor": "Retourtemperatuur pomp",
-                "pump_weekly_run": "Pomp wekelijks laten draaien"
+                "pump_switch": "Vloerverwarming (schakelaar)",
+                "pump_overrun_minutes": "Nadraaitijd vloerverwarming",
+                "pump_return_sensor": "Retourtemperatuur vloerverwarming",
+                "pump_weekly_run": "Vloerverwarming wekelijks laten draaien"
               },
               "data_description": {
-                "pump_switch": "Optioneel. Een schakelaar die de pomp voor deze ruimte aanstuurt, bijvoorbeeld voor vloerverwarming. Deze is ingeschakeld zolang de ruimte om warmte vraagt (startend bij 0,3 °C onder de doeltemperatuur, of op basis van de hysterese van een CV met schakelaar, en stoppend bij het bereiken van de doeltemperatuur) – ook wanneer de ruimte meeverwarmt – en is in alle andere gevallen uitgeschakeld. Zorg ervoor dat de schakelaar na een stroomonderbreking of herstart standaard in de uit-stand staat, zodat de pomp niet draait wanneer Home Assistant niet actief is.",
-                "pump_overrun_minutes": "Alleen met vloerverwarming. Aantal minuten dat de pomp blijft pompen nadat de ruimte niet meer om warmte vraagt, zodat het warme water in de vloer zich gelijkmatig verdeelt. 0: uit. Een nieuwe warmtevraag gaat gewoon door. Vul dit of de retourtemperatuur in, niet allebei.",
-                "pump_return_sensor": "De retourtemperatuur van de vloerverwarming, in plaats van de nadraaitijd. Nadat de ruimte niet meer om warmte vraagt, blijft de pomp pompen tot de retour binnen 2 °C van de ruimtetemperatuur is. Maximaal een uur, ook als de sensor niet te lezen is.",
-                "pump_weekly_run": "Standaard uitgeschakeld; alleen in combinatie met een pomp. Als de pomp een week lang niet heeft gedraaid, wordt deze voor enkele minuten geactiveerd om vastlopen te voorkomen. Dit gebeurt op hetzelfde stille moment waarop ook de thermostatische radiatorkranen (TRV's) worden geactiveerd (overdag, geen warmtevraag, geen schakelmoment binnenkort). De CV slaat hiervoor nooit aan, en zodra er een warmtevraag is, stopt deze actie direct. Laat de functie uitgeschakeld als je pomp dit proces zelf al regelt (veel moderne pompen, zoals Grundfos Alpha of Wilo Yonos, doen dat)."
+                "pump_switch": "Optioneel. De schakelaar die de vloerverwarming van deze ruimte aanzet. Die staat aan zolang de ruimte om warmte vraagt (vanaf 0,3 °C onder de doeltemperatuur, of op de hysterese van een CV met schakelaar, tot de doeltemperatuur), ook als de ruimte meeverwarmt, en staat anders uit. Zorg dat de schakelaar na een stroomonderbreking of herstart uit opkomt, zodat de vloerverwarming uit staat als Home Assistant niet draait.",
+                "pump_overrun_minutes": "Alleen met vloerverwarming. Aantal minuten dat de vloerverwarming blijft doorlopen nadat de ruimte niet meer om warmte vraagt, zodat het warme water zich gelijkmatig door de vloer verdeelt. 0: uit. Een nieuwe warmtevraag gaat gewoon door. Vul dit of de retourtemperatuur in, niet allebei.",
+                "pump_return_sensor": "De retourtemperatuur van de vloerverwarming, in plaats van de nadraaitijd. Nadat de ruimte niet meer om warmte vraagt, blijft de vloerverwarming doorlopen tot de retour binnen 2 °C van de ruimtetemperatuur is. Maximaal een uur, ook als de sensor niet te lezen is.",
+                "pump_weekly_run": "Standaard uit; alleen met vloerverwarming. Heeft de vloerverwarming een week niet gedraaid, dan draait ze een paar minuten zodat de pomp niet vastloopt, op hetzelfde rustige moment als Radiatorkranen bewegen (overdag, geen warmtevraag, geen schakelmoment binnenkort). De CV slaat hiervoor nooit aan en elke warmtevraag stopt het. Laat het uit als de pomp van je vloerverwarming dit zelf doet (veel moderne pompen, zoals Grundfos Alpha of Wilo Yonos, doen dat)."
               }
             }
           }
@@ -467,7 +467,7 @@
         "preset_out_of_range": "Moet tussen minimum en maximum liggen.",
         "name_exists": "Er is al een ruimte met deze naam.",
         "name_required": "Vul een naam voor de ruimte in.",
-        "pump_overrun_one": "Vul bij een pomp de nadraaitijd (0: niet nadraaien) of de retourtemperatuur in, niet allebei."
+        "pump_overrun_one": "Vul bij vloerverwarming de nadraaitijd (0: niet nadraaien) of de retourtemperatuur in, niet allebei."
       },
       "abort": {
         "reconfigure_successful": "Ruimte bijgewerkt."
