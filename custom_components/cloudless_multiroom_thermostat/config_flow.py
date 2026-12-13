@@ -79,6 +79,7 @@ from .const import (
     CONF_PRESENCE,
     CONF_PUMP,
     CONF_PUMP_OVERRUN,
+    CONF_PUMP_RETURN,
     CONF_PUMP_RUN,
     CONF_ROOM_NAME,
     CONF_SKIP_UNCHANGED,
@@ -734,6 +735,7 @@ def sensors_schema(windows: bool) -> vol.Schema:
                 min=0, max=60, step=1, mode=selector.NumberSelectorMode.BOX, unit_of_measurement="min"
             )
         ),
+        vol.Optional(CONF_PUMP_RETURN): _entities("sensor", device_class="temperature"),
         vol.Required(CONF_PUMP_RUN, default=False): selector.BooleanSelector(),
     }
     if windows:
@@ -847,8 +849,9 @@ class RoomSubentryFlow(ConfigSubentryFlow):
             kept = dict(self._get_reconfigure_subentry().data) if self._editing else {}
             data = {**kept, **{k: v for k, v in self._data.items() if k != "area"}, **user_input}
             data.pop("area", None)
-            if not user_input.get(CONF_PUMP):
-                data.pop(CONF_PUMP, None)  # cleared in the form
+            for key in (CONF_PUMP, CONF_PUMP_RETURN):
+                if not user_input.get(key):
+                    data.pop(key, None)  # cleared in the form
             title = data[CONF_ROOM_NAME]
             if self._editing:
                 return self.async_update_and_abort(

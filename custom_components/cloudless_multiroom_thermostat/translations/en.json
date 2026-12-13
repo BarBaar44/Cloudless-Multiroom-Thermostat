@@ -100,6 +100,7 @@
           "bypass": "Always open (bypass)",
           "pump_switch": "Pump (floor heating)",
           "pump_overrun_minutes": "Pump overrun",
+          "pump_return_sensor": "Pump return temperature",
           "pump_weekly_run": "Weekly pump run"
         },
         "data_description": {
@@ -109,7 +110,8 @@
           "trv_changes_by_hand": "On: a target set on the TRV itself (its knob or its own app) becomes a change by hand on the room, as if it came from the card. Off: the TRV gets the room's target back.",
           "bypass": "Holds this room's TRVs fully open at all times, whatever the room's state, so water always has a way through: for a house where every radiator has a TRV and there is no bypass. The room never drives the heat source; it heats along whenever another room does. On a Sonoff TRVZB the valve is also fixed open (valve opening 100, closing 0).",
           "pump_switch": "Optional. A switch that runs this room's pump, for example for floor heating. It runs while the room asks for heat (start 0.3 °C below its target, or at the hysteresis of a switch heat source, stop at the target), also when the room heats along, and is off otherwise. Set the switch itself to come up off after a power cut or restart, so the pump is off when Home Assistant isn't running.",
-          "pump_overrun_minutes": "Only with a pump. How many minutes the pump keeps circulating after the room stopped asking for heat, so the warm water in a floor spreads evenly. 0: off. A new heat demand carries on as normal.",
+          "pump_overrun_minutes": "Only with a pump. How many minutes the pump keeps circulating after the room stopped asking for heat, so the warm water in a floor spreads evenly. 0: off. A new heat demand carries on as normal. With a pump return temperature this is the most it runs.",
+          "pump_return_sensor": "Optional, with Pump overrun. The return temperature of the floor loop. The overrun stops once the return is within 2 °C of the room temperature, as the heat has then been given off; the overrun minutes are the most it runs. While the sensor can't be read, the minutes decide.",
           "pump_weekly_run": "Off by default, only with a pump. When the pump hasn't run for a week, it runs a few minutes so it doesn't seize, at the same quiet moment as Exercise the TRV valves (daytime, no heat asked, no schedule change soon). The boiler never fires for it and any heat demand stops it. Leave it off when your pump does this itself (many modern pumps, such as Grundfos Alpha or Wilo Yonos, do)."
         }
       },
@@ -414,6 +416,7 @@
             "bypass": "Always open (bypass)",
             "pump_switch": "Pump (floor heating)",
             "pump_overrun_minutes": "Pump overrun",
+            "pump_return_sensor": "Pump return temperature",
             "pump_weekly_run": "Weekly pump run"
           },
           "data_description": {
@@ -423,7 +426,8 @@
             "trv_changes_by_hand": "On: a target set on the TRV itself (its knob or its own app) becomes a change by hand on the room, as if it came from the card. Off: the TRV gets the room's target back.",
             "bypass": "Holds this room's TRVs fully open at all times, whatever the room's state, so water always has a way through: for a house where every radiator has a TRV and there is no bypass. The room never drives the heat source; it heats along whenever another room does. On a Sonoff TRVZB the valve is also fixed open (valve opening 100, closing 0).",
             "pump_switch": "Optional. A switch that runs this room's pump, for example for floor heating. It runs while the room asks for heat (start 0.3 °C below its target, or at the hysteresis of a switch heat source, stop at the target), also when the room heats along, and is off otherwise. Set the switch itself to come up off after a power cut or restart, so the pump is off when Home Assistant isn't running.",
-            "pump_overrun_minutes": "Only with a pump. How many minutes the pump keeps circulating after the room stopped asking for heat, so the warm water in a floor spreads evenly. 0: off. A new heat demand carries on as normal.",
+            "pump_overrun_minutes": "Only with a pump. How many minutes the pump keeps circulating after the room stopped asking for heat, so the warm water in a floor spreads evenly. 0: off. A new heat demand carries on as normal. With a pump return temperature this is the most it runs.",
+            "pump_return_sensor": "Optional, with Pump overrun. The return temperature of the floor loop. The overrun stops once the return is within 2 °C of the room temperature, as the heat has then been given off; the overrun minutes are the most it runs. While the sensor can't be read, the minutes decide.",
             "pump_weekly_run": "Off by default, only with a pump. When the pump hasn't run for a week, it runs a few minutes so it doesn't seize, at the same quiet moment as Exercise the TRV valves (daytime, no heat asked, no schedule change soon). The boiler never fires for it and any heat demand stops it. Leave it off when your pump does this itself (many modern pumps, such as Grundfos Alpha or Wilo Yonos, do)."
           }
         },

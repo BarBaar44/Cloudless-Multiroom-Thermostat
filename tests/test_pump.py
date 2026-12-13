@@ -128,7 +128,7 @@ async def test_room_form_sets_and_clears_the_pump(hass: HomeAssistant, setup) ->
     office = next(s for s in entry.subentries.values() if s.title == "Office")
     flows = hass.config_entries.subentries
     for sensors, expected in (
-        ({**SENSOR_STEP, "pump_switch": PUMP, "pump_weekly_run": True}, PUMP),
+        ({**SENSOR_STEP, "pump_switch": PUMP, "pump_return_sensor": "sensor.floor_return"}, PUMP),
         (SENSOR_STEP, None),
     ):
         result = await entry.start_subentry_reconfigure_flow(hass, office.subentry_id)
@@ -137,6 +137,7 @@ async def test_room_form_sets_and_clears_the_pump(hass: HomeAssistant, setup) ->
         assert result["reason"] == "reconfigure_successful"
         await hass.async_block_till_done()
         assert entry.subentries[office.subentry_id].data.get("pump_switch") == expected
+        assert bool(entry.subentries[office.subentry_id].data.get("pump_return_sensor")) == bool(expected)
 
 
 async def test_pump_overrun_after_the_room_is_warm(hass: HomeAssistant, setup, freezer) -> None:
@@ -176,3 +177,45 @@ async def test_no_overrun_after_a_weekly_run_or_when_off(hass: HomeAssistant, se
     freezer.tick(timedelta(minutes=4))
     await _tick(hass)
     assert calls.last(PUMP)[0] == "turn_off"  # the weekly run ended: no overrun, it never ran for heat
+
+
+async def test_overrun_ends_when_the_return_has_cooled(hass: HomeAssistant, setup, freezer) -> None:
+    entry, calls = setup
+    clock = fake_clock()
+    hass.states.async_set("sensor.floor_return", "30.0", {"device_class": "temperature"})
+    with patch("custom_components.cloudless_multiroom_thermostat.controller._clock", lambda: clock["now"]):
+        await _pump_on(hass, entry, pump_overrun_minutes=30, pump_return_sensor="sensor.floor_return")
+        await _heat(hass, "climate.office")
+        hass.states.async_set(PUMP, "on")
+        hass.states.async_set("sensor.office_temp", "18.0", {"device_class": "temperature"})
+        await _tick(hass)
+        assert calls.last(PUMP)[0] == "turn_on"  # return 12 °C above the room: keep spreading
+
+        hass.states.async_set("sensor.floor_return", "21.0", {"device_class": "temperature"})
+        await _tick(hass)
+        assert calls.last(PUMP)[0] == "turn_on"  # 3 °C above
+
+        hass.states.async_set("sensor.floor_return", "unavailable")
+        await _tick(hass)
+        assert calls.last(PUMP)[0] == "turn_on"  # can't read it: the minutes decide
+
+        hass.states.async_set("sensor.floor_return", "19.5", {"device_class": "temperature"})
+        await _tick(hass)
+        assert calls.last(PUMP)[0] == "turn_off"  # within 2 °C: done, well before 30 minutes
+        assert "Office pump return temperature" in entry.runtime_data._inputs.values()
+
+
+async def test_return_sensor_cannot_stretch_past_the_minutes(hass: HomeAssistant, setup, freezer) -> None:
+    entry, calls = setup
+    clock = fake_clock()
+    hass.states.async_set("sensor.floor_return", "30.0", {"device_class": "temperature"})
+    with patch("custom_components.cloudless_multiroom_thermostat.controller._clock", lambda: clock["now"]):
+        await _pump_on(hass, entry, pump_overrun_minutes=5, pump_return_sensor="sensor.floor_return")
+        await _heat(hass, "climate.office")
+        hass.states.async_set(PUMP, "on")
+        hass.states.async_set("sensor.office_temp", "18.0", {"device_class": "temperature"})
+        await _tick(hass)
+        clock["now"] += 6 * 60
+        freezer.tick(timedelta(minutes=6))
+        await _tick(hass)
+        assert calls.last(PUMP)[0] == "turn_off"  # the minutes are the most it runs

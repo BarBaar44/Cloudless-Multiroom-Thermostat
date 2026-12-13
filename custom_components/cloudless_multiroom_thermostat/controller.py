@@ -80,6 +80,7 @@ from .const import (
     CONF_PRESENCE,
     CONF_PUMP,
     CONF_PUMP_OVERRUN,
+    CONF_PUMP_RETURN,
     CONF_PUMP_RUN,
     CONF_ROOM_NAME,
     CONF_SKIP_UNCHANGED,
@@ -121,6 +122,7 @@ from .const import (
     PAUSE_WINDOW,
     PRESET_ECO,
     PRESET_WARM,
+    PUMP_RETURN_MARGIN,
     RECOMPUTE_COOLDOWN_S,
     REMOTE_TEMP_MIN_INTERVAL_S,
     REMOTE_TEMP_RELEASE,
@@ -467,9 +469,7 @@ class HeatingController:
             for trv in cfg.get(CONF_TRVS) or []:
                 self._inputs[trv] = f"{room.name} TRV"
                 watched[trv] = self._make_trv_listener(room.room_id)
-            if room.pump:
-                self._inputs[room.pump] = f"{room.name} pump"
-                watched[room.pump] = self._on_device_change
+            self._watch_pump(room, watched)
             for number in cfg.get(CONF_EXT_TEMP) or []:
                 watched[number] = self._make_ext_listener(room.room_id)
             for select in cfg.get(CONF_EXT_SELECT) or []:
@@ -494,6 +494,16 @@ class HeatingController:
             # The PID per room steps every minute and the request is sent again (fail safes)
             self._unsubs.append(async_track_time_interval(self.hass, self._async_flow_tick, timedelta(minutes=1)))
         self.scheduler.async_start()
+
+    def _watch_pump(self, room: Room, watched: dict[str, Callable[[Event[EventStateChangedData]], None]]) -> None:
+        """A room's pump switch and its return temperature (#324)."""
+        if not room.pump:
+            return
+        self._inputs[room.pump] = f"{room.name} pump"
+        watched[room.pump] = self._on_device_change
+        if ret := room.config.get(CONF_PUMP_RETURN):
+            self._inputs[ret] = f"{room.name} pump return temperature"
+            watched[ret] = self._on_device_change
 
     def _watch_heat_source(self, watched: dict[str, Callable[[Event[EventStateChangedData]], None]]) -> None:
         for key, what in ((CONF_HEAT_SOURCE_ENTITY, "Heat source"), (CONF_CH_SWITCH, "Central heating switch")):
@@ -1109,10 +1119,23 @@ class HeatingController:
                     self._pump_until[room.room_id] = now + room.pump_overrun
                     self._arm_pump_timer(room.pump_overrun)
             overrun = self._pump_until.get(room.room_id)
-            if overrun is not None and now >= overrun:
+            if overrun is not None and (now >= overrun or self._return_cooled(room)):
                 self._pump_until.pop(room.room_id)
                 overrun = None
             await self._sync_switch(room.pump, for_heat or overrun is not None or self.exercise.room_id == room.room_id)
+
+    def _return_cooled(self, room: Room) -> bool:
+        """The floor loop's return is back near the room temperature: nothing left to spread.
+
+        Without a return sensor, or while it or the room temperature can't be read, False:
+        the overrun minutes decide on their own.
+        """
+        entity_id = room.config.get(CONF_PUMP_RETURN)
+        state = self.hass.states.get(entity_id) if entity_id else None
+        value = _float(state.state) if state is not None else None
+        if value is None or room.current is None:
+            return False
+        return value - room.current <= PUMP_RETURN_MARGIN
 
     def _arm_pump_timer(self, seconds: float) -> None:
         if self._pump_timer is not None:
