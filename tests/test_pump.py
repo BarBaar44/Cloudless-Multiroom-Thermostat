@@ -221,3 +221,24 @@ async def test_return_sensor_cannot_stretch_past_the_minutes(hass: HomeAssistant
         freezer.tick(timedelta(minutes=6))
         await _tick(hass)
         assert calls.last(PUMP)[0] == "turn_off"  # the minutes are the most it runs
+
+
+async def test_return_sensor_without_minutes_stops_at_an_hour(hass: HomeAssistant, setup, freezer) -> None:
+    entry, calls = setup
+    clock = fake_clock()
+    hass.states.async_set("sensor.floor_return", "30.0", {"device_class": "temperature"})
+    with patch("custom_components.cloudless_multiroom_thermostat.controller._clock", lambda: clock["now"]):
+        await _pump_on(hass, entry, pump_return_sensor="sensor.floor_return")  # no minutes
+        await _heat(hass, "climate.office")
+        hass.states.async_set(PUMP, "on")
+        hass.states.async_set("sensor.office_temp", "18.0", {"device_class": "temperature"})
+        await _tick(hass)
+        assert calls.last(PUMP)[0] == "turn_on"  # the return decides
+        clock["now"] += 59 * 60
+        freezer.tick(timedelta(minutes=59))
+        await _tick(hass)
+        assert calls.last(PUMP)[0] == "turn_on"
+        clock["now"] += 2 * 60
+        freezer.tick(timedelta(minutes=2))
+        await _tick(hass)
+        assert calls.last(PUMP)[0] == "turn_off"  # a return stuck warm stops at the built-in hour

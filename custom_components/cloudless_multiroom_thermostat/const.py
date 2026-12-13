@@ -73,6 +73,7 @@ CONF_PUMP_OVERRUN: Final = "pump_overrun_minutes"
 # The floor loop's return temperature: the overrun ends once it is this close to the room
 CONF_PUMP_RETURN: Final = "pump_return_sensor"
 PUMP_RETURN_MARGIN: Final = 2.0  # °C above the room temperature: heat left worth spreading
+PUMP_RETURN_MAX_MIN: Final = 60  # with a return sensor and no overrun minutes: the most it runs
 CONF_WINDOWS: Final = "window_sensors"
 CONF_WINDOW_OPEN_DELAY: Final = "window_open_delay"
 CONF_WINDOW_CLOSE_DELAY: Final = "window_close_delay"

@@ -44,7 +44,7 @@ The gear next to a room edits it, with the same two steps. To put a room in an a
 | TRV external sensor selects | none | Optional. Select entities that tell a TRV to use the external temperature, for example the Sonoff TRVZB temperature sensor select. See below |
 | Always open (bypass) | off | Holds the room's TRVs fully open at all times. See below |
 | Pump (floor heating) | none | Optional. A switch that runs this room's pump while it asks for heat. See [Floor heating pump](#floor-heating-pump) |
-| Pump overrun | 0 min | Minutes the pump keeps circulating after the room stopped asking for heat. 0: off. See [Floor heating pump](#floor-heating-pump) |
+| Pump overrun | empty | Minutes the pump keeps circulating after the room stopped asking for heat. Empty or 0: off; with a return temperature optional, as the most it runs. See [Floor heating pump](#floor-heating-pump) |
 | Pump return temperature | none | Optional. The floor loop's return temperature: the overrun stops once it is within 2 °C of the room. See [Floor heating pump](#floor-heating-pump) |
 | Weekly pump run | off | Runs the pump a few minutes when it hasn't run for a week. See [Floor heating pump](#floor-heating-pump) |
 | Changes on the TRV count as by hand | on | A target set on the TRV itself (its knob or its own app) becomes a change by hand on the room. Off: the TRV gets the room's target back. See below |
@@ -105,7 +105,7 @@ A floor heating group often has its own pump. Give the room a **Pump (floor heat
 
 **Pump overrun** (minutes, 0 = off by default): after the room stops asking for heat, the pump keeps circulating this long, so the warm water left in a floor spreads evenly instead of standing still. A new heat demand during the overrun carries on as normal. There is no overrun after a weekly run (below).
 
-With a **Pump return temperature** (the floor loop's return, for example a DS18B20 on the return pipe), the overrun stops as soon as the return is within 2 °C of the room temperature: the heat has been given off, like a DBE fan stopping when its radiator has cooled. The overrun minutes are then the most it runs. While the sensor or the room temperature can't be read, the minutes decide. This is the room's pump, not the boiler's: the boiler's own pump overrun only runs the boiler pump.
+With a **Pump return temperature** (the floor loop's return, for example a DS18B20 on the return pipe), the overrun stops as soon as the return is within 2 °C of the room temperature: the heat has been given off, like a DBE fan stopping when its radiator has cooled. The overrun minutes are then optional, as the most it runs; left empty, the most is 60 minutes, so a return sensor stuck warm can't keep the pump running. While the sensor or the room temperature can't be read, the minutes (or that hour) decide. This is the room's pump, not the boiler's: the boiler's own pump overrun only runs the boiler pump.
 
 The pump only follows the room: whether the boiler runs is still decided by the rooms that drive it. Set the switch itself to come up **off** after a power cut or restart (on a Shelly: *Default state: off*; in ESPHome: `restore_mode: ALWAYS_OFF`), so the pump is off when Home Assistant isn't running.
 

@@ -726,7 +726,7 @@ def pump_schema() -> dict[Any, Any]:
     """The room's floor heating pump (#324)."""
     return {
         vol.Optional(CONF_PUMP): _entities(["switch", "input_boolean"]),
-        vol.Required(CONF_PUMP_OVERRUN, default=0): selector.NumberSelector(
+        vol.Optional(CONF_PUMP_OVERRUN): selector.NumberSelector(
             selector.NumberSelectorConfig(
                 min=0, max=60, step=1, mode=selector.NumberSelectorMode.BOX, unit_of_measurement="min"
             )
@@ -859,7 +859,7 @@ class RoomSubentryFlow(ConfigSubentryFlow):
             user_input = flatten(user_input)
             data = {**kept, **{k: v for k, v in self._data.items() if k != "area"}, **user_input}
             data.pop("area", None)
-            for key in (CONF_PUMP, CONF_PUMP_RETURN):
+            for key in (CONF_PUMP, CONF_PUMP_RETURN, CONF_PUMP_OVERRUN):
                 if not user_input.get(key):
                     data.pop(key, None)  # cleared in the form
             title = data[CONF_ROOM_NAME]
