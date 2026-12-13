@@ -62,7 +62,7 @@ A radiator valve that doesn't move for a long time (all summer, or in a room tha
 
 A room with a [floor heating pump](rooms.md#floor-heating-pump) and **Weekly pump run** on has its pump run in the same slot, even with this option off.
 
-The last exercise per TRV and pump survives a restart and is in **Download diagnostics**. While a room's valves are open, its **Why this target** shows `valve_exercise`.
+The last exercise per TRV and pump survives a restart and is in **Download diagnostics**. While a room's valves are open, its **Why this target** shows `valve_exercise`, and during the weekly floor heating run `pump_run`. The card shows it on the room, so valves that open or a floor that runs in summer have a reason on screen.
 
 Many TRVs can do this themselves, and then this can stay off: the Sonoff TRVZB exercises its valve every Monday at midnight; the Shelly BLU TRV has clog prevention; the Hive UK7004240 has a `day_of_week` and `trigger_time` for it in Zigbee2MQTT (its valve may not move while `heat_available` is false).
 
