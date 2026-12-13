@@ -183,17 +183,25 @@ def _adjustments(ctl: HeatingController, room: Room) -> list[str]:
             out.append("overshoot_buffer")
     if not room.drives:
         out.append("heats_along")
+    if ctl.early_stop(room.room_id):
+        out.append("early_stop")
     if ctl.exercise.room_id == room.room_id:
-        # What the weekly run moves, so the card can say why valves open or the floor runs
-        moved = room.exercised(ctl.exercise_on())
-        if any(entity_id != room.pump for entity_id in moved):
-            out.append("valve_exercise")
-        if room.pump_run:
-            out.append("pump_run")
+        out.extend(_exercised(ctl, room))
     if ctl.valve_guard.stopped and ctl.is_heating(room):
         out.append("valves_closed")
     if ctl.feature(FEATURE_PRESENCE) and not ctl.presence_home and ctl.scheduler.guest_active():
         out.append("guest_mode")
     if not ctl.present and ctl.scheduler.keeps_when_away(room):
         out.append("kept_when_away")
+    return out
+
+
+def _exercised(ctl: HeatingController, room: Room) -> list[str]:
+    """What the weekly run moves, so the card can say why valves open or the floor runs."""
+    out = []
+    moved = room.exercised(ctl.exercise_on())
+    if any(entity_id != room.pump for entity_id in moved):
+        out.append("valve_exercise")
+    if room.pump_run:
+        out.append("pump_run")
     return out

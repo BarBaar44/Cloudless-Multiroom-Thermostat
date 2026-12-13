@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Stop top-ups early by the predicted coast** ([#164](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/164)). Off by default, on the learning features page. Once a room is warm, the water in the radiators keeps lifting it after each reheat. With this on, a top-up ends below the target and the coast does the rest: half the predicted coast to start with, stepping up while top-ups still reach the target and back when one ends below, at most 0.3 °C. Only where the hold profile has proven itself (5 predictions with a median error within 0.15 °C, 15 after 15:00), and only for the heat source: the room and its TRVs keep their target. See [Stopping top-ups early](docs/learning.md#stopping-top-ups-early).
+
 ## 2.3.2
 
 A steadier hold with Flow from the integration, and two small fixes in the card and the room form.

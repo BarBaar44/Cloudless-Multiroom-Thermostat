@@ -141,3 +141,74 @@ def test_flow_mode_top_ups_before_353_have_no_request() -> None:
     assert hold_core.record(episode, {"samples": _top_up()}, [])["measure"]["flow_req_max"] is None
     sent = {**episode, "flow_req_source": "integration"}
     assert hold_core.record(sent, {"samples": _top_up()}, [])["measure"]["flow_req_max"] == 40.0
+
+
+def _proven(
+    room_id: str = "r1", block: str = "10_13", coast: float = 0.4, error: float = 0.1, n: int = 6
+) -> list[dict]:
+    """Hold records of one room and block, each predicted within error."""
+    return [
+        {
+            "room_id": room_id,
+            "block": block,
+            "band": "0_8",
+            "measure": {"coast": coast},
+            "prediction": {"coast": coast, "error": error if i % 2 else -error},
+        }
+        for i in range(n)
+    ]
+
+
+def test_early_stop_starts_at_half_the_predicted_coast() -> None:
+    """Half the predicted coast to start with, rounded to 0.1 (#164)."""
+    stop = hold_core.early_stop(_proven(coast=0.4), "r1", "10_13", "0_8")
+    assert stop == {"offset": 0.2, "coast": 0.4, "factor": 0.5, "error": 0.1, "n": 6}
+    assert hold_core.early_stop(_proven(coast=0.4), "r1", "10_13", "0_8", factor=1.0)["offset"] == 0.3  # capped
+
+
+def test_no_early_stop_before_the_model_proved_itself() -> None:
+    assert hold_core.early_stop(_proven(n=4), "r1", "10_13", "0_8") is None  # too few coasts and predictions
+    assert hold_core.early_stop(_proven(error=0.2), "r1", "10_13", "0_8") is None  # predictions too far off
+    assert hold_core.early_stop(_proven(coast=0.05), "r1", "10_13", "0_8") is None  # nothing left to stop
+    assert hold_core.early_stop(_proven(), "r1", "13_15", "0_8") is None  # another time of day
+    assert hold_core.early_stop(_proven(), "r2", "10_13", "0_8") is None  # another room
+    assert hold_core.early_stop(_proven(), "r1", None, "0_8") is None
+    unpredicted = [{**r, "prediction": None} for r in _proven(n=9)]
+    assert hold_core.early_stop(unpredicted, "r1", "10_13", "0_8") is None
+
+
+def test_evening_needs_more_predictions() -> None:
+    """After 15:00 the coast is largest and its bias still moves: 15 predictions first."""
+    assert hold_core.early_stop(_proven(block="15_24", n=14), "r1", "15_24", "0_8") is None
+    assert hold_core.early_stop(_proven(block="15_24", n=15), "r1", "15_24", "0_8")["offset"] == 0.2
+
+
+def _stopped(at_off: float, coast: float) -> dict:
+    return {"early_stop": 0.2, "measure": {"at_off": at_off, "coast": coast}}
+
+
+def test_factor_steps_up_after_three_good_top_ups_and_back_on_a_miss() -> None:
+    state = None
+    for _ in range(3):
+        state = hold_core.next_factor(state, _stopped(-0.2, 0.25))  # peaked 0.05 above target
+    assert state == {"factor": 0.6, "streak": 0}
+    state = hold_core.next_factor(state, _stopped(-0.2, 0.2))  # exactly on target counts as reached
+    assert state == {"factor": 0.6, "streak": 1}
+    state = hold_core.next_factor(state, _stopped(-0.2, 0.1))  # ended below target
+    assert state == {"factor": 0.5, "streak": 0}
+    assert hold_core.next_factor(state, _stopped(-0.2, 0.1)) == {"factor": 0.5, "streak": 0}  # never below the start
+    capped = {"factor": 1.0, "streak": 2}
+    assert hold_core.next_factor(capped, _stopped(0.0, 0.1)) == {"factor": 1.0, "streak": 0}
+
+
+def test_factor_ignores_top_ups_without_an_early_stop() -> None:
+    assert hold_core.next_factor(None, {"measure": {"at_off": 0.0, "coast": 0.3}}) is None
+    assert hold_core.next_factor(None, {"early_stop": 0.2, "measure": {"reason": "too_short"}}) is None
+
+
+def test_record_keeps_the_early_stop() -> None:
+    samples = [{**x, "early_stop": 0.2 if i > 3 else 0.0} for i, x in enumerate(_top_up())]
+    ep = {"start": samples[0]["t"], "room_id": "r1", "outdoor_avg": 5.0, "params": {}, "valid": True}
+    rec = hold_core.record(ep, {"samples": samples}, [])
+    assert rec["early_stop"] == 0.2
+    assert "early_stop" not in hold_core.record(ep, {"samples": _top_up()}, [])

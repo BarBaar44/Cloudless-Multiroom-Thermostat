@@ -157,6 +157,7 @@ CONF_LEARN_KD: Final = "learn_kd"
 CONF_LEARN_INTEGRAL: Final = "learn_integral"
 CONF_LEARN_DIYLESS: Final = "learn_diyless"  # read boiler telemetry from a DIYLess on stock firmware
 CONF_LEARN_AUTO_APPLY: Final = "learn_auto_apply"  # write the PID advice to the Kp/Ki numbers
+CONF_LEARN_EARLY_STOP: Final = "learn_early_stop"  # stop top-ups early by the predicted coast (#164)
 CONF_LEARN_CURVE: Final = "learn_curve"  # the flow limit follows the outdoor temperature per band (#75)
 CURVE_BANDS: Final = ("below_0", "0_8", "8_15", "above_15")  # the learning's outdoor bands
 
