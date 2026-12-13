@@ -974,6 +974,46 @@
     "valves_closed": {
       "title": "Heat request of {system} stopped: every valve is closed",
       "description": "Rooms ask for heat, but every TRV has said it is closed for a while: {trvs}. The heat request is stopped so the boiler doesn't fire into a closed circuit, and comes back as soon as a valve opens.\n\nCommon causes: a TRV that fell back to its own sensor (a Sonoff TRVZB does after 2 hours without an external temperature), a stuck valve, or a house where every radiator has a TRV and there is no bypass. One room set to Always open (bypass) keeps a way through."
+    },
+    "no_outdoor": {
+      "title": "No outdoor temperature in {system}",
+      "description": "The learning features are on, but no outdoor temperature is set. Without it, gas per degree-day and the night model don't run, warm-ups are learned as if the weather were always the same, and comfort times and the heating curve can't follow the weather.\n\nSubmit to pick the sensor (your boiler's outdoor sensor, a weather station, or a template on your weather entity's temperature). It goes into the learning settings, where you can change it later.",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Outdoor temperature for {system}",
+            "description": "The sensor that gives the outdoor temperature.",
+            "data": {
+              "learn_outdoor": "Outdoor temperature"
+            }
+          }
+        },
+        "abort": {
+          "system_gone": "This heating system no longer exists."
+        }
+      }
+    },
+    "no_flame": {
+      "title": "No burner flame sensor in {system}",
+      "description": "The learning features are on, but no burner flame sensor is set. Without it, short cycling can't be seen in the warm-ups, and the day's gas can't be split into hot water and heating.\n\nSubmit to pick the flame sensor (OpenTherm Gateway, thermostat.yaml and EMS-ESP have one). It goes into the learning settings, where you can change it later.",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Burner flame for {system}",
+            "description": "The binary sensor that is on while the burner burns.",
+            "data": {
+              "learn_flame": "Burner flame"
+            }
+          }
+        },
+        "abort": {
+          "system_gone": "This heating system no longer exists."
+        }
+      }
+    },
+    "silent_inputs": {
+      "title": "Sensors or TRVs gone quiet in {system}",
+      "description": "These have not reported for hours, or are not found:\n{inputs}\n\nA room whose temperature sensor is quiet heats on an old temperature; a quiet TRV may not get its target. Check the device's battery and connection (Zigbee, Wi-Fi), or pick another entity in Edit room. This goes away by itself once they report again."
     }
   }
 }

@@ -974,6 +974,46 @@
     "valves_closed": {
       "title": "Warmtevraag van {system} gestopt: alle kranen zijn dicht",
       "description": "Ruimtes vragen om warmte, maar elke TRV meldt al een tijdje dat hij dicht is: {trvs}. De warmtevraag is gestopt zodat de ketel niet stookt op een dicht circuit, en komt terug zodra een kraan opengaat.\n\nVeelvoorkomende oorzaken: een TRV die terugviel op zijn eigen sensor (een Sonoff TRVZB doet dat na 2 uur zonder externe temperatuur), een vastzittende kraan, of een huis waar elke radiator een TRV heeft en er geen bypass is. Eén ruimte op Altijd open (bypass) houdt een weg open."
+    },
+    "no_outdoor": {
+      "title": "Geen buitentemperatuur in {system}",
+      "description": "De leerfuncties staan aan, maar er is geen buitentemperatuur ingesteld. Zonder die draaien gas per graaddag en het nachtmodel niet, worden opwarmingen geleerd alsof het weer altijd hetzelfde is, en kunnen comforttijden en de stooklijn het weer niet volgen.\n\nVerstuur om de sensor te kiezen (de buitensensor van je CV, een weerstation, of een template op de temperatuur van je weerentiteit). Hij komt in de instellingen van de leerfuncties, waar je hem later kunt wijzigen.",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Buitentemperatuur voor {system}",
+            "description": "De sensor die de buitentemperatuur geeft.",
+            "data": {
+              "learn_outdoor": "Buitentemperatuur"
+            }
+          }
+        },
+        "abort": {
+          "system_gone": "Dit verwarmingssysteem bestaat niet meer."
+        }
+      }
+    },
+    "no_flame": {
+      "title": "Geen brandervlam-sensor in {system}",
+      "description": "De leerfuncties staan aan, maar er is geen sensor voor de brandervlam ingesteld. Zonder die is pendelen in de opwarmingen niet te zien, en kan het gas van de dag niet verdeeld worden over warm water en verwarming.\n\nVerstuur om de vlamsensor te kiezen (OpenTherm Gateway, thermostat.yaml en EMS-ESP hebben er een). Hij komt in de instellingen van de leerfuncties, waar je hem later kunt wijzigen.",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Brandervlam voor {system}",
+            "description": "De binaire sensor die aan is zolang de brander brandt.",
+            "data": {
+              "learn_flame": "Brandervlam"
+            }
+          }
+        },
+        "abort": {
+          "system_gone": "Dit verwarmingssysteem bestaat niet meer."
+        }
+      }
+    },
+    "silent_inputs": {
+      "title": "Sensoren of TRV's stil in {system}",
+      "description": "Deze hebben al uren niets gemeld, of zijn niet gevonden:\n{inputs}\n\nEen ruimte waarvan de temperatuursensor stil is, verwarmt op een oude temperatuur; een stille TRV krijgt zijn doeltemperatuur misschien niet. Controleer de batterij en de verbinding (Zigbee, wifi) van het apparaat, of kies een andere entiteit bij Ruimte bewerken. Dit verdwijnt vanzelf zodra ze weer melden."
     }
   }
 }

@@ -1,0 +1,106 @@
+"""What's missing (#311): repairs for missing learning inputs and quiet sensors, nothing changed by itself."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import issue_registry as ir
+
+from custom_components.cloudless_multiroom_thermostat.const import DOMAIN
+from custom_components.cloudless_multiroom_thermostat.repairs import async_create_fix_flow
+
+from . import test_learning
+from .test_integration import TRV_ATTRS, _tick
+from .test_learning import EXP, _setup
+
+_tmp_config_dir = test_learning._tmp_config_dir
+_no_device_writes = test_learning._no_device_writes
+
+
+def _issue(hass: HomeAssistant, key: str, entry) -> ir.IssueEntry | None:
+    return ir.async_get(hass).async_get_issue(DOMAIN, f"{key}_{entry.entry_id}")
+
+
+async def test_nothing_missing_with_everything_set(hass: HomeAssistant) -> None:
+    entry = await _setup(hass, EXP)
+    await _tick(hass)
+    assert _issue(hass, "no_outdoor", entry) is None
+    assert _issue(hass, "no_flame", entry) is None
+    assert _issue(hass, "silent_inputs", entry) is None
+
+
+async def test_learning_off_asks_for_nothing(hass: HomeAssistant) -> None:
+    entry = await _setup(hass, {})
+    await _tick(hass)
+    assert _issue(hass, "no_outdoor", entry) is None
+    assert _issue(hass, "no_flame", entry) is None
+
+
+async def test_missing_outdoor_and_flame_are_fixed_in_the_repair(hass: HomeAssistant) -> None:
+    options = {k: v for k, v in EXP.items() if k not in ("learn_outdoor", "learn_flame")}
+    entry = await _setup(hass, options)
+    await _tick(hass)
+    issue = _issue(hass, "no_outdoor", entry)
+    assert issue is not None
+    assert issue.is_fixable
+    assert issue.translation_placeholders == {"system": "Heating"}
+    assert _issue(hass, "no_flame", entry) is not None
+    assert "learn_outdoor" not in entry.options  # nothing set by itself
+
+    flow = await async_create_fix_flow(hass, issue.issue_id, issue.data)
+    flow.hass = hass
+    result = await flow.async_step_init()
+    assert result["step_id"] == "init"
+    assert [str(k) for k in result["data_schema"].schema] == ["learn_outdoor"]
+    result = await flow.async_step_init({"learn_outdoor": "sensor.outdoor"})
+    assert result["type"] == "create_entry"
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.options["learn_outdoor"] == "sensor.outdoor"
+    assert _issue(hass, "no_outdoor", entry) is None  # gone after the reload
+    assert _issue(hass, "no_flame", entry) is not None
+
+    flame = _issue(hass, "no_flame", entry)
+    flow = await async_create_fix_flow(hass, flame.issue_id, flame.data)
+    flow.hass = hass
+    result = await flow.async_step_init()
+    assert [str(k) for k in result["data_schema"].schema] == ["learn_flame"]
+
+
+async def test_fix_flow_for_a_removed_system_aborts(hass: HomeAssistant) -> None:
+    flow = await async_create_fix_flow(hass, "no_flame_x", {"entry_id": "gone", "key": "no_flame"})
+    flow.hass = hass
+    result = await flow.async_step_init()
+    assert result["reason"] == "system_gone"
+
+
+async def test_quiet_sensor_and_trv_raise_a_repair_until_they_report(hass: HomeAssistant, freezer) -> None:
+    entry = await _setup(hass, EXP)
+    freezer.tick(timedelta(hours=7))
+    await _tick(hass)
+    issue = _issue(hass, "silent_inputs", entry)
+    assert issue is not None
+    assert not issue.is_fixable
+    inputs = issue.translation_placeholders["inputs"]
+    assert "- Living temperature sensor: sensor.living_temp (7 h)" in inputs
+    assert "- Office TRV: climate.trv_office (7 h)" in inputs
+
+    # Each reports again (same value counts: it reported)
+    for entity_id in ("sensor.living_temp", "sensor.office_temp"):
+        state = hass.states.get(entity_id)
+        hass.states.async_set(entity_id, state.state, state.attributes, force_update=True)
+    for trv in ("climate.trv_living", "climate.trv_office"):
+        hass.states.async_set(trv, "heat", TRV_ATTRS, force_update=True)
+    freezer.tick(timedelta(minutes=16))
+    await _tick(hass)
+    assert _issue(hass, "silent_inputs", entry) is None
+
+
+async def test_removed_sensor_is_reported_as_not_found(hass: HomeAssistant, freezer) -> None:
+    entry = await _setup(hass, EXP)
+    hass.states.async_remove("climate.trv_office")
+    freezer.tick(timedelta(minutes=16))
+    await _tick(hass)
+    issue = _issue(hass, "silent_inputs", entry)
+    assert issue is not None
+    assert issue.translation_placeholders["inputs"] == "- Office TRV: climate.trv_office (not found)"
