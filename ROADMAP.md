@@ -139,11 +139,12 @@ Released 2026-12-13. A small release between milestones.
 
 ### v2.3: floor heating and an easier start
 
-Milestone [v2.3.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/6).
+Released 2026-12-13. Milestone [v2.3.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/6).
 
 - **Floor heating pump per room** ([#324](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/324)): an optional pump switch per room that runs while the room asks for heat, and an opt-in weekly run in the valve exercise slot so it doesn't seize.
 - **Learning on from the start, observing only** ([#309](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/309)): new systems start with the learning features on; everything that writes (applying PID advice, the heating curve) stays off.
 - **Heat source found for you** ([#310](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/310)): setup offers the OTGW, DIYLess, EMS-ESP or `thermostat.yaml` it finds, always confirmed by you.
+- **Two card fixes:** the room that sets the flow is shown driving the boiler ([#342](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/342)), and the Boiler view takes its flow, return and flow setpoint entities from the integration ([#343](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/343)).
 
 ### v2.4: try it first
 
