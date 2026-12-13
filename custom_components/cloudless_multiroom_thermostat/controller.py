@@ -239,16 +239,15 @@ class Room:
     def pump_overrun(self) -> float:
         """Seconds the pump may keep running after the room stopped asking for heat (#324).
 
-        The overrun minutes; with a return temperature sensor they are optional, as the
-        return ends the overrun: without minutes a built-in maximum keeps a sensor stuck
-        warm from running the pump forever.
+        Either the overrun minutes, or with a return temperature sensor (the form takes one
+        of the two) until the return has cooled, at most a built-in hour so a sensor stuck
+        warm can't run the pump forever.
         """
         if not self.pump:
             return 0.0
-        minutes = float(self.config.get(CONF_PUMP_OVERRUN) or 0)
-        if minutes <= 0 and self.config.get(CONF_PUMP_RETURN):
-            minutes = PUMP_RETURN_MAX_MIN
-        return 60.0 * minutes
+        if self.config.get(CONF_PUMP_RETURN):
+            return 60.0 * PUMP_RETURN_MAX_MIN
+        return 60.0 * float(self.config.get(CONF_PUMP_OVERRUN) or 0)
 
     def exercised(self, valves: bool) -> list[str]:
         """What a weekly exercise of this room moves: its TRVs (valve exercise on) and its pump (weekly run on)."""

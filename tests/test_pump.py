@@ -186,7 +186,7 @@ async def test_overrun_ends_when_the_return_has_cooled(hass: HomeAssistant, setu
     clock = fake_clock()
     hass.states.async_set("sensor.floor_return", "30.0", {"device_class": "temperature"})
     with patch("custom_components.cloudless_multiroom_thermostat.controller._clock", lambda: clock["now"]):
-        await _pump_on(hass, entry, pump_overrun_minutes=30, pump_return_sensor="sensor.floor_return")
+        await _pump_on(hass, entry, pump_return_sensor="sensor.floor_return")
         await _heat(hass, "climate.office")
         hass.states.async_set(PUMP, "on")
         hass.states.async_set("sensor.office_temp", "18.0", {"device_class": "temperature"})
@@ -205,22 +205,6 @@ async def test_overrun_ends_when_the_return_has_cooled(hass: HomeAssistant, setu
         await _tick(hass)
         assert calls.last(PUMP)[0] == "turn_off"  # within 2 °C: done, well before 30 minutes
         assert "Office pump return temperature" in entry.runtime_data._inputs.values()
-
-
-async def test_return_sensor_cannot_stretch_past_the_minutes(hass: HomeAssistant, setup, freezer) -> None:
-    entry, calls = setup
-    clock = fake_clock()
-    hass.states.async_set("sensor.floor_return", "30.0", {"device_class": "temperature"})
-    with patch("custom_components.cloudless_multiroom_thermostat.controller._clock", lambda: clock["now"]):
-        await _pump_on(hass, entry, pump_overrun_minutes=5, pump_return_sensor="sensor.floor_return")
-        await _heat(hass, "climate.office")
-        hass.states.async_set(PUMP, "on")
-        hass.states.async_set("sensor.office_temp", "18.0", {"device_class": "temperature"})
-        await _tick(hass)
-        clock["now"] += 6 * 60
-        freezer.tick(timedelta(minutes=6))
-        await _tick(hass)
-        assert calls.last(PUMP)[0] == "turn_off"  # the minutes are the most it runs
 
 
 async def test_return_sensor_without_minutes_stops_at_an_hour(hass: HomeAssistant, setup, freezer) -> None:
@@ -242,3 +226,24 @@ async def test_return_sensor_without_minutes_stops_at_an_hour(hass: HomeAssistan
         freezer.tick(timedelta(minutes=2))
         await _tick(hass)
         assert calls.last(PUMP)[0] == "turn_off"  # a return stuck warm stops at the built-in hour
+
+
+async def test_form_wants_minutes_or_return_not_both(hass: HomeAssistant, setup) -> None:
+    entry, _ = setup
+    office = next(s for s in entry.subentries.values() if s.title == "Office")
+    flows = hass.config_entries.subentries
+    result = await entry.start_subentry_reconfigure_flow(hass, office.subentry_id)
+    result = await flows.async_configure(result["flow_id"], _room_step("Office"))
+    for pump in (
+        {"pump_switch": PUMP},  # neither
+        {"pump_switch": PUMP, "pump_overrun_minutes": 10, "pump_return_sensor": "sensor.floor_return"},  # both
+    ):
+        result = await flows.async_configure(result["flow_id"], {**SENSOR_STEP, "pump": pump})
+        assert result["errors"] == {"base": "pump_overrun_one"}
+        assert result["step_id"] == "sensors"
+    result = await flows.async_configure(
+        result["flow_id"], {**SENSOR_STEP, "pump": {"pump_switch": PUMP, "pump_overrun_minutes": 0}}
+    )
+    assert result["reason"] == "reconfigure_successful"  # 0 is a choice: no overrun
+    await hass.async_block_till_done()
+    assert entry.subentries[office.subentry_id].data["pump_overrun_minutes"] == 0

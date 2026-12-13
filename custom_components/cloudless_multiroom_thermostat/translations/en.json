@@ -118,8 +118,8 @@
             },
             "data_description": {
               "pump_switch": "Optional. A switch that runs this room's pump, for example for floor heating. It runs while the room asks for heat (start 0.3 °C below its target, or at the hysteresis of a switch heat source, stop at the target), also when the room heats along, and is off otherwise. Set the switch itself to come up off after a power cut or restart, so the pump is off when Home Assistant isn't running.",
-              "pump_overrun_minutes": "Only with a pump. How many minutes the pump keeps circulating after the room stopped asking for heat, so the warm water in a floor spreads evenly. Empty or 0: off. A new heat demand carries on as normal. With a pump return temperature this is optional: the return decides, and this is only the most it runs (60 minutes when empty).",
-              "pump_return_sensor": "Optional. The return temperature of the floor loop. After the room stopped asking for heat, the pump keeps circulating until the return is within 2 °C of the room temperature, as the heat has then been given off: at most the overrun minutes, or 60 minutes when those are empty. While the sensor can't be read, the overrun minutes decide.",
+              "pump_overrun_minutes": "How many minutes the pump keeps circulating after the room stopped asking for heat, so the warm water in a floor spreads evenly. 0: no overrun. A new heat demand carries on as normal. With a pump, fill in this or the return temperature, not both.",
+              "pump_return_sensor": "The return temperature of the floor loop, instead of the overrun minutes. After the room stopped asking for heat, the pump keeps circulating until the return is within 2 °C of the room temperature, as the heat has then been given off; at most an hour, also while the sensor can't be read.",
               "pump_weekly_run": "Off by default, only with a pump. When the pump hasn't run for a week, it runs a few minutes so it doesn't seize, at the same quiet moment as Exercise the TRV valves (daytime, no heat asked, no schedule change soon). The boiler never fires for it and any heat demand stops it. Leave it off when your pump does this itself (many modern pumps, such as Grundfos Alpha or Wilo Yonos, do)."
             }
           }
@@ -135,6 +135,9 @@
     },
     "abort": {
       "already_configured": "This heat source already belongs to a heating system. Add the rooms there instead."
+    },
+    "error": {
+      "pump_overrun_one": "With a pump, fill in either the overrun minutes (0: no overrun) or the return temperature, not both."
     }
   },
   "options": {
@@ -444,8 +447,8 @@
               },
               "data_description": {
                 "pump_switch": "Optional. A switch that runs this room's pump, for example for floor heating. It runs while the room asks for heat (start 0.3 °C below its target, or at the hysteresis of a switch heat source, stop at the target), also when the room heats along, and is off otherwise. Set the switch itself to come up off after a power cut or restart, so the pump is off when Home Assistant isn't running.",
-                "pump_overrun_minutes": "Only with a pump. How many minutes the pump keeps circulating after the room stopped asking for heat, so the warm water in a floor spreads evenly. Empty or 0: off. A new heat demand carries on as normal. With a pump return temperature this is optional: the return decides, and this is only the most it runs (60 minutes when empty).",
-                "pump_return_sensor": "Optional. The return temperature of the floor loop. After the room stopped asking for heat, the pump keeps circulating until the return is within 2 °C of the room temperature, as the heat has then been given off: at most the overrun minutes, or 60 minutes when those are empty. While the sensor can't be read, the overrun minutes decide.",
+                "pump_overrun_minutes": "How many minutes the pump keeps circulating after the room stopped asking for heat, so the warm water in a floor spreads evenly. 0: no overrun. A new heat demand carries on as normal. With a pump, fill in this or the return temperature, not both.",
+                "pump_return_sensor": "The return temperature of the floor loop, instead of the overrun minutes. After the room stopped asking for heat, the pump keeps circulating until the return is within 2 °C of the room temperature, as the heat has then been given off; at most an hour, also while the sensor can't be read.",
                 "pump_weekly_run": "Off by default, only with a pump. When the pump hasn't run for a week, it runs a few minutes so it doesn't seize, at the same quiet moment as Exercise the TRV valves (daytime, no heat asked, no schedule change soon). The boiler never fires for it and any heat demand stops it. Leave it off when your pump does this itself (many modern pumps, such as Grundfos Alpha or Wilo Yonos, do)."
               }
             }
@@ -463,7 +466,8 @@
         "max_below_min": "Maximum must be higher than minimum.",
         "preset_out_of_range": "Must be between minimum and maximum.",
         "name_exists": "A room with this name already exists.",
-        "name_required": "Enter a room name."
+        "name_required": "Enter a room name.",
+        "pump_overrun_one": "With a pump, fill in either the overrun minutes (0: no overrun) or the return temperature, not both."
       },
       "abort": {
         "reconfigure_successful": "Room updated."
