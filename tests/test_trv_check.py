@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import time
-from typing import Any
 from unittest.mock import patch
 
 from homeassistant.core import HomeAssistant
@@ -21,7 +19,7 @@ from custom_components.cloudless_multiroom_thermostat.trv_check import (
 )
 
 from . import test_integration
-from .test_integration import TRV_ATTRS, _heat, _tick
+from .test_integration import TRV_ATTRS, _heat, _tick, fake_clock
 
 setup = test_integration.setup
 
@@ -145,7 +143,7 @@ async def test_room_that_ignores_changes_on_the_trv_sends_its_target_back(hass: 
 
 async def test_trv_that_never_answers_is_resent_once_then_repaired(hass: HomeAssistant, setup) -> None:
     entry, calls = setup
-    clock: dict[str, Any] = {"now": time.monotonic()}  # after the sends the setup made
+    clock = fake_clock()
     with patch("custom_components.cloudless_multiroom_thermostat.controller._clock", lambda: clock["now"]):
         calls.clear()
         await _heat(hass, "climate.office")  # the fake TRV never reports 18

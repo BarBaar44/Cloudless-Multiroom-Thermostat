@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import time
-from typing import Any
 from unittest.mock import patch
 
 from homeassistant.core import HomeAssistant
@@ -11,7 +9,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 from . import test_integration
-from .test_integration import TRV_ATTRS, _heat, _tick
+from .test_integration import TRV_ATTRS, _heat, _tick, fake_clock
 
 setup = test_integration.setup
 
@@ -54,7 +52,7 @@ async def test_bypass_beats_a_window_and_a_knob(hass: HomeAssistant, setup) -> N
 async def test_bypass_room_is_an_open_path_for_the_closed_valves_guard(hass: HomeAssistant, setup) -> None:
     entry, _calls = setup
     await _bypass_hallway(hass, entry)
-    clock: dict[str, Any] = {"now": time.monotonic()}  # after the sends the setup made
+    clock = fake_clock()
     with patch("custom_components.cloudless_multiroom_thermostat.controller._clock", lambda: clock["now"]):
         await _heat(hass, "climate.living")
         for trv in ("climate.trv_living", "climate.trv_office", "climate.trv_hallway"):

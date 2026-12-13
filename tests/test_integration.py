@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import time
 from datetime import timedelta
 from typing import Any
@@ -66,6 +67,15 @@ SYSTEM = {
     "external_temp_heartbeat": 60,
 }
 TRV_ATTRS = {"temperature": 15, "min_temp": 5, "max_temp": 30, "target_temp_step": 0.5}
+
+
+def fake_clock() -> dict[str, Any]:
+    """A clock for patching controller._clock: after the sends the setup made, in whole seconds.
+
+    Whole seconds keep the steps a test adds exact: time.monotonic() + 300 - time.monotonic() can come out as
+    299.99999999999994, just under a 300 s delay, depending on how long the machine has been up.
+    """
+    return {"now": float(math.ceil(time.monotonic()))}
 
 
 class Calls:
