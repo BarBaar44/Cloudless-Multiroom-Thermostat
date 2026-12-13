@@ -86,7 +86,9 @@ async def _setup(hass: HomeAssistant, options: dict, extra_rooms: tuple[dict, ..
     )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    # The start tasks (live data, gas split, curve, heat-up models) run in the background: let them finish, so a
+    # test's patches and files don't race them
+    await hass.async_block_till_done(wait_background_tasks=True)
     return entry
 
 
