@@ -650,6 +650,11 @@
           }
         }
       }
+    },
+    "button": {
+      "export_learning_data": {
+        "name": "Export learning data"
+      }
     }
   },
   "services": {
@@ -869,6 +874,15 @@
     },
     "export_failed": {
       "message": "The learning data could not be exported: {error}"
+    },
+    "export_ready_title": {
+      "message": "Learning data exported"
+    },
+    "export_ready": {
+      "message": "Your anonymized learning data is in `{path}` ({warm_ups} warm-ups). Nothing was sent anywhere: open the file and check it first if you like.\n\nTo share it, [open a new Learning data issue]({issue_url}) and drag the file into it. One issue per export."
+    },
+    "export_download": {
+      "message": "[Download the file]({url}) (link valid for a day)."
     }
   },
   "issues": {

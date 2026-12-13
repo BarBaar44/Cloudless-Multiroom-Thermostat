@@ -650,6 +650,11 @@
           }
         }
       }
+    },
+    "button": {
+      "export_learning_data": {
+        "name": "Leerdata exporteren"
+      }
     }
   },
   "services": {
@@ -869,6 +874,15 @@
     },
     "export_failed": {
       "message": "De leerdata konden niet worden geëxporteerd: {error}"
+    },
+    "export_ready_title": {
+      "message": "Leerdata geëxporteerd"
+    },
+    "export_ready": {
+      "message": "Je geanonimiseerde leerdata staan in `{path}` ({warm_ups} opwarmingen). Er is niets verstuurd: open het bestand en controleer het eerst als je wilt.\n\nOm ze te delen: [open een nieuwe Learning data-issue]({issue_url}) en sleep het bestand erin. Eén issue per export."
+    },
+    "export_download": {
+      "message": "[Download het bestand]({url}) (link een dag geldig)."
     }
   },
   "issues": {

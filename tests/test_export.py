@@ -125,3 +125,53 @@ def test_scrubber_times_and_unknown_rooms() -> None:
     assert scrub.time("2026-12-01Tnot a time") == "2026-12-01Tnot a time"
     assert scrub({"room_id": "b"}) == {"room_id": "room_2"}  # a room that is gone still gets a number
     assert scrub({"room_id": None, "name": "x"}) == {"room_id": None}
+
+
+def _notification(hass: HomeAssistant) -> dict:
+    from homeassistant.components import persistent_notification
+
+    notes = persistent_notification._async_get_or_create_notifications(hass)
+    return next(n for key, n in notes.items() if key.startswith(f"{DOMAIN}_export_"))
+
+
+async def test_export_button_writes_file_and_links_an_issue(hass: HomeAssistant) -> None:
+    """One click: the file is written and a notification links a prefilled new issue. Nothing is sent."""
+    entry = await _setup(hass, {**EXP, "learn_gas": None})
+    runner = entry.runtime_data.learning
+    _seed(runner, _living_id(entry), "gone")
+    button = next(s.entity_id for s in hass.states.async_all("button") if s.entity_id.endswith("export_learning_data"))
+    await hass.services.async_call("button", "press", {"entity_id": button}, blocking=True)
+    folder = hass.config.path(DOMAIN, "export")
+    files = [f for f in os.listdir(folder) if export.FILE_NAME.fullmatch(f)]
+    assert len(files) == 1
+    note = _notification(hass)
+    assert "template=learning-data.yml" in note["message"]
+    assert files[0] in note["message"]
+    assert "Download" not in note["message"]  # no web server in this test
+
+
+async def test_export_action_returns_issue_url(hass: HomeAssistant) -> None:
+    entry = await _setup(hass, {**EXP, "learn_gas": None})
+    _seed(entry.runtime_data.learning, _living_id(entry), "gone")
+    result = await hass.services.async_call(DOMAIN, "export_learning_data", {}, blocking=True, return_response=True)
+    assert result["issue_url"].startswith(export.ISSUE_URL + "?template=learning-data.yml&title=Learning+data")
+
+
+async def test_export_download_link(hass: HomeAssistant, hass_client) -> None:
+    """With the web server, the notification links the file; only export files are served."""
+    from homeassistant.setup import async_setup_component
+
+    assert await async_setup_component(hass, "http", {})
+    entry = await _setup(hass, {**EXP, "learn_gas": None})
+    _seed(entry.runtime_data.learning, _living_id(entry), "gone")
+    result = await hass.services.async_call(DOMAIN, "export_learning_data", {}, blocking=True, return_response=True)
+    name = os.path.basename(result["path"])
+    message = _notification(hass)["message"]
+    assert f"{export.DOWNLOAD_URL}/{name}?authSig=" in message
+    client = await hass_client()
+    response = await client.get(f"{export.DOWNLOAD_URL}/{name}")
+    assert response.status == 200
+    assert "attachment" in response.headers["Content-Disposition"]
+    assert json.loads(await response.text())["about"]["integration"] == DOMAIN
+    assert (await client.get(f"{export.DOWNLOAD_URL}/README.md")).status == 404
+    assert (await client.get(f"{export.DOWNLOAD_URL}/learning-data-20261213-0900.json")).status == 404

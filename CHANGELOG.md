@@ -3,7 +3,7 @@
 ## Unreleased
 
 - **The card is now called Cloudless Thermostat Card**, so it is easy to find under **Add card**. Searching for "heating" still finds it. The card type stays `custom:heating-control-card`: existing dashboards keep working.
-- **Share your learning data**: a step-by-step guide to exporting, checking and sending your anonymized learning data. See [Share your learning data](docs/share-learning-data.md).
+- **One-click learning data export.** An **Export learning data** button on the heating system writes the anonymized file of the last 14 days. A notification then links a download of the file and a prefilled new **Learning data** issue on GitHub; you attach the file yourself, nothing is sent. The `export_learning_data` action shows the same notification. A new guide walks through it: [Share your learning data](docs/share-learning-data.md).
 - **Test Home Assistant** (`dev/`): a **Heating** dashboard in the sidebar holds the card, set up for the simulator, so it no longer has to be added by hand.
 
 ## 2.2.1
