@@ -64,8 +64,8 @@ Open the file in any text editor. Search it for your room names, your street, or
 
 ## 4. Send it
 
-Drag the file into a comment on the GitHub issue it is about (for example a room that heats too slowly). No issue yet? [Open one](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/new) and attach it there. If GitHub refuses the `.json` file, zip it first.
+Every export gets its own issue: [open a new Learning data issue](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/new?template=learning-data.yml) and drag the file into it. If GitHub refuses the `.json` file, zip it first.
 
-Add a line about what you noticed and when, so it can be found in the data. Rooms are numbered in the order they have in the integration, so say "room_2 is cold at d5 Tue 07:00" rather than naming the room.
+Say what you noticed and when, so it can be found in the data. Rooms are numbered in the order they have in the integration, so write "room_2 is cold at d5 Tue 07:00" rather than naming the room. If the export belongs to an existing issue (for example a room that heats too slowly), mention that issue's number.
 
 You can delete the export folder whenever you like. The learning features don't use it.

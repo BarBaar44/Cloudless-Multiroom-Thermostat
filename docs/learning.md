@@ -570,7 +570,7 @@ The learning features are tuned on one house. To help them fit other houses you 
 - **What is taken out:** rooms are `room_1`, `room_2`; no room names, areas or entity IDs; every time is the day since the start of the export with the weekday and local time (`d3 Thu 06:30`); no gas prices, costs or how many people were home. The export stops without writing anything if a room name or entity ID would still be in it.
 - **What you can add:** `house_type`, `build_year`, `radiators` and `boiler`, all optional.
 
-The action returns the file's path and how many records it holds. Open the file (it is plain JSON) before you share it.
+The action returns the file's path and how many records it holds. Open the file (it is plain JSON) before you share it, in a new Learning data issue.
 
 **How to share it, step by step:** [Share your learning data](share-learning-data.md).
 
