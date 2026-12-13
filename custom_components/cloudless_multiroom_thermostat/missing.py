@@ -47,7 +47,7 @@ from .features import FEATURE_LEARNING, FEATURE_PRESENCE, FEATURE_WINDOWS
 if TYPE_CHECKING:
     from .controller import HeatingController
 
-DOWN_AFTER: Final = timedelta(minutes=10)  # a restart or a short drop is not worth a repair
+DOWN_AFTER: Final = timedelta(minutes=30)  # a restart or a short drop is not worth a repair
 SILENT_AFTER: Final = timedelta(hours=6)  # longer than any sensor's regular report interval
 CHECK_EVERY: Final = timedelta(minutes=15)
 

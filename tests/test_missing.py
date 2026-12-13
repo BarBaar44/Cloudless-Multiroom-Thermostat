@@ -106,7 +106,7 @@ async def test_quiet_sensor_and_trv_raise_repairs_until_they_report(hass: HomeAs
 async def test_heat_source_and_window_gone_or_unavailable(hass: HomeAssistant, freezer) -> None:
     entry = await _setup(hass, EXP)
     freezer.tick(timedelta(minutes=9))
-    await _tick(hass)
+    await _tick(hass)  # 9 min
     hass.states.async_remove("climate.boiler")
     hass.states.async_set("switch.ch_enabled", "unavailable")
     hass.states.async_set("binary_sensor.garden_door", "unavailable")
@@ -118,12 +118,15 @@ async def test_heat_source_and_window_gone_or_unavailable(hass: HomeAssistant, f
     assert heating.translation_placeholders["inputs"] == "- Heat source: climate.boiler (not found)"  # a drop waits
 
     freezer.tick(timedelta(minutes=15))
-    await _tick(hass)
+    await _tick(hass)  # 21 min down: still waits
+    assert _issue(hass, "heating_inputs", entry).translation_placeholders["inputs"].count("\n") == 0
+    freezer.tick(timedelta(minutes=15))
+    await _tick(hass)  # 36 min down
     lines = _issue(hass, "heating_inputs", entry).translation_placeholders["inputs"].split("\n")
     assert lines == [
         "- Heat source: climate.boiler (not found)",
-        "- Central heating switch: switch.ch_enabled (unavailable for 21 min)",
-        "- Office temperature sensor: sensor.office_temp (unknown for 21 min)",
+        "- Central heating switch: switch.ch_enabled (unavailable for 36 min)",
+        "- Office temperature sensor: sensor.office_temp (unknown for 36 min)",
     ]
     other = _issue(hass, "other_inputs", entry).translation_placeholders["inputs"]
-    assert other == "- Living window sensor: binary_sensor.garden_door (unavailable for 21 min)"
+    assert other == "- Living window sensor: binary_sensor.garden_door (unavailable for 36 min)"
