@@ -23,7 +23,8 @@ def _suggested(schema: Any) -> dict[str, Any]:
     found: dict[str, Any] = {}
     for key, val in schema.schema.items():
         if isinstance(val, section):
-            found[str(key)] = _suggested(val.schema)
+            if inner := _suggested(val.schema):
+                found[str(key)] = inner
         elif (key.description or {}).get("suggested_value") is not None:
             found[str(key)] = key.description["suggested_value"]
     return found

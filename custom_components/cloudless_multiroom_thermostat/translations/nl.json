@@ -105,6 +105,24 @@
           "external_sensor_selects": "Optioneel. Select-entiteiten die een TRV de externe temperatuur laten gebruiken (Sonoff TRVZB: de select temperatuursensor). Blijft op de externe optie zolang de kamersensor werkt.",
           "trv_changes_by_hand": "Aan: een doeltemperatuur die op de TRV zelf is ingesteld (de knop of de eigen app) wordt een wijziging met de hand op de ruimte, alsof die van de Cloudless Thermostat Card kwam. Uit: de TRV krijgt de doeltemperatuur van de ruimte terug.",
           "bypass": "Houdt de TRV's van deze ruimte altijd helemaal open, wat de ruimte ook doet, zodat het water altijd een weg heeft: voor een huis waar elke radiator een TRV heeft en er geen bypass is. De ruimte stuurt de CV nooit aan; ze verwarmt mee zodra een andere ruimte dat doet. Op een Sonoff TRVZB wordt de kraan ook vast open gezet (openen 100, sluiten 0)."
+        },
+        "sections": {
+          "pump": {
+            "name": "Vloerverwarming",
+            "description": "Alleen voor een ruimte met vloerverwarming.",
+            "data": {
+              "pump_switch": "Vloerverwarming (schakelaar)",
+              "pump_overrun_minutes": "Nadraaitijd vloerverwarming",
+              "pump_return_sensor": "Retourtemperatuur vloerverwarming",
+              "pump_weekly_run": "Vloerverwarming wekelijks laten draaien"
+            },
+            "data_description": {
+              "pump_switch": "Optioneel. De schakelaar die de vloerverwarming van deze ruimte aanzet. Die staat aan zolang de ruimte om warmte vraagt (vanaf 0,3 °C onder de doeltemperatuur, of op de hysterese van een CV met schakelaar, tot de doeltemperatuur), ook als de ruimte meeverwarmt, en staat anders uit. Zorg dat de schakelaar na een stroomonderbreking of herstart uit opkomt, zodat de vloerverwarming uit staat als Home Assistant niet draait.",
+              "pump_overrun_minutes": "Alleen met vloerverwarming. Aantal minuten dat de vloerverwarming blijft doorlopen nadat de ruimte niet meer om warmte vraagt, zodat het warme water zich gelijkmatig door de vloer verdeelt. 0: uit. Een nieuwe warmtevraag gaat gewoon door. Vul dit of de retourtemperatuur in, niet allebei.",
+              "pump_return_sensor": "De retourtemperatuur van de vloerverwarming, in plaats van de nadraaitijd. Nadat de ruimte niet meer om warmte vraagt, blijft de vloerverwarming doorlopen tot de retour binnen 2 °C van de ruimtetemperatuur is. Maximaal een uur, ook als de sensor niet te lezen is.",
+              "pump_weekly_run": "Standaard uit; alleen met vloerverwarming. Heeft de vloerverwarming een week niet gedraaid, dan draait ze een paar minuten zodat de pomp niet vastloopt, op hetzelfde rustige moment als Radiatorkranen openen en sluiten (overdag, geen warmtevraag, geen schakelmoment binnenkort). De CV slaat hiervoor nooit aan en elke warmtevraag stopt het. Laat het uit als de pomp van je vloerverwarming dit zelf doet (veel moderne pompen, zoals Grundfos Alpha of Wilo Yonos, doen dat)."
+            }
+          }
         }
       },
       "room_schedule": {
@@ -117,6 +135,9 @@
     },
     "abort": {
       "already_configured": "Deze CV hoort al bij een verwarmingssysteem. Voeg de ruimtes daar toe."
+    },
+    "error": {
+      "pump_overrun_one": "Vul bij vloerverwarming de nadraaitijd (0: niet nadraaien) of de retourtemperatuur in, niet allebei."
     }
   },
   "options": {
@@ -211,7 +232,7 @@
           "heat_source_control": "Modus kamertemperatuur (bèta)",
           "closed_valve_guard": "Niet stoken op dichte kranen",
           "closed_valve_delay": "Wachttijd dichte kranen",
-          "valve_exercise": "Radiatorkranen bewegen"
+          "valve_exercise": "Radiatorkranen openen en sluiten"
         },
         "data_description": {
           "heat_source_entity": "Schakelaar: de schakelaar van de ketel. Soort thermostaat: de thermostaat van ESPHome of DIYLess. OTGW: de thermostaat van de OpenTherm Gateway. De winnende ruimte wordt hieraan gekoppeld. Soort thermostaat en OTGW regelen op hun eigen kamertemperatuur, tenzij ze de sensor Temperatuur winnende ruimte lezen (de ESPHome-PID in thermostat.yaml); zie Hoe het werkt in de documentatie (docs/how-it-works.md). Wat de thermostaat moet kunnen: Eisen aan de thermostaat (docs/thermostat.md).",
@@ -413,6 +434,24 @@
             "external_sensor_selects": "Optioneel. Select-entiteiten die een TRV de externe temperatuur laten gebruiken (Sonoff TRVZB: de select temperatuursensor). Blijft op de externe optie zolang de kamersensor werkt.",
             "trv_changes_by_hand": "Aan: een doeltemperatuur die op de TRV zelf is ingesteld (de knop of de eigen app) wordt een wijziging met de hand op de ruimte, alsof die van de Cloudless Thermostat Card kwam. Uit: de TRV krijgt de doeltemperatuur van de ruimte terug.",
             "bypass": "Houdt de TRV's van deze ruimte altijd helemaal open, wat de ruimte ook doet, zodat het water altijd een weg heeft: voor een huis waar elke radiator een TRV heeft en er geen bypass is. De ruimte stuurt de CV nooit aan; ze verwarmt mee zodra een andere ruimte dat doet. Op een Sonoff TRVZB wordt de kraan ook vast open gezet (openen 100, sluiten 0)."
+          },
+          "sections": {
+            "pump": {
+              "name": "Vloerverwarming",
+              "description": "Alleen voor een ruimte met vloerverwarming.",
+              "data": {
+                "pump_switch": "Vloerverwarming (schakelaar)",
+                "pump_overrun_minutes": "Nadraaitijd vloerverwarming",
+                "pump_return_sensor": "Retourtemperatuur vloerverwarming",
+                "pump_weekly_run": "Vloerverwarming wekelijks laten draaien"
+              },
+              "data_description": {
+                "pump_switch": "Optioneel. De schakelaar die de vloerverwarming van deze ruimte aanzet. Die staat aan zolang de ruimte om warmte vraagt (vanaf 0,3 °C onder de doeltemperatuur, of op de hysterese van een CV met schakelaar, tot de doeltemperatuur), ook als de ruimte meeverwarmt, en staat anders uit. Zorg dat de schakelaar na een stroomonderbreking of herstart uit opkomt, zodat de vloerverwarming uit staat als Home Assistant niet draait.",
+                "pump_overrun_minutes": "Alleen met vloerverwarming. Aantal minuten dat de vloerverwarming blijft doorlopen nadat de ruimte niet meer om warmte vraagt, zodat het warme water zich gelijkmatig door de vloer verdeelt. 0: uit. Een nieuwe warmtevraag gaat gewoon door. Vul dit of de retourtemperatuur in, niet allebei.",
+                "pump_return_sensor": "De retourtemperatuur van de vloerverwarming, in plaats van de nadraaitijd. Nadat de ruimte niet meer om warmte vraagt, blijft de vloerverwarming doorlopen tot de retour binnen 2 °C van de ruimtetemperatuur is. Maximaal een uur, ook als de sensor niet te lezen is.",
+                "pump_weekly_run": "Standaard uit; alleen met vloerverwarming. Heeft de vloerverwarming een week niet gedraaid, dan draait ze een paar minuten zodat de pomp niet vastloopt, op hetzelfde rustige moment als Radiatorkranen openen en sluiten (overdag, geen warmtevraag, geen schakelmoment binnenkort). De CV slaat hiervoor nooit aan en elke warmtevraag stopt het. Laat het uit als de pomp van je vloerverwarming dit zelf doet (veel moderne pompen, zoals Grundfos Alpha of Wilo Yonos, doen dat)."
+              }
+            }
           }
         },
         "schedule": {
@@ -427,7 +466,8 @@
         "max_below_min": "Het maximum moet hoger zijn dan het minimum.",
         "preset_out_of_range": "Moet tussen minimum en maximum liggen.",
         "name_exists": "Er is al een ruimte met deze naam.",
-        "name_required": "Vul een naam voor de ruimte in."
+        "name_required": "Vul een naam voor de ruimte in.",
+        "pump_overrun_one": "Vul bij vloerverwarming de nadraaitijd (0: niet nadraaien) of de retourtemperatuur in, niet allebei."
       },
       "abort": {
         "reconfigure_successful": "Ruimte bijgewerkt."

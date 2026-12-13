@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 
 @dataclass(frozen=True)
@@ -71,6 +71,11 @@ def switch_should_run(rooms: list[RoomDemand], currently_on: bool, hysteresis: f
     if currently_on:
         return worst > 0
     return worst >= hysteresis
+
+
+def pump_should_run(room: RoomDemand, currently_on: bool, hysteresis: float) -> bool:
+    """A room's pump (#324): like an on/off heat source, for this room alone, heating along included."""
+    return switch_should_run([replace(room, drives=True)], currently_on, hysteresis)
 
 
 def round_to_step(value: float, step: float | None) -> float:
