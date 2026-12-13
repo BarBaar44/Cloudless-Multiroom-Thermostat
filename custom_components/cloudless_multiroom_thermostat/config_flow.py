@@ -39,6 +39,7 @@ from .const import (
     CONF_FLOW_SETPOINT,
     CONF_HEARTBEAT_MIN,
     CONF_HEAT_SOURCE_ENTITY,
+    CONF_HEAT_SOURCE_FOUND,
     CONF_HEAT_SOURCE_TYPE,
     CONF_HYSTERESIS,
     CONF_INITIAL_SCHEDULE,
@@ -128,6 +129,7 @@ from .const import (
     DOCS_LEARNING_URL,
     DOMAIN,
     EXP_ENTITY_KEYS,
+    FOUND_OTHER,
     HEAT_SOURCE_CLIMATE,
     HEAT_SOURCE_OTGW,
     HEAT_SOURCE_SWITCH,
@@ -138,7 +140,7 @@ from .const import (
     SUBENTRY_ROOM,
     curve_key,
 )
-from .discovery import learning_suggestions, room_suggestions
+from .discovery import FoundSource, heat_sources, learning_suggestions, room_suggestions
 from .diyless import diyless_mac
 from .features import (
     FEATURE_LEARNING,
@@ -327,6 +329,8 @@ class CloudlessMultiroomThermostatFlow(ConfigFlow, domain=DOMAIN):
     def __init__(self) -> None:
         self._data: dict[str, Any] = {}
         self._room: dict[str, Any] = {}
+        self._found: list[FoundSource] = []
+        self._preselect: dict[str, Any] = {}
 
     @classmethod
     @callback
@@ -338,16 +342,71 @@ class CloudlessMultiroomThermostatFlow(ConfigFlow, domain=DOMAIN):
     def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
         return SettingsOptionsFlow()
 
+    def _taken(self) -> set[str]:
+        """Heat sources another heating system already uses: never offered (two would fight)."""
+        return {
+            source
+            for entry in self._async_current_entries(include_ignore=False)
+            if (source := {**entry.data, **entry.options}.get(CONF_HEAT_SOURCE_ENTITY))
+        }
+
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Name, and the heat source: one that was found (#310), or its type for the form as before."""
+        if user_input is None:
+            self._found = heat_sources(self.hass, self._taken())
         if user_input is not None:
             self._data[CONF_NAME] = user_input[CONF_NAME]
-            self._data[CONF_HEAT_SOURCE_TYPE] = user_input[CONF_HEAT_SOURCE_TYPE]
+            if CONF_HEAT_SOURCE_FOUND not in user_input:
+                self._data[CONF_HEAT_SOURCE_TYPE] = user_input[CONF_HEAT_SOURCE_TYPE]
+                return await self.async_step_heat_source()
+            picked = next((f for f in self._found if f.entity_id == user_input[CONF_HEAT_SOURCE_FOUND]), None)
+            if picked is None:
+                return await self.async_step_heat_source_type()
+            # Preselected only: the heat source form shows it all and the user saves it
+            self._data[CONF_HEAT_SOURCE_TYPE] = picked.source_type
+            self._preselect = {CONF_HEAT_SOURCE_ENTITY: picked.entity_id, **picked.fields}
             return await self.async_step_heat_source()
+        if self._found:
+            options = [selector.SelectOptionDict(value=f.entity_id, label=f.label(self.hass)) for f in self._found] + [
+                selector.SelectOptionDict(value=FOUND_OTHER, label=FOUND_OTHER)
+            ]
+            return self.async_show_form(
+                step_id="user",
+                data_schema=vol.Schema(
+                    {
+                        vol.Required(CONF_NAME, default=DEFAULT_TITLE): selector.TextSelector(),
+                        # No default: what was found is offered, never picked for the user
+                        vol.Required(CONF_HEAT_SOURCE_FOUND): selector.SelectSelector(
+                            selector.SelectSelectorConfig(
+                                options=options,
+                                translation_key=CONF_HEAT_SOURCE_FOUND,
+                                mode=selector.SelectSelectorMode.LIST,
+                            )
+                        ),
+                    }
+                ),
+            )
         return self.async_show_form(
             step_id="user",
             data_schema=vol.Schema(
                 {
                     vol.Required(CONF_NAME, default=DEFAULT_TITLE): selector.TextSelector(),
+                    vol.Required(CONF_HEAT_SOURCE_TYPE, default=HEAT_SOURCE_CLIMATE): selector.SelectSelector(
+                        selector.SelectSelectorConfig(options=HEAT_SOURCE_TYPES, translation_key=CONF_HEAT_SOURCE_TYPE)
+                    ),
+                }
+            ),
+        )
+
+    async def async_step_heat_source_type(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Something else than what was found: the heat source type, as without a find."""
+        if user_input is not None:
+            self._data[CONF_HEAT_SOURCE_TYPE] = user_input[CONF_HEAT_SOURCE_TYPE]
+            return await self.async_step_heat_source()
+        return self.async_show_form(
+            step_id="heat_source_type",
+            data_schema=vol.Schema(
+                {
                     vol.Required(CONF_HEAT_SOURCE_TYPE, default=HEAT_SOURCE_CLIMATE): selector.SelectSelector(
                         selector.SelectSelectorConfig(options=HEAT_SOURCE_TYPES, translation_key=CONF_HEAT_SOURCE_TYPE)
                     ),
@@ -361,9 +420,10 @@ class CloudlessMultiroomThermostatFlow(ConfigFlow, domain=DOMAIN):
             self._async_abort_entries_match({CONF_HEAT_SOURCE_ENTITY: user_input[CONF_HEAT_SOURCE_ENTITY]})
             self._data.update(flatten(user_input))
             return await self.async_step_room()
+        schema = heat_source_schema(self._data[CONF_HEAT_SOURCE_TYPE])
         return self.async_show_form(
             step_id="heat_source",
-            data_schema=heat_source_schema(self._data[CONF_HEAT_SOURCE_TYPE]),
+            data_schema=self.add_suggested_values_to_schema(schema, nest(schema, self._preselect)),
         )
 
     # The first room: setup asks only for the heat source and one room.
