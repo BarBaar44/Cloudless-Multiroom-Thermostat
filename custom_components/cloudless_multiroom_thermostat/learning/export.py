@@ -48,8 +48,9 @@ HOUSE_FIELDS = ("house_type", "build_year", "radiators", "boiler")
 README = """# Cloudless Multiroom Thermostat: learning data export
 
 This file was written by the integration on your own Home Assistant. Nothing was
-sent anywhere. Share it only if you want to, for example in a GitHub discussion
-"share your house", to help the integration learn from more houses.
+sent anywhere. Share it only if you want to, to help the integration learn from
+more houses: open a new "Learning data" issue for each export at
+https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/new?template=learning-data.yml
 
 What is in it
 - settings: heat source type, number of rooms, which rooms drive the heat

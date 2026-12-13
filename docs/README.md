@@ -11,6 +11,7 @@
 | [Windows](windows.md) | Open window detection per room |
 | [Cloudless Thermostat Card](card.md) | The dashboard card and its options |
 | [Learning features](learning.md) | Optional features that learn how your house heats |
+| [Share your learning data](share-learning-data.md) | Send anonymized data when something needs improving, step by step |
 | [Hardware](hardware.md) | Heat sources, DIYLess, `thermostat.yaml`, TRVs and sensors |
 | [Thermostat requirements](thermostat.md) | What the thermostat must offer, and how to add it to your own ESPHome config |
 | [Boiler notes](boiler-notes.md) | Known problems with specific boilers |

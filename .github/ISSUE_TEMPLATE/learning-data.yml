@@ -1,0 +1,27 @@
+name: Learning data
+description: Share an anonymized learning data export (one export per issue)
+title: "Learning data: "
+labels: ["learning data"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for sharing! How to make the export: [Share your learning data](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/docs/share-learning-data.md).
+        The file holds no names, entity IDs, areas, dates, prices or presence. Open it and check it before you attach it.
+  - type: textarea
+    id: file
+    attributes:
+      label: Export file
+      description: Drag the learning-data-....json file here. If GitHub refuses it, zip it first.
+    validations:
+      required: true
+  - type: textarea
+    id: noticed
+    attributes:
+      label: What did you notice?
+      description: What went wrong or could be better, and when. Use the room numbers and times from the file, for example "room_2 is cold at d5 Tue 07:00".
+  - type: input
+    id: related
+    attributes:
+      label: Related issue
+      description: Optional, for example #324.
