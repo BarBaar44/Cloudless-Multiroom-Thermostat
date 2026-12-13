@@ -39,6 +39,7 @@ from .const import (
     CONF_FLOW_SETPOINT,
     CONF_HEARTBEAT_MIN,
     CONF_HEAT_SOURCE_ENTITY,
+    CONF_HEAT_SOURCE_FOUND,
     CONF_HEAT_SOURCE_TYPE,
     CONF_HYSTERESIS,
     CONF_INITIAL_SCHEDULE,
@@ -77,6 +78,10 @@ from .const import (
     CONF_NO_SCHEDULE_TEMP,
     CONF_OFF_TEMP,
     CONF_PRESENCE,
+    CONF_PUMP,
+    CONF_PUMP_OVERRUN,
+    CONF_PUMP_RETURN,
+    CONF_PUMP_RUN,
     CONF_ROOM_NAME,
     CONF_SKIP_UNCHANGED,
     CONF_SOURCE_CONTROL,
@@ -124,6 +129,7 @@ from .const import (
     DOCS_LEARNING_URL,
     DOMAIN,
     EXP_ENTITY_KEYS,
+    FOUND_OTHER,
     HEAT_SOURCE_CLIMATE,
     HEAT_SOURCE_OTGW,
     HEAT_SOURCE_SWITCH,
@@ -134,7 +140,7 @@ from .const import (
     SUBENTRY_ROOM,
     curve_key,
 )
-from .discovery import learning_suggestions, room_suggestions
+from .discovery import FoundSource, heat_sources, learning_suggestions, room_suggestions
 from .diyless import diyless_mac
 from .features import (
     FEATURE_LEARNING,
@@ -172,7 +178,8 @@ DEFAULT_TITLE = "Heating"
 # Collapsed form sections (#308): fields with good defaults stay out of sight
 SECTION_ADVANCED = "advanced"
 SECTION_FLOW = "flow"
-SECTIONS = (SECTION_ADVANCED, SECTION_FLOW)
+SECTION_PUMP = "pump"  # floor heating pump (#324): out of sight for radiator-only rooms
+SECTIONS = (SECTION_ADVANCED, SECTION_FLOW, SECTION_PUMP)
 
 
 def _section(fields: dict[Any, Any], collapsed: bool = True) -> section:
@@ -322,6 +329,8 @@ class CloudlessMultiroomThermostatFlow(ConfigFlow, domain=DOMAIN):
     def __init__(self) -> None:
         self._data: dict[str, Any] = {}
         self._room: dict[str, Any] = {}
+        self._found: list[FoundSource] = []
+        self._preselect: dict[str, Any] = {}
 
     @classmethod
     @callback
@@ -333,16 +342,71 @@ class CloudlessMultiroomThermostatFlow(ConfigFlow, domain=DOMAIN):
     def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
         return SettingsOptionsFlow()
 
+    def _taken(self) -> set[str]:
+        """Heat sources another heating system already uses: never offered (two would fight)."""
+        return {
+            source
+            for entry in self._async_current_entries(include_ignore=False)
+            if (source := {**entry.data, **entry.options}.get(CONF_HEAT_SOURCE_ENTITY))
+        }
+
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Name, and the heat source: one that was found (#310), or its type for the form as before."""
+        if user_input is None:
+            self._found = heat_sources(self.hass, self._taken())
         if user_input is not None:
             self._data[CONF_NAME] = user_input[CONF_NAME]
-            self._data[CONF_HEAT_SOURCE_TYPE] = user_input[CONF_HEAT_SOURCE_TYPE]
+            if CONF_HEAT_SOURCE_FOUND not in user_input:
+                self._data[CONF_HEAT_SOURCE_TYPE] = user_input[CONF_HEAT_SOURCE_TYPE]
+                return await self.async_step_heat_source()
+            picked = next((f for f in self._found if f.entity_id == user_input[CONF_HEAT_SOURCE_FOUND]), None)
+            if picked is None:
+                return await self.async_step_heat_source_type()
+            # Preselected only: the heat source form shows it all and the user saves it
+            self._data[CONF_HEAT_SOURCE_TYPE] = picked.source_type
+            self._preselect = {CONF_HEAT_SOURCE_ENTITY: picked.entity_id, **picked.fields}
             return await self.async_step_heat_source()
+        if self._found:
+            options = [selector.SelectOptionDict(value=f.entity_id, label=f.label(self.hass)) for f in self._found] + [
+                selector.SelectOptionDict(value=FOUND_OTHER, label=FOUND_OTHER)
+            ]
+            return self.async_show_form(
+                step_id="user",
+                data_schema=vol.Schema(
+                    {
+                        vol.Required(CONF_NAME, default=DEFAULT_TITLE): selector.TextSelector(),
+                        # No default: what was found is offered, never picked for the user
+                        vol.Required(CONF_HEAT_SOURCE_FOUND): selector.SelectSelector(
+                            selector.SelectSelectorConfig(
+                                options=options,
+                                translation_key=CONF_HEAT_SOURCE_FOUND,
+                                mode=selector.SelectSelectorMode.LIST,
+                            )
+                        ),
+                    }
+                ),
+            )
         return self.async_show_form(
             step_id="user",
             data_schema=vol.Schema(
                 {
                     vol.Required(CONF_NAME, default=DEFAULT_TITLE): selector.TextSelector(),
+                    vol.Required(CONF_HEAT_SOURCE_TYPE, default=HEAT_SOURCE_CLIMATE): selector.SelectSelector(
+                        selector.SelectSelectorConfig(options=HEAT_SOURCE_TYPES, translation_key=CONF_HEAT_SOURCE_TYPE)
+                    ),
+                }
+            ),
+        )
+
+    async def async_step_heat_source_type(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Something else than what was found: the heat source type, as without a find."""
+        if user_input is not None:
+            self._data[CONF_HEAT_SOURCE_TYPE] = user_input[CONF_HEAT_SOURCE_TYPE]
+            return await self.async_step_heat_source()
+        return self.async_show_form(
+            step_id="heat_source_type",
+            data_schema=vol.Schema(
+                {
                     vol.Required(CONF_HEAT_SOURCE_TYPE, default=HEAT_SOURCE_CLIMATE): selector.SelectSelector(
                         selector.SelectSelectorConfig(options=HEAT_SOURCE_TYPES, translation_key=CONF_HEAT_SOURCE_TYPE)
                     ),
@@ -356,9 +420,10 @@ class CloudlessMultiroomThermostatFlow(ConfigFlow, domain=DOMAIN):
             self._async_abort_entries_match({CONF_HEAT_SOURCE_ENTITY: user_input[CONF_HEAT_SOURCE_ENTITY]})
             self._data.update(flatten(user_input))
             return await self.async_step_room()
+        schema = heat_source_schema(self._data[CONF_HEAT_SOURCE_TYPE])
         return self.async_show_form(
             step_id="heat_source",
-            data_schema=heat_source_schema(self._data[CONF_HEAT_SOURCE_TYPE]),
+            data_schema=self.add_suggested_values_to_schema(schema, nest(schema, self._preselect)),
         )
 
     # The first room: setup asks only for the heat source and one room.
@@ -380,15 +445,21 @@ class CloudlessMultiroomThermostatFlow(ConfigFlow, domain=DOMAIN):
         )
 
     async def async_step_room_sensors(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
         if user_input is not None:
-            self._room.update(user_input)
-            return await self.async_step_room_schedule()
+            flat = flatten(user_input)
+            if not (errors := validate_pump(flat)):
+                self._room.update(flat)
+                return await self.async_step_room_schedule()
+        suggested = flatten(user_input) if user_input is not None else {}
+        suggested = suggested or room_suggestions(
+            self.hass, self._room[CONF_ROOM_NAME], self._data.get(CONF_HEAT_SOURCE_ENTITY)
+        )
+        schema = sensors_schema(windows=False, pump_open=bool(suggested.get(CONF_PUMP)))
         return self.async_show_form(
             step_id="room_sensors",
-            data_schema=self.add_suggested_values_to_schema(
-                sensors_schema(windows=False),
-                room_suggestions(self.hass, self._room[CONF_ROOM_NAME], self._data.get(CONF_HEAT_SOURCE_ENTITY)),
-            ),
+            data_schema=self.add_suggested_values_to_schema(schema, nest(schema, suggested)),
+            errors=errors,
             description_placeholders={"room": self._room[CONF_ROOM_NAME]},
         )
 
@@ -399,6 +470,7 @@ class CloudlessMultiroomThermostatFlow(ConfigFlow, domain=DOMAIN):
             return self.async_create_entry(
                 title=title,
                 data=self._data,
+                options=self._learning_defaults(),
                 subentries=[
                     ConfigSubentryData(
                         data=room, subentry_type=SUBENTRY_ROOM, title=room[CONF_ROOM_NAME], unique_id=None
@@ -410,6 +482,23 @@ class CloudlessMultiroomThermostatFlow(ConfigFlow, domain=DOMAIN):
             data_schema=initial_schedule_schema(),
             description_placeholders={"room": self._room[CONF_ROOM_NAME]},
         )
+
+    def _learning_defaults(self) -> dict[str, Any]:
+        """A new system starts with learning on, observing only (#309).
+
+        Fields fill from the heat source's own device, like the learning page
+        does. Nothing that writes is turned on: Apply PID advice automatically
+        and the heating curve stay off. Existing systems keep what they have.
+        """
+        source = self._data.get(CONF_HEAT_SOURCE_ENTITY)
+        diyless = diyless_mac(self.hass, source) is not None
+        options: dict[str, Any] = {FEATURE_LEARNING: True}
+        if diyless:
+            options[CONF_LEARN_DIYLESS] = True
+        if self.hass.states.get("zone.home"):
+            options[CONF_LEARN_PEOPLE] = "zone.home"
+        options.update(learning_suggestions(self.hass, None if diyless else source))
+        return options
 
 
 def initial_schedule_schema() -> vol.Schema:
@@ -717,7 +806,21 @@ ROOM_SCHEMA = vol.Schema(
 
 
 # Step 2: sensors and valves; window fields only with the Windows feature on
-def sensors_schema(windows: bool) -> vol.Schema:
+def pump_schema() -> dict[Any, Any]:
+    """The room's floor heating pump (#324)."""
+    return {
+        vol.Optional(CONF_PUMP): _entities(["switch", "input_boolean"]),
+        vol.Optional(CONF_PUMP_OVERRUN): selector.NumberSelector(
+            selector.NumberSelectorConfig(
+                min=0, max=60, step=1, mode=selector.NumberSelectorMode.BOX, unit_of_measurement="min"
+            )
+        ),
+        vol.Optional(CONF_PUMP_RETURN): _entities("sensor", device_class="temperature"),
+        vol.Required(CONF_PUMP_RUN, default=False): selector.BooleanSelector(),
+    }
+
+
+def sensors_schema(windows: bool, pump_open: bool = False) -> vol.Schema:
     fields: dict[Any, Any] = {
         vol.Required(CONF_TEMP_SENSOR): _entities("sensor", device_class="temperature"),
         vol.Optional(CONF_TRVS, default=[]): _entities("climate", multiple=True),
@@ -734,7 +837,18 @@ def sensors_schema(windows: bool) -> vol.Schema:
                 vol.Required(CONF_WINDOW_CLOSE_DELAY, default=DEFAULT_WINDOW_CLOSE_DELAY): _seconds(),
             }
         )
+    # Closed unless the room has a pump: most rooms have radiators only
+    fields[vol.Required(SECTION_PUMP, default=dict)] = _section(pump_schema(), collapsed=not pump_open)
     return vol.Schema(fields)
+
+
+def validate_pump(data: dict[str, Any]) -> dict[str, str]:
+    """With a pump: exactly one of overrun minutes (0: no overrun) or return temperature sensor (#324)."""
+    if not data.get(CONF_PUMP):
+        return {}
+    if (data.get(CONF_PUMP_OVERRUN) is not None) == bool(data.get(CONF_PUMP_RETURN)):
+        return {"base": "pump_overrun_one"}
+    return {}
 
 
 def validate_room(data: dict[str, Any]) -> dict[str, str]:
@@ -831,12 +945,19 @@ class RoomSubentryFlow(ConfigSubentryFlow):
 
     # Step 2 -----------------------------------------------------------------
     async def async_step_sensors(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
-        if user_input is not None:
+        errors: dict[str, str] = {}
+        if user_input is not None and (errors := validate_pump(flatten(user_input))):
+            suggested: dict[str, Any] = flatten(user_input)
+        elif user_input is not None:
             # "area" was stored by an earlier version; drop it on edit. Fields
             # of a feature that is off (windows) aren't in the form: keep them.
             kept = dict(self._get_reconfigure_subentry().data) if self._editing else {}
+            user_input = flatten(user_input)
             data = {**kept, **{k: v for k, v in self._data.items() if k != "area"}, **user_input}
             data.pop("area", None)
+            for key in (CONF_PUMP, CONF_PUMP_RETURN, CONF_PUMP_OVERRUN):
+                if user_input.get(key) in (None, ""):
+                    data.pop(key, None)  # cleared in the form (overrun 0 is kept: no overrun)
             title = data[CONF_ROOM_NAME]
             if self._editing:
                 return self.async_update_and_abort(
@@ -844,12 +965,15 @@ class RoomSubentryFlow(ConfigSubentryFlow):
                 )
             self._data = data
             return await self.async_step_schedule()
-        # A new room gets its sensor and TRVs suggested from the area with its name (#308)
-        suggested = self._current or room_suggestions(
-            self.hass, self._data[CONF_ROOM_NAME], self._get_entry().data.get(CONF_HEAT_SOURCE_ENTITY)
-        )
+        else:
+            # A new room gets its sensor and TRVs suggested from the area with its name (#308)
+            suggested = self._current or room_suggestions(
+                self.hass, self._data[CONF_ROOM_NAME], self._get_entry().data.get(CONF_HEAT_SOURCE_ENTITY)
+            )
+        schema = sensors_schema(self._windows_on(), pump_open=bool(suggested.get(CONF_PUMP)))
         return self.async_show_form(
             step_id="sensors",
-            data_schema=self.add_suggested_values_to_schema(sensors_schema(self._windows_on()), suggested),
+            data_schema=self.add_suggested_values_to_schema(schema, nest(schema, suggested)),
+            errors=errors,
             description_placeholders={"room": self._data[CONF_ROOM_NAME]},
         )

@@ -346,6 +346,34 @@ async def test_config_flow_creates_entry(hass: HomeAssistant) -> None:
     week = entry.runtime_data.schedules.data["rooms"][room.subentry_id]["week"]
     assert week[0][0]["preset"] == "eco"
     assert entry.runtime_data.feature("feature_presence") is False
+    # Learning starts on for a new system, observing only (#309)
+    assert entry.options["learning"] is True
+    assert entry.runtime_data.learning is not None
+    assert not entry.options.get("learn_auto_apply")
+    assert not entry.options.get("learn_curve")
+
+
+@pytest.mark.v2_schedules
+async def test_new_system_learning_fills_what_it_knows(hass: HomeAssistant) -> None:
+    """People at home from zone.home, and a DIYLess reads its own telemetry (#309)."""
+    hass.states.async_set("zone.home", "1")
+    with patch("custom_components.cloudless_multiroom_thermostat.config_flow.diyless_mac", return_value="aabbcc"):
+        result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"name": "House", "heat_source_type": "switch"}
+        )
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"heat_source_entity": "switch.boiler", "hysteresis": 0.3}
+        )
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], _room_step("Living"))
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"temperature_sensor": "sensor.living_temp"}
+        )
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {"initial_schedule": "default_week"})
+    options = result["result"].options
+    assert options["learn_people"] == "zone.home"
+    assert options["learn_diyless"] is True
+    await hass.async_block_till_done()
 
 
 async def test_switch_heat_source_hysteresis(hass: HomeAssistant) -> None:

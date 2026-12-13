@@ -334,3 +334,32 @@ async def test_nothing_written_without_a_target_to_write_to(hass: HomeAssistant,
         assert ctl.flow.otgw_gateway_id() is None
         await ctl.flow._async_write(40.0)
     assert "no OpenTherm Gateway id found" in caplog.text
+
+
+async def test_the_room_that_sets_the_flow_is_shown_driving(hass: HomeAssistant) -> None:
+    """A tie at the flow limit stays with the winner; a higher request from other gains drives (#342)."""
+    hass.states.async_set("number.flow_setpoint", "0")
+    _record(hass, "number", "set_value")
+    entry = await _house(hass, {"flow_setpoint_entity": "number.flow_setpoint"})
+    ctl = entry.runtime_data
+    await _heat(hass, "climate.living", 19.0)  # 1 °C below: capped at 55
+    await _heat(hass, "climate.office", 19.0)  # 2 °C below: the winner, capped at 55 too
+    office = hass.states.get("climate.office").attributes
+    assert ctl.winner.name == "Office"
+    assert office["flow"]["sets_the_flow"] is True  # not Living, first in the list
+    assert office["is_winner"] is True
+    assert office["role"] == "winner"
+    assert hass.states.get("climate.living").attributes["flow"]["sets_the_flow"] is False
+
+    # Office's own gains ask less than Living: Living drives, and the card says so
+    next(r for r in ctl.rooms.values() if r.name == "Office").config["flow_kp"] = 5.0
+    await ctl._async_apply()
+    await hass.async_block_till_done()
+    living = hass.states.get("climate.living").attributes
+    assert ctl.winner.name == "Office"  # the largest gap
+    assert living["flow"]["sets_the_flow"] is True
+    assert living["is_winner"] is True
+    assert living["role"] == "winner"
+    office = hass.states.get("climate.office").attributes
+    assert office["is_winner"] is False
+    assert office["role"] != "winner"

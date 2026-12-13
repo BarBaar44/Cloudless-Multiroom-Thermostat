@@ -66,9 +66,9 @@ All options are optional:
 | `fault` | `binary_sensor.main_thermostat_fault_indication` |
 | `pressure` | `sensor.thermostat_water_pressure_in_ch_circuit` |
 | `water_flow` | none. A sensor in L/min, e.g. `sensor.watermeterkit_water_meter_kit_current_usage` |
-| `flow_temp` | `sensor.thermostat_water_temperature`, the flow water temperature in the [Boiler view](#boiler) |
-| `return_temp` | `sensor.thermostat_return_water_temperature`, the return water temperature in the Boiler view |
-| `flow_setpoint` | `number.thermostat_central_heating_flow_setpoint`, the flow asked for, in the Boiler view |
+| `flow_temp` | The flow water temperature in the [Boiler view](#boiler). Left out: the **Flow water temperature** on the learning page, else `sensor.thermostat_water_temperature` |
+| `return_temp` | The return water temperature in the Boiler view. Left out: the **Return water temperature** on the learning page, else `sensor.thermostat_return_water_temperature` |
+| `flow_setpoint` | The flow asked for, in the Boiler view. Left out: the flow setpoint of Flow from the integration, else the **Requested flow temperature** on the learning page, else `number.thermostat_central_heating_flow_setpoint` |
 | `history_hours` | `24`. The period the Boiler view opens with; `0` hides the Boiler view |
 | `pressure_min` | `1.4` (bar) |
 | `pressure_max` | `2.7` (bar) |

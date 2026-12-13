@@ -61,7 +61,7 @@ The room's `hvac_action` is heating while it is the winner or a passenger and th
 | `suspended` | Schedules are suspended: the Temperature without schedule |
 | `schedules_blocked` | The schedule file can't be used: the Temperature without schedule |
 
-Attributes: `target` (what goes to the TRVs and the heat source, as `effective_target`), `preset`, `params` (what the rule needs to explain itself: the preset, `until` and `keep_when_away` of a change by hand, `next_change` and `next_preset` of the schedule, `then` of a change by hand with scheduling off, `eco_temperature`, `off_temperature`, `temperature`, or sun assist's `status`, `hold` and `check_at`) and `adjustments`, what applies on top: `winner` (drives the heat source), `overshoot_buffer` (the winner's TRVs get the buffer), `heats_along` (**Drives the heat source** off), `valves_closed` (every valve closed, the heat request is stopped), `valve_exercise` (its valves are open for a weekly exercise), `guest_mode` (nobody home, guest mode keeps the schedule) and `kept_when_away` (a change by hand that stays when everyone leaves).
+Attributes: `target` (what goes to the TRVs and the heat source, as `effective_target`), `preset`, `params` (what the rule needs to explain itself: the preset, `until` and `keep_when_away` of a change by hand, `next_change` and `next_preset` of the schedule, `then` of a change by hand with scheduling off, `eco_temperature`, `off_temperature`, `temperature`, or sun assist's `status`, `hold` and `check_at`) and `adjustments`, what applies on top: `winner` (drives the heat source), `overshoot_buffer` (the winner's TRVs get the buffer), `heats_along` (**Drives the heat source** off), `valves_closed` (every valve closed, the heat request is stopped), `valve_exercise` (its valves are open for the weekly valve exercise), `pump_run` (its floor heating runs for the weekly run), `guest_mode` (nobody home, guest mode keeps the schedule) and `kept_when_away` (a change by hand that stays when everyone leaves).
 
 ## System entities
 
@@ -83,6 +83,7 @@ The heating system is a device with these entities.
 | `delta` | Target minus temperature |
 | `present` | `false` while everybody is away (see [Away](away.md)) |
 | `valves_closed` | `true` while every TRV is closed and the heat request is stopped (see [Closed valves](how-it-works.md#closed-valves)) |
+| `boiler_entities` | The flow (`flow_temp`), return (`return_temp`) and flow setpoint (`flow_setpoint`) entities the integration knows, for the card's Boiler view when its own options are not set |
 
 **Learning features** add sensors to the heating system when they are switched on: gas per degree-day, night prediction, last warm-up overshoot, PID advice, warm-up, learning progress, heat-up model, hold profile, heating curve learned and boiler minimum power, plus the learning events entity (see [Live sensors and events](learning.md#live-sensors-and-events)) and the **Export learning data** button `button.<system>_export_learning_data` (see [Share your learning data](share-learning-data.md)). Their states and attributes are in [Learning features](learning.md#where-each-feature-stands). They also add diagnostic sensors with long-term statistics for the numbers worth following over a season (see [Long-term statistics](learning.md#long-term-statistics)).
 

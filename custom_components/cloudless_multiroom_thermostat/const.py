@@ -29,6 +29,9 @@ CONF_NO_SCHEDULE_TEMP: Final = "temperature_without_schedule"
 # Climate heat source only (beta, #255): a number on the thermostat that takes the
 # room temperature it regulates on (EMS-ESP remotetemp), and the select that puts
 # the thermostat on that remote temperature (EMS-ESP control)
+# Setup offers the heat sources it recognises (#310); "other" keeps the form as before
+CONF_HEAT_SOURCE_FOUND: Final = "heat_source_found"
+FOUND_OTHER: Final = "other"
 CONF_SOURCE_ROOM_TEMP: Final = "heat_source_room_temperature"
 CONF_SOURCE_CONTROL: Final = "heat_source_control"
 
@@ -65,6 +68,15 @@ CONF_TRV_BY_HAND: Final = "trv_changes_by_hand"
 DEFAULT_TRV_BY_HAND: Final = True
 # Always open (bypass, #188): the room's TRVs are held fully open, the room never drives
 CONF_BYPASS: Final = "bypass"
+# Floor heating (#324): a pump switch that runs while the room asks for heat, and its weekly run
+CONF_PUMP: Final = "pump_switch"
+CONF_PUMP_RUN: Final = "pump_weekly_run"
+# Minutes the pump keeps circulating after the room stops asking for heat; 0: off
+CONF_PUMP_OVERRUN: Final = "pump_overrun_minutes"
+# The floor loop's return temperature: the overrun ends once it is this close to the room
+CONF_PUMP_RETURN: Final = "pump_return_sensor"
+PUMP_RETURN_MARGIN: Final = 2.0  # °C above the room temperature: heat left worth spreading
+PUMP_RETURN_MAX_MIN: Final = 60  # with a return sensor and no overrun minutes: the most it runs
 CONF_WINDOWS: Final = "window_sensors"
 CONF_WINDOW_OPEN_DELAY: Final = "window_open_delay"
 CONF_WINDOW_CLOSE_DELAY: Final = "window_close_delay"
