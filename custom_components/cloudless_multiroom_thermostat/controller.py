@@ -70,10 +70,14 @@ from .const import (
     CONF_ECO_TEMP,
     CONF_EXT_SELECT,
     CONF_EXT_TEMP,
+    CONF_FLOW_SETPOINT,
     CONF_HEARTBEAT_MIN,
     CONF_HEAT_SOURCE_ENTITY,
     CONF_HEAT_SOURCE_TYPE,
     CONF_HYSTERESIS,
+    CONF_LEARN_FLOW_REQUEST,
+    CONF_LEARN_RETURN,
+    CONF_LEARN_WATER,
     CONF_MAX_TEMP,
     CONF_MIN_TEMP,
     CONF_OFF_TEMP,
@@ -405,6 +409,29 @@ class HeatingController:
         if self.flow.enabled and self.flow.driver is not None and self.flow.request > 0:
             return self.flow.driver
         return self.winner.room_id
+
+    def boiler_entities(self) -> dict[str, str]:
+        """The flow, return and flow setpoint entities the integration knows, for the card's Boiler view (#343).
+
+        From the learning page (an empty field falls back to the DIYLess telemetry)
+        and the flow setpoint of Flow from the integration. A climate flow setpoint
+        (DIYLess manual) has no number to draw: the requested flow sensor stands in.
+        """
+
+        def learned(key: str) -> str | None:
+            if self.learning is not None:
+                return self.learning._entity(key)
+            return self.settings.get(key) or None
+
+        setpoint = self.settings.get(CONF_FLOW_SETPOINT) or None
+        if setpoint is not None and setpoint.split(".")[0] not in ("number", "sensor", "input_number"):
+            setpoint = None
+        found = {
+            "flow_temp": learned(CONF_LEARN_WATER),
+            "return_temp": learned(CONF_LEARN_RETURN),
+            "flow_setpoint": setpoint or learned(CONF_LEARN_FLOW_REQUEST),
+        }
+        return {key: str(entity_id) for key, entity_id in found.items() if entity_id}
 
     def role(self, room: Room) -> str:
         """Role in the two-tier model, for the card and hvac_action."""

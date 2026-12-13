@@ -619,6 +619,28 @@ test("weekly run: valve exercise and floor heating run say why, before other lin
   assert(schedLine(c, "Office").cls.includes("exercise"));
 });
 
+test("Boiler view takes flow, return and flow setpoint from the integration; card options win (#343)", () => {
+  const known = {
+    flow_temp: "sensor.attic_flow",
+    return_temp: "sensor.attic_return",
+    flow_setpoint: "number.attic_main_thermostat_central_heating_flow_setpoint",
+  };
+  const h = intHass({ [LIVING]: room("Living Room", 20, 19) }, "idle", {
+    extra: { "sensor.heating_winning_room": st("Off", { boiler_entities: known }) },
+  });
+  h.entities["sensor.heating_winning_room"] = { platform: INT, translation_key: "winner" };
+  const c = render(h);
+  assert.strictEqual(c._config.flow_temp, "sensor.attic_flow");
+  assert.strictEqual(c._config.return_temp, "sensor.attic_return");
+  assert.strictEqual(c._config.flow_setpoint, known.flow_setpoint);
+  const own = render(h, { return_temp: "sensor.my_return" });
+  assert.strictEqual(own._config.return_temp, "sensor.my_return");
+  assert.strictEqual(own._config.flow_temp, "sensor.attic_flow");
+  // Nothing known: the defaults stay
+  const bare = render(intHass({ [LIVING]: room("Living Room", 20, 19) }));
+  assert.strictEqual(bare._config.flow_temp, "sensor.thermostat_water_temperature");
+});
+
 test("v1 rooms (no schedule attributes) show no schedule line or pills", () => {
   const c = render(intHass({ [LIVING]: room("Living Room", 20, 19) }));
   assert(!schedLine(c, "Living Room").cls.includes("show"));

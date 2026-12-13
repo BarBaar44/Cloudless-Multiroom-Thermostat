@@ -114,6 +114,8 @@ class WinnerSensor(_SystemSensor):
             "present": ctl.present,
             # Every valve closed: the heat request is stopped (#186)
             "valves_closed": ctl.valve_guard.stopped,
+            # What the card's Boiler view draws when its own options are not set (#343)
+            "boiler_entities": ctl.boiler_entities(),
         }
 
 
