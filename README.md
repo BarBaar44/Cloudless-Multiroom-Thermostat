@@ -84,8 +84,15 @@ Set a room to Heat and give it a target above its temperature: it becomes the wi
 | [Upgrading to v2.0](docs/upgrade-v2.md) | **Read before installing v2.0:** every room needs a schedule |
 | [Troubleshooting](docs/troubleshooting.md) | Common problems and how to find the cause |
 | [Reference](docs/reference.md) | Every entity, attribute and service |
+| [Translating](docs/translating.md) | Weblate, the Dutch glossary and the translation checks |
 
 [CHANGELOG.md](CHANGELOG.md) lists what changed per release; [ROADMAP.md](ROADMAP.md) where it is going.
+
+## Translations
+
+The integration speaks English and Dutch. Translations are done on [Hosted Weblate](https://hosted.weblate.org/engage/cloudless-multiroom-thermostat/), which keeps them in step with the code and checks them against a glossary; new languages are welcome there. See [Translating](docs/translating.md).
+
+<a href="https://hosted.weblate.org/engage/cloudless-multiroom-thermostat/"><img src="https://hosted.weblate.org/widget/cloudless-multiroom-thermostat/multi-auto.svg" alt="Translation status"></a>
 
 ## Why this exists
 
