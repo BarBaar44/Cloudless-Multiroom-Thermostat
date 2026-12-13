@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Fix: the card showed the wrong room driving the boiler with Flow from the integration** ([#342](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/342)). The room whose request goes to the boiler is now the one shown driving (role, `is_winner`, the Rooms and Boiler views). On a tie at the flow limit the room with the largest gap keeps it. The boiler got the right request before too; only what was shown was off.
+
 ## 2.2.2
 
 See what your boiler did, and share your learning data in one click: a Boiler view in the card, and an export button that prepares the file and the issue for you.

@@ -209,7 +209,7 @@ class RoomClimate(ClimateEntity, RestoreEntity):
             ATTR_MANUAL_PAUSE: room.manual_pause,
             "window_open": room.window_open,
             "effective_target": ctl.effective_target(room),
-            "is_winner": ctl.winner.room_id == room.room_id,
+            "is_winner": ctl.driving_room_id == room.room_id,
             "drives_heat_source": room.drives,
             "bypass": room.bypass,
             "external_sensor_ignored": bool(ctl.external_sensor_ignored(room)),

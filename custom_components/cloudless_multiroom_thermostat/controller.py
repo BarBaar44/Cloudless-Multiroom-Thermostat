@@ -356,13 +356,21 @@ class HeatingController:
             return state is not None and state.state == STATE_ON
         return self.winner.room_id is not None
 
+    @property
+    def driving_room_id(self) -> str | None:
+        """The room whose request the heat source follows: with Flow from the integration
+        the room that sets the flow, else the winner (#342)."""
+        if self.flow.enabled and self.flow.driver is not None and self.flow.request > 0:
+            return self.flow.driver
+        return self.winner.room_id
+
     def role(self, room: Room) -> str:
         """Role in the two-tier model, for the card and hvac_action."""
         if not room.hvac_on or self.preset_off(room):
             return "off"
         if self.pause_reason(room):
             return "paused"
-        if self.winner.room_id == room.room_id:
+        if self.driving_room_id == room.room_id:
             return "winner"
         target = self.effective_target(room)
         # Rounded like select_winner, so a room 0.01 below target doesn't call for heat nobody gives
