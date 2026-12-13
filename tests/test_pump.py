@@ -11,7 +11,7 @@ from homeassistant.core import HomeAssistant
 from custom_components.cloudless_multiroom_thermostat.logic import RoomDemand, pump_should_run
 
 from . import test_integration
-from .test_integration import SENSOR_STEP, _heat, _room_step, _tick
+from .test_integration import SENSOR_STEP, _heat, _room_step, _tick, fake_clock
 
 setup = test_integration.setup
 PUMP = "switch.floor_pump"
@@ -137,3 +137,42 @@ async def test_room_form_sets_and_clears_the_pump(hass: HomeAssistant, setup) ->
         assert result["reason"] == "reconfigure_successful"
         await hass.async_block_till_done()
         assert entry.subentries[office.subentry_id].data.get("pump_switch") == expected
+
+
+async def test_pump_overrun_after_the_room_is_warm(hass: HomeAssistant, setup, freezer) -> None:
+    entry, calls = setup
+    clock = fake_clock()
+    with patch("custom_components.cloudless_multiroom_thermostat.controller._clock", lambda: clock["now"]):
+        await _pump_on(hass, entry, pump_overrun_minutes=10)
+        await _heat(hass, "climate.office")  # 18 vs 17
+        assert calls.last(PUMP)[0] == "turn_on"
+        hass.states.async_set(PUMP, "on")
+
+        hass.states.async_set("sensor.office_temp", "18.0", {"device_class": "temperature"})
+        await _tick(hass)
+        assert calls.last(PUMP)[0] == "turn_on"  # warm: the overrun keeps it on
+
+        clock["now"] += 9 * 60
+        freezer.tick(timedelta(minutes=9))
+        await _tick(hass)
+        assert calls.last(PUMP)[0] == "turn_on"
+
+        clock["now"] += 2 * 60
+        freezer.tick(timedelta(minutes=2))
+        await _tick(hass)
+        assert calls.last(PUMP)[0] == "turn_off"  # overrun over
+
+
+async def test_no_overrun_after_a_weekly_run_or_when_off(hass: HomeAssistant, setup, freezer) -> None:
+    entry, calls = setup
+    await _pump_on(hass, entry, pump_weekly_run=True)  # overrun 0
+    hass.states.async_set(PUMP, "on")
+    freezer.tick(timedelta(minutes=4))
+    await _tick(hass)
+    assert calls.last(PUMP)[0] == "turn_off"
+
+    await _pump_on(hass, entry, pump_weekly_run=True, pump_overrun_minutes=10)
+    hass.states.async_set(PUMP, "on")
+    freezer.tick(timedelta(minutes=4))
+    await _tick(hass)
+    assert calls.last(PUMP)[0] == "turn_off"  # the weekly run ended: no overrun, it never ran for heat

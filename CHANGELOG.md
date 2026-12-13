@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Floor heating pump per room** ([#324](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/324)). A room can have a **Pump (floor heating)** switch: it runs while the room asks for heat (with the system's hysteresis), also when the room heats along, and is off otherwise. **Weekly pump run** (off by default) runs a pump that hasn't run for a week a few minutes in the valve exercise slot, so it doesn't seize; the boiler never fires for it. See [Floor heating pump](docs/rooms.md#floor-heating-pump).
+- **Floor heating pump per room** ([#324](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/324)). A room can have a **Pump (floor heating)** switch: it runs while the room asks for heat (with the system's hysteresis), also when the room heats along, and is off otherwise. **Pump overrun** (minutes, off by default) keeps it circulating after the room is warm, so the heat spreads through the floor. **Weekly pump run** (off by default) runs a pump that hasn't run for a week a few minutes in the valve exercise slot, so it doesn't seize; the boiler never fires for it. See [Floor heating pump](docs/rooms.md#floor-heating-pump).
 
 ## 2.2.2
 

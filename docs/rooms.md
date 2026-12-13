@@ -44,6 +44,7 @@ The gear next to a room edits it, with the same two steps. To put a room in an a
 | TRV external sensor selects | none | Optional. Select entities that tell a TRV to use the external temperature, for example the Sonoff TRVZB temperature sensor select. See below |
 | Always open (bypass) | off | Holds the room's TRVs fully open at all times. See below |
 | Pump (floor heating) | none | Optional. A switch that runs this room's pump while it asks for heat. See [Floor heating pump](#floor-heating-pump) |
+| Pump overrun | 0 min | Minutes the pump keeps circulating after the room stopped asking for heat. 0: off. See [Floor heating pump](#floor-heating-pump) |
 | Weekly pump run | off | Runs the pump a few minutes when it hasn't run for a week. See [Floor heating pump](#floor-heating-pump) |
 | Changes on the TRV count as by hand | on | A target set on the TRV itself (its knob or its own app) becomes a change by hand on the room. Off: the TRV gets the room's target back. See below |
 | Window and door sensors | none | Optional. See [Windows](windows.md) |
@@ -100,6 +101,8 @@ A floor heating group often has its own pump. Give the room a **Pump (floor heat
 - on while the room asks for heat: it starts when the room is 0.3 °C below its target (with an on/off switch heat source: its **Hysteresis**), and stops at the target. The same rule as an on/off heat source, for this room alone;
 - also when the room only heats along (**Drives the heat source** off);
 - off when the room is off, paused, off because nobody is home, has an open window, has no temperature, or when [every valve is closed](how-it-works.md#closed-valves).
+
+**Pump overrun** (minutes, 0 = off by default): after the room stops asking for heat, the pump keeps circulating this long, so the warm water left in a floor spreads evenly instead of standing still. A new heat demand during the overrun carries on as normal. There is no overrun after a weekly run (below). This is the room's pump, not the boiler's: the boiler's own pump overrun only runs the boiler pump.
 
 The pump only follows the room: whether the boiler runs is still decided by the rooms that drive it. Set the switch itself to come up **off** after a power cut or restart (on a Shelly: *Default state: off*; in ESPHome: `restore_mode: ALWAYS_OFF`), so the pump is off when Home Assistant isn't running.
 

@@ -78,6 +78,7 @@ from .const import (
     CONF_OFF_TEMP,
     CONF_PRESENCE,
     CONF_PUMP,
+    CONF_PUMP_OVERRUN,
     CONF_PUMP_RUN,
     CONF_ROOM_NAME,
     CONF_SKIP_UNCHANGED,
@@ -728,6 +729,11 @@ def sensors_schema(windows: bool) -> vol.Schema:
         vol.Required(CONF_TRV_BY_HAND, default=DEFAULT_TRV_BY_HAND): selector.BooleanSelector(),
         vol.Required(CONF_BYPASS, default=False): selector.BooleanSelector(),
         vol.Optional(CONF_PUMP): _entities(["switch", "input_boolean"]),
+        vol.Required(CONF_PUMP_OVERRUN, default=0): selector.NumberSelector(
+            selector.NumberSelectorConfig(
+                min=0, max=60, step=1, mode=selector.NumberSelectorMode.BOX, unit_of_measurement="min"
+            )
+        ),
         vol.Required(CONF_PUMP_RUN, default=False): selector.BooleanSelector(),
     }
     if windows:

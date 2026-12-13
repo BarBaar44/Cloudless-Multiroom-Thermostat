@@ -79,6 +79,7 @@ from .const import (
     CONF_OFF_TEMP,
     CONF_PRESENCE,
     CONF_PUMP,
+    CONF_PUMP_OVERRUN,
     CONF_PUMP_RUN,
     CONF_ROOM_NAME,
     CONF_SKIP_UNCHANGED,
@@ -231,6 +232,11 @@ class Room:
         """The pump also runs a few minutes once a week, in the valve exercise slot (#324)."""
         return self.pump is not None and bool(self.config.get(CONF_PUMP_RUN, False))
 
+    @property
+    def pump_overrun(self) -> float:
+        """Seconds the pump keeps running after the room stopped asking for heat (#324)."""
+        return 60.0 * float(self.config.get(CONF_PUMP_OVERRUN, 0) or 0) if self.pump else 0.0
+
     def exercised(self, valves: bool) -> list[str]:
         """What a weekly exercise of this room moves: its TRVs (valve exercise on) and its pump (weekly run on)."""
         out = list(self.config.get(CONF_TRVS) or []) if valves and not self.bypass else []
@@ -282,6 +288,10 @@ class HeatingController:
         self._valve_timer: CALLBACK_TYPE | None = None
         self.exercise = ValveExercise(hass, entry.entry_id)
         self._exercise_timer: CALLBACK_TYPE | None = None
+        self._pump_for_heat: set[str] = set()  # rooms whose pump runs for heat (#324)
+        self._pump_known: set[str] = set()
+        self._pump_until: dict[str, float] = {}  # room -> end of its pump overrun, clock seconds
+        self._pump_timer: CALLBACK_TYPE | None = None
         self._debouncer = Debouncer(
             hass,
             _LOGGER,
@@ -521,6 +531,9 @@ class HeatingController:
         if self._exercise_timer is not None:
             self._exercise_timer()
             self._exercise_timer = None
+        if self._pump_timer is not None:
+            self._pump_timer()
+            self._pump_timer = None
         await self.exercise.async_flush()
         if self._remote_timer:
             self._remote_timer()
@@ -1068,20 +1081,48 @@ class HeatingController:
     async def _sync_pumps(self, demands: list[RoomDemand]) -> None:
         """A room's pump runs while the room asks for heat, with the heat source's hysteresis (#324).
 
-        Also during the room's weekly exercise. Off otherwise: a room that is off, paused,
-        without a temperature, or held off because every valve is closed.
+        Also during the room's weekly exercise, and for the room's pump overrun after it
+        stopped asking (floor heating: the warm water spreads through the floor). Off
+        otherwise: a room that is off, paused, without a temperature, or held off because
+        every valve is closed.
         """
         hysteresis = float(self.settings.get(CONF_HYSTERESIS, DEFAULT_HYSTERESIS))
+        now = _clock()
         for demand in demands:
             room = self.rooms.get(demand.room_id)
             if room is None or room.pump is None:
                 continue
             state = self.hass.states.get(room.pump)
             is_on = state is not None and state.state == STATE_ON
-            for_heat = pump_should_run(demand, is_on, hysteresis)
-            if is_on and for_heat:
-                self.exercise.seen_running(room.pump, dt_util.utcnow())
-            await self._sync_switch(room.pump, for_heat or self.exercise.room_id == room.room_id)
+            # After a start the pump's own state says whether it was running for heat
+            was_for_heat = room.room_id in self._pump_for_heat if room.room_id in self._pump_known else is_on
+            self._pump_known.add(room.room_id)
+            for_heat = pump_should_run(demand, was_for_heat, hysteresis)
+            if for_heat:
+                self._pump_for_heat.add(room.room_id)
+                self._pump_until.pop(room.room_id, None)
+                if is_on:
+                    self.exercise.seen_running(room.pump, dt_util.utcnow())
+            else:
+                self._pump_for_heat.discard(room.room_id)
+                if was_for_heat and room.pump_overrun > 0:
+                    self._pump_until[room.room_id] = now + room.pump_overrun
+                    self._arm_pump_timer(room.pump_overrun)
+            overrun = self._pump_until.get(room.room_id)
+            if overrun is not None and now >= overrun:
+                self._pump_until.pop(room.room_id)
+                overrun = None
+            await self._sync_switch(room.pump, for_heat or overrun is not None or self.exercise.room_id == room.room_id)
+
+    def _arm_pump_timer(self, seconds: float) -> None:
+        if self._pump_timer is not None:
+            self._pump_timer()
+        self._pump_timer = async_call_later(self.hass, seconds + 1, self._pump_due)
+
+    @callback
+    def _pump_due(self, _now: Any) -> None:
+        self._pump_timer = None
+        self.request_recompute()
 
     async def _sync_heat_source(self, demands: list[RoomDemand], force: bool) -> None:
         settings = self.settings

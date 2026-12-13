@@ -68,6 +68,8 @@ CONF_BYPASS: Final = "bypass"
 # Floor heating (#324): a pump switch that runs while the room asks for heat, and its weekly run
 CONF_PUMP: Final = "pump_switch"
 CONF_PUMP_RUN: Final = "pump_weekly_run"
+# Minutes the pump keeps circulating after the room stops asking for heat; 0: off
+CONF_PUMP_OVERRUN: Final = "pump_overrun_minutes"
 CONF_WINDOWS: Final = "window_sensors"
 CONF_WINDOW_OPEN_DELAY: Final = "window_open_delay"
 CONF_WINDOW_CLOSE_DELAY: Final = "window_close_delay"
