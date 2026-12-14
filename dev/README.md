@@ -2,6 +2,8 @@
 
 A throwaway Home Assistant with a simulated house, to try Cloudless Multiroom Thermostat without touching a real heating system.
 
+**Naming.** In the test HA, the docs and screenshots, call the integration **Cloudless Multiroom Thermostat**, or **Cloudless** for short (the sidebar dashboard is "Cloudless"). Don't call it "Heating": that's a generic word, not the product.
+
 Nothing here controls real hardware. The `heating_sim` integration fakes everything:
 
 | What | Entities |
@@ -143,7 +145,7 @@ More examples:
 ./create-vm.sh --help                          # all options
 ```
 
-Options: `--name`, `--branch` (default `dev`), `--memory`, `--vcpus`, `--disk`, `--username`, `--password`, `--ssh-key`, `--speed` (default 1), `--auto-apply`, `--notify` (off, events, summary or full; default events), `--language` (en or nl; default en), `--no-setup`, `--no-wait`, `--delete`. Another storage pool: `CMT_IMAGES=/path ./create-vm.sh`. The VM runs the `stable` Home Assistant image, so it tests against the current HA release.
+Options: `--name`, `--branch` (default `dev`), `--memory`, `--vcpus`, `--disk`, `--username`, `--password`, `--ssh-key`, `--speed` (default 1), `--auto-apply`, `--language` (en or nl; default en), `--no-setup`, `--no-wait`, `--delete`. Another storage pool: `CMT_IMAGES=/path ./create-vm.sh`. The VM runs the `stable` Home Assistant image, so it tests against the current HA release.
 
 ## Add the heating system
 
@@ -158,7 +160,7 @@ Either through the UI (Settings > Devices & services > Add integration > Cloudle
 python3 setup_heating.py --token <token>                       # boiler thermostat (climate)
 python3 setup_heating.py --token <token> --source switch       # on/off relay instead
 python3 setup_heating.py --token <token> --learning            # plus the learning features, real time
-python3 setup_heating.py --token <token> --learning --auto-apply --notify full
+python3 setup_heating.py --token <token> --learning --auto-apply
 ```
 
 On a fresh HA it can do onboarding as well: `python3 setup_heating.py --onboard --username test --password testtest`.
@@ -167,7 +169,7 @@ It creates "Sim heating" the v2 way: setup with the heat source and the first ro
 
 ## Things to try
 
-- **Schedules (v2).** Open **Heating** in the sidebar: it holds the Cloudless Thermostat Card, set up for the sim (`config/heating-dashboard.yaml`). On another dashboard: Add card > Cloudless Thermostat Card. Rooms shows each room's schedule line and today strip; Today shows the whole house and what comes next; Week shows one room's week. Tap a day to edit (drag on a wide screen, a list on a phone), **Presets…** for the presets dialog, tap a target for **Keep this until**. At speed 30 a day passes in 48 minutes, so switch points come by quickly.
+- **Schedules (v2).** Open **Cloudless** in the sidebar: it holds the Cloudless Thermostat Card, set up for the sim (`config/heating-dashboard.yaml`). On another dashboard: Add card > Cloudless Thermostat Card. Rooms shows each room's schedule line and today strip; Today shows the whole house and what comes next; Week shows one room's week. Tap a day to edit (drag on a wide screen, a list on a phone), **Presets…** for the presets dialog, tap a target for **Keep this until**. At speed 30 a day passes in 48 minutes, so switch points come by quickly.
 - **Rooms without a schedule:** add the Guest Room or the Bathroom with Add room and pick **Scheduling off**, or try the upgrade path below.
 - **Suspend and guest mode:** the header pills. Turn off `input_boolean.sim_somebody_home` with a change by hand on a room: it ends at once, unless Keep when everyone is away was ticked; with guest mode on nothing pauses.
 - **Sun assist:** the Office waits for the sun at 08:00 on a sunny, mild forecast and checks its temperature an hour later (Configure > Sun assist).
