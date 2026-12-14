@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Verwarmingssysteem",
-        "description": "Eén verwarmingssysteem heeft één CV. De installatie vraagt om de CV en de eerste ruimte; alle andere functionaliteiten (aanwezigheid en afwezig, ramen, gastmodus, leerfuncties) staan daarna op de pagina Functies: Configureren bij deze integratie.",
+        "description": "Eén verwarmingssysteem heeft één CV. De installatie vraagt om de CV en de eerste ruimte; alle andere functionaliteiten (aanwezigheid en afwezig, ramen, gastmode, leerfuncties) staan daarna op de pagina Functies: Configureren bij deze integratie.",
         "data": {
           "name": "Naam",
           "heat_source_type": "Soort CV",
