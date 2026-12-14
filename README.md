@@ -25,7 +25,7 @@ Other integrations put a smart controller on the boiler. This one puts a [virtua
 - **Open window detection** per room.
 - **Its own dashboard card**, included.
 
-<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-schedules.png" alt="Cloudless Thermostat Card: every room with its schedule line and today strip, the Office heating with a change by hand until 13:15" width="412"> <img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-week.png" alt="Cloudless Thermostat Card Week view: the Living Room's week in Eco and Warm" width="412"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-schedules.png" alt="Cloudless Thermostat Card: every room with its schedule line, the Master Bedroom driving the boiler and the other rooms heating along" width="412"> <img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-week.png" alt="Cloudless Thermostat Card Week view: the Attic's week in Sleep, Warm and Eco" width="412"></p>
 
 The **Cloudless Thermostat Card** shows every room with its temperature, target, Heat/Off, role and schedule, highlights the room the boiler heats for, and shows the boiler state: heating, pumping or hot water, modulation, faults and pressure warnings. Its Today and Week views and the schedule editor (drag on a tablet, a list on a phone) are where you make the schedules. It comes with the integration, no separate install: [docs/card.md](docs/card.md).
 

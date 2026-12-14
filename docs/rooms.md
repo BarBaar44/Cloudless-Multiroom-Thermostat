@@ -8,14 +8,17 @@ Always: rooms are the core of the integration. Add every room you want to heat, 
 
 ## How to add one
 
-On the integration page, **Add room**. Two steps:
+On the integration page, **Add room**. Three steps:
 
 1. **Name and temperatures.** Only the name, Eco, Warm and Drives the heat source show; the rest sits under **Advanced**, closed, with defaults that suit most rooms.
 2. **Sensors and valves** for that room. When Home Assistant has an area with the room's name, its temperature sensor, TRVs and their external temperature inputs and selects come filled in. Check them before you save: a sensor on the TRV itself is never suggested, and when an area has more than one other temperature sensor, none is.
+3. **Schedule.** The room starts with Warm from 07:00 to 22:00 and Eco the rest of the day, every day, which you change on the card later. Or turn scheduling off. See [Schedules](schedules.md).
 
-<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/add-room.png" alt="Add room, step 1: name, eco and warm temperature, overshoot buffer, drives the heat source, target range" width="420"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/add-room.png" alt="Add room, step 1 of 3: name, eco and warm temperature, drives the heat source, and Advanced" width="420"></p>
 
-The gear next to a room edits it, with the same two steps. To put a room in an area, set the area on the room's device page.
+The gear next to a room edits it, with the first two steps. To put a room in an area, set the area on the room's device page.
+
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/room-device.png" alt="A room's device page: its climate entity, Paused and Window sensors, Why this target under Diagnostic, Download diagnostics and the activity" width="720"></p>
 
 ## Settings
 
@@ -52,7 +55,7 @@ The gear next to a room edits it, with the same two steps. To put a room in an a
 | Window open delay | 120 s | See [Windows](windows.md) |
 | Window close delay | 60 s | See [Windows](windows.md) |
 
-<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/room-sensors.png" alt="Edit room, step 2: room temperature sensor, TRVs and their external temperature inputs" width="420"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/room-sensors.png" alt="Add room, step 2: room temperature sensor, TRVs, their external temperature inputs and selects, changes on the TRV and always open" width="420"></p>
 
 **Step 3: schedule** (Add room only)
 
