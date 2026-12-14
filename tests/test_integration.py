@@ -332,7 +332,7 @@ async def test_config_flow_creates_entry(hass: HomeAssistant) -> None:
     fields = {str(k) for k in result["data_schema"].schema}
     assert "window_sensors" not in fields  # the Windows feature is off on a new system
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {"temperature_sensor": "sensor.living_temp"}
+        result["flow_id"], {"temperature_sensor": "sensor.living_temp", "pump": {}}
     )
     assert result["step_id"] == "room_schedule"
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"initial_schedule": "default_week"})
@@ -367,7 +367,7 @@ async def test_new_system_learning_fills_what_it_knows(hass: HomeAssistant) -> N
         )
         result = await hass.config_entries.flow.async_configure(result["flow_id"], _room_step("Living"))
         result = await hass.config_entries.flow.async_configure(
-            result["flow_id"], {"temperature_sensor": "sensor.living_temp"}
+            result["flow_id"], {"temperature_sensor": "sensor.living_temp", "pump": {}}
         )
         result = await hass.config_entries.flow.async_configure(result["flow_id"], {"initial_schedule": "default_week"})
     options = result["result"].options
@@ -424,6 +424,7 @@ async def test_options_flow_clears_optional_entities(hass: HomeAssistant, setup)
             "off_temperature": 8,
             "skip_unchanged_writes": True,
             "external_temp_heartbeat": 30,
+            "flow": {},
         },
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
@@ -491,7 +492,7 @@ SENSOR_STEP = {
         "window_open_delay",
         "window_close_delay",
     )
-}
+} | {"pump": {}}  # the frontend always sends a required section, empty or not (#351)
 
 
 _ADVANCED = ("overshoot_buffer", "min_temp", "max_temp", "target_temp_step", "manual_change_hours")
@@ -780,3 +781,49 @@ async def test_config_flow_refuses_a_heat_source_already_in_use(hass: HomeAssist
     )
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"
+
+
+def _initial_form_data(schema: list[dict[str, Any]]) -> dict[str, Any]:
+    """What the frontend's computeInitialHaFormData opens the form with.
+
+    A field's own suggested value wins, then its default; only a field with
+    neither (a section) is looked into.
+    """
+    data: dict[str, Any] = {}
+    for field in schema:
+        suggested = (field.get("description") or {}).get("suggested_value")
+        if suggested is not None:
+            data[field["name"]] = suggested
+        elif "default" in field:
+            data[field["name"]] = field["default"]
+        elif field.get("type") == "expandable":
+            inner = _initial_form_data(field["schema"])
+            if field.get("required") or inner:
+                data[field["name"]] = inner
+    return data
+
+
+def test_sections_open_with_the_stored_values() -> None:
+    """The forms open with what is stored inside each section, not an empty one (#351)."""
+    import probatio  # what Home Assistant serializes a form with (helpers/data_entry_flow.py)
+    from homeassistant.helpers import config_validation as cv
+
+    from custom_components.cloudless_multiroom_thermostat.config_flow import (
+        ROOM_SCHEMA,
+        heat_source_schema,
+        nest,
+        sensors_schema,
+    )
+
+    flow = config_entries.ConfigFlow()
+    cases = (
+        (heat_source_schema("climate", flow_open=True), {"flow_from_integration": True, "flow_kp": 77.0}, "flow"),
+        (ROOM_SCHEMA, {"overshoot_buffer": 0.7}, "advanced"),
+        (sensors_schema(windows=False, pump_open=True), {"pump_switch": "switch.floor_pump"}, "pump"),
+    )
+    for schema, stored, section in cases:
+        shown = flow.add_suggested_values_to_schema(schema, nest(schema, stored))
+        serialized = probatio.to_field_list(shown, custom_serializer=cv.custom_serializer)
+        assert "default" not in next(f for f in serialized if f["name"] == section)
+        opened = _initial_form_data(serialized)[section]
+        assert {k: opened.get(k) for k in stored} == stored
