@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Fix: the room's window fields had no labels.** With Windows on, step 2 of Add room and Edit room showed `window_sensors` and the two delays as raw keys. They now read **Window and door sensors**, **Window open delay** and **Window close delay**, in English and Dutch.
+
 ## 2.3.1
 
 Fixes after v2.3.0: settings forms that opened empty, and two learning fixes for Flow from the integration.
