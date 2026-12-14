@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Fix: a warm-up that wasn't used listed every reason at once** ([#371](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/371)). The card's Learning view now shows the main reason, such as *Not used: heating stopped and 5 more*; tap it for the full list.
+
 ## 2.3.1
 
 Fixes after v2.3.0: settings forms that opened empty, and two learning fixes for Flow from the integration.
