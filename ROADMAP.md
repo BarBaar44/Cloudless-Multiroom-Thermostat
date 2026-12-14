@@ -146,6 +146,13 @@ Released 2026-12-13. Milestone [v2.3.0](https://github.com/BarBaar44/Cloudless-M
 - **Heat source found for you** ([#310](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/310)): setup offers the OTGW, DIYLess, EMS-ESP or `thermostat.yaml` it finds, always confirmed by you.
 - **Two card fixes:** the room that sets the flow is shown driving the boiler ([#342](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/342)), and the Boiler view takes its flow, return and flow setpoint entities from the integration ([#343](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/343)).
 
+### v2.3.1: fixes
+
+Released 2026-12-14. Milestone [v2.3.1](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/16).
+
+- **Settings forms open with what is stored** ([#351](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/351)): the Flow, Advanced and Pump sections no longer open empty.
+- **Learning with Flow from the integration** ([#353](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/353), [#354](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/354)): records the flow request the integration sends, and the PID advice only judges warm-ups of the PID in use.
+
 ### v2.4: try it first
 
 Two things a new user can try without changing anything: what the integration would do in their house, and whether the house is ready for a heat pump. Milestone [v2.4.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/12).
