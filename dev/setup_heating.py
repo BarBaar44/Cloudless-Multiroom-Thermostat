@@ -96,7 +96,7 @@ def wait_for(url: str, seconds: int) -> None:
             with _OPENER.open(url.rstrip("/") + "/api/onboarding", timeout=5) as resp:
                 if resp.status == 200:
                     return
-        except urllib.error.URLError, OSError:
+        except (urllib.error.URLError, OSError):
             pass
         if time.monotonic() > deadline:
             sys.exit(f"Home Assistant at {url} did not come up within {seconds} s")
