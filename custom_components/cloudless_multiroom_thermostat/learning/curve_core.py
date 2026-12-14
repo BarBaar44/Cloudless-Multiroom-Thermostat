@@ -186,6 +186,7 @@ def warm_ups(episodes: list[Episode], room_id: str | None) -> list[Episode]:
         and tuner_core.episode_kind(e) == "warm_up"
         and e.get("max_ch")
         and e.get("flow_req_avg") is not None
+        and tuner_core.flow_req_trusted(e)
     ]
     if not ups:
         return []

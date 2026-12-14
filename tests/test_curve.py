@@ -158,3 +158,11 @@ def test_suggestion_stays_inside_the_flow_limit_range() -> None:
     assert curve_core._round_limit(21.2) == 25.0
     assert curve_core._round_limit(31.2) == 31.5
     assert curve_core._round_limit(95.0) == 80.0
+
+
+def test_flow_mode_warm_ups_before_353_are_left_out() -> None:
+    """Their flow_req_avg is the firmware's request sensor, stuck at the limit (#353)."""
+    old = _ep("2026-11-19T07:00:00+01:00", kind="warm_up", flow_req_avg=40.0, schema=4)
+    assert curve_core.warm_ups([old], ROOM) == []
+    new = {**old, "flow_req_avg": 20.0, "flow_req_source": "integration"}
+    assert curve_core.warm_ups([old, new], ROOM) == [new]

@@ -2210,3 +2210,19 @@ async def test_boiler_entities_for_the_card(hass: HomeAssistant) -> None:
         assert ctl.boiler_entities()["flow_setpoint"] == "sensor.flow_request"  # a climate has no number to draw
     with patch.object(ctl, "learning", None):
         assert ctl.boiler_entities()["flow_temp"] == "sensor.flow"  # from the settings without the runner
+
+
+def test_advice_only_on_warm_ups_of_the_pid_that_runs_now() -> None:
+    """#354: firmware warm-ups are not judged against the integration's gains, nor the other way round."""
+    params = {"kp": 0.7, "ki": 0.003, "kd": 0.0}
+    firmware = [_led_by("b", "b"), _led_by("b", "b")]
+    flow = [{**e, "schema": tuner_core.SCHEMA_FLOW} for e in firmware]
+    assert tuner_core.recommend(firmware, params, room_id="b", room_name="B", flow=True) is None
+    assert tuner_core.recommend(firmware, params, room_id="b", room_name="B", flow=False)["param"] == "ki"
+    assert tuner_core.recommend(firmware + flow, params, room_id="b", room_name="B", flow=False)["param"] == "ki"
+    assert tuner_core.recommend(flow, params, room_id="b", room_name="B", flow=False) is None
+    out = tuner_core.per_room([*firmware, flow[0]], params, [("b", "B")], flow=True)
+    assert out == [{"room_id": "b", "room": "B", "warm_ups": 1, "other_pid": 2, "rec": None}]
+    out = tuner_core.per_room(firmware, params, [("b", "B")])
+    assert out[0]["warm_ups"] == 2
+    assert out[0]["other_pid"] == 0
