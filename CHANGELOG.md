@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Fix: the settings forms opened with saved section values off or empty** ([#351](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/351)). With Flow from the integration on, the heat source settings showed it off with default gains and limit; a room's Advanced and Pump sections opened empty too. Saving without changes then wrote those values back. The forms now open with what is stored. The heating itself was not affected.
+
 ## 2.3.0
 
 Floor heating gets its own pump control, and a new system starts easier: the heat source found for you and learning on from the first day, observing only. Plus two card fixes.

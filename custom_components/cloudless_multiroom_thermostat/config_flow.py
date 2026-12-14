@@ -261,7 +261,7 @@ def heat_source_schema(source_type: str, flow_open: bool = False) -> vol.Schema:
     if source_type == HEAT_SOURCE_CLIMATE:
         fields[vol.Optional(CONF_SOURCE_ROOM_TEMP)] = _entities("number")
         fields[vol.Optional(CONF_SOURCE_CONTROL)] = _entities("select")
-    fields[vol.Required(SECTION_FLOW, default=dict)] = _section(flow_schema(source_type), collapsed=not flow_open)
+    fields[vol.Required(SECTION_FLOW)] = _section(flow_schema(source_type), collapsed=not flow_open)
     return vol.Schema(fields)
 
 
@@ -800,7 +800,7 @@ ROOM_SCHEMA = vol.Schema(
         vol.Required(CONF_ECO_TEMP, default=DEFAULT_ECO_TEMP): _temp(5, 30),
         vol.Required(CONF_WARM_TEMP, default=DEFAULT_WARM_TEMP): _temp(5, 30),
         vol.Required(CONF_DRIVES_SOURCE, default=DEFAULT_DRIVES_SOURCE): selector.BooleanSelector(),
-        vol.Required(SECTION_ADVANCED, default=dict): _section(ROOM_ADVANCED),
+        vol.Required(SECTION_ADVANCED): _section(ROOM_ADVANCED),
     }
 )
 
@@ -838,7 +838,7 @@ def sensors_schema(windows: bool, pump_open: bool = False) -> vol.Schema:
             }
         )
     # Closed unless the room has a pump: most rooms have radiators only
-    fields[vol.Required(SECTION_PUMP, default=dict)] = _section(pump_schema(), collapsed=not pump_open)
+    fields[vol.Required(SECTION_PUMP)] = _section(pump_schema(), collapsed=not pump_open)
     return vol.Schema(fields)
 
 
