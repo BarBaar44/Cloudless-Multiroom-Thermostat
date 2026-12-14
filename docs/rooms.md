@@ -55,7 +55,7 @@ The gear next to a room edits it, with the first two steps. To put a room in an 
 | Window open delay | 120 s | See [Windows](windows.md) |
 | Window close delay | 60 s | See [Windows](windows.md) |
 
-<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/room-sensors.png" alt="Edit room, step 2: room temperature sensor, TRVs and their external temperature inputs" width="420"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/room-sensors.png" alt="Add room, step 2: room temperature sensor, TRVs, their external temperature inputs and selects, changes on the TRV and always open" width="420"></p>
 
 **Step 3: schedule** (Add room only)
 
