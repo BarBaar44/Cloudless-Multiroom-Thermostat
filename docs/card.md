@@ -160,6 +160,8 @@ Each room gets a schedule line and a thin strip for today in its presets' colour
 
 **Header pills.** **Schedule** suspends every room's schedule (the pill then reads **Suspended**; tap to resume). **Guest mode** appears when the [Guest mode](away.md#guest-mode) feature is on: start it until you turn it off or until a set time.
 
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-suspended.png" alt="Schedules suspended: the Suspended pill in the header and every room Suspended, holds 15°, while the boiler runs for hot water" width="412"></p>
+
 A refused change (a room without a schedule, for example) shows its reason at the bottom of the screen.
 
 **Rooms the card doesn't list.** A card with a `thermostats` list still counts every room in the header: tap **N rooms without a schedule** for a list of all of them, each with **Make schedule** and **Scheduling off**.
