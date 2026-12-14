@@ -116,7 +116,7 @@ cd ~/Cloudless-Multiroom-Thermostat/dev/vm
 ./create-vm.sh --language nl   # VM "cmt-test", Home Assistant in Dutch
 ```
 
-It asks for your sudo password (disks live in `/var/lib/libvirt/images`), downloads the Debian cloud image once (~400 MB) and starts the VM. A VM named `cmt-test` that already exists is not overwritten: remove it first with `./create-vm.sh --delete`, or pick another name with `--name`.
+It asks for your sudo password once (disks live in `/var/lib/libvirt/images`; without the `libvirt` group, `virsh` runs through sudo too, so polkit doesn't ask again on every call), downloads the Debian cloud image once (~400 MB) and starts the VM. A VM named `cmt-test` that already exists is not overwritten: remove it first with `./create-vm.sh --delete`, or pick another name with `--name`.
 
 **4. Wait for first boot.** Inside the VM, first boot installs Docker and Home Assistant and sets up the heating system. That takes about 5 to 10 minutes **after** the VM is created, and Home Assistant can't be opened before it's done. The script waits for this and shows dots meanwhile; leave it running until it prints `VM cmt-test is ready` (or that setting up failed). Ctrl+C only stops the waiting, not the VM. (`--no-wait` returns right away; then check yourself with the "ready" command below.)
 
@@ -129,7 +129,7 @@ It asks for your sudo password (disks live in `/var/lib/libvirt/images`), downlo
 - Lost the IP? `virsh --connect qemu:///system domifaddr cmt-test`, or look in Virtual Machine Manager.
 - Ready yet? `ssh test@<vm-ip> test -f /var/lib/cmt-ready && echo ready` prints `ready` once first boot is done. Failed? `ssh test@<vm-ip> test -f /var/lib/cmt-failed && echo failed`
 - Follow the first boot: `ssh test@<vm-ip> sudo tail -f /var/log/cloud-init-output.log`
-- SSH: `ssh test@<vm-ip>` (your `~/.ssh/id_ed25519.pub` or `id_rsa.pub` is added, password works too)
+- SSH: `ssh test@<vm-ip>`, no password. The script makes a key of its own once, `~/.ssh/cmt-test_ed25519`, and adds a block for `192.168.122.*` (libvirt's network) to `~/.ssh/config` that uses it and skips host key checks, since a new VM gets the same address with a new host key. Your own `id_ed25519`, `id_ecdsa` or `id_rsa` key is added too; the password works as well.
 
 **Later:**
 
