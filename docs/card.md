@@ -121,7 +121,7 @@ With several rooms every room shows its role, and the room the boiler heats for 
 
 Each room gets a schedule line and a thin strip for today in its presets' colours, with a now marker. See [Schedules](schedules.md).
 
-<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-schedules.png" alt="Rooms view: schedule lines and today strips, a change by hand on the Office hatched until 13:15, the Hallway with scheduling off" width="412"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-schedules.png" alt="Rooms view: five rooms with their schedule lines, the Master Bedroom driving the boiler and three rooms heating along, the Office off until Eco at 00:00" width="412"></p>
 
 | The line says | Means |
 |---|---|
@@ -142,7 +142,11 @@ Each room gets a schedule line and a thin strip for today in its presets' colour
 
 **Presets.** **Presets** in the Week view or the editor opens a grid of rooms by presets. Tap a temperature to change it (or to set *not used* for a preset you added: Off in that room), tap a preset to rename it, pick its colour or remove it (Eco and Warm stay), and **+ Add preset** (up to 10). **Save** sends everything at once.
 
-**Week and editing.** With schedules, the card has three views: **Rooms**, **Today** and **Week** (one room, seven day lanes, its presets with their temperatures). Tap a day, or a room's schedule line, to edit:
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-presets.png" alt="Presets dialog: every room by Eco, Warm and Sleep, the Office with Sleep not used, and + Add preset" width="412"></p>
+
+**Week and editing.** With schedules, the card adds the **Today** and **Week** views next to **Rooms** (Week: one room, seven day lanes, its presets with their temperatures). Tap a day, or a room's schedule line, to edit:
+
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-schedule-editor.png" alt="Schedule editor on a wide screen: the Living Room's week in Sleep, Warm and Eco, with the selected block's times, presets and Warm by in the side panel" width="824"></p>
 
 - The room dropdown at the top switches to another room's schedule: every room, also rooms the card doesn't list, with scheduling off or without a schedule. Such a room shows that it has no schedule, without a grid: **Make schedule** starts from the default week; with scheduling off, **Use its last week** brings back the week it had (or start from the default week). **Save** turns its schedule on. With unsaved changes the editor asks first (**Save and switch**, **Discard** or **Stay**).
 - On a wide screen (900 px or more, a tablet or a desktop) the editor shows the whole week. Every switch point has a white grip: drag it to change its time (15 minute steps, the time shows while you drag); dragged onto the next switch point, the block in between goes, so a block can run to 00:00 or 24:00. Drag a block to move it whole. Tap a block to select it, tap it again to split it there. The side panel steps the selected block's start and end with − and +. Pick a preset there to change the block. **Split block** cuts the selected block in two at its middle, the second half in another preset: the way to start on a day that is one block. Drag a preset from the palette or the side panel onto a day to drop an hour of it there, centred where you let go (the time shows while you drag). To paint, tap a preset in the palette, then drag over a day (or down over more days for the same range on each); a tap adds an hour of it. One stroke per tap on the preset. Drag a day's name onto the days below or above it to copy it there; **Copy day to…** copies the selected day to other days (tap a day again to undo its copy); **Remove block** gives its time to the block before it.
