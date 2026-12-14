@@ -11,7 +11,7 @@ Always: from v2.0 every room has a schedule, or you turn scheduling off for a ro
 - **New rooms:** the last step of **Add room** asks how the room starts: Warm from 07:00 to 22:00 and Eco the rest of the day, every day, or scheduling off.
 - **Rooms you already had:** they have no schedule after the upgrade and hold 15 °C. **Settings > Repairs** lists them, and so does the card's **N rooms without a schedule** note. Give each one a schedule with **Make schedule** in the [Cloudless Thermostat Card](card.md#schedules) or the `set_schedule` action, or turn scheduling off for it. [Upgrading to v2.0](upgrade-v2.md) walks through it.
 
-<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-week.png" alt="The Week view of the Cloudless Thermostat Card: one room's week in Eco and Warm" width="412"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-week.png" alt="The Week view of the Cloudless Thermostat Card: one room's week in Sleep, Warm and Eco" width="412"></p>
 
 ## Settings
 
@@ -60,6 +60,8 @@ The card shows the difference: *Eco · Warm by 07:00 · starts 06:15*, or *(not 
 ## Changes by hand
 
 A change by hand on a room with a schedule lasts until the next schedule change, unless you choose otherwise with the `set_override` action (the card's *Keep this until* dialog uses it):
+
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/change-by-hand.gif" alt="Tapping a room's target on the card: set 18.5° kept when everyone is away, the room shows Manual 18.5°, then Back to schedule" width="480"></p>
 
 | Keep this until | Ends |
 |---|---|

@@ -121,7 +121,7 @@ With several rooms every room shows its role, and the room the boiler heats for 
 
 Each room gets a schedule line and a thin strip for today in its presets' colours, with a now marker. See [Schedules](schedules.md).
 
-<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-schedules.png" alt="Rooms view: schedule lines and today strips, a change by hand on the Office hatched until 13:15, the Hallway with scheduling off" width="412"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-schedules.png" alt="Rooms view: five rooms with their schedule lines, the Master Bedroom driving the boiler and three rooms heating along, the Office off until Eco at 00:00" width="412"></p>
 
 | The line says | Means |
 |---|---|
@@ -138,11 +138,15 @@ Each room gets a schedule line and a thin strip for today in its presets' colour
 
 **Today.** Every room on one timeline for today, with changes by hand hatched and a now marker, and **Coming up**: the changes still to come today (rooms that switch at the same time to the same preset share a line). Tap a room to edit its schedule on today, or to make one.
 
-<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-today.png" alt="Today view: every room on one timeline with a now marker, and the changes coming up" width="412"> <img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-week.png" alt="Week view: the Living Room's week in Eco and Warm, with Presets, Copy to room and Turn off schedule" width="412"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-today.png" alt="Today view: every room on one timeline with a now marker, and the changes coming up" width="412"> <img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-week.png" alt="Week view: the Attic's week in Sleep, Warm and Eco, with Presets, Copy to room and Turn off schedule" width="412"></p>
 
 **Presets.** **Presets** in the Week view or the editor opens a grid of rooms by presets. Tap a temperature to change it (or to set *not used* for a preset you added: Off in that room), tap a preset to rename it, pick its colour or remove it (Eco and Warm stay), and **+ Add preset** (up to 10). **Save** sends everything at once.
 
-**Week and editing.** With schedules, the card has three views: **Rooms**, **Today** and **Week** (one room, seven day lanes, its presets with their temperatures). Tap a day, or a room's schedule line, to edit:
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-presets.png" alt="Presets dialog: every room by Eco, Warm and Sleep, the Office with Sleep not used, and + Add preset" width="412"></p>
+
+**Week and editing.** With schedules, the card adds the **Today** and **Week** views next to **Rooms** (Week: one room, seven day lanes, its presets with their temperatures). Tap a day, or a room's schedule line, to edit:
+
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-schedule-editor.png" alt="Schedule editor on a wide screen: the Living Room's week in Sleep, Warm and Eco, with the selected block's times, presets and Warm by in the side panel" width="824"></p>
 
 - The room dropdown at the top switches to another room's schedule: every room, also rooms the card doesn't list, with scheduling off or without a schedule. Such a room shows that it has no schedule, without a grid: **Make schedule** starts from the default week; with scheduling off, **Use its last week** brings back the week it had (or start from the default week). **Save** turns its schedule on. With unsaved changes the editor asks first (**Save and switch**, **Discard** or **Stay**).
 - On a wide screen (900 px or more, a tablet or a desktop) the editor shows the whole week. Every switch point has a white grip: drag it to change its time (15 minute steps, the time shows while you drag); dragged onto the next switch point, the block in between goes, so a block can run to 00:00 or 24:00. Drag a block to move it whole. Tap a block to select it, tap it again to split it there. The side panel steps the selected block's start and end with − and +. Pick a preset there to change the block. **Split block** cuts the selected block in two at its middle, the second half in another preset: the way to start on a day that is one block. Drag a preset from the palette or the side panel onto a day to drop an hour of it there, centred where you let go (the time shows while you drag). To paint, tap a preset in the palette, then drag over a day (or down over more days for the same range on each); a tap adds an hour of it. One stroke per tap on the preset. Drag a day's name onto the days below or above it to copy it there; **Copy day to…** copies the selected day to other days (tap a day again to undo its copy); **Remove block** gives its time to the block before it.
@@ -166,6 +170,8 @@ The card writes only to the room climates, the single source of truth per room. 
 
 With the [learning features](learning.md) on, the card gets a **Learning** view (next to **Rooms**, also without schedules):
 
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-learning.png" alt="Learning view: what it does now, progress of gas per degree-day, the night model and the PID advice, the warm-ups of the last 14 days and what it learned" width="412"></p>
+
 - **Now:** the warm-up in progress (room, from and to, since when), the PID advice with the automatic check in progress, and the night model's start for the morning with how far off last night was.
 - **Progress:** gas per degree-day, the night model and the PID advice, each *learning* or *proven*, with what is still needed ([When a feature is proven](learning.md#when-a-feature-is-proven)).
 - **Warm-ups, last 14 days:** the last 12, newest first: warm-up or top-up, from and to in how many minutes and the overshoot, or why one isn't used for the advice (*schedule changed*, *target changed by hand*, *long hot water run* and so on). It comes from `get_learning_history` and refreshes when a warm-up ends.
@@ -177,13 +183,13 @@ Tap a line to open its sensor. All of it is read only: the learning settings sta
 
 When the boiler entities exist, the card gets a **Boiler** view: what the boiler did over the last 24 hours (or 6 hours, 3 days, 7 days: tap a period), and for which rooms. It reads Home Assistant's own history (the recorder), so it works back as far as the recorder keeps.
 
-<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-boiler.png" alt="Boiler view" width="412"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-boiler.png" alt="Boiler view, 24 h: burner time and starts with a short cycling hint, which room drove the boiler, flow and modulation over the day" width="412"></p>
 
 - **The numbers on top:** burner time and number of starts, with the average burn. Six starts or more at under 10 minutes a burn is marked as **short cycling**. **Condensing** is the share of heating time with the return below 55 °C (hot water runs left out): the lower your water, the more the boiler condenses and the less gas it uses. **Flow above return** is the average spread while heating. **Drove the boiler** and **Heated along** say per room how long it was the room that made the boiler run, or got heat while another room did.
 - **The chart:** flow, return and the flow asked for (dashed), demand (central heating active) shaded, the flame along the bottom (amber for hot water), and the 55 °C condensing line.
 - **Modulation** below it, and a lane per room: drives the boiler, calls for heat, heats along. This comes from the rooms' own role, the same one the Rooms view shows.
 - **Zoom in:** drag across the chart to zoom to that stretch, or ctrl + scroll over it. The numbers on top then count only what you see, so you can zoom into one evening or one burn. Arrows move earlier or later, the magnifier zooms out, the last button shows the whole period again. Zooming uses the history already loaded: for more than 7 days, pick a longer `history_hours`.
-<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-boiler-zoom.png" alt="Boiler view zoomed in on a morning" width="412"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-boiler-zoom.png" alt="Boiler view zoomed in on 11:05 to 15:25, with back, forward, zoom and reset buttons" width="412"></p>
 
 - **The legend is a switch:** tap an item to hide it, tap again to show it. Tap the chart (without dragging) or a room lane to open its entity.
 
