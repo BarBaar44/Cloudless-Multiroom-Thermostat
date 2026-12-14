@@ -29,6 +29,8 @@ Other integrations put a smart controller on the boiler. This one puts a [virtua
 
 The **Cloudless Thermostat Card** shows every room with its temperature, target, Heat/Off, role and schedule, highlights the room the boiler heats for, and shows the boiler state: heating, pumping or hot water, modulation, faults and pressure warnings. Its Today and Week views and the schedule editor (drag on a tablet, a list on a phone) are where you make the schedules. It comes with the integration, no separate install: [docs/card.md](docs/card.md).
 
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/change-by-hand.gif" alt="Tap a room's target on the card, pick how long it holds, and the room shows the change by hand" width="412"></p>
+
 ## Which thermostat
 
 What you get depends on the thermostat that drives your boiler. [Thermostat requirements](docs/thermostat.md) has the details per capability, and what to add to your own ESPHome config.
