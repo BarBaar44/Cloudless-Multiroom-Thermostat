@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Flow from the integration: a floor for the flow request** ([#355](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/355)). A boiler only fires when the flow setpoint is above its water temperature, so the PID used to swing between nothing and the limit while a room held its target. A request below the floor is now sent as 0, and a room below target starts at the floor instead of climbing from 0. The floor is the return water temperature (**Floor at the return temperature**, on by default) and/or a new **Minimum flow temperature**, never above the limit. Each room's `flow` attribute shows the `floor`; top-ups record how many burn minutes the request sat at the limit (`req_at_limit_min`), to tell that apart from the gains. See [The floor](docs/thermostat.md#flow-from-the-integration-a-pid-per-room).
 - **Fix: the settings forms opened with saved section values off or empty** ([#351](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/351)). With Flow from the integration on, the heat source settings showed it off with default gains and limit; a room's Advanced and Pump sections opened empty too. Saving without changes then wrote those values back. The forms now open with what is stored. The heating itself was not affected.
 
 ## 2.3.0

@@ -46,7 +46,9 @@
               "flow_max_temperature": "Maximale aanvoertemperatuur",
               "flow_kp": "PID Kp (°C aanvoer per °C)",
               "flow_ki": "PID Ki (°C aanvoer per °C per seconde)",
-              "flow_kd": "PID Kd (°C aanvoer per °C/s)"
+              "flow_kd": "PID Kd (°C aanvoer per °C/s)",
+              "flow_floor_return": "Ondergrens op de retourtemperatuur",
+              "flow_min_temperature": "Minimale aanvoertemperatuur"
             },
             "data_description": {
               "flow_from_integration": "Standaard uit: de eigen regeling van de thermostaat bepaalt de aanvoertemperatuur, zoals eerder. Aan: elke ruimte krijgt een eigen PID in de integratie, en de CV krijgt de hoogste aanvoertemperatuur die de ruimtes vragen die de CV aansturen. Met thermostat.yaml: wijs Gewenste aanvoertemperatuur naar zijn getal Central heating flow setpoint en Aanvoertemperatuur-modus naar zijn schakelaar. Met een DIYLess op de eigen firmware: wijs Gewenste aanvoertemperatuur naar zijn climate voor de handmatige modus. Een OpenTherm Gateway heeft niets extra nodig. Alleen thermostat.yaml stopt zelf met verwarmen als Home Assistant stopt.",
@@ -55,7 +57,9 @@
               "flow_max_temperature": "Hoogste aanvoertemperatuur die een ruimte mag vragen, als de leerfuncties geen Maximale aanvoertemperatuur ketel met een waarde hebben.",
               "flow_kp": "Hoeveel aanvoertemperatuur een ruimte vraagt per graad onder de doeltemperatuur. 70 komt overeen met 1,75 van thermostat.yaml bij zijn limiet van 40 °C.",
               "flow_ki": "Hoe snel de vraag groeit zolang een ruimte onder de doeltemperatuur blijft. 0,3 komt overeen met 0,0075 van thermostat.yaml bij 40 °C.",
-              "flow_kd": "Demping op hoe snel de ruimtetemperatuur verandert. 0: geen."
+              "flow_kd": "Demping op hoe snel de ruimtetemperatuur verandert. 0: geen.",
+              "flow_floor_return": "Standaard aan. Een vraag onder de retourtemperatuur laat de ketel niet branden, dus die gaat als 0 naar de ketel, en een ruimte onder de doeltemperatuur begint op de retourtemperatuur in plaats van vanaf 0 op te lopen. Vraagt Retourtemperatuur op de leerpagina (of DIYLess-telemetrie).",
+              "flow_min_temperature": "Een vaste ondergrens: een vraag daaronder gaat als 0 naar de ketel, en een ruimte onder de doeltemperatuur begint hier. 0: geen. Met de ondergrens op de retour aan telt de hoogste van de twee; nooit boven de maximale aanvoertemperatuur."
             }
           }
         }
@@ -269,7 +273,9 @@
               "flow_max_temperature": "Maximale aanvoertemperatuur",
               "flow_kp": "PID Kp (°C aanvoer per °C)",
               "flow_ki": "PID Ki (°C aanvoer per °C per seconde)",
-              "flow_kd": "PID Kd (°C aanvoer per °C/s)"
+              "flow_kd": "PID Kd (°C aanvoer per °C/s)",
+              "flow_floor_return": "Ondergrens op de retourtemperatuur",
+              "flow_min_temperature": "Minimale aanvoertemperatuur"
             },
             "data_description": {
               "flow_from_integration": "Standaard uit: de eigen regeling van de thermostaat bepaalt de aanvoertemperatuur, zoals eerder. Aan: elke ruimte krijgt een eigen PID in de integratie, en de CV krijgt de hoogste aanvoertemperatuur die de ruimtes vragen die de CV aansturen. Met thermostat.yaml: wijs Gewenste aanvoertemperatuur naar zijn getal Central heating flow setpoint en Aanvoertemperatuur-modus naar zijn schakelaar. Met een DIYLess op de eigen firmware: wijs Gewenste aanvoertemperatuur naar zijn climate voor de handmatige modus. Een OpenTherm Gateway heeft niets extra nodig. Alleen thermostat.yaml stopt zelf met verwarmen als Home Assistant stopt.",
@@ -278,7 +284,9 @@
               "flow_max_temperature": "Hoogste aanvoertemperatuur die een ruimte mag vragen, als de leerfuncties geen Maximale aanvoertemperatuur ketel met een waarde hebben.",
               "flow_kp": "Hoeveel aanvoertemperatuur een ruimte vraagt per graad onder de doeltemperatuur. 70 komt overeen met 1,75 van thermostat.yaml bij zijn limiet van 40 °C.",
               "flow_ki": "Hoe snel de vraag groeit zolang een ruimte onder de doeltemperatuur blijft. 0,3 komt overeen met 0,0075 van thermostat.yaml bij 40 °C.",
-              "flow_kd": "Demping op hoe snel de ruimtetemperatuur verandert. 0: geen."
+              "flow_kd": "Demping op hoe snel de ruimtetemperatuur verandert. 0: geen.",
+              "flow_floor_return": "Standaard aan. Een vraag onder de retourtemperatuur laat de ketel niet branden, dus die gaat als 0 naar de ketel, en een ruimte onder de doeltemperatuur begint op de retourtemperatuur in plaats van vanaf 0 op te lopen. Vraagt Retourtemperatuur op de leerpagina (of DIYLess-telemetrie).",
+              "flow_min_temperature": "Een vaste ondergrens: een vraag daaronder gaat als 0 naar de ketel, en een ruimte onder de doeltemperatuur begint hier. 0: geen. Met de ondergrens op de retour aan telt de hoogste van de twee; nooit boven de maximale aanvoertemperatuur."
             }
           }
         }
