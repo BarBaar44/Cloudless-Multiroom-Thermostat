@@ -13,7 +13,7 @@ On the integration page, **Add room**. Two steps:
 1. **Name and temperatures.** Only the name, Eco, Warm and Drives the heat source show; the rest sits under **Advanced**, closed, with defaults that suit most rooms.
 2. **Sensors and valves** for that room. When Home Assistant has an area with the room's name, its temperature sensor, TRVs and their external temperature inputs and selects come filled in. Check them before you save: a sensor on the TRV itself is never suggested, and when an area has more than one other temperature sensor, none is.
 
-<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/add-room.png" alt="Add room, step 1: name, eco and warm temperature, overshoot buffer, drives the heat source, target range" width="420"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/add-room.png" alt="Add room, step 1 of 3: name, eco and warm temperature, drives the heat source, and Advanced" width="420"></p>
 
 The gear next to a room edits it, with the same two steps. To put a room in an area, set the area on the room's device page.
 
