@@ -17,6 +17,8 @@ On the integration page, **Add room**. Two steps:
 
 The gear next to a room edits it, with the same two steps. To put a room in an area, set the area on the room's device page.
 
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/room-device.png" alt="A room's device page: its climate entity, Paused and Window sensors, Why this target under Diagnostic, Download diagnostics and the activity" width="720"></p>
+
 ## Settings
 
 **Step 1: name and temperatures** (from Minimum target down: under **Advanced**)
