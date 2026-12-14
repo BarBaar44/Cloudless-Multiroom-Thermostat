@@ -1,0 +1,4 @@
+# dev/ scripts run on the host or VM Python (Debian 13 has 3.13), not inside Home Assistant.
+# Keep them valid on 3.11+, so ruff doesn't write 3.14-only syntax such as `except A, B:`.
+extend = "../pyproject.toml"
+target-version = "py311"
