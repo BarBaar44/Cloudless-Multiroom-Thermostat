@@ -101,6 +101,7 @@ async def test_settings_keep_the_feature_settings(hass: HomeAssistant, setup) ->
             "off_temperature": 9,
             "skip_unchanged_writes": True,
             "external_temp_heartbeat": 60,
+            "flow": {},
         },
     )
     await hass.async_block_till_done()
