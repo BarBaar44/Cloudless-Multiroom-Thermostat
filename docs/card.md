@@ -183,7 +183,7 @@ Tap a line to open its sensor. All of it is read only: the learning settings sta
 
 When the boiler entities exist, the card gets a **Boiler** view: what the boiler did over the last 24 hours (or 6 hours, 3 days, 7 days: tap a period), and for which rooms. It reads Home Assistant's own history (the recorder), so it works back as far as the recorder keeps.
 
-<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-boiler.png" alt="Boiler view" width="412"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-boiler.png" alt="Boiler view, 24 h: burner time and starts with a short cycling hint, which room drove the boiler, flow and modulation over the day" width="412"></p>
 
 - **The numbers on top:** burner time and number of starts, with the average burn. Six starts or more at under 10 minutes a burn is marked as **short cycling**. **Condensing** is the share of heating time with the return below 55 °C (hot water runs left out): the lower your water, the more the boiler condenses and the less gas it uses. **Flow above return** is the average spread while heating. **Drove the boiler** and **Heated along** say per room how long it was the room that made the boiler run, or got heat while another room did.
 - **The chart:** flow, return and the flow asked for (dashed), demand (central heating active) shaded, the flame along the bottom (amber for hot water), and the 55 °C condensing line.
