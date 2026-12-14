@@ -29,7 +29,6 @@ WAIT=1
 WAIT_MIN=30
 SPEED=1
 AUTO_APPLY=0
-NOTIFY="events"
 LANGUAGE="en"
 DELETE=0
 CONNECT="qemu:///system"
@@ -52,7 +51,6 @@ Options:
   --ssh-key FILE     public key for the VM user (default ~/.ssh/id_ed25519.pub or id_rsa.pub)
   --speed N          sim seconds per real second (default $SPEED, real time; 30 = an hour in 2 min)
   --auto-apply       let the learning features apply PID advice automatically
-  --notify MODE      evening notification: off, events, summary or full (default $NOTIFY)
   --language CODE    Home Assistant's language, en or nl (default $LANGUAGE)
   --no-setup         only start HA, leave onboarding and the heating system to you
   --no-wait          return once the VM has an IP, without waiting for first boot to finish
@@ -72,7 +70,6 @@ while [[ $# -gt 0 ]]; do
     --ssh-key) SSH_KEY="$2"; shift 2 ;;
     --speed) SPEED="$2"; shift 2 ;;
     --auto-apply) AUTO_APPLY=1; shift ;;
-    --notify) NOTIFY="$2"; shift 2 ;;
     --language) LANGUAGE="$2"; shift 2 ;;
     --no-setup) SETUP=0; shift ;;
     --no-wait) WAIT=0; shift ;;
@@ -104,9 +101,6 @@ fi
 if [[ ! "$SPEED" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
   echo "--speed must be a number from 1 to 600" >&2; exit 2
 fi
-if [[ ! "$NOTIFY" =~ ^(off|events|summary|full)$ ]]; then
-  echo "--notify must be off, events, summary or full" >&2; exit 2
-fi
 if [[ ! "$LANGUAGE" =~ ^[a-z]{2}$ ]]; then
   echo "--language must be a language code such as en or nl" >&2; exit 2
 fi
@@ -137,7 +131,7 @@ sudo qemu-img create -q -f qcow2 -F qcow2 -b "$BASE_IMG" "$DISK" "${DISK_GB}G"
 
 SETUP_CMD="echo 'Skipping heating setup (--no-setup)'"
 if [[ $SETUP -eq 1 ]]; then
-  SETUP_CMD="python3 /opt/thermostat/dev/setup_heating.py --onboard --wait 1200 --learning --speed $SPEED --notify $NOTIFY --language $LANGUAGE --username '$USERNAME' --password '$PASSWORD'"
+  SETUP_CMD="python3 /opt/thermostat/dev/setup_heating.py --onboard --wait 1200 --learning --speed $SPEED --language $LANGUAGE --username '$USERNAME' --password '$PASSWORD'"
   [[ $AUTO_APPLY -eq 1 ]] && SETUP_CMD="$SETUP_CMD --auto-apply"
 fi
 

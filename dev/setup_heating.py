@@ -18,7 +18,6 @@ Learning features, with every field on their page pointed at a sim entity:
 
   python3 setup_heating.py --token <token> --learning               # observe only
   python3 setup_heating.py --token <token> --learning --auto-apply  # also apply PID advice
-  python3 setup_heating.py --token <token> --learning --notify full # evening notification
 
 They time warm-ups in real minutes, so --learning sets the sim to real time
 (number.sim_speed 1) unless --speed says otherwise.
@@ -60,10 +59,26 @@ def slug(name: str) -> str:
     return name.lower().replace(" ", "_")
 
 
+def nest(schema: list[dict], data: dict) -> dict:
+    """Put flat values into the form's collapsed sections, as the frontend sends them.
+
+    A section is a required field of its own (#308); the frontend always sends it,
+    even collapsed and empty, so the REST API must too.
+    """
+    nested = dict(data)
+    for field in schema:
+        if field.get("type") != "expandable":
+            continue
+        inner = {f["name"] for f in field["schema"]}
+        nested[field["name"]] = {k: nested.pop(k) for k in list(nested) if k in inner}
+    return nested
+
+
 class Api:
     def __init__(self, url: str, token: str | None = None) -> None:
         self.url = url.rstrip("/")
         self.token = token
+        self.forms: dict[str, list[dict]] = {}  # the form each flow shows now
 
     def call(self, method: str, path: str, body: dict | None = None, form: bool = False):
         headers = {"Content-Type": "application/x-www-form-urlencoded" if form else "application/json"}
@@ -75,14 +90,17 @@ class Api:
         req = urllib.request.Request(self.url + path, method=method, data=data, headers=headers)
         try:
             with _OPENER.open(req, timeout=30) as resp:
-                return json.loads(resp.read() or b"null")
+                result = json.loads(resp.read() or b"null")
         except urllib.error.HTTPError as err:
             sys.exit(f"{method} {path} failed: {err.code} {err.read().decode(errors='replace')}")
         except urllib.error.URLError as err:
             sys.exit(f"Cannot reach {self.url}: {err.reason}")
+        if isinstance(result, dict) and "flow_id" in result:
+            self.forms[result["flow_id"]] = result.get("data_schema") or []
+        return result
 
     def step(self, base: str, flow_id: str, data: dict) -> dict:
-        result = self.call("POST", f"{base}/{flow_id}", data)
+        result = self.call("POST", f"{base}/{flow_id}", nest(self.forms.get(flow_id, []), data))
         if result.get("errors"):
             sys.exit(f"Form errors at step {result.get('step_id')}: {result['errors']}")
         return result
@@ -141,7 +159,7 @@ def onboard(api: Api, username: str, password: str, language: str = "en") -> Non
 
 
 def room_steps(room: dict, windows: bool = True) -> list[dict]:
-    """The room form steps: room and temperatures, sensors, how it starts (Eco all day)."""
+    """The room form steps: room and temperatures, sensors, how it starts (default week, replaced by add_schedules)."""
     key = slug(room["name"])
     count = room["trvs"]
     sensors = {
@@ -168,7 +186,7 @@ def room_steps(room: dict, windows: bool = True) -> list[dict]:
             "target_temp_step": "0.5",
         },
         sensors,
-        {"initial_schedule": "eco"},
+        {"initial_schedule": "default_week"},
     ]
 
 
@@ -277,10 +295,14 @@ WEEKEND = [("00:00", "sleep"), ("08:00", "warm"), ("13:00", "eco"), ("16:00", "w
 OFFICE = [("00:00", "eco"), ("08:00", "warm"), ("17:00", "off")]
 
 
-def add_schedules(api: Api) -> None:
+def add_schedules(api: Api, entry_id: str) -> None:
     """A Sleep preset (not used in the office) and a week per room, through the card's actions."""
-    # Every room add reloads the heating system: wait until all rooms are back
-    for _ in range(60):
+    # Every room add reloads the heating system: wait until all rooms are back. A room added
+    # while the previous reload still runs can be missed (the last one, Attic, usually);
+    # one more reload after 20 s brings it in.
+    for tries in range(90):
+        if tries == 20:
+            api.call("POST", f"/api/config/config_entries/entry/{entry_id}/reload")
         states = {s["entity_id"]: s for s in api.call("GET", "/api/states")}
         climates = {
             s["attributes"].get("friendly_name"): eid
@@ -346,7 +368,7 @@ def set_speed(api: Api, speed: float) -> None:
     print(f"  sim speed {speed:g} ({'real time' if speed == 1 else f'one hour in {60 / speed:g} min'})")
 
 
-def enable_learning(api: Api, entry_id: str, source: str, auto_apply: bool, notify: str) -> None:
+def enable_learning(api: Api, entry_id: str, source: str, auto_apply: bool) -> None:
     """Options: Features, switch the learning features on, fill their page."""
     flow = "/api/config/config_entries/options/flow"
     fid, features = options(api, entry_id, "features")
@@ -367,13 +389,12 @@ def enable_learning(api: Api, entry_id: str, source: str, auto_apply: bool, noti
             "learn_room": living,
             **LEARNING_FIELDS,
             "learn_auto_apply": auto_apply,
-            "learn_notify": notify,
         },
     )
     if done.get("type") != "create_entry":
         sys.exit(f"Learning features options did not finish: {done}")
     mode = "applying PID advice" if auto_apply else "observe only"
-    print(f"  learning features on, following Living Room, {mode}, evening notification: {notify}")
+    print(f"  learning features on, following Living Room, {mode}")
 
 
 def main() -> None:
@@ -395,12 +416,6 @@ def main() -> None:
     )
     parser.add_argument("--auto-apply", action="store_true", help="With --learning: apply PID advice automatically")
     parser.add_argument(
-        "--notify",
-        choices=["off", "events", "summary", "full"],
-        default="events",
-        help="With --learning: evening notification (default events)",
-    )
-    parser.add_argument(
         "--speed",
         type=float,
         help="Sim seconds per real second, 1 to 600 (default: 1 with --learning, else unchanged)",
@@ -415,13 +430,13 @@ def main() -> None:
     if args.onboard:
         onboard(api, args.username, args.password, args.language)
     entry_id = create_heating(api, args.source)
-    add_schedules(api)
+    add_schedules(api, entry_id)
     if args.learning:
-        enable_learning(api, entry_id, args.source, args.auto_apply, args.notify)
+        enable_learning(api, entry_id, args.source, args.auto_apply)
     speed = args.speed if args.speed is not None else (1 if args.learning else None)
     if speed is not None:
         set_speed(api, speed)
-    print("Done. Open Heating in the sidebar: the Cloudless Thermostat Card, with Rooms, Today and Week.")
+    print("Done. Open Cloudless in the sidebar: the Cloudless Thermostat Card, with Rooms, Today and Week.")
 
 
 if __name__ == "__main__":
