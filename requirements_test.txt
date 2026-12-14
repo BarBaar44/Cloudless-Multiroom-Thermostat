@@ -6,4 +6,4 @@ pytest-homeassistant-custom-component==0.13.375
 # Quality gates (#222)
 # pytest-cov comes with the plugin above
 mypy==2.4.1
-ruff==0.17.6
+ruff==0.17.7
