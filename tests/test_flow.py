@@ -330,7 +330,47 @@ async def test_a_warm_up_records_the_integration_scale(hass: HomeAssistant, tmp_
     await runner._async_finish([])
     record = store.read_episodes(runner.f_episodes)[-1]
     assert record["schema"] == tuner_core.SCHEMA_FLOW
+    assert record["flow_req_source"] == "integration"
     assert record["params"] == {"kp": 70.0, "ki": 0.3, "kd": 0.0}
+
+
+async def test_learning_samples_the_request_the_integration_sends(hass: HomeAssistant, tmp_path) -> None:
+    """#353: not the firmware's own request sensor, which stays at the flow limit in flow mode."""
+    entry, _living = await _advised_house(hass, tmp_path)
+    ctl = entry.runtime_data
+    hass.states.async_set("sensor.flow_request", "40.0")
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, "learn_flow_request": "sensor.flow_request"}
+    )
+    await hass.async_block_till_done()
+    ctl = entry.runtime_data
+    ctl.flow.request = 4.3
+    assert ctl.learning._sample()["flow_req"] == 4.3
+
+
+async def test_per_room_advice_waits_for_warm_ups_on_the_integrations_pid(hass: HomeAssistant, tmp_path) -> None:
+    """#354: a room with only firmware warm-ups says so instead of a range error."""
+    entry, living = await _advised_house(hass, tmp_path)
+    runner = entry.runtime_data.learning
+    warm_up = {
+        "valid": True,
+        "room_id": living,
+        "room_class": "living",
+        "outdoor_band": "0_8",
+        "max_ch": 40.0,
+        "overshoot": 0.8,
+        "flame_starts_per_hour": 1,
+        "undershoot": 0.0,
+        "rise_min": 15,
+        "start_temp": 17.0,
+        "target": 20.0,
+        "schema": 3,
+    }
+    runner._per_room = runner._advice_per_room([warm_up] * 3)
+    advice = runner._per_room_attr()[0]["advice"]
+    assert advice == "no warm-ups with the integration's PID yet (3 with the thermostat's PID)"
+    runner._per_room = runner._advice_per_room([warm_up] * 2 + [{**warm_up, "schema": 4}])
+    assert runner._per_room_attr()[0]["advice"].startswith("1 warm-up with the integration's PID yet")
 
 
 # ------------------------------------------------- edge cases (quality scale test-coverage)

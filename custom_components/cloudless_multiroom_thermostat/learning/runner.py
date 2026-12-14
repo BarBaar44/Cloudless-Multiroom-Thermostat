@@ -425,7 +425,9 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
             "water": self._float(CONF_LEARN_WATER),
             "ret": self._float(CONF_LEARN_RETURN),
             "max_ch": self._float(CONF_LEARN_MAX_CH),
-            "flow_req": self._float(CONF_LEARN_FLOW_REQUEST),
+            # With Flow from the integration the request it sends; the firmware's
+            # own request sensor then stays at the flow limit (#353)
+            "flow_req": self.ctl.flow.request if self._flow else self._float(CONF_LEARN_FLOW_REQUEST),
             "people": self._float(CONF_LEARN_PEOPLE),
             "outdoor": self._float(CONF_LEARN_OUTDOOR),
             # ESPHome reports the PID terms x100
@@ -641,6 +643,7 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
         )
         if self._flow:
             record["schema"] = tuner_core.SCHEMA_FLOW
+            record["flow_req_source"] = tuner_core.FLOW_REQ_INTEGRATION
         # Cost per warm-up: its gas at the price of its start
         prices = await self._async_prices(record["start"][:10])
         price = gas_core.price_at(prices, int(record["start"][11:13]))
@@ -658,7 +661,11 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
         tuner_state = await self._io(store.read_state, self.f_state)
         if all(v is not None for v in params.values()):
             rec = tuner_core.recommend(
-                history, params, room_id=room.room_id if room else None, room_name=room.name if room else None
+                history,
+                params,
+                room_id=room.room_id if room else None,
+                room_name=room.name if room else None,
+                flow=self._flow,
             )
         else:
             # Numbers not configured, or configured but without a value (the
@@ -739,7 +746,7 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
             return []
         rooms = [(r.room_id, r.name) for r in self.ctl.rooms.values()]
         # With the integration's PID every room runs on its own gains
-        return tuner_core.per_room(history, params, rooms, self._params if self._flow else None)
+        return tuner_core.per_room(history, params, rooms, self._params if self._flow else None, flow=self._flow)
 
     def _per_room_attr(self) -> list[dict[str, Any]]:
         followed = self.room.room_id if self.room else None
@@ -749,10 +756,21 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
                 "followed": r["room_id"] == followed,
                 "warm_ups": r["warm_ups"],
                 # Never with the automatic-revert note: per room advice is not applied
-                "advice": self._rec_text(r["rec"], applied=False),
+                "advice": self._per_room_text(r),
             }
             for r in self._per_room
         ]
+
+    def _per_room_text(self, r: dict[str, Any]) -> str:
+        """A room's advice, or that its warm-ups so far ran on the other PID (#354)."""
+        n, other = r["warm_ups"], r.get("other_pid", 0)
+        if n < tuner_core.CONSISTENT_EPISODES and self._pid_configured and self._pid_unsupported is None:
+            mine, theirs = (
+                ("the integration's", "the thermostat's") if self._flow else ("the thermostat's", "the integration's")
+            )
+            have = f"{n} warm-up{'' if n == 1 else 's'}" if n else "no warm-ups"
+            return f"{have} with {mine} PID yet ({other} with {theirs} PID)"
+        return self._rec_text(r["rec"], applied=False)
 
     def _publish_advice(self, rec: dict[str, Any] | None, auto_state: dict[str, Any] | None = None) -> None:
         self._set(

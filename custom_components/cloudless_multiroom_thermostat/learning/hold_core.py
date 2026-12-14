@@ -134,6 +134,9 @@ def record(episode: Episode, data: dict[str, Any] | None, records: list[dict[str
     measured. data is what store.read_samples returned.
     """
     samples = (data or {}).get("samples") or []
+    if not tuner_core.flow_req_trusted(episode):
+        # The request sampled was not the one sent (#353): leave it out
+        samples = [{**s, "flow_req": None} for s in samples]
     band = tuner_core.outdoor_band(episode.get("outdoor_avg"))
     rec: dict[str, Any] = {
         "schema": SCHEMA,

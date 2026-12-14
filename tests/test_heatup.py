@@ -96,3 +96,13 @@ def test_records_predict_from_earlier_warm_ups_per_band() -> None:
     assert line.startswith("- Heat-up model per room: Living (0 to 8 °C: dead time 10 min")
     assert "(1 predicted)" in line
     assert heatup_core.summary_line([]) is None
+
+
+def test_flow_mode_warm_ups_before_353_fit_on_the_water() -> None:
+    """The request sampled then was not the one sent (#353): the fit uses the water temperature."""
+    samples = [{**s, "water": s["flow_req"], "flow_req": 5.0} for s in _warm_up(10, 90, 0.09)]
+    old = heatup_core.record({"start": "s", "schema": 4}, {"samples": samples}, [])
+    assert old["fit"] == heatup_core.fit([{**s, "flow_req": None} for s in samples])
+    assert old["fit"]["gain"] == pytest.approx(0.09, abs=0.01)
+    sent = heatup_core.record({"start": "s", "schema": 4, "flow_req_source": "integration"}, {"samples": samples}, [])
+    assert sent["fit"] != old["fit"]  # its request is used
