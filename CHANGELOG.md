@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Fix: the room's window fields had no labels.** With Windows on, step 2 of Add room and Edit room showed `window_sensors` and the two delays as raw keys. They now read **Window and door sensors**, **Window open delay** and **Window close delay**, in English and Dutch.
+- **Fix: the room's window fields had no labels** ([#373](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/373)). With Windows on, step 2 of Add room and Edit room showed `window_sensors` and the two delays as raw keys. They now read **Window and door sensors**, **Window open delay** and **Window close delay**, in English and Dutch.
 
 ## 2.3.1
 
