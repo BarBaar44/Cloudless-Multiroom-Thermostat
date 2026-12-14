@@ -170,6 +170,8 @@ The card writes only to the room climates, the single source of truth per room. 
 
 With the [learning features](learning.md) on, the card gets a **Learning** view (next to **Rooms**, also without schedules):
 
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-learning.png" alt="Learning view: what it does now, progress of gas per degree-day, the night model and the PID advice, the warm-ups of the last 14 days and what it learned" width="412"></p>
+
 - **Now:** the warm-up in progress (room, from and to, since when), the PID advice with the automatic check in progress, and the night model's start for the morning with how far off last night was.
 - **Progress:** gas per degree-day, the night model and the PID advice, each *learning* or *proven*, with what is still needed ([When a feature is proven](learning.md#when-a-feature-is-proven)).
 - **Warm-ups, last 14 days:** the last 12, newest first: warm-up or top-up, from and to in how many minutes and the overshoot, or why one isn't used for the advice (*schedule changed*, *target changed by hand*, *long hot water run* and so on). It comes from `get_learning_history` and refreshes when a warm-up ends.
