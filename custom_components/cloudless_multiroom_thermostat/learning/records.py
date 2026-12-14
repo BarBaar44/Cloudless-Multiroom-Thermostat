@@ -17,6 +17,8 @@ class Episode(TypedDict, total=False):
     """
 
     schema: int
+    # "integration" on schema 4 records since #353: flow_req is the request it sent
+    flow_req_source: str
     watch_min: int | None
     watch_end: str | None
     start: str

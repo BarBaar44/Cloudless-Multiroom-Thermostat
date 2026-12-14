@@ -29,6 +29,10 @@ SCHEMA = 3
 # the gains are in degC of flow per degC, so the limits are on that scale and
 # these warm-ups are only compared with each other (#297)
 SCHEMA_FLOW = 4
+# A schema 4 record's flow_req_source. Records without it (before #353)
+# sampled the thermostat's own request sensor, which in flow mode stays at the
+# flow limit instead of what the integration sends.
+FLOW_REQ_INTEGRATION = "integration"
 
 POST_REACH_MIN = 90  # longest watch after the room first reaches target
 MIN_WATCH_MIN = 20  # a watch cut short before this is not judged
@@ -95,6 +99,19 @@ def outdoor_band(temp: float | None) -> str:
 
 def schema_of(record: Episode) -> int:
     return record.get("schema", 1)
+
+
+def flow_req_trusted(record: Episode) -> bool:
+    """The record's flow_req is the request that went to the heat source (#353)."""
+    return schema_of(record) != SCHEMA_FLOW or record.get("flow_req_source") == FLOW_REQ_INTEGRATION
+
+
+def in_mode(record: Episode, flow: bool | None) -> bool:
+    """Recorded with the PID the system runs now: the integration's (flow) or the firmware's (#354).
+
+    None: any.
+    """
+    return flow is None or (schema_of(record) == SCHEMA_FLOW) == flow
 
 
 def watch_end(samples: list[dict[str, Any]], reach_idx: int) -> tuple[int | None, str | None]:
@@ -450,16 +467,22 @@ ACTIONS = {
 
 
 def recommend(
-    episodes: list[Episode], params: dict[str, Any], *, room_id: str | None = None, room_name: str | None = None
+    episodes: list[Episode],
+    params: dict[str, Any],
+    *,
+    room_id: str | None = None,
+    room_name: str | None = None,
+    flow: bool | None = None,
 ) -> dict[str, Any] | None:
     """
     Look at the most recent valid episodes of the followed room (room_id,
     room_name) in the latest one's group (outdoor band + boiler flow limit +
     schema).
     Recommend one change only when the last CONSISTENT_EPISODES of them
-    agree. Returns None or a dict.
+    agree. Returns None or a dict. flow: only warm-ups of that PID (see
+    in_mode()), so gains are never judged on the other controller's scale.
     """
-    valid = [e for e in episodes if for_advice(e, room_id, room_name)]
+    valid = [e for e in episodes if for_advice(e, room_id, room_name) and in_mode(e, flow)]
     if not valid:
         return None
     last = valid[-1]
@@ -511,25 +534,30 @@ def per_room(
     params: dict[str, Any],
     rooms: list[tuple[str, str]],
     params_of: Callable[[str], dict[str, Any]] | None = None,
+    flow: bool | None = None,
 ) -> list[dict[str, Any]]:
     """
     PID advice for every room with at least CONSISTENT_EPISODES valid warm-ups
     (observe only). rooms is a list of (room_id, name). Each room is
     judged on its own warm-ups, the same way as the followed room; nothing is
-    applied. Returns a list of {room_id, room, warm_ups, rec}.
+    applied. Returns a list of {room_id, room, warm_ups, other_pid, rec}:
+    with flow given, warm_ups counts those of the current PID only and
+    other_pid those of the other one (#354).
     """
     out = []
     for room_id, name in rooms:
-        n = sum(1 for e in episodes if for_advice(e, room_id, name))
-        if n < CONSISTENT_EPISODES:
+        ups = [e for e in episodes if for_advice(e, room_id, name)]
+        if len(ups) < CONSISTENT_EPISODES:
             continue
+        n = sum(1 for e in ups if in_mode(e, flow))
         out.append(
             {
                 "room_id": room_id,
                 "room": name,
                 "warm_ups": n,
+                "other_pid": len(ups) - n,
                 "rec": recommend(
-                    episodes, params_of(room_id) if params_of else params, room_id=room_id, room_name=name
+                    episodes, params_of(room_id) if params_of else params, room_id=room_id, room_name=name, flow=flow
                 ),
             }
         )

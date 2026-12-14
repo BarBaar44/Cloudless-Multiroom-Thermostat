@@ -131,3 +131,10 @@ def test_summary_and_report_line() -> None:
     assert "10:00 to 13:00 0.30 °C (6), predicted within 0.00" in line
     assert "after 15:00 0.80 °C (1)" in line
     assert hold_core.summary_line([]) is None
+
+
+def test_flow_mode_top_ups_before_353_have_no_request() -> None:
+    episode = {"start": "s", "room_id": "a", "outdoor_avg": 5.0, "schema": 4}
+    assert hold_core.record(episode, {"samples": _top_up()}, [])["measure"]["flow_req_max"] is None
+    sent = {**episode, "flow_req_source": "integration"}
+    assert hold_core.record(sent, {"samples": _top_up()}, [])["measure"]["flow_req_max"] == 40.0

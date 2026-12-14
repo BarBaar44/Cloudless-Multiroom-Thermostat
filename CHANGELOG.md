@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Fix: learning recorded the wrong flow request with Flow from the integration** ([#353](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/353)). Warm-ups and top-ups took the request from the thermostat's own **Requested flow temperature** sensor, which stays at the flow limit when the integration runs the PID. They now record the request the integration sends. Flow-mode records from before this fix are left out of the learned heating curve, and the heat-up model and hold profile use the flow water temperature for them instead.
+- **Fix: PID advice judged old warm-ups against the integration's gains** ([#354](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/354)). Right after turning on Flow from the integration, a room could read "ki 0.3 is outside the range the advice knows". Advice now only looks at warm-ups run on the PID that is in use now; until there are enough, a room says e.g. "no warm-ups with the integration's PID yet (3 with the thermostat's PID)".
 - **Fix: the settings forms opened with saved section values off or empty** ([#351](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/351)). With Flow from the integration on, the heat source settings showed it off with default gains and limit; a room's Advanced and Pump sections opened empty too. Saving without changes then wrote those values back. The forms now open with what is stored. The heating itself was not affected.
 
 ## 2.3.0
