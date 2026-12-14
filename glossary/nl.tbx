@@ -111,7 +111,7 @@
     </langSet>
    </termEntry>
    <termEntry weblate-flags="terminology">
-    <descrip>Guest mode. Gastmode, not gastmodus (Bb, 2026-12-14).</descrip>
+    <descrip>Guest mode. Gastmode, not gastmodus.</descrip>
     <langSet xml:lang="en">
      <tig><term>guest mode</term></tig>
     </langSet>
