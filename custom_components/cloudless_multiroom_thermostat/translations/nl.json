@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Verwarmingssysteem",
-        "description": "Eén verwarmingssysteem heeft één CV. De installatie vraagt om de CV en de eerste ruimte; alle andere functionaliteiten (aanwezigheid en afwezig, ramen, gastmodus, leerfuncties) staan daarna op de pagina Functies: Configureren bij deze integratie.",
+        "description": "Eén verwarmingssysteem heeft één CV. De installatie vraagt om de CV en de eerste ruimte; alle andere functionaliteiten (aanwezigheid en afwezig, ramen, gastmode, leerfuncties) staan daarna op de pagina Functies: Configureren bij deze integratie.",
         "data": {
           "name": "Naam",
           "heat_source_type": "Soort CV",
@@ -300,7 +300,7 @@
         "data": {
           "feature_presence": "Aanwezigheid en afwezig",
           "feature_windows": "Ramen",
-          "feature_guest_mode": "Gastmodus",
+          "feature_guest_mode": "Gastmode",
           "learning": "Leerfuncties (alleen observeren)",
           "feature_sun_assist": "Zonhulp"
         },
@@ -681,7 +681,7 @@
     },
     "switch": {
       "guest_mode": {
-        "name": "Er is iemand thuis (gastmodus)",
+        "name": "Er is iemand thuis (gastmode)",
         "state_attributes": {
           "until": {
             "name": "Tot"
@@ -796,7 +796,7 @@
       }
     },
     "set_guest_mode": {
-      "name": "Gastmodus instellen",
+      "name": "Gastmode instellen",
       "description": "Behandel het huis als bewoond, wat aanwezigheid ook zegt, zodat elke ruimte haar schema volgt (voor bezoek dat Home Assistant niet volgt).",
       "fields": {
         "config_entry_id": {
@@ -809,7 +809,7 @@
         },
         "until": {
           "name": "Tot",
-          "description": "Optionele eindtijd. Zonder eindtijd blijft gastmodus aan tot hij uitgezet wordt."
+          "description": "Optionele eindtijd. Zonder eindtijd blijft gastmode aan tot hij uitgezet wordt."
         },
         "duration": {
           "name": "Voor",
@@ -904,7 +904,7 @@
       "message": "{room} heeft schema uit: stel de doeltemperatuur of de voorinstelling direct in"
     },
     "guest_end_in_past": {
-      "message": "De eindtijd van gastmodus ligt in het verleden"
+      "message": "De eindtijd van gastmode ligt in het verleden"
     },
     "feature_off": {
       "message": "{feature} staat uit voor {system}: zet het aan onder Configureren > Functies"

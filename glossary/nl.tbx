@@ -110,6 +110,16 @@
      <tig><term>Heating Control Card</term></tig>
     </langSet>
    </termEntry>
+   <termEntry weblate-flags="terminology">
+    <descrip>Guest mode. Gastmode, not gastmodus (Bb, 2026-12-14).</descrip>
+    <langSet xml:lang="en">
+     <tig><term>guest mode</term></tig>
+    </langSet>
+    <langSet xml:lang="nl">
+     <tig><term>gastmode</term></tig>
+     <tig><term>gastmodus</term><termNote type="administrativeStatus">forbidden</termNote></tig>
+    </langSet>
+   </termEntry>
   </body>
  </text>
 </martif>

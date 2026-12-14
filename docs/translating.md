@@ -19,6 +19,7 @@ The integration's texts are in `custom_components/cloudless_multiroom_thermostat
 | climate entity (heat source type) | Soort thermostaat | klimaatentiteit |
 | target | doeltemperatuur, doeltemperaturen | bare "doel" |
 | switch point | schakelmoment | |
+| guest mode | gastmode | gastmodus |
 | card | dashboard, or Heating Control Card for our card | kaart (Home Assistant's own Markdown-kaart stays) |
 
 To change a term, edit `glossary/nl.tbx` in a pull request (or the glossary in Weblate, which sends it back as a pull request). CI reads the same file, so both stay in step.
