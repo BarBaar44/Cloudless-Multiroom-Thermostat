@@ -113,9 +113,9 @@ It shows every room with its temperature, target, Heat/Off and [role](rooms.md#w
 
 <p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-examples.png" alt="Cloudless Thermostat Card in six states: hot water, cold tap, idle, heating, all rooms, boiler fault" width="720"></p>
 
-With several rooms every room shows its role, and the room the boiler heats for is highlighted. On the right the hallway is below target but does not drive the boiler, so heating stays off:
+With several rooms every room shows its role, and the room the boiler heats for is highlighted. In the middle the boiler runs for hot water while the Master Bedroom calls for heat; on the right nobody is home and the Master Bedroom is paused for an open window:
 
-<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-roles.png" alt="Three Cloudless Thermostat Cards showing every room role" width="900"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-roles.png" alt="Three Cloudless Thermostat Cards: heating with rooms heating along, hot water with a room calling for heat, and everybody away with a window open" width="900"></p>
 
 ### Schedules
 
@@ -159,6 +159,8 @@ Each room gets a schedule line and a thin strip for today in its presets' colour
 **Changing a target.** The − and + buttons change it until the next schedule change. Tap the target itself for **Keep this until**: next schedule change, 1 hour, 3 hours or until I change it, and **Keep when everyone is away**; **Back to schedule** ends a change by hand.
 
 **Header pills.** **Schedule** suspends every room's schedule (the pill then reads **Suspended**; tap to resume). **Guest mode** appears when the [Guest mode](away.md#guest-mode) feature is on: start it until you turn it off or until a set time.
+
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-suspended.png" alt="Schedules suspended: the Suspended pill in the header and every room Suspended, holds 15°, while the boiler runs for hot water" width="412"></p>
 
 A refused change (a room without a schedule, for example) shows its reason at the bottom of the screen.
 
