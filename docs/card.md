@@ -138,7 +138,7 @@ Each room gets a schedule line and a thin strip for today in its presets' colour
 
 **Today.** Every room on one timeline for today, with changes by hand hatched and a now marker, and **Coming up**: the changes still to come today (rooms that switch at the same time to the same preset share a line). Tap a room to edit its schedule on today, or to make one.
 
-<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-today.png" alt="Today view: every room on one timeline with a now marker, and the changes coming up" width="412"> <img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-week.png" alt="Week view: the Living Room's week in Eco and Warm, with Presets, Copy to room and Turn off schedule" width="412"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-today.png" alt="Today view: every room on one timeline with a now marker, and the changes coming up" width="412"> <img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-week.png" alt="Week view: the Attic's week in Sleep, Warm and Eco, with Presets, Copy to room and Turn off schedule" width="412"></p>
 
 **Presets.** **Presets** in the Week view or the editor opens a grid of rooms by presets. Tap a temperature to change it (or to set *not used* for a preset you added: Off in that room), tap a preset to rename it, pick its colour or remove it (Eco and Warm stay), and **+ Add preset** (up to 10). **Save** sends everything at once.
 
@@ -189,7 +189,7 @@ When the boiler entities exist, the card gets a **Boiler** view: what the boiler
 - **The chart:** flow, return and the flow asked for (dashed), demand (central heating active) shaded, the flame along the bottom (amber for hot water), and the 55 °C condensing line.
 - **Modulation** below it, and a lane per room: drives the boiler, calls for heat, heats along. This comes from the rooms' own role, the same one the Rooms view shows.
 - **Zoom in:** drag across the chart to zoom to that stretch, or ctrl + scroll over it. The numbers on top then count only what you see, so you can zoom into one evening or one burn. Arrows move earlier or later, the magnifier zooms out, the last button shows the whole period again. Zooming uses the history already loaded: for more than 7 days, pick a longer `history_hours`.
-<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-boiler-zoom.png" alt="Boiler view zoomed in on a morning" width="412"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-boiler-zoom.png" alt="Boiler view zoomed in on 11:05 to 15:25, with back, forward, zoom and reset buttons" width="412"></p>
 
 - **The legend is a switch:** tap an item to hide it, tap again to show it. Tap the chart (without dragging) or a room lane to open its entity.
 
