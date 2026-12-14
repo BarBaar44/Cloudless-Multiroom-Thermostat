@@ -1,10 +1,10 @@
-# "Heating" dashboard in the test Home Assistant (sidebar), with the
+# "Cloudless" dashboard in the test Home Assistant (sidebar), with the
 # Cloudless Thermostat Card pointed at the simulator's boiler entities.
 # YAML dashboard: edit here and reload the browser.
-title: Heating
+title: Cloudless
 views:
-  - title: Heating
-    path: heating
+  - title: Cloudless
+    path: cloudless
     type: panel
     cards:
       - type: custom:heating-control-card
