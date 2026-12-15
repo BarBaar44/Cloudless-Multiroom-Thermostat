@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Fix: a warm-up that wasn't used listed every reason at once** ([#371](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/371)). The card's Learning view now shows the main reason, such as *Not used: heating stopped and 5 more*; tap it for the full list.
 - **Fix: the room's window fields had no labels** ([#373](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/373)). With Windows on, step 2 of Add room and Edit room showed `window_sensors` and the two delays as raw keys. They now read **Window and door sensors**, **Window open delay** and **Window close delay**, in English and Dutch.
 
 ## 2.3.1

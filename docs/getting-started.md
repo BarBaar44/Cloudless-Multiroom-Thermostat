@@ -101,6 +101,8 @@ More rooms: **Add room** on the integration page; the gear next to a room edits 
 
 - **Features:** one switch per feature, all off on a new system. A feature that is off has no settings page, no entities and no card section; its settings are kept for when you switch it back on.
 
+  <p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/features.png" alt="The Features page: Presence and away, Windows, Sun assist, Guest mode and Learning features, each a switch" width="480"></p>
+
   | Feature | What it does |
   |---|---|
   | Presence and away | Rooms go off or to eco when everybody leaves. Opens its own page. See [Away](away.md) |
