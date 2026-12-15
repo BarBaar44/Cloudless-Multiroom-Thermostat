@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 2.3.2
+
+A steadier hold with Flow from the integration, and two small fixes in the card and the room form.
+
 - **Flow from the integration: a floor for the flow request** ([#355](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/355)). A boiler only fires when the flow setpoint is above its water temperature, so the PID used to swing between nothing and the limit while a room held its target. A request below the floor is now sent as 0, and a room below target starts at the floor instead of climbing from 0. The floor is the return water temperature (**Floor at the return temperature**, on by default) and/or a new **Minimum flow temperature**, never above the limit. Each room's `flow` attribute shows the `floor`; top-ups record how many burn minutes the request sat at the limit (`req_at_limit_min`), to tell that apart from the gains. See [The floor](docs/thermostat.md#flow-from-the-integration-a-pid-per-room).
 - **Fix: a warm-up that wasn't used listed every reason at once** ([#371](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/371)). The card's Learning view now shows the main reason, such as *Not used: heating stopped and 5 more*; tap it for the full list.
 - **Fix: the room's window fields had no labels** ([#373](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/373)). With Windows on, step 2 of Add room and Edit room showed `window_sensors` and the two delays as raw keys. They now read **Window and door sensors**, **Window open delay** and **Window close delay**, in English and Dutch.
