@@ -19,6 +19,7 @@
 | [Upgrading to v2.0](upgrade-v2.md) | Schedules for the rooms you already had, and everything else that changes |
 | [Troubleshooting](troubleshooting.md) | Common problems and how to find the cause |
 | [Reference](reference.md) | Every entity, attribute and service |
+| [How this is built](how-we-work.md) | Who does what: the maintainer designs, decides and tests, Claude Code writes the code; the quality gates every change passes |
 | [Translating](translating.md) | Weblate, the Dutch glossary and the translation checks in CI |
 
 Feature pages share one layout: in one sentence, when you want it, how to turn it on, settings, what you see on the card, common questions. Plain words first, technical detail at the bottom.

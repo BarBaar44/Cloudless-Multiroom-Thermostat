@@ -5,6 +5,8 @@
   <img src="https://img.shields.io/badge/Marketplace-listed-orange?style=for-the-badge" alt="In the Marketplace">
   <img src="https://img.shields.io/badge/Home%20Assistant-2026.11%2B-41BDF5?style=for-the-badge" alt="Home Assistant 2026.11+">
   <a href="custom_components/cloudless_multiroom_thermostat/quality_scale.yaml"><img src="https://img.shields.io/badge/quality%20scale-silver-C0C0C0?style=for-the-badge&logo=homeassistant&logoColor=white" alt="Home Assistant integration quality scale: Silver"></a>
+  <a href="https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/actions/workflows/tests.yaml"><img src="https://img.shields.io/github/actions/workflow/status/BarBaar44/Cloudless-Multiroom-Thermostat/tests.yaml?branch=main&style=for-the-badge&label=tests" alt="Tests"></a>
+  <a href="https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/actions/workflows/validate.yaml"><img src="https://img.shields.io/github/actions/workflow/status/BarBaar44/Cloudless-Multiroom-Thermostat/validate.yaml?branch=main&style=for-the-badge&label=validate" alt="Validate"></a>
   <a href="https://community.home-assistant.io/t/cloudless-multiroom-thermostat/1032363"><img src="https://img.shields.io/badge/community-forum-41BDF5?style=for-the-badge&logo=homeassistant&logoColor=white" alt="Community forum thread"></a>
 </p>
 
@@ -105,6 +107,12 @@ I have been using Home Assistant for several years. One of the main reasons is a
 When Tado did, more than a year ago, I started building a local heating system I had full control over. The hardware turned out to be the easy part. On the Home Assistant forum I found [a post by Dujith](https://community.home-assistant.io/t/opentherm-multi-room-brainstorming-ideas/337784) with a Home Assistant template holding a basic version of what is now one of the core principles: the two tier system. Kudos to him! I extended the template, added automations and ended up with a pretty good basic system, which heated my house for a full season before it became this integration. Having full control gave me insights and ideas, and opened the door to a much more efficient heating system.
 
 Things really took off when I started using Claude Code for the programming, a skill I lack. That is how development works today: I design, review, monitor and make sure we are heading in the right direction. Claude Code writes the code.
+
+## How this is built
+
+Built in the open with an AI coding assistant, and I want to be clear about it. I design and decide; [Claude Code](https://claude.com/claude-code) writes the code, tests and docs. Every change has its own issue and a small pull request that I review, test on a VM with a simulated house (and, for heating changes, in my own house) and merge myself. Every pull request must pass the CI quality gates: at least 97 % test coverage on a real Home Assistant core, strict typing, lint and the Marketplace checks. I tag and publish every release. Commits by Claude Code are marked as such.
+
+The full picture, who does what and how a change gets in: [How this is built](docs/how-we-work.md).
 
 Where it is going next: [ROADMAP.md](ROADMAP.md).
 
