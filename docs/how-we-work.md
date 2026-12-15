@@ -1,6 +1,6 @@
 # How this is built
 
-Cloudless Multiroom Thermostat is built by one person supported by an AI coding assistant. This page says plainly who does what, and what keeps the result reliable. As I think it's important to be clear about this, I will exaplain my approach below.
+Cloudless Multiroom Thermostat is built by one person supported by an AI coding assistant. This page says plainly who does what, and what keeps the result reliable. Being open about this matters, so the approach is explained below.
 
 ## In short
 
