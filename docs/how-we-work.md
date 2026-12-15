@@ -1,10 +1,12 @@
 # How this is built
 
-Cloudless Multiroom Thermostat is built by one person with an AI coding assistant. This page says plainly who does what, and what keeps the result reliable.
+Cloudless Multiroom Thermostat is built by one person supported by an AI coding assistant. This page says plainly who does what, and what keeps the result reliable.
 
 ## In one sentence
 
-I design and decide, [Claude Code](https://claude.com/claude-code) writes the code, and nothing reaches `main` or a release until I have reviewed it, tested it and merged it myself.
+I lead this project, meaning I design, decide, test, and use the Integration. [Claude Code](https://claude.com/claude-code) writes the code, and nothing reaches `main` or a release until I have reviewed it, tested it, and merged it myself.
+
+The principle above makes sure I stay in charge of everything that happens within this project. While I do discuss decisions, actions, and follow-ups with Claude, I remain the one driving this project. Given my lack of programming skills, I do depend on Claude to fill this gap. To limit risks here, I have set up a clear quality control check within GitHub to circumvent the typical AI situations. Read all about that below. Claude allows this project to develop fast, but overall quality is very much in our scope.
 
 ## Who does what
 
