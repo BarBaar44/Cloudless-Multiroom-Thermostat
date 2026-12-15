@@ -5,6 +5,8 @@
   <img src="https://img.shields.io/badge/Marketplace-listed-orange?style=for-the-badge" alt="In the Marketplace">
   <img src="https://img.shields.io/badge/Home%20Assistant-2026.11%2B-41BDF5?style=for-the-badge" alt="Home Assistant 2026.11+">
   <a href="custom_components/cloudless_multiroom_thermostat/quality_scale.yaml"><img src="https://img.shields.io/badge/quality%20scale-silver-C0C0C0?style=for-the-badge&logo=homeassistant&logoColor=white" alt="Home Assistant integration quality scale: Silver"></a>
+  <a href="https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/actions/workflows/tests.yaml"><img src="https://img.shields.io/github/actions/workflow/status/BarBaar44/Cloudless-Multiroom-Thermostat/tests.yaml?branch=main&style=for-the-badge&label=tests" alt="Tests"></a>
+  <a href="https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/actions/workflows/validate.yaml"><img src="https://img.shields.io/github/actions/workflow/status/BarBaar44/Cloudless-Multiroom-Thermostat/validate.yaml?branch=main&style=for-the-badge&label=validate" alt="Validate"></a>
   <a href="https://community.home-assistant.io/t/cloudless-multiroom-thermostat/1032363"><img src="https://img.shields.io/badge/community-forum-41BDF5?style=for-the-badge&logo=homeassistant&logoColor=white" alt="Community forum thread"></a>
 </p>
 
@@ -25,9 +27,13 @@ Other integrations put a smart controller on the boiler. This one puts a [virtua
 - **Open window detection** per room.
 - **Its own dashboard card**, included.
 
-<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-schedules.png" alt="Cloudless Thermostat Card: every room with its schedule line and today strip, the Office heating with a change by hand until 13:15" width="412"> <img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-week.png" alt="Cloudless Thermostat Card Week view: the Living Room's week in Eco and Warm" width="412"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-schedules.png" alt="Cloudless Thermostat Card: every room with its schedule line, the Master Bedroom driving the boiler and the other rooms heating along" width="412"> <img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-week.png" alt="Cloudless Thermostat Card Week view: the Attic's week in Sleep, Warm and Eco" width="412"></p>
 
 The **Cloudless Thermostat Card** shows every room with its temperature, target, Heat/Off, role and schedule, highlights the room the boiler heats for, and shows the boiler state: heating, pumping or hot water, modulation, faults and pressure warnings. Its Today and Week views and the schedule editor (drag on a tablet, a list on a phone) are where you make the schedules. It comes with the integration, no separate install: [docs/card.md](docs/card.md).
+
+The **Boiler view** shows what your boiler really did: which room made it fire and for how long, burner starts with a hint when it short cycles, and flow, return and modulation over the day, so you can see whether it condenses.
+
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-boiler.png" alt="Boiler view on a real house, 24 h: burner time and 35 starts with a short cycling hint, the Living Room drove the boiler, flow and modulation over the day" width="320"> <img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/change-by-hand.gif" alt="Tap a room's target on the card, pick how long it holds, and the room shows the change by hand" width="320"></p>
 
 ## Which thermostat
 
@@ -101,6 +107,12 @@ I have been using Home Assistant for several years. One of the main reasons is a
 When Tado did, more than a year ago, I started building a local heating system I had full control over. The hardware turned out to be the easy part. On the Home Assistant forum I found [a post by Dujith](https://community.home-assistant.io/t/opentherm-multi-room-brainstorming-ideas/337784) with a Home Assistant template holding a basic version of what is now one of the core principles: the two tier system. Kudos to him! I extended the template, added automations and ended up with a pretty good basic system, which heated my house for a full season before it became this integration. Having full control gave me insights and ideas, and opened the door to a much more efficient heating system.
 
 Things really took off when I started using Claude Code for the programming, a skill I lack. That is how development works today: I design, review, monitor and make sure we are heading in the right direction. Claude Code writes the code.
+
+## How this is built
+
+Built in the open with an AI coding assistant, and I want to be clear about it. I design and decide; [Claude Code](https://claude.com/claude-code) writes the code, tests and docs. Every change has its own issue and a small pull request that I review, test on a VM with a simulated house (and, for heating changes, in my own house) and merge myself. Every pull request must pass the CI quality gates: at least 97 % test coverage on a real Home Assistant core, strict typing, lint and the Marketplace checks. I tag and publish every release. Commits by Claude Code are marked as such.
+
+The full picture, who does what and how a change gets in: [How this is built](docs/how-we-work.md).
 
 Where it is going next: [ROADMAP.md](ROADMAP.md).
 

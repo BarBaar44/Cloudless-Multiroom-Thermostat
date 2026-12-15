@@ -29,7 +29,6 @@ WAIT=1
 WAIT_MIN=30
 SPEED=1
 AUTO_APPLY=0
-NOTIFY="events"
 LANGUAGE="en"
 DELETE=0
 CONNECT="qemu:///system"
@@ -49,10 +48,9 @@ Options:
   --disk GB          default $DISK_GB
   --username NAME    HA owner and VM login user (default $USERNAME)
   --password PASS    HA owner and VM console password (default $PASSWORD)
-  --ssh-key FILE     public key for the VM user (default ~/.ssh/id_ed25519.pub or id_rsa.pub)
+  --ssh-key FILE     public key for the VM user (default ~/.ssh/id_ed25519.pub, id_ecdsa.pub or id_rsa.pub; ~/.ssh/cmt-test_ed25519 is always added)
   --speed N          sim seconds per real second (default $SPEED, real time; 30 = an hour in 2 min)
   --auto-apply       let the learning features apply PID advice automatically
-  --notify MODE      evening notification: off, events, summary or full (default $NOTIFY)
   --language CODE    Home Assistant's language, en or nl (default $LANGUAGE)
   --no-setup         only start HA, leave onboarding and the heating system to you
   --no-wait          return once the VM has an IP, without waiting for first boot to finish
@@ -72,7 +70,6 @@ while [[ $# -gt 0 ]]; do
     --ssh-key) SSH_KEY="$2"; shift 2 ;;
     --speed) SPEED="$2"; shift 2 ;;
     --auto-apply) AUTO_APPLY=1; shift ;;
-    --notify) NOTIFY="$2"; shift 2 ;;
     --language) LANGUAGE="$2"; shift 2 ;;
     --no-setup) SETUP=0; shift ;;
     --no-wait) WAIT=0; shift ;;
@@ -83,7 +80,16 @@ while [[ $# -gt 0 ]]; do
 done
 
 DISK="$IMAGES/$NAME.qcow2"
-virsh_() { virsh --connect "$CONNECT" "$@"; }
+# One password prompt: sudo once and keep it fresh until the script ends. Without
+# the libvirt group, every virsh call asks polkit for the password again, so
+# libvirt then goes through sudo as well.
+sudo -v || exit 1
+( while sleep 50; do sudo -n true 2>/dev/null || exit; done ) &
+SUDO_KEEPALIVE=$!
+trap 'kill "$SUDO_KEEPALIVE" 2>/dev/null' EXIT
+AS_ROOT=()
+id -nG | tr ' ' '\n' | grep -qx libvirt || AS_ROOT=(sudo)
+virsh_() { "${AS_ROOT[@]}" virsh --connect "$CONNECT" "$@"; }
 
 if [[ $DELETE -eq 1 ]]; then
   if virsh_ dominfo "$NAME" >/dev/null 2>&1; then
@@ -95,7 +101,7 @@ if [[ $DELETE -eq 1 ]]; then
   exit 0
 fi
 
-for cmd in virt-install virsh qemu-img curl; do
+for cmd in virt-install virsh qemu-img curl ssh-keygen; do
   command -v "$cmd" >/dev/null || { echo "Missing $cmd (Fedora: sudo dnf install virt-install qemu-img curl)" >&2; exit 1; }
 done
 if [[ ! "$USERNAME" =~ ^[a-z][a-z0-9_-]*$ ]]; then
@@ -103,9 +109,6 @@ if [[ ! "$USERNAME" =~ ^[a-z][a-z0-9_-]*$ ]]; then
 fi
 if [[ ! "$SPEED" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
   echo "--speed must be a number from 1 to 600" >&2; exit 2
-fi
-if [[ ! "$NOTIFY" =~ ^(off|events|summary|full)$ ]]; then
-  echo "--notify must be off, events, summary or full" >&2; exit 2
 fi
 if [[ ! "$LANGUAGE" =~ ^[a-z]{2}$ ]]; then
   echo "--language must be a language code such as en or nl" >&2; exit 2
@@ -120,12 +123,30 @@ fi
 # The test VM runs the dev branch, where v2 pull requests are merged first
 [[ -z "$BRANCH" ]] && BRANCH="dev"
 if [[ -z "$SSH_KEY" ]]; then
-  for k in "$HOME/.ssh/id_ed25519.pub" "$HOME/.ssh/id_rsa.pub"; do
+  for k in "$HOME/.ssh/id_ed25519.pub" "$HOME/.ssh/id_ecdsa.pub" "$HOME/.ssh/id_rsa.pub"; do
     [[ -f "$k" ]] && { SSH_KEY="$k"; break; }
   done
 fi
-KEY_LINE=""
-[[ -n "$SSH_KEY" ]] && KEY_LINE="    ssh_authorized_keys: [\"$(cat "$SSH_KEY")\"]"
+# SSH without a password: a key of its own for the test VMs (no passphrase, made
+# once), and an ~/.ssh/config block for libvirt's network. The VMs are throwaway and
+# get the same addresses again, so their host keys aren't checked or remembered.
+CMT_KEY="$HOME/.ssh/cmt-test_ed25519"
+mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh"
+[[ -f "$CMT_KEY" ]] || ssh-keygen -q -t ed25519 -N "" -C "cmt-test VMs" -f "$CMT_KEY"
+if ! grep -qs "$CMT_KEY" "$HOME/.ssh/config"; then
+  printf '%s\n' "" \
+    "# Cloudless Multiroom Thermostat test VMs (dev/vm/create-vm.sh)" \
+    "Host 192.168.122.*" \
+    "    IdentityFile $CMT_KEY" \
+    "    StrictHostKeyChecking no" \
+    "    UserKnownHostsFile /dev/null" \
+    "    LogLevel ERROR" >> "$HOME/.ssh/config"
+  chmod 600 "$HOME/.ssh/config"
+  echo "Added a block for the test VMs (192.168.122.*) to ~/.ssh/config"
+fi
+KEYS="\"$(cat "$CMT_KEY.pub")\""
+[[ -n "$SSH_KEY" ]] && KEYS="$KEYS, \"$(cat "$SSH_KEY")\""
+KEY_LINE="    ssh_authorized_keys: [$KEYS]"
 
 if ! sudo test -f "$BASE_IMG"; then
   echo "Downloading Debian 13 cloud image (once, ~400 MB)..."
@@ -137,12 +158,12 @@ sudo qemu-img create -q -f qcow2 -F qcow2 -b "$BASE_IMG" "$DISK" "${DISK_GB}G"
 
 SETUP_CMD="echo 'Skipping heating setup (--no-setup)'"
 if [[ $SETUP -eq 1 ]]; then
-  SETUP_CMD="python3 /opt/thermostat/dev/setup_heating.py --onboard --wait 1200 --learning --speed $SPEED --notify $NOTIFY --language $LANGUAGE --username '$USERNAME' --password '$PASSWORD'"
+  SETUP_CMD="python3 /opt/thermostat/dev/setup_heating.py --onboard --wait 1200 --learning --speed $SPEED --language $LANGUAGE --username '$USERNAME' --password '$PASSWORD'"
   [[ $AUTO_APPLY -eq 1 ]] && SETUP_CMD="$SETUP_CMD --auto-apply"
 fi
 
 TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT
+trap 'rm -rf "$TMP"; kill "$SUDO_KEEPALIVE" 2>/dev/null' EXIT
 cat > "$TMP/user-data" <<EOF
 #cloud-config
 hostname: $NAME
@@ -187,7 +208,7 @@ if command -v osinfo-query >/dev/null && osinfo-query os short-id=debian13 2>/de
 fi
 
 echo "Creating VM $NAME (branch $BRANCH)..."
-virt-install --connect "$CONNECT" \
+"${AS_ROOT[@]}" virt-install --connect "$CONNECT" \
   --name "$NAME" \
   --memory "$MEMORY" --vcpus "$VCPUS" \
   --osinfo "$OSINFO" \

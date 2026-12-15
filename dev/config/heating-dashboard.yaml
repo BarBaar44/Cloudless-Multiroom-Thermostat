@@ -1,17 +1,90 @@
-# "Heating" dashboard in the test Home Assistant (sidebar), with the
+# "Cloudless" dashboard in the test Home Assistant (sidebar), with the
 # Cloudless Thermostat Card pointed at the simulator's boiler entities.
+# Three columns: sim controls left, the card in the middle, boiler right.
 # YAML dashboard: edit here and reload the browser.
-title: Heating
+title: Cloudless
 views:
-  - title: Heating
-    path: heating
-    type: panel
-    cards:
-      - type: custom:heating-control-card
-        boiler: binary_sensor.sim_central_heating_active
-        hot_water: binary_sensor.sim_hot_water_active
-        flame: binary_sensor.sim_boiler_flame
-        modulation: sensor.sim_boiler_relative_modulation
-        ch_enabled: switch.sim_ch_enabled
-        fault: null
-        pressure: null
+  - title: Cloudless
+    path: cloudless
+    type: sections
+    max_columns: 3
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Simulated house
+          - type: tile
+            entity: input_boolean.sim_somebody_home
+            name: Somebody home
+            grid_options: {columns: 12}
+          - type: tile
+            entity: input_boolean.sim_living_room_garden_door
+            name: Living room garden door
+            grid_options: {columns: 12}
+          - type: tile
+            entity: input_boolean.sim_master_bedroom_window
+            name: Master bedroom window
+            grid_options: {columns: 12}
+          - type: tile
+            entity: input_boolean.sim_hot_water
+            name: Shower (hot water)
+            grid_options: {columns: 12}
+          - type: tile
+            entity: sensor.sim_outdoor_temperature
+            name: Outdoor
+          - type: tile
+            entity: number.sim_speed
+            name: Sim speed
+          - type: tile
+            entity: weather.sim_weather
+            grid_options: {columns: 12}
+      - type: grid
+        cards:
+          - type: custom:heating-control-card
+            boiler: binary_sensor.sim_central_heating_active
+            hot_water: binary_sensor.sim_hot_water_active
+            flame: binary_sensor.sim_boiler_flame
+            modulation: sensor.sim_boiler_relative_modulation
+            ch_enabled: switch.sim_ch_enabled
+            fault: null
+            pressure: null
+            grid_options: {columns: full}
+      - type: grid
+        cards:
+          - type: heading
+            heading: Boiler
+          - type: tile
+            entity: sensor.sim_boiler_water_temperature
+            name: Flow
+          - type: tile
+            entity: sensor.sim_boiler_return_water_temperature
+            name: Return
+          - type: tile
+            entity: sensor.sim_boiler_flow_request
+            name: Flow request
+          - type: tile
+            entity: sensor.sim_boiler_relative_modulation
+            name: Modulation
+          - type: tile
+            entity: binary_sensor.sim_boiler_flame
+            name: Flame
+          - type: tile
+            entity: sensor.sim_boiler_burner_starts
+            name: Burner starts
+          - type: tile
+            entity: sensor.sim_gas_meter
+            name: Gas
+          - type: tile
+            entity: switch.sim_ch_enabled
+            name: Central heating
+          - type: history-graph
+            title: Water temperatures
+            hours_to_show: 6
+            entities:
+              - entity: sensor.sim_boiler_water_temperature
+                name: Flow
+              - entity: sensor.sim_boiler_return_water_temperature
+                name: Return
+              - entity: sensor.sim_boiler_flow_request
+                name: Requested
+            grid_options: {columns: full}

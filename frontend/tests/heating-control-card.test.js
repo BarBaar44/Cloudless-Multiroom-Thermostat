@@ -1630,7 +1630,7 @@ const WARM_UPS = [
     start: "2026-12-02T06:10:00+01:00",
     area: "Living Room",
     valid: false,
-    invalid_reasons: ["schedule_changed", "odd_reason"],
+    invalid_reasons: ["too_short", "odd_reason", "schedule_changed"],
     start_temp: 18,
     target: 21,
   },
@@ -1700,7 +1700,10 @@ test("learning view: now, progress, warm-ups with why one wasn't used, what it l
     rows[0].startsWith("Today 14:00") && rows[0].includes("Office · Top-up") && rows[0].includes("overshoot -0.1°"),
     rows[0],
   );
-  assert(rows[1].includes("Not used: schedule changed, odd reason"), rows[1]);
+  // The main reason first (causes before consequences), the rest behind a tap (#371)
+  const why = c._el.learnv.querySelectorAll(".wrow")[1].querySelector("details.why");
+  assert.strictEqual(why.querySelector("summary").textContent, "Not used: schedule changed and 2 more");
+  assert(rows[1].includes("schedule changed, too short, odd reason"), rows[1]);
   assert(rows[2].includes("18.0° to 21.0° in 55 min · overshoot +0.2°"), rows[2]);
   assert(t.includes("Living Room: 2 bands fitted") && !t.includes("- Living"));
   // Same states: nothing fetched or drawn again; a tap opens the sensor

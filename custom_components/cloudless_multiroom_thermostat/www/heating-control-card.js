@@ -99,7 +99,31 @@ const SKIP_TEXT = {
   max_ch_changed: "flow limit changed",
   heating_stopped: "heating stopped",
 };
+// Causes first, consequences (too short, target not reached) last: the first is shown as the main reason
+const SKIP_ORDER = [
+  "heating_stopped",
+  "target_changed",
+  "schedule_changed",
+  "winner_changed",
+  "garden_doors",
+  "hot_water",
+  "max_ch_changed",
+  "other_room",
+  "target_not_reached",
+  "too_short",
+];
 const HISTORY_DAYS = 14;
+/** Why a warm-up isn't used: the main reason, the rest behind a tap (#371). */
+const skipDetail = (reasons) => {
+  const rank = (x) => {
+    const i = SKIP_ORDER.indexOf(x);
+    return i < 0 ? SKIP_ORDER.length : i;
+  };
+  const texts = [...reasons].sort((a, b) => rank(a) - rank(b)).map((x) => SKIP_TEXT[x] || String(x).replace(/_/g, " "));
+  if (texts.length < 2) return `<small>${esc(`Not used: ${texts[0] || "unknown"}`)}</small>`;
+  const main = `Not used: ${texts[0]} and ${texts.length - 1} more`;
+  return `<details class="why"><summary><small>${esc(main)}</small></summary><small>${esc(texts.join(", "))}</small></details>`;
+};
 const TABS = [
   ["rooms", "Rooms"],
   ["today", "Today"],
@@ -1088,6 +1112,8 @@ ${Object.values(COLORS)
   .wrow { display: grid; grid-template-columns: 96px 1fr; gap: 8px; font-size: 13px; }
   .wrow b { font-weight: 500; font-variant-numeric: tabular-nums; }
   .wrow.skip span { color: var(--secondary-text-color); }
+  .wrow details.why summary { cursor: pointer; list-style: none; }
+  .wrow details.why summary::-webkit-details-marker { display: none; }
   .boilv { display: flex; flex-direction: column; gap: 8px; }
 ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }`).join("\n")}
   .blane { display: grid; grid-template-columns: 40px 1fr; gap: 6px; font-size: 10px; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
@@ -2604,15 +2630,15 @@ class HeatingControlCard extends HTMLElement {
       .reverse()
       .map((r) => {
         const kind = isTopUp(r) ? "Top-up" : "Warm-up";
-        let text;
-        if (!r.valid)
-          text = `Not used: ${(r.invalid_reasons || []).map((x) => SKIP_TEXT[x] || String(x).replace(/_/g, " ")).join(", ")}`;
+        let detail;
+        if (!r.valid) detail = skipDetail(r.invalid_reasons || []);
         else {
           const over = num(r.overshoot);
-          text = `${fmt(r.start_temp)}° to ${fmt(r.target)}° in ${r.rise_min} min`;
+          let text = `${fmt(r.start_temp)}° to ${fmt(r.target)}° in ${r.rise_min} min`;
           if (over !== null) text += ` · overshoot ${over >= 0 ? "+" : ""}${fmt(over)}°`;
+          detail = `<small>${esc(text)}</small>`;
         }
-        return `<div class="wrow${r.valid ? "" : " skip"}"><b>${esc(dayTime(r.start))}</b><span>${esc(r.area || "")} · ${kind}<small>${esc(text)}</small></span></div>`;
+        return `<div class="wrow${r.valid ? "" : " skip"}"><b>${esc(dayTime(r.start))}</b><span>${esc(r.area || "")} · ${kind}${detail}</span></div>`;
       })
       .join("");
     return head + rows;
