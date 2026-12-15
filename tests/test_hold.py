@@ -43,6 +43,9 @@ def test_measure_finds_the_coast() -> None:
     assert m["dip"] == 0.13  # lowest room sample of the burn
     assert m["burn_min"] == 7
     assert m["flow_req_max"] == 40.0
+    assert m["req_at_limit_min"] is None  # no flow limit in these samples
+    capped = hold_core.measure([{**x, "max_ch": 40.0} for x in _top_up()])
+    assert capped["req_at_limit_min"] == 7  # the whole burn at the limit
     assert m["hour"] == 11
     assert m["block"] == "10_13"
 

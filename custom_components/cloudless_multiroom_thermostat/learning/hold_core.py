@@ -50,10 +50,18 @@ def _hour(sample: dict[str, Any]) -> int | None:
         return None
 
 
+def _at_limit(samples: list[dict[str, Any]]) -> int | None:
+    """Minutes with the request within 0.5 degC of the flow limit; None without both."""
+    known = [s for s in samples if s.get("flow_req") is not None and s.get("max_ch")]
+    if not known:
+        return None
+    return sum(1 for s in known if s["flow_req"] >= s["max_ch"] - 0.5)
+
+
 def measure(samples: list[dict[str, Any]]) -> dict[str, Any]:
     """
     The coast of one top-up from its minute samples.
-    Returns {coast, at_off, dip, burn_min, flow_req_max, water_at_off, hour}
+    Returns {coast, at_off, dip, burn_min, flow_req_max, req_at_limit_min, water_at_off, hour}
     or {"reason": ...}.
     """
     if not samples or samples[0].get("target") is None:
@@ -87,6 +95,9 @@ def measure(samples: list[dict[str, Any]]) -> dict[str, Any]:
         "dip": round(max(target - min(rooms_before), 0.0), 2),
         "burn_min": off - on,
         "flow_req_max": max(flow_req) if flow_req else None,
+        # Burn minutes with the request at the flow limit: then the cycling is the
+        # boiler's minimum load, not the gains (#355)
+        "req_at_limit_min": _at_limit(samples[on:off]),
         "water_at_off": samples[off].get("water"),
         "hour": hour,
         "block": block_of(hour) if hour is not None else None,

@@ -43,6 +43,11 @@ CONF_FLOW_MAX: Final = "flow_max_temperature"  # used when no Boiler maximum flo
 CONF_FLOW_KP: Final = "flow_kp"
 CONF_FLOW_KI: Final = "flow_ki"
 CONF_FLOW_KD: Final = "flow_kd"
+# #355: a request below the floor doesn't make the boiler fire, so it is sent as 0
+CONF_FLOW_FLOOR_RETURN: Final = "flow_floor_return"  # floor at the return water temperature
+CONF_FLOW_MIN: Final = "flow_min_temperature"  # fixed floor, 0: none
+DEFAULT_FLOW_FLOOR_RETURN: Final = True
+DEFAULT_FLOW_MIN: Final = 0.0
 DEFAULT_FLOW_MAX: Final = 55.0
 DEFAULT_FLOW_KP: Final = 70.0  # thermostat.yaml 1.75 at its 40 degC limit
 DEFAULT_FLOW_KI: Final = 0.3  # 0.0075 x 40
