@@ -153,6 +153,13 @@ Released 2026-12-14. Milestone [v2.3.1](https://github.com/BarBaar44/Cloudless-M
 - **Settings forms open with what is stored** ([#351](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/351)): the Flow, Advanced and Pump sections no longer open empty.
 - **Learning with Flow from the integration** ([#353](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/353), [#354](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/354)): records the flow request the integration sends, and the PID advice only judges warm-ups of the PID in use.
 
+### v2.3.2: a steadier hold
+
+Released 2026-12-15. Milestone [v2.3.2](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/17).
+
+- **A floor for the flow request** ([#355](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/355)): with Flow from the integration, a request below the return temperature is sent as 0 and a room below target starts at that floor, so the hold no longer swings between nothing and the limit.
+- **Two small fixes:** the card shows the main reason a warm-up wasn't used ([#371](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/371)), and the room's window fields have labels again ([#373](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/373)).
+
 ### v2.4: try it first
 
 Try the integration next to your current heating before it controls anything. From v2.4 on, a feature release holds at most five issues, so releases stay small and come often; user requests can still move things between them. Milestone [v2.4.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/12).

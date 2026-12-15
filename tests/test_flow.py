@@ -53,6 +53,27 @@ def test_derivative_damps_a_fast_rise_and_long_gaps_count_less() -> None:
     assert (s.integral, s.last_t) == (0.0, None)
 
 
+def test_the_floor_starts_a_request_there_and_below_it_is_off() -> None:
+    """#355: a request below the return temperature doesn't fire the boiler."""
+    s = PidState()
+    # 0.1 below target: 7 by P alone, lifted to the floor
+    assert step(s, GAINS, 20.0, 19.9, 40.0, 0.0, 30.0) == 30.0
+    assert s.integral == pytest.approx(23.0)
+    # Still below target: it grows from the floor
+    assert step(s, GAINS, 20.0, 19.9, 40.0, 60.0, 30.0) == pytest.approx(30.0 + 0.3 * 0.1 * 60)
+    # Over target: the integral runs down, and under the floor it is off, not 5 or 15
+    outs = [step(s, GAINS, 20.0, 20.2, 40.0, 60.0 * i, 30.0) for i in range(2, 6)]
+    assert outs[-1] == 0.0
+    assert all(o == 0.0 or o >= 30.0 for o in outs)
+    # Below target again: back at the floor at once
+    assert step(s, GAINS, 20.0, 19.95, 40.0, 600.0, 30.0) == 30.0
+    # A floor above the limit is the limit: on/off at the limit
+    s = PidState()
+    assert step(s, GAINS, 20.0, 19.99, 40.0, 0.0, 45.0) == 40.0
+    # No floor: as before
+    assert step(PidState(), GAINS, 20.0, 19.9, 40.0, 0.0) == pytest.approx(7.0)
+
+
 # ------------------------------------------------------------ in the house
 async def _house(hass: HomeAssistant, options: dict, data: dict | None = None) -> MockConfigEntry:
     _states(hass)
@@ -138,6 +159,29 @@ async def test_thermostat_yaml_gets_the_highest_request(hass: HomeAssistant) -> 
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
     assert [c.data["entity_id"] for c in off] == ["switch.flow_mode"]
+
+
+async def test_the_floor_follows_the_return_and_the_minimum_flow(hass: HomeAssistant) -> None:
+    hass.states.async_set("number.flow_setpoint", "0")
+    hass.states.async_set("sensor.return_temp", "33.0")
+    entry = await _house(hass, {"flow_setpoint_entity": "number.flow_setpoint", "learn_return": "sensor.return_temp"})
+    ctl = entry.runtime_data
+    assert ctl.flow.floor() == 33.0
+    hass.states.async_set("sensor.return_temp", "70.0")
+    assert ctl.flow.floor() == 55.0  # never above the limit
+    hass.states.async_set("sensor.return_temp", "unavailable")
+    assert ctl.flow.floor() == 0.0
+    with patch.object(
+        type(ctl),
+        "settings",
+        new_callable=PropertyMock,
+        return_value={**ctl.settings, "flow_floor_return": False, "flow_min_temperature": 28.0},
+    ):
+        hass.states.async_set("sensor.return_temp", "33.0")
+        assert ctl.flow.floor() == 28.0
+    await _heat(hass, "climate.living", 18.1)  # living 18.0: 7 by P, lifted to the return
+    assert ctl.flow.request == 33.0
+    assert hass.states.get("climate.living").attributes["flow"]["floor"] == 33.0
 
 
 async def test_a_room_with_its_own_gains_and_one_that_heats_along(hass: HomeAssistant) -> None:

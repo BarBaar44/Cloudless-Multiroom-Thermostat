@@ -15,6 +15,12 @@ Heat only: the integral never goes below 0, does not build up while the
 output is at the limit (anti-windup) and starts again from 0 when the room
 stops heating (off, paused, away, on target with no demand).
 
+The floor (#355): a request below the boiler's water temperature doesn't make
+it fire, so the PID would swing between nothing and the limit. A request
+below the floor (the return water temperature and/or a minimum flow, at most
+the limit) is sent as 0, and while the room is below target the integral is
+lifted so the request starts at the floor instead of climbing from 0.
+
 How the request reaches the boiler (requirement 5 of #82):
 
 - a `number` (ESPHome `thermostat.yaml`, flow setpoint mode, #202): the
@@ -42,19 +48,23 @@ from homeassistant.helpers import entity_registry as er
 
 from .const import (
     CONF_FLOW_CONTROL,
+    CONF_FLOW_FLOOR_RETURN,
     CONF_FLOW_KD,
     CONF_FLOW_KI,
     CONF_FLOW_KP,
     CONF_FLOW_MAX,
+    CONF_FLOW_MIN,
     CONF_FLOW_MODE_SWITCH,
     CONF_FLOW_SETPOINT,
     CONF_HEAT_SOURCE_ENTITY,
     CONF_HEAT_SOURCE_TYPE,
     CONF_LEARN_MAX_CH,
+    DEFAULT_FLOW_FLOOR_RETURN,
     DEFAULT_FLOW_KD,
     DEFAULT_FLOW_KI,
     DEFAULT_FLOW_KP,
     DEFAULT_FLOW_MAX,
+    DEFAULT_FLOW_MIN,
     HEAT_SOURCE_CLIMATE,
     HEAT_SOURCE_OTGW,
 )
@@ -92,9 +102,11 @@ def step(
     current: float,
     limit: float,
     now: float,
+    floor: float = 0.0,
 ) -> float:
-    """One PID step; returns the flow request in °C, 0 to `limit`."""
+    """One PID step; returns the flow request in °C: 0, or `floor` to `limit`."""
     kp, ki, kd = gains
+    floor = min(max(floor, 0.0), limit)
     dt = 0.0 if state.last_t is None else min(max(now - state.last_t, 0.0), MAX_DT_S)
     error = target - current
     p = kp * error
@@ -102,12 +114,17 @@ def step(
     if state.last_current is not None and dt > 0:
         d = -kd * (current - state.last_current) / dt
     integral = max(state.integral + ki * error * dt, 0.0)
+    if error > 0 and p + integral + d < floor:
+        # Below target but under the floor: start from the floor, not from 0 (#355)
+        integral = floor - p - d
     raw = p + integral + d
     # Anti-windup: at the limit the integral may only shrink
     if raw > limit and integral > state.integral:
         integral = state.integral
         raw = p + integral + d
     out = min(max(raw, 0.0), limit)
+    if out < floor:
+        out = 0.0  # the boiler wouldn't fire on it: off
     state.integral, state.p, state.d, state.output = integral, p, d, out
     state.last_current, state.last_t = current, now
     return out
@@ -134,6 +151,7 @@ class FlowControl:
         self.states: dict[str, PidState] = {}
         self.request = 0.0
         self.driver: str | None = None  # the room whose request is sent
+        self.last_floor = 0.0  # the floor of the last update (#355)
         self._sent: tuple[float, float] | None = None  # (value, monotonic time)
 
     # ------------------------------------------------------------ settings
@@ -187,6 +205,16 @@ class FlowControl:
         value = _num(state.state, 0.0) if state is not None else 0.0
         return value if value > 0 else fallback
 
+    def floor(self) -> float:
+        """The lowest useful request (#355): the return water temperature and/or the minimum flow, at most the limit."""
+        s = self.ctl.settings
+        floor = _num(s.get(CONF_FLOW_MIN), DEFAULT_FLOW_MIN)
+        if s.get(CONF_FLOW_FLOOR_RETURN, DEFAULT_FLOW_FLOOR_RETURN):
+            entity_id = self.ctl.boiler_entities().get("return_temp")
+            state = self.ctl.hass.states.get(entity_id) if entity_id else None
+            floor = max(floor, _num(state.state, 0.0) if state is not None else 0.0)
+        return min(floor, self.limit())
+
     # ------------------------------------------------------------- control
     def update(self, demands: list[RoomDemand], now: float | None = None) -> float:
         """Step every room that heats and drives the heat source; the highest request wins.
@@ -196,6 +224,7 @@ class FlowControl:
         """
         now = time.monotonic() if now is None else now
         limit = self.limit()
+        self.last_floor = floor = self.floor()
         best, driver = 0.0, None
         winner = self.ctl.winner.room_id
         for d in demands:
@@ -204,7 +233,7 @@ class FlowControl:
             if room is None or not (d.heating and d.drives) or d.target is None or d.current is None:
                 reset(state)
                 continue
-            out = step(state, self.gains(room), d.target, d.current, limit, now)
+            out = step(state, self.gains(room), d.target, d.current, limit, now, floor)
             if out > best or (out == best and out > 0 and d.room_id == winner):
                 best, driver = out, d.room_id
         for room_id in [r for r in self.states if r not in self.ctl.rooms]:
@@ -226,6 +255,7 @@ class FlowControl:
             "ki": ki,
             "kd": kd,
             "sets_the_flow": self.driver == room.room_id and self.request > 0,
+            "floor": round(self.last_floor, 1),
         }
 
     # ------------------------------------------------------------- sending
