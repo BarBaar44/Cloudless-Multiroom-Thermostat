@@ -2,7 +2,8 @@
 #   cd dev && docker compose up -d   ->  http://localhost:8124
 services:
   homeassistant:
-    image: ghcr.io/home-assistant/home-assistant:stable
+    # HA_TAG=beta (or a version) in dev/.env tries another release
+    image: ghcr.io/home-assistant/home-assistant:${HA_TAG:-stable}
     container_name: cmt-test-ha
     restart: unless-stopped
     ports:

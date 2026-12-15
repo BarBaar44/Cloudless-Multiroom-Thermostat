@@ -209,3 +209,18 @@ Restart after changes.
 docker compose down
 git clean -fdX config/   # removes the test HA's database, users and entries
 ```
+
+## Weekly check
+
+[`.github/workflows/dev-env.yaml`](../.github/workflows/dev-env.yaml) rebuilds both test environments from scratch every Monday morning, and on PRs that change `dev/`:
+
+- **Docker**: `docker-compose.yaml` on Home Assistant `stable` and `beta`. Try another release by hand with `HA_TAG=beta` (or a version such as `2026.12.2`) in `dev/.env`.
+- **VM**: `vm/create-vm.sh` itself, in KVM on GitHub's Ubuntu runner (not Fedora, so the host side of Virtual Machine Manager isn't covered).
+
+Each runs onboarding and `setup_heating.py`, lets the sim run for two minutes, then [`smoke_test.py`](smoke_test.py): the integration is loaded, a thermostat per room, the card is served, and no errors from the integrations in Home Assistant's log. Run it yourself after a setup:
+
+```bash
+python3 smoke_test.py --url http://<vm-ip>:8124
+```
+
+A failed run sends GitHub's usual workflow failure email; the job's log and the uploaded `ha-log-*` artifact show what broke.
