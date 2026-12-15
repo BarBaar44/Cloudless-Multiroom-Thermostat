@@ -436,14 +436,20 @@
             "external_temperature_inputs": "Externe temperatuuringangen voor TRV's",
             "external_sensor_selects": "Keuze externe sensor van TRV's",
             "trv_changes_by_hand": "Wijzigingen op de TRV tellen als met de hand",
-            "bypass": "Altijd open (bypass)"
+            "bypass": "Altijd open (bypass)",
+            "window_sensors": "Raam- en deursensoren",
+            "window_open_delay": "Vertraging raam open",
+            "window_close_delay": "Vertraging raam dicht"
           },
           "data_description": {
             "trvs": "Optioneel. Een ruimte zonder thermostaatkranen voegt alleen warmtebehoefte toe.",
             "external_temperature_inputs": "Optioneel. Getalentiteiten die de kamertemperatuur ontvangen (bijvoorbeeld Sonoff TRVZB of Shelly BLU TRV).",
             "external_sensor_selects": "Optioneel. Select-entiteiten die een TRV de externe temperatuur laten gebruiken (Sonoff TRVZB: de select temperatuursensor). Blijft op de externe optie zolang de kamersensor werkt.",
             "trv_changes_by_hand": "Aan: een doeltemperatuur die op de TRV zelf wordt ingesteld (via de knop of de eigen app) wordt een handmatige aanpassing in de ruimte, alsof die via het dashboard komt. Uit: de TRV krijgt de doeltemperatuur van de ruimte terug.",
-            "bypass": "Houdt de TRV's van deze ruimte altijd volledig open, ongeacht de status van de ruimte, zodat het water altijd kan doorstromen: voor een huis waar elke radiator een TRV heeft en er geen bypass is. De ruimte stuurt de CV nooit aan; hij verwarmt mee wanneer een andere ruimte dat doet. Op een Sonoff TRVZB staat de kraan ook vast open (openen 100, sluiten 0)."
+            "bypass": "Houdt de TRV's van deze ruimte altijd volledig open, ongeacht de status van de ruimte, zodat het water altijd kan doorstromen: voor een huis waar elke radiator een TRV heeft en er geen bypass is. De ruimte stuurt de CV nooit aan; hij verwarmt mee wanneer een andere ruimte dat doet. Op een Sonoff TRVZB staat de kraan ook vast open (openen 100, sluiten 0).",
+            "window_sensors": "Optioneel. Een of meer sensoren waarbij aan open betekent. De ruimte telt als open zolang een ervan openstaat.",
+            "window_open_delay": "Hoe lang een raam open moet blijven voordat de ruimte stopt met verwarmen, zodat even luchten niets verandert.",
+            "window_close_delay": "Hoe lang alle ramen dicht moeten blijven voordat de ruimte weer verwarmt."
           },
           "sections": {
             "pump": {
