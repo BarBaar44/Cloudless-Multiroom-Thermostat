@@ -88,7 +88,7 @@ sudo -v || exit 1
 SUDO_KEEPALIVE=$!
 trap 'kill "$SUDO_KEEPALIVE" 2>/dev/null' EXIT
 AS_ROOT=()
-id -nG | tr ' ' '\n' | grep -qx libvirt || AS_ROOT=(sudo)
+grep -qx libvirt < <(id -nG | tr ' ' '\n') || AS_ROOT=(sudo)
 virsh_() { "${AS_ROOT[@]}" virsh --connect "$CONNECT" "$@"; }
 
 if [[ $DELETE -eq 1 ]]; then
@@ -203,7 +203,7 @@ EOF
 printf 'instance-id: %s\nlocal-hostname: %s\n' "$NAME-$(date +%s)" "$NAME" > "$TMP/meta-data"
 
 OSINFO="linux2022"
-if command -v osinfo-query >/dev/null && osinfo-query os short-id=debian13 2>/dev/null | grep -q debian13; then
+if command -v osinfo-query >/dev/null && grep -q debian13 < <(osinfo-query os short-id=debian13 2>/dev/null); then
   OSINFO="debian13"
 fi
 
