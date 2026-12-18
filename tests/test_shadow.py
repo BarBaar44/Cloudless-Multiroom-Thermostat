@@ -21,6 +21,7 @@ from custom_components.cloudless_multiroom_thermostat import shadow_core
 from custom_components.cloudless_multiroom_thermostat.const import DOMAIN
 from custom_components.cloudless_multiroom_thermostat.shadow_core import RoomSample, Sample
 
+from . import test_learning
 from .test_integration import HALLWAY, LIVING, OFFICE, SYSTEM, TRV_ATTRS, _states, _tick
 
 WRITES = (
@@ -30,6 +31,9 @@ WRITES = (
     ("homeassistant", "turn_on"),
     ("homeassistant", "turn_off"),
 )
+
+
+_tmp_config_dir = test_learning._tmp_config_dir
 
 
 @pytest.fixture
@@ -306,3 +310,95 @@ async def test_the_report_goes_with_the_system(hass: HomeAssistant, shadow, hass
     await hass.config_entries.async_remove(entry.entry_id)
     await hass.async_block_till_done()
     assert f"{DOMAIN}.{entry.entry_id}.shadow" not in hass_storage
+
+
+# ------------------------------------------------- warm-ups in shadow mode
+async def test_a_warm_up_starts_when_the_current_heating_starts(hass: HomeAssistant) -> None:
+    """In shadow mode a warm-up starts with the current heating, learns the room, and never the PID (#282)."""
+    entry = await test_learning._setup(hass, {**test_learning.EXP, "learn_room": None, "mode": "shadow"})
+    runner = entry.runtime_data.learning
+    await hass.services.async_call(
+        "climate",
+        "set_temperature",
+        {"entity_id": "climate.living", "hvac_mode": "heat", "temperature": 19.0},
+        blocking=True,
+    )
+    await test_learning._minute(hass, runner, 18.0, flame=False)
+    assert runner._episode is None  # the integration would heat, the current heating doesn't yet
+    hass.states.async_set("binary_sensor.ch_active", "on")
+    temp = 18.0
+    for minute in range(140):
+        if minute < 40:
+            temp += 0.03
+        # The flame modulates; CH active says the heating asks, so the warm-up goes on
+        await test_learning._minute(hass, runner, temp, flame=minute % 20 < 15)
+        if minute == 0:
+            assert runner._episode is not None
+    assert runner._episode is None
+    records = test_learning._read_jsonl(runner.f_episodes)
+    assert len(records) == 1
+    assert records[0]["shadow"] is True
+    assert records[0]["rise_min"] is not None
+    assert hass.states.get("sensor.heating_pid_advice").state != "lower Ki"  # no advice from it
+
+
+async def test_heating_that_was_already_on_starts_no_warm_up(hass: HomeAssistant) -> None:
+    hass.states.async_set("binary_sensor.ch_active", "on")
+    entry = await test_learning._setup(hass, {**test_learning.EXP, "learn_room": None, "mode": "shadow"})
+    hass.states.async_set("binary_sensor.ch_active", "on")
+    runner = entry.runtime_data.learning
+    await hass.services.async_call(
+        "climate",
+        "set_temperature",
+        {"entity_id": "climate.living", "hvac_mode": "heat", "temperature": 19.0},
+        blocking=True,
+    )
+    for _ in range(3):
+        await test_learning._minute(hass, runner, 18.0)
+    assert runner._episode is None
+
+
+def test_shadow_warm_ups_never_count_for_the_advice() -> None:
+    from custom_components.cloudless_multiroom_thermostat.learning import tuner_core
+
+    record = {"schema": 3, "shadow": True}
+    assert tuner_core.in_mode(record, None)
+    assert not tuner_core.in_mode(record, False)
+    assert not tuner_core.in_mode(record, True)
+
+
+def test_gas_estimate_from_your_gas_per_hour_of_heating() -> None:
+    state = shadow_core.new_state(date(2026, 12, 18))
+    gas = 1000.0
+    for minute in range(120):
+        actual = minute < 90  # your heating: 90 minutes, the integration would ask 60
+        hot_water = minute == 10  # a tap: its gas is no heating
+        gas += 0.02 if actual else 0.0
+        sample = Sample(_at(minute), actual, minute < 60, gas=gas, hot_water=hot_water)
+        shadow_core.add_sample(state, sample, 0.3)
+    day = state["days"]["2026-12-18"]
+    assert day["gas_min"] == 88  # the first minute has no step yet, the tap minute is left out
+    week = shadow_core.summary(state, date(2026, 12, 18))
+    assert week["house"]["estimate"] == {"m3_per_hour": 1.2, "difference_m3": -0.6}
+    assert shadow_core.estimate([shadow_core._new_day("2026-12-18")]) is None
+
+
+def test_meter_jumps_are_no_heating_gas() -> None:
+    state = shadow_core.new_state(date(2026, 12, 18))
+    for minute, gas in enumerate((1000.0, 1002.0, 0.5, None, 0.6)):
+        shadow_core.add_sample(state, Sample(_at(minute), True, True, gas=gas), 0.3)
+    assert state["days"]["2026-12-18"]["gas_min"] == 0
+
+
+def test_today_strip_per_quarter_of_an_hour() -> None:
+    state = shadow_core.new_state(date(2026, 12, 18))
+    for minute in range(20):
+        room = _room(18.0 if minute < 10 else 19.5, trv_open=minute % 2 == 0)
+        shadow_core.add_sample(state, Sample(_at(minute), minute >= 5, minute < 15, rooms=[room]), 0.3)
+    strip = state["days"]["2026-12-18"]["strip"]
+    slot = 6 * 4  # 06:00
+    assert strip["_house"][slot] == [15, 10]
+    assert strip["_house"][slot + 1] == [0, 5]
+    assert strip["r"][slot] == [10, 5]  # below target the first 10 minutes; heated while on with its TRV open
+    shadow_core.prune(state, date(2026, 12, 19))
+    assert "strip" not in state["days"]["2026-12-18"]

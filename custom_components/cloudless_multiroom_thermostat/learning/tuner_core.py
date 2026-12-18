@@ -109,8 +109,11 @@ def flow_req_trusted(record: Episode) -> bool:
 def in_mode(record: Episode, flow: bool | None) -> bool:
     """Recorded with the PID the system runs now: the integration's (flow) or the firmware's (#354).
 
-    None: any.
+    None: any. A warm-up from shadow mode ran on the current heating's own control, never on a PID
+    the advice can judge (#282): only for any.
     """
+    if record.get("shadow"):
+        return flow is None
     return flow is None or (schema_of(record) == SCHEMA_FLOW) == flow
 
 

@@ -26,6 +26,10 @@ MAX_FLAGS: Final = 50
 OVERSHOOT_ABOVE: Final = 0.5  # degrees over target that count as overshoot
 TRV_DIFF: Final = 0.5  # degrees a TRV target may differ from what would have been sent
 
+SLOT_MIN: Final = 15  # the day strip: one slot per quarter of an hour
+SLOTS: Final = 24 * 60 // SLOT_MIN
+HOUSE: Final = "_house"
+
 KIND_CLOSED_VALVES: Final = "closed_valves"
 KIND_NOBODY_HOME: Final = "nobody_home"
 
@@ -49,6 +53,8 @@ class Sample:
     present: bool | None = None  # None: no presence feature
     valves_closed: bool = False  # every valve says it is closed
     rooms: list[RoomSample] = field(default_factory=list)
+    gas: float | None = None  # the gas meter (m³), for the estimate
+    hot_water: bool = False  # the boiler heats tap water: its gas is not heating
 
 
 def new_state(today: date) -> dict[str, Any]:
@@ -70,6 +76,8 @@ def _new_day(day: str) -> dict[str, Any]:
         "shadow_last": None,
         "closed_valves_min": 0,
         "nobody_home_min": 0,
+        "gas_heat": 0.0,  # m³ used in the minutes the heating was on (no hot water)
+        "gas_min": 0,  # those minutes
         "rooms": {},
     }
 
@@ -101,6 +109,7 @@ def add_sample(state: dict[str, Any], sample: Sample, hysteresis: float) -> None
         if prev.get("actual") is False:
             day["starts"] += 1
     prev["actual"], prev["shadow"] = actual, sample.shadow
+    _add_gas(day, prev, sample)
 
     closed = bool(actual) and sample.valves_closed
     nobody = bool(actual) and sample.present is False
@@ -109,8 +118,32 @@ def add_sample(state: dict[str, Any], sample: Sample, hysteresis: float) -> None
     _flag(state, KIND_CLOSED_VALVES, closed, sample.at)
     _flag(state, KIND_NOBODY_HOME, nobody, sample.at)
 
+    slot = (sample.at.hour * 60 + sample.at.minute) // SLOT_MIN
+    strip = day.setdefault("strip", {})
+    _add_slot(strip, HOUSE, slot, sample.shadow, bool(actual))
     for room in sample.rooms:
         _add_room(day["rooms"].setdefault(room.room_id, _new_room(room.name)), room, bool(actual), hysteresis)
+        would = room.on and room.current is not None and room.current < room.target
+        heated = bool(actual) and room.trv_open is not False
+        _add_slot(strip, room.room_id, slot, would, heated)
+
+
+def _add_slot(strip: dict[str, list[list[int]]], key: str, slot: int, would: bool, did: bool) -> None:
+    """Minutes per quarter of an hour: [it would heat, your heating heated]."""
+    slots = strip.setdefault(key, [[0, 0] for _ in range(SLOTS)])
+    slots[slot][0] += would
+    slots[slot][1] += did
+
+
+def _add_gas(day: dict[str, Any], prev: dict[str, Any], sample: Sample) -> None:
+    """Gas of the minutes the heating was on, for m³ per hour of heating."""
+    last, prev["gas"] = prev.get("gas"), sample.gas
+    if last is None or sample.gas is None or not sample.actual or sample.hot_water:
+        return
+    used = sample.gas - last
+    if 0 <= used < 1:  # a meter reset or a jump is no heating minute
+        day["gas_heat"] = round(day.get("gas_heat", 0.0) + used, 4)
+        day["gas_min"] = day.get("gas_min", 0) + 1
 
 
 def _add_room(counts: dict[str, Any], room: RoomSample, actual: bool, hysteresis: float) -> None:
@@ -150,6 +183,9 @@ def prune(state: dict[str, Any], today: date) -> None:
     """Keep KEEP_DAYS days and the flags of those days."""
     first = (today - timedelta(days=KEEP_DAYS - 1)).isoformat()
     state["days"] = {k: v for k, v in state["days"].items() if k >= first}
+    for key, day in state["days"].items():
+        if key < today.isoformat():
+            day.pop("strip", None)  # only today's strip is drawn
     state["flags"] = [f for f in state["flags"] if f["start"][:10] >= first]
 
 
@@ -187,6 +223,7 @@ def summary(state: dict[str, Any], today: date, days: int = 7) -> dict[str, Any]
     stops = [c["last"] for d in picked if (c := compared(d))["last"] is not None]
     house["start_diff_min"] = round(sum(starts) / len(starts)) if starts else None
     house["stop_diff_min"] = round(sum(stops) / len(stops)) if stops else None
+    house["estimate"] = estimate(picked)
     rooms: dict[str, dict[str, Any]] = {}
     for d in picked:
         for room_id, counts in d["rooms"].items():
@@ -196,3 +233,19 @@ def summary(state: dict[str, Any], today: date, days: int = 7) -> dict[str, Any]
                 row[key] += counts[key]
             row["over_max"] = max(row["over_max"], counts["over_max"])
     return {"house": house, "rooms": rooms}
+
+
+def estimate(days: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """Gas the integration's heat request would have used against your heating's, from your m³ per hour of heating.
+
+    Rough on purpose: the minutes it would ask for heat are not the minutes a burner burns. None
+    until there is an hour of heating with gas.
+    """
+    gas = sum(d.get("gas_heat", 0.0) for d in days)
+    minutes = sum(d.get("gas_min", 0) for d in days)
+    if minutes < 60 or gas <= 0:
+        return None
+    per_hour = gas / (minutes / 60)
+    actual = sum(d["actual_min"] for d in days)
+    shadow = sum(d["shadow_min"] for d in days)
+    return {"m3_per_hour": round(per_hour, 3), "difference_m3": round(per_hour * (shadow - actual) / 60, 1)}

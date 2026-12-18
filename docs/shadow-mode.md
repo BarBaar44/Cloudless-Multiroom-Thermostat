@@ -25,6 +25,8 @@ What your current heating does to the TRVs is not a change by hand: in shadow mo
 
 The learning features keep observing as usual. Gas per degree-day and the night model watch the house, not the integration, so they work the same in shadow mode.
 
+**Warm-ups are learned from your current heating.** A warm-up starts when your current heating starts (CH active, else the thermostat's `hvac_action`, else the flame) while a room is below the integration's target, and ends when it stops. They teach the heat-up model how fast each room warms up, so comfort times work from the first day in Control. They are marked as shadow warm-ups and never count for the PID advice: they ran on your thermostat's own control, not on a PID the advice can judge.
+
 ## What you see
 
 **On the card:** a banner *Shadow mode, day 9 of your trial: nothing is controlled*, and a **Shadow** view with the report. The rooms show the target the integration would set; their action is never *heating*, because the integration heats nothing.
@@ -47,7 +49,9 @@ The learning features keep observing as usual. Gas per degree-day and the night 
 
 The comparison uses your schedules as you entered them in the integration. If they differ from the schedule in your current thermostat, the start and stop times say more about the two schedules than about the heating: check in the first days that they match.
 
-**Estimates** of gas, and warm-ups learned from your current thermostat, come in a later update.
+**Today** shows each room and the house per quarter of an hour: on top when the integration would heat (a room below its target), below when your heating heated it (heating on and the room's TRV open).
+
+**Estimate** (always called one): about how much more or less gas the integration's heat request would have used, from your own m³ per hour of heating (the gas meter in the minutes your heating was on, without hot water) times the difference in hours. Rough on purpose: the minutes it would ask for heat are not the minutes a burner burns. Shown only once **Gas per degree-day** is proven on the learning features; before that, none. There is no figure in euros.
 
 ## What says your heating is on
 

@@ -1997,11 +1997,18 @@ function shadowHass(attrs = {}) {
         nobody_home_min: 0,
         start_diff_min: 40,
         stop_diff_min: -20,
+        estimate: { m3_per_hour: 1.25, difference_m3: -3.4 },
       },
       rooms: {
         r1: { name: "Living Room", miss_min: 35, over_min: 50, over_max: 0.6, off_heat_min: 0, trv_diff_min: 12 },
         r2: { name: "Office", miss_min: 0, over_min: 0, over_max: 0, off_heat_min: 5, trv_diff_min: 0 },
       },
+    },
+    estimates: true,
+    today: {
+      _house: Array.from({ length: 96 }, (_, i) => (i === 26 ? [15, 10] : [0, 0])),
+      r1: Array.from({ length: 96 }, (_, i) => (i === 26 ? [15, 0] : i === 27 ? [0, 15] : [0, 0])),
+      gone: Array.from({ length: 96 }, () => [0, 0]),
     },
     flags: [{ kind: "closed_valves", start: "2026-12-15T14:10", end: "2026-12-15T14:50" }],
     would: [
@@ -2037,6 +2044,15 @@ test("shadow mode: a banner with the trial day, and the report in its own view",
   assert(t.includes("5 min heated while off") && t.includes("TRV targets as it would set them"), t);
   assert(t.includes("14:10 to 14:50") && t.includes("heating on while every valve was closed"), t);
   assert(t.includes("climate.trv_living · 21"), t);
+  assert(t.includes("Estimate: about 3.4 m³ less gas, from your 1.25 m³ per hour of heating"), t);
+  // Today: the house first, then the rooms by name; a room no longer in the report by its key
+  const strips = [...c._el.shadowv.querySelectorAll(".sstrip")];
+  assert.strictEqual(strips.length, 3);
+  const labels = strips.map((x) => x.parentElement.querySelector("b").textContent);
+  same(labels, ["House", "Living Room", "gone"]);
+  assert.strictEqual(strips[0].querySelectorAll("rect.sw").length, 1);
+  assert.strictEqual(strips[0].querySelector("rect.sd").getAttribute("opacity"), "0.67");
+  assert.strictEqual(strips[1].querySelectorAll("rect").length, 2);
   // Rendered once per change
   const before = c._el.shadowv.innerHTML;
   c.hass = c._hass;
@@ -2053,6 +2069,7 @@ test("shadow mode: without a heating sensor only room temperatures, and nothing 
       heating_from: null,
       would: [],
       flags: [],
+      today: {},
       week: {
         house: { days: 1 },
         rooms: { r1: { name: "Living Room", miss_min: 0, over_min: 0, off_heat_min: 0, trv_diff_min: 0 } },
@@ -2066,7 +2083,22 @@ test("shadow mode: without a heating sensor only room temperatures, and nothing 
   assert(t.includes("Last 1 day, measured"), t);
   assert(t.includes("No sensor says when your heating is on"), t);
   assert(t.includes("No comfort misses or overshoot"), t);
-  assert(t.includes("Nothing yet") && !t.includes("Flags"), t);
+  assert(t.includes("Nothing yet"), t);
+  assert(!t.includes("Flags"), t);
+  assert(!t.includes("Today"), t);
+  // Estimates wait for gas per degree-day, then for an hour of heating with gas
+  const est = (estimates, estimate) => {
+    const h = shadowHass({ estimates });
+    h.states[SHADOW].attributes.week.house.estimate = estimate;
+    const x = render(h, { history_hours: 0 });
+    x._view = "shadow";
+    x.hass = x._hass;
+    return x._el.shadowv.textContent;
+  };
+  assert(est(false, null).includes("Gas estimate once gas per degree-day is proven"));
+  assert(est(true, null).includes("Gas estimate after an hour of heating with a gas meter"));
+  assert(est(true, { m3_per_hour: 1, difference_m3: 0 }).includes("Estimate: about the same gas"));
+  assert(est(true, { m3_per_hour: 1, difference_m3: 2 }).includes("about 2.0 m³ more gas"));
   const none = render(intHass({ [LIVING]: room("Living Room", 20, 21) }), { history_hours: 0 });
   assert(!none._el.shadown.classList.contains("show"));
 });

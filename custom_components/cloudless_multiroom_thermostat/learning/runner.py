@@ -137,6 +137,7 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
         self._early_stop_plan: dict[str, Any] | None = None
         self._cooling: list[dict[str, Any]] = []
         self._last_target: float | None = None
+        self._was_asked = True  # shadow mode: no warm-up from heating that was already on at the start
         # The night in progress is saved every sample (long, restarts likely).
         self._night = None
         self._heating_on: bool | None = None
@@ -184,6 +185,12 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
     def _any_heating(self) -> bool:
         """What the CH enable switch follows: some room that drives the heat source is set to heat and not held off."""
         return any(self.ctl.is_heating(room) and room.drives for room in self.ctl.rooms.values())
+
+    def _heat_asked(self) -> bool:
+        """Control: a room that drives the heat source is set to heat. Shadow mode: the current heating is on (#282)."""
+        if self.ctl.shadow is not None:
+            return bool(self.ctl.shadow.asking())
+        return self._any_heating()
 
     @property
     def _flow(self) -> bool:
@@ -632,13 +639,17 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
     async def _async_episode_tick(self) -> None:
         room_id = self._episode["room_id"] if self._episode else None
         s = self._sample(room_id)
-        ch_enabled = self._any_heating()
+        ch_enabled = self._heat_asked()
+        # In shadow mode a warm-up starts when the current heating starts, not on the integration's target
+        started = self.ctl.shadow is None or (ch_enabled and not self._was_asked)
+        self._was_asked = ch_enabled
         raised = self._last_target is not None and s["target"] is not None and s["target"] > self._last_target
         self._last_target = s["target"]
 
         if self._episode is None:
             if (
                 ch_enabled
+                and started
                 and s["target"] is not None
                 and s["room"] is not None
                 and s["area"] != WINNER_OFF
@@ -728,6 +739,8 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
             room_id=ep.get("room_id"),
             followed_room_id=self.room.room_id if self.room else None,
         )
+        if self.ctl.shadow is not None:
+            record["shadow"] = True  # heated by the current heating: learns the room, not the PID (#282)
         if self._flow:
             record["schema"] = tuner_core.SCHEMA_FLOW
             record["flow_req_source"] = tuner_core.FLOW_REQ_INTEGRATION

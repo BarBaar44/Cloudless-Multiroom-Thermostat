@@ -25,7 +25,9 @@ from .const import (
     CONF_HEAT_SOURCE_TYPE,
     CONF_HYSTERESIS,
     CONF_LEARN_CH_ACTIVE,
+    CONF_LEARN_DHW,
     CONF_LEARN_FLAME,
+    CONF_LEARN_GAS,
     CONF_TRVS,
     DEFAULT_HYSTERESIS,
     DOMAIN,
@@ -96,24 +98,39 @@ class Shadow:
     # ----------------------------------------------------- actual heating
     def actual(self) -> tuple[bool | None, str | None]:
         """Whether the current heating is on, and what says so: flame, CH active or the thermostat."""
+        return self._first((SOURCE_FLAME, SOURCE_CH_ACTIVE, SOURCE_HEAT_SOURCE))
+
+    def asking(self) -> bool:
+        """The current heating asks for heat: CH active or the thermostat before the flame, which
+        goes off and on while it modulates. For when a warm-up starts and ends."""
+        return self._first((SOURCE_CH_ACTIVE, SOURCE_HEAT_SOURCE, SOURCE_FLAME))[0] is True
+
+    def _first(self, order: tuple[str, ...]) -> tuple[bool | None, str | None]:
+        for source in order:
+            value = self._read(source)
+            if value is not None:
+                return value, source
+        return None, None
+
+    def _read(self, source: str) -> bool | None:
         hass = self.ctl.hass
         settings = self.ctl.settings
-        flame = settings.get(CONF_LEARN_FLAME)
-        if not flame and self.ctl.diyless is not None:
-            flame = self.ctl.diyless.entity_for(CONF_LEARN_FLAME)
-        for source, entity_id in ((SOURCE_FLAME, flame), (SOURCE_CH_ACTIVE, settings.get(CONF_LEARN_CH_ACTIVE))):
-            if entity_id and (value := _on(hass.states.get(entity_id))) is not None:
-                return value, source
+        if source == SOURCE_FLAME:
+            flame = settings.get(CONF_LEARN_FLAME)
+            if not flame and self.ctl.diyless is not None:
+                flame = self.ctl.diyless.entity_for(CONF_LEARN_FLAME)
+            return _on(hass.states.get(flame)) if flame else None
+        if source == SOURCE_CH_ACTIVE:
+            entity_id = settings.get(CONF_LEARN_CH_ACTIVE)
+            return _on(hass.states.get(entity_id)) if entity_id else None
         entity_id = settings.get(CONF_HEAT_SOURCE_ENTITY)
         state = hass.states.get(entity_id) if entity_id else None
         if state is None or state.state in _BAD:
-            return None, None
+            return None
         if settings.get(CONF_HEAT_SOURCE_TYPE) == HEAT_SOURCE_SWITCH:
-            return state.state == STATE_ON, SOURCE_HEAT_SOURCE
+            return state.state == STATE_ON
         action = state.attributes.get(ATTR_HVAC_ACTION)
-        if action is None:
-            return None, None
-        return action == HVACAction.HEATING, SOURCE_HEAT_SOURCE
+        return None if action is None else action == HVACAction.HEATING
 
     def _trv_state(self, room: Room) -> tuple[bool | None, bool]:
         """(any TRV open, a TRV target differs from what would have been set)."""
@@ -160,7 +177,27 @@ class Shadow:
             present=ctl.present if ctl.feature(FEATURE_PRESENCE) else None,
             valves_closed=not open_path,
             rooms=rooms,
+            gas=self._number(CONF_LEARN_GAS),
+            hot_water=self._read_on(CONF_LEARN_DHW) is True,
         )
+
+    def _number(self, key: str) -> float | None:
+        entity_id = self.ctl.settings.get(key)
+        state = self.ctl.hass.states.get(entity_id) if entity_id else None
+        try:
+            return float(state.state) if state is not None else None
+        except ValueError:
+            return None
+
+    def _read_on(self, key: str) -> bool | None:
+        entity_id = self.ctl.settings.get(key)
+        return _on(self.ctl.hass.states.get(entity_id)) if entity_id else None
+
+    def gas_proven(self) -> bool:
+        """Gas per degree-day has proven itself: only then is a gas estimate worth showing."""
+        runner = self.ctl.learning
+        progress = runner.values.get("learning_progress") if runner is not None else None
+        return bool(progress and (progress[1].get("gas") or {}).get("proven"))
 
     # ------------------------------------------------------------ report
     async def async_start(self) -> None:
@@ -190,8 +227,14 @@ class Shadow:
         return {
             "started": self.state["started"],
             "heating_from": source,
+            # Estimates only once gas per degree-day is proven: better none than a made-up one
+            "estimates": self.gas_proven(),
             "week": shadow_core.summary(self.state, today),
-            "days": [{**d, "compared": shadow_core.compared(d)} for d in days],
+            "days": [
+                {**{k: v for k, v in d.items() if k != "strip"}, "compared": shadow_core.compared(d)} for d in days
+            ],
+            # Today per quarter of an hour, per room and for the house: [minutes it would heat, minutes heated]
+            "today": self.state["days"].get(today.isoformat(), {}).get("strip", {}),
             "flags": list(self.state["flags"][-20:]),
             "would": list(self.would),
         }

@@ -129,7 +129,7 @@ class ShadowSensor(_SystemSensor):
     _attr_icon = "mdi:eye-outline"
     _attr_native_unit_of_measurement = UnitOfTime.DAYS
     # The report changes every minute and is rebuilt from its own file: not for the recorder
-    _unrecorded_attributes = frozenset({"week", "days", "flags", "would"})
+    _unrecorded_attributes = frozenset({"week", "days", "flags", "would", "today"})
 
     def __init__(self, controller: HeatingController) -> None:
         super().__init__(controller, "shadow_report")

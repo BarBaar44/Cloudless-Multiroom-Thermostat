@@ -1112,6 +1112,10 @@ ${Object.values(COLORS)
   .note.shadown { background: color-mix(in srgb, var(--info-color, #039be5) 12%, transparent); }
   .srow { display: grid; grid-template-columns: 96px 1fr; gap: 8px; font-size: 13px; }
   .srow b { font-weight: 500; }
+  .sstrip { width: 100%; height: 18px; align-self: center; background: color-mix(in srgb, var(--secondary-text-color) 8%, transparent); border-radius: 3px; }
+  .sstrip .sw, .skey.sw { fill: var(--info-color, #039be5); background: var(--info-color, #039be5); }
+  .sstrip .sd, .skey.sd { fill: var(--hc-heat, #ff5722); background: var(--hc-heat, #ff5722); }
+  .skey { display: inline-block; width: 10px; height: 8px; border-radius: 2px; margin: 0 4px 0 8px; }
   .srow small, .snote { display: block; color: var(--secondary-text-color); font-size: 12px; }
   .lsec { display: flex; flex-direction: column; gap: 6px; }
   .lsec h4 { margin: 4px 0 0; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--secondary-text-color); font-weight: 500; }
@@ -2203,7 +2207,7 @@ class HeatingControlCard extends HTMLElement {
     return `<div class="srow"><b>${esc(r.name)}</b><span>${esc(measured.join(" · ") || "No comfort misses or overshoot")}<small>${esc(compared)}</small></span></div>`;
   }
 
-  _shadowHouse(house, from) {
+  _shadowHouse(house, from, estimates) {
     if (!from)
       return `<div class="srow"><b>House</b><span>No sensor says when your heating is on, so only room temperatures are compared.<small>Add a flame or CH active sensor on the learning page, or use a thermostat that reports when it heats.</small></span></div>`;
     const parts = [`Heating on ${this._dur(house.actual_min)}, it would have asked for ${this._dur(house.shadow_min)}`];
@@ -2216,7 +2220,52 @@ class HeatingControlCard extends HTMLElement {
       Boolean,
     );
     if (timing.length) sub.push(`On average it ${timing.join(" and ")}`);
+    sub.push(this._shadowEstimate(house.estimate, estimates));
     return `<div class="srow"><b>House</b><span>${esc(parts.join(" · "))}${sub.length ? `<small>${esc(sub.join(" · "))}</small>` : ""}</span></div>`;
+  }
+
+  // Level 3, always called an estimate: only once gas per degree-day is proven.
+  _shadowEstimate(est, ready) {
+    if (!ready) return "Gas estimate once gas per degree-day is proven";
+    if (!est) return "Gas estimate after an hour of heating with a gas meter";
+    const d = num(est.difference_m3) || 0;
+    const what = d === 0 ? "the same gas" : `${fmt(Math.abs(d))} m³ ${d < 0 ? "less" : "more"} gas`;
+    return `Estimate: about ${what}, from your ${fmt(est.m3_per_hour, 2)} m³ per hour of heating`;
+  }
+
+  // Today per quarter of an hour: what it would heat on top, what your heating heated below.
+  _shadowToday(today, names) {
+    const keys = Object.keys(today || {});
+    if (!keys.length) return "";
+    const order = ["_house", ...keys.filter((k) => k !== "_house")].filter((k) => today[k]);
+    const row = (k) => {
+      const cells = today[k]
+        .map(([would, did], i) =>
+          [
+            would
+              ? `<rect class="sw" x="${i}" y="0" width="1" height="4" opacity="${fmt(Math.min(would / 15, 1), 2)}"/>`
+              : "",
+            did
+              ? `<rect class="sd" x="${i}" y="5" width="1" height="4" opacity="${fmt(Math.min(did / 15, 1), 2)}"/>`
+              : "",
+          ].join(""),
+        )
+        .join("");
+      const name = k === "_house" ? "House" : names[k] || k;
+      return `<div class="srow"><b>${esc(name)}</b><svg class="sstrip" viewBox="0 0 96 9" preserveAspectRatio="none">${cells}</svg></div>`;
+    };
+    return `<div class="lsec"><h4>Today</h4>${order.map(row).join("")}<div class="srow"><b></b><small class="snote"><span class="skey sw"></span>would heat <span class="skey sd"></span>your heating heated</small></div></div>`;
+  }
+
+  _shadowWould(list) {
+    const would = (list || []).slice(-8).reverse();
+    if (!would.length) return `<div class="srow"><b></b><span>Nothing yet</span></div>`;
+    return would
+      .map(
+        (x) =>
+          `<div class="srow" role="button" data-e="${esc(x.entity_id)}"><b>${esc(hhmm(x.at))}</b><span>${esc(x.entity_id)} · ${esc(String(x.value))}</span></div>`,
+      )
+      .join("");
   }
 
   _shadowReport(a) {
@@ -2224,24 +2273,18 @@ class HeatingControlCard extends HTMLElement {
     const house = week.house || {};
     const rooms = Object.values(week.rooms || {});
     const flags = (a.flags || []).slice(-5).reverse();
-    const would = (a.would || []).slice(-8).reverse();
     const flagRows = flags
       .map(
         (f) =>
           `<div class="srow"><b>${esc(this._whenRange(f))}</b><span>${esc(SHADOW_FLAGS[f.kind] || f.kind)}</span></div>`,
       )
       .join("");
-    const wouldRows = would.length
-      ? would
-          .map(
-            (x) =>
-              `<div class="srow" role="button" data-e="${esc(x.entity_id)}"><b>${esc(hhmm(x.at))}</b><span>${esc(x.entity_id)} · ${esc(String(x.value))}</span></div>`,
-          )
-          .join("")
-      : `<div class="srow"><b></b><span>Nothing yet</span></div>`;
+    const wouldRows = this._shadowWould(a.would);
+    const names = Object.fromEntries(Object.entries(week.rooms || {}).map(([k, r]) => [k, r.name]));
     return `
       <div class="lsec"><h4>Last ${house.days || 0} ${house.days === 1 ? "day" : "days"}, measured</h4>
-        ${this._shadowHouse(house, a.heating_from)}${rooms.map((r) => this._shadowRoom(r)).join("")}</div>
+        ${this._shadowHouse(house, a.heating_from, a.estimates)}${rooms.map((r) => this._shadowRoom(r)).join("")}</div>
+      ${this._shadowToday(a.today, names)}
       ${flags.length ? `<div class="lsec"><h4>Flags</h4>${flagRows}</div>` : ""}
       <div class="lsec"><h4>What it would have sent</h4>${wouldRows}</div>
       <div class="lsec"><small class="snote">Measured: what your current heating did. Nothing is sent while in shadow mode; switch to Control in the system's options.</small></div>`;

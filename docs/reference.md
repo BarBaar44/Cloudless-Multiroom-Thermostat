@@ -72,7 +72,7 @@ The heating system is a device with these entities.
 |---|---|
 | `sensor.<system>_winning_room` | The name of the room that drives the heat source, or `Off` |
 | `sensor.<system>_winning_room_temperature` | That room's temperature. The process value for a firmware PID such as [`thermostat.yaml`](hardware.md#esphome-opentherm-thermostat-thermostatyaml) |
-| `sensor.<system>_shadow_report` | Only in [shadow mode](shadow-mode.md): the day of the trial. Attributes: `started`, `heating_from` (`flame`, `ch_active`, `heat_source` or none), `week` (the last 7 days: `house` and per room), `days` (each of the last 7 days, with `compared`: minutes the integration would have started (`first`) and stopped (`last`) later, negative is earlier), `flags` and `would` (the last writes it would have made) |
+| `sensor.<system>_shadow_report` | Only in [shadow mode](shadow-mode.md): the day of the trial. Attributes: `started`, `heating_from` (`flame`, `ch_active`, `heat_source` or none), `week` (the last 7 days: `house` and per room), `days` (each of the last 7 days, with `compared`: minutes the integration would have started (`first`) and stopped (`last`) later, negative is earlier), `flags`, `would` (the last writes it would have made), `today` (per room and `_house`, 96 quarters of an hour: minutes it would heat, minutes heated) and `estimates` (`true` once gas per degree-day is proven; then `week.house.estimate` has `m3_per_hour` and `difference_m3`) |
 | `sensor.<system>_delta_temperature_legacy` | Disabled by default. The winner as one JSON state (`area`, `target`, `curr`, `delta`) for dashboards that expect that format |
 
 **Attributes of `sensor.<system>_winning_room`:**
