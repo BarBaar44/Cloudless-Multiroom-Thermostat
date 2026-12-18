@@ -1015,7 +1015,7 @@
     },
     "other_inputs": {
       "title": "Sensoren of TRV's werken niet in {system}",
-      "description": "Deze zijn weg, niet beschikbaar of stil:\n{inputs}\n\nEen TRV krijgt zijn doeltemperatuur misschien niet; een externe temperatuurinvoer of sensorselectie kan de TRV niet op de ruimtetemperatuur houden; een raamsensor kan zijn ruimte niet pauzeren; aanwezigheid kan niet naar afwezig schakelen. Controleer de batterij en de verbinding (Zigbee, wifi) van het apparaat, of kies een andere entiteit bij Ruimte bewerken of in de instellingen. Dit verdwijnt vanzelf zodra ze weer werken."
+      "description": "Deze zijn weg, niet beschikbaar of stil:\n{inputs}\n\nEen TRV krijgt zijn doeltemperatuur misschien niet; een externe temperatuurinvoer of sensorselectie kan de TRV niet op de ruimtetemperatuur houden; een raamsensor kan zijn ruimte niet pauzeren; de vloerverwarmingspomp kan niet draaien; aanwezigheid kan niet naar afwezig schakelen. Controleer de batterij en de verbinding (Zigbee, wifi) van het apparaat, of kies een andere entiteit bij Ruimte bewerken of in de instellingen. Dit verdwijnt vanzelf zodra ze weer werken."
     }
   }
 }

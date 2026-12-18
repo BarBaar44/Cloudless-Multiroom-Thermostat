@@ -13,12 +13,14 @@ entity in the repair itself, the rest point at the device.
 - anything the heating uses that is gone or unavailable, in two repairs:
   what it needs to heat (heat source, its switches and flow setpoint, room
   temperature sensors; an error) and the rest (TRVs and their inputs, window
-  sensors, presence; a warning). Room sensors and TRVs also count when they
-  haven't reported for hours.
+  sensors, floor heating pumps and their return sensors, presence; a
+  warning). Room sensors and TRVs also count when they haven't reported for
+  hours.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, Final
 
@@ -35,6 +37,8 @@ from .const import (
     CONF_LEARN_FLAME,
     CONF_LEARN_OUTDOOR,
     CONF_PRESENCE,
+    CONF_PUMP,
+    CONF_PUMP_RETURN,
     CONF_SOURCE_CONTROL,
     CONF_SOURCE_ROOM_TEMP,
     CONF_TEMP_SENSOR,
@@ -106,7 +110,15 @@ def _inputs(ctl: HeatingController) -> list[tuple[str, str, bool, bool]]:
             add(f"{room.name} TRV external sensor select", select, False)
         for window in (cfg.get(CONF_WINDOWS) or []) if windows else []:
             add(f"{room.name} window sensor", window, False)
+        _add_pump(add, room.name, cfg)
     return out
+
+
+def _add_pump(add: Callable[..., None], name: str, cfg: dict[str, Any]) -> None:
+    """A floor heating pump, and its return sensor only while there is a pump (#324)."""
+    if cfg.get(CONF_PUMP):
+        add(f"{name} floor heating pump", cfg[CONF_PUMP], False)
+        add(f"{name} pump return temperature", cfg.get(CONF_PUMP_RETURN), False)
 
 
 def _hours(age: timedelta) -> str:

@@ -1015,7 +1015,7 @@
     },
     "other_inputs": {
       "title": "Sensors or TRVs not working in {system}",
-      "description": "These are gone, unavailable or quiet:\n{inputs}\n\nA TRV may not get its target; an external temperature input or sensor select can't keep the TRV on the room temperature; a window sensor can't pause its room; presence can't switch to away. Check the device's battery and connection (Zigbee, Wi-Fi), or pick another entity in Edit room or the settings. This goes away by itself once they work again."
+      "description": "These are gone, unavailable or quiet:\n{inputs}\n\nA TRV may not get its target; an external temperature input or sensor select can't keep the TRV on the room temperature; a window sensor can't pause its room; a floor heating pump can't run; presence can't switch to away. Check the device's battery and connection (Zigbee, Wi-Fi), or pick another entity in Edit room or the settings. This goes away by itself once they work again."
     }
   }
 }

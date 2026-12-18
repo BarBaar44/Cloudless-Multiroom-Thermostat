@@ -130,3 +130,21 @@ async def test_heat_source_and_window_gone_or_unavailable(hass: HomeAssistant, f
     ]
     other = _issue(hass, "other_inputs", entry).translation_placeholders["inputs"]
     assert other == "- Living window sensor: binary_sensor.garden_door (unavailable for 36 min)"
+
+
+async def test_floor_heating_pump_gone(hass: HomeAssistant, freezer) -> None:
+    """A room's floor heating pump and its return sensor count too (#324)."""
+    entry = await _setup(hass, EXP)
+    sub = next(s for s in entry.subentries.values() if s.title == "Office")
+    data = {**sub.data, "pump_switch": "switch.floor_pump", "pump_return_sensor": "sensor.floor_return"}
+    hass.config_entries.async_update_subentry(entry, sub, data=data)
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    freezer.tick(timedelta(minutes=16))
+    await _tick(hass)
+    assert _issue(hass, "heating_inputs", entry) is None
+    other = _issue(hass, "other_inputs", entry).translation_placeholders["inputs"].split("\n")
+    assert other == [
+        "- Office floor heating pump: switch.floor_pump (not found)",
+        "- Office pump return temperature: sensor.floor_return (not found)",
+    ]

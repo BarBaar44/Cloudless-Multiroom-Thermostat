@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **What's missing** ([#311](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/311)). Repairs that say what a missing or quiet piece costs, instead of asking for everything up front: no outdoor temperature or no burner flame sensor while the learning features are on (pick the sensor right in the repair), and anything the heating uses that is gone, unavailable for 30 minutes or (room sensors and TRVs) quiet for 6 hours: an error for what it needs to heat (heat source, its switches and flow setpoint, room temperature sensors), a warning for the rest (TRVs and their inputs, window sensors, presence). Nothing is changed by itself. See [What's missing](docs/troubleshooting.md#whats-missing).
+- **What's missing** ([#311](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/311)). Repairs that say what a missing or quiet piece costs, instead of asking for everything up front: no outdoor temperature or no burner flame sensor while the learning features are on (pick the sensor right in the repair), and anything the heating uses that is gone, unavailable for 30 minutes or (room sensors and TRVs) quiet for 6 hours: an error for what it needs to heat (heat source, its switches and flow setpoint, room temperature sensors), a warning for the rest (TRVs and their inputs, window sensors, floor heating pumps, presence). Nothing is changed by itself. See [What's missing](docs/troubleshooting.md#whats-missing).
 
 ## 2.3.2
 
