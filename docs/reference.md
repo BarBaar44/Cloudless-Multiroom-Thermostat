@@ -33,6 +33,7 @@ Each room is a device with these entities.
 | `override_until` | When a change by hand ends (local time), or none |
 | `presets` | The system's presets in order: `id`, `name`, `color`, and this room's `temperature` (none: not used) |
 | `sun_assist` | While the preset waits for the sun: `status` (`pending`, `holding`), `hold`, `check_at` (local time), or none. See [Sun assist](sun-assist.md) |
+| `shadow` | `true` in [shadow mode](shadow-mode.md): the target is what it would set; nothing is sent |
 | `comfort` | When the next schedule change is a *warm by* to a warmer preset: `at`, `preset`, `starts` (local times), `minutes_early`, `learned` (from the heat-up model), `why` (`learning_off`, `no_room_temperature`, `no_outdoor_or_flow_limit`, `not_learned_yet`, `too_slow`, or none) and `started`; otherwise none. See [Comfort times](schedules.md#comfort-times-warm-by) |
 
 The room's `hvac_action` is heating while it is the winner or a passenger and the heat source runs, idle otherwise, and off while it is off or paused.
@@ -61,7 +62,7 @@ The room's `hvac_action` is heating while it is the winner or a passenger and th
 | `suspended` | Schedules are suspended: the Temperature without schedule |
 | `schedules_blocked` | The schedule file can't be used: the Temperature without schedule |
 
-Attributes: `target` (what goes to the TRVs and the heat source, as `effective_target`), `preset`, `params` (what the rule needs to explain itself: the preset, `until` and `keep_when_away` of a change by hand, `next_change` and `next_preset` of the schedule, `then` of a change by hand with scheduling off, `eco_temperature`, `off_temperature`, `temperature`, or sun assist's `status`, `hold` and `check_at`) and `adjustments`, what applies on top: `winner` (drives the heat source), `overshoot_buffer` (the winner's TRVs get the buffer), `heats_along` (**Drives the heat source** off), `early_stop` (a top-up stopped early by its predicted coast: the heat source gets a lower target), `valves_closed` (every valve closed, the heat request is stopped), `valve_exercise` (its valves are open for the weekly valve exercise), `pump_run` (its floor heating runs for the weekly run), `guest_mode` (nobody home, guest mode keeps the schedule) and `kept_when_away` (a change by hand that stays when everyone leaves).
+Attributes: `target` (what goes to the TRVs and the heat source, as `effective_target`), `preset`, `params` (what the rule needs to explain itself: the preset, `until` and `keep_when_away` of a change by hand, `next_change` and `next_preset` of the schedule, `then` of a change by hand with scheduling off, `eco_temperature`, `off_temperature`, `temperature`, or sun assist's `status`, `hold` and `check_at`) and `adjustments`, what applies on top: `shadow` (shadow mode: what it would do, nothing is sent), `winner` (drives the heat source), `overshoot_buffer` (the winner's TRVs get the buffer), `heats_along` (**Drives the heat source** off), `early_stop` (a top-up stopped early by its predicted coast: the heat source gets a lower target), `valves_closed` (every valve closed, the heat request is stopped), `valve_exercise` (its valves are open for the weekly valve exercise), `pump_run` (its floor heating runs for the weekly run), `guest_mode` (nobody home, guest mode keeps the schedule) and `kept_when_away` (a change by hand that stays when everyone leaves).
 
 ## System entities
 
@@ -71,6 +72,7 @@ The heating system is a device with these entities.
 |---|---|
 | `sensor.<system>_winning_room` | The name of the room that drives the heat source, or `Off` |
 | `sensor.<system>_winning_room_temperature` | That room's temperature. The process value for a firmware PID such as [`thermostat.yaml`](hardware.md#esphome-opentherm-thermostat-thermostatyaml) |
+| `sensor.<system>_shadow_report` | Only in [shadow mode](shadow-mode.md): the day of the trial. Attributes: `started`, `heating_from` (`flame`, `ch_active`, `heat_source` or none), `week` (the last 7 days: `house` and per room), `days` (each of the last 7 days, with `compared`: minutes the integration would have started (`first`) and stopped (`last`) later, negative is earlier), `flags` and `would` (the last writes it would have made) |
 | `sensor.<system>_delta_temperature_legacy` | Disabled by default. The winner as one JSON state (`area`, `target`, `curr`, `delta`) for dashboards that expect that format |
 
 **Attributes of `sensor.<system>_winning_room`:**
