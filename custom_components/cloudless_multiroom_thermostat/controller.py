@@ -149,6 +149,7 @@ from .logic import (
     switch_should_run,
     trv_target,
 )
+from .missing import CHECK_EVERY, update_repairs
 from .trv_check import CLAMPED, PERSON, TrvChecks
 from .util import UnavailableLog
 from .valves import POSITION_ATTRS, ValveGuard, trv_closed
@@ -535,6 +536,7 @@ class HeatingController:
             async_track_time_interval(self.hass, self._async_heartbeat, timedelta(minutes=max(minutes, 5)))
         )
         self._unsubs.append(async_at_started(self.hass, self._async_on_started))
+        self._unsubs.append(async_track_time_interval(self.hass, self._check_missing, CHECK_EVERY))
         if self.flow.enabled:
             # The PID per room steps every minute and the request is sent again (fail safes)
             self._unsubs.append(async_track_time_interval(self.hass, self._async_flow_tick, timedelta(minutes=1)))
@@ -566,6 +568,7 @@ class HeatingController:
         if self.flow.enabled:
             await self.flow.async_mode(True)
         self._update_remote_repair()
+        self._check_missing()
         for room in self.rooms.values():
             self._push_external(room, force=True)
             self._enforce_external_sensor(room)
@@ -738,6 +741,11 @@ class HeatingController:
     def _on_remote_control_change(self, _event: Event[EventStateChangedData]) -> None:
         self._update_remote_repair()
         self._notify()
+
+    @callback
+    def _check_missing(self, _now: Any = None) -> None:
+        """What's missing (#311): repairs for missing learning inputs and quiet sensors and TRVs."""
+        update_repairs(self, dt_util.utcnow())
 
     async def _async_heartbeat(self, _now: Any) -> None:
         for room in self.rooms.values():

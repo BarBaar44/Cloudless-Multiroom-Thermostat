@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **What's missing** ([#311](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/311)). Repairs that say what a missing or quiet piece costs, instead of asking for everything up front: no outdoor temperature or no burner flame sensor while the learning features are on (pick the sensor right in the repair), and anything the heating uses that is gone, unavailable for 30 minutes or (room sensors and TRVs) quiet for 6 hours: an error for what it needs to heat (heat source, its switches and flow setpoint, room temperature sensors), a warning for the rest (TRVs and their inputs, window sensors, floor heating pumps, presence). Nothing is changed by itself. See [What's missing](docs/troubleshooting.md#whats-missing).
 - **Stop top-ups early by the predicted coast** ([#164](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/164)). Off by default, on the learning features page. Once a room is warm, the water in the radiators keeps lifting it after each reheat. With this on, a top-up ends below the target and the coast does the rest: half the predicted coast to start with, stepping up while top-ups still reach the target and back when one ends below, at most 0.3 °C. Only where the hold profile has proven itself (5 predictions with a median error within 0.15 °C, 15 after 15:00), and only for the heat source: the room and its TRVs keep their target. See [Stopping top-ups early](docs/learning.md#stopping-top-ups-early).
 
 ## 2.3.2

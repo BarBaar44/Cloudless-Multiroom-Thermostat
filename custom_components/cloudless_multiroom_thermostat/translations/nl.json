@@ -976,6 +976,48 @@
     "valves_closed": {
       "title": "Warmtevraag van {system} gestopt: alle kranen zijn dicht",
       "description": "Ruimtes vragen om warmte, maar elke TRV meldt al een tijdje dat hij dicht is: {trvs}. De warmtevraag is gestopt zodat de ketel niet stookt op een dicht circuit, en komt terug zodra een kraan opengaat.\n\nVeelvoorkomende oorzaken: een TRV die terugviel op zijn eigen sensor (een Sonoff TRVZB doet dat na 2 uur zonder externe temperatuur), een vastzittende kraan, of een huis waar elke radiator een TRV heeft en er geen bypass is. Eén ruimte op Altijd open (bypass) houdt een weg open."
+    },
+    "no_outdoor": {
+      "title": "Geen buitentemperatuur in {system}",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Buitentemperatuur voor {system}",
+            "description": "De leerfuncties staan aan, maar er is geen buitentemperatuur ingesteld. Zonder die draaien gas per graaddag en het nachtmodel niet, worden opwarmingen geleerd alsof het weer altijd hetzelfde is, en kunnen comforttijden en de stooklijn het weer niet volgen.\n\nKies hieronder de sensor (de buitensensor van je CV, een weerstation, of een template op de temperatuur van je weerentiteit). Hij komt in de instellingen van de leerfuncties, waar je hem later kunt wijzigen.",
+            "data": {
+              "learn_outdoor": "Buitentemperatuur"
+            }
+          }
+        },
+        "abort": {
+          "system_gone": "Dit verwarmingssysteem bestaat niet meer."
+        }
+      }
+    },
+    "no_flame": {
+      "title": "Geen brandervlam-sensor in {system}",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Brandervlam voor {system}",
+            "description": "De leerfuncties staan aan, maar er is geen sensor voor de brandervlam ingesteld. Zonder die is pendelen in de opwarmingen niet te zien, en kan het gas van de dag niet verdeeld worden over warm water en verwarming.\n\nKies hieronder de vlamsensor (OpenTherm Gateway, thermostat.yaml en EMS-ESP hebben er een). Hij komt in de instellingen van de leerfuncties, waar je hem later kunt wijzigen.",
+            "data": {
+              "learn_flame": "Brandervlam"
+            }
+          }
+        },
+        "abort": {
+          "system_gone": "Dit verwarmingssysteem bestaat niet meer."
+        }
+      }
+    },
+    "heating_inputs": {
+      "title": "Verwarming werkt niet goed in {system}",
+      "description": "Deze zijn nodig om te verwarmen, en zijn weg, niet beschikbaar of stil:\n{inputs}\n\nZonder de CV of zijn schakelaars kan de ketel niet aan- of uitgezet worden zoals de ruimtes vragen; een ruimte zonder werkende temperatuursensor verwarmt op een oude temperatuur. Controleer de voeding, batterij en verbinding van het apparaat, of kies een andere entiteit in de systeeminstellingen of bij Ruimte bewerken. Dit verdwijnt vanzelf zodra ze weer werken."
+    },
+    "other_inputs": {
+      "title": "Sensoren of TRV's werken niet in {system}",
+      "description": "Deze zijn weg, niet beschikbaar of stil:\n{inputs}\n\nEen TRV krijgt zijn doeltemperatuur misschien niet; een externe temperatuurinvoer of sensorselectie kan de TRV niet op de ruimtetemperatuur houden; een raamsensor kan zijn ruimte niet pauzeren; de vloerverwarmingspomp kan niet draaien; aanwezigheid kan niet naar afwezig schakelen. Controleer de batterij en de verbinding (Zigbee, wifi) van het apparaat, of kies een andere entiteit bij Ruimte bewerken of in de instellingen. Dit verdwijnt vanzelf zodra ze weer werken."
     }
   }
 }
