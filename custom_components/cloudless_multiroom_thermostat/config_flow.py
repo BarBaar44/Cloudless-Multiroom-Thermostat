@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Any, Final, Literal
 
 import probatio as vol
 from homeassistant.config_entries import (
@@ -39,6 +39,7 @@ from .const import (
     CONF_FLOW_MIN,
     CONF_FLOW_MODE_SWITCH,
     CONF_FLOW_SETPOINT,
+    CONF_GUIDED_START,
     CONF_HEARTBEAT_MIN,
     CONF_HEAT_SOURCE_ENTITY,
     CONF_HEAT_SOURCE_FOUND,
@@ -142,6 +143,7 @@ from .const import (
     HEAT_SOURCE_SWITCH,
     HEAT_SOURCE_TYPES,
     MODE_CONTROL,
+    MODE_SHADOW,
     MODES,
     PRESET_ECO,
     PRESET_WARM,
@@ -247,7 +249,7 @@ def _entities(domain: str | list[str], multiple: bool = False, **kwargs: Any) ->
     return selector.EntitySelector(config)
 
 
-def heat_source_schema(source_type: str, flow_open: bool = False) -> vol.Schema:
+def heat_source_schema(source_type: str, flow_open: bool = False, gains: bool = True) -> vol.Schema:
     """Entities and tuning that depend on the heat source type.
 
     Flow from the integration and its tuning sit in a section, collapsed
@@ -270,8 +272,11 @@ def heat_source_schema(source_type: str, flow_open: bool = False) -> vol.Schema:
     if source_type == HEAT_SOURCE_CLIMATE:
         fields[vol.Optional(CONF_SOURCE_ROOM_TEMP)] = _entities("number")
         fields[vol.Optional(CONF_SOURCE_CONTROL)] = _entities("select")
-    fields[vol.Required(SECTION_FLOW)] = _section(flow_schema(source_type), collapsed=not flow_open)
+    fields[vol.Required(SECTION_FLOW)] = _section(flow_schema(source_type, gains), collapsed=not flow_open)
     return vol.Schema(fields)
+
+
+GAINS: Final = (CONF_FLOW_KP, CONF_FLOW_KI, CONF_FLOW_KD)
 
 
 def _gain(maximum: float, step: float | Literal["any"]) -> selector.NumberSelector:
@@ -280,7 +285,7 @@ def _gain(maximum: float, step: float | Literal["any"]) -> selector.NumberSelect
     )
 
 
-def flow_schema(source_type: str) -> dict[Any, Any]:
+def flow_schema(source_type: str, gains: bool = True) -> dict[Any, Any]:
     """Flow from the integration (#82): the switch, where the flow setpoint goes, the limit and the gains."""
     fields: dict[Any, Any] = {vol.Required(CONF_FLOW_CONTROL, default=False): selector.BooleanSelector()}
     if source_type == HEAT_SOURCE_CLIMATE:
@@ -296,6 +301,8 @@ def flow_schema(source_type: str) -> dict[Any, Any]:
             vol.Required(CONF_FLOW_MIN, default=DEFAULT_FLOW_MIN): _temp(0, 60),
         }
     )
+    if not gains:
+        fields = {k: v for k, v in fields.items() if str(k) not in GAINS}
     return fields
 
 
@@ -480,12 +487,28 @@ class CloudlessMultiroomThermostatFlow(ConfigFlow, domain=DOMAIN):
 
     async def async_step_room_schedule(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
-            room = {**self._room, CONF_INITIAL_SCHEDULE: user_input[CONF_INITIAL_SCHEDULE]}
+            self._room[CONF_INITIAL_SCHEDULE] = user_input[CONF_INITIAL_SCHEDULE]
+            return await self.async_step_start()
+        return self.async_show_form(
+            step_id="room_schedule",
+            data_schema=initial_schedule_schema(),
+            description_placeholders={"room": self._room[CONF_ROOM_NAME]},
+        )
+
+    async def async_step_start(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """The last question: Control now, or start in shadow mode (#312)."""
+        if user_input is not None:
+            room = dict(self._room)
             title = self._data.pop(CONF_NAME)
+            options = self._learning_defaults()
+            options[CONF_MODE] = user_input[CONF_MODE]
+            if user_input[CONF_MODE] == MODE_SHADOW:
+                # Started in shadow: gains come from the defaults and the PID advice, never asked
+                self._data[CONF_GUIDED_START] = True
             return self.async_create_entry(
                 title=title,
                 data=self._data,
-                options=self._learning_defaults(),
+                options=options,
                 subentries=[
                     ConfigSubentryData(
                         data=room, subentry_type=SUBENTRY_ROOM, title=room[CONF_ROOM_NAME], unique_id=None
@@ -493,9 +516,9 @@ class CloudlessMultiroomThermostatFlow(ConfigFlow, domain=DOMAIN):
                 ],
             )
         return self.async_show_form(
-            step_id="room_schedule",
-            data_schema=initial_schedule_schema(),
-            description_placeholders={"room": self._room[CONF_ROOM_NAME]},
+            step_id="start",
+            data_schema=vol.Schema({vol.Required(CONF_MODE, default=MODE_CONTROL): MODE_SELECTOR}),
+            description_placeholders={"docs_url": DOCS_SHADOW_URL},
         )
 
     def _learning_defaults(self) -> dict[str, Any]:
@@ -649,7 +672,9 @@ class SettingsOptionsFlow(OptionsFlow):
 
     async def async_step_settings(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         current = self._current
-        source = heat_source_schema(current[CONF_HEAT_SOURCE_TYPE], flow_open=bool(current.get(CONF_FLOW_CONTROL)))
+        source = heat_source_schema(
+            current[CONF_HEAT_SOURCE_TYPE], flow_open=bool(current.get(CONF_FLOW_CONTROL)), gains=asks_gains(current)
+        )
         schema = vol.Schema({**source.schema, **SETTINGS_SCHEMA.schema})
         if user_input is not None:
             changes = flatten(user_input)
@@ -824,15 +849,28 @@ ROOM_ADVANCED: dict[Any, Any] = {
         )
     ),
 }
-ROOM_SCHEMA = vol.Schema(
-    {
-        vol.Required(CONF_ROOM_NAME): selector.TextSelector(),
-        vol.Required(CONF_ECO_TEMP, default=DEFAULT_ECO_TEMP): _temp(5, 30),
-        vol.Required(CONF_WARM_TEMP, default=DEFAULT_WARM_TEMP): _temp(5, 30),
-        vol.Required(CONF_DRIVES_SOURCE, default=DEFAULT_DRIVES_SOURCE): selector.BooleanSelector(),
-        vol.Required(SECTION_ADVANCED): _section(ROOM_ADVANCED),
-    }
-)
+
+
+def room_schema(gains: bool = True) -> vol.Schema:
+    """Step 1 of a room; without the PID gains for a system started in shadow mode (#312)."""
+    advanced = ROOM_ADVANCED if gains else {k: v for k, v in ROOM_ADVANCED.items() if str(k) not in GAINS}
+    return vol.Schema(
+        {
+            vol.Required(CONF_ROOM_NAME): selector.TextSelector(),
+            vol.Required(CONF_ECO_TEMP, default=DEFAULT_ECO_TEMP): _temp(5, 30),
+            vol.Required(CONF_WARM_TEMP, default=DEFAULT_WARM_TEMP): _temp(5, 30),
+            vol.Required(CONF_DRIVES_SOURCE, default=DEFAULT_DRIVES_SOURCE): selector.BooleanSelector(),
+            vol.Required(SECTION_ADVANCED): _section(advanced),
+        }
+    )
+
+
+ROOM_SCHEMA = room_schema()
+
+
+def asks_gains(settings: dict[str, Any]) -> bool:
+    """A system started in shadow mode never asks for PID gains: defaults, then the PID advice (#312)."""
+    return not settings.get(CONF_GUIDED_START)
 
 
 # Step 2: sensors and valves; window fields only with the Windows feature on
@@ -952,12 +990,14 @@ class RoomSubentryFlow(ConfigSubentryFlow):
                 user_input[CONF_STEP] = float(user_input[CONF_STEP])
                 self._data.update(user_input)
                 return await self.async_step_sensors()
+        entry = self._get_entry()
+        schema = room_schema(asks_gains({**entry.data, **entry.options}))
         values = user_input if user_input is not None else self._current
         if values:
             values = {**values, CONF_STEP: str(values.get(CONF_STEP, DEFAULT_STEP))}
         return self.async_show_form(
             step_id=step_id,
-            data_schema=self.add_suggested_values_to_schema(ROOM_SCHEMA, nest(ROOM_SCHEMA, values)),
+            data_schema=self.add_suggested_values_to_schema(schema, nest(schema, values)),
             errors=errors,
         )
 

@@ -237,6 +237,44 @@ class Shadow:
             "today": self.state["days"].get(today.isoformat(), {}).get("strip", {}),
             "flags": list(self.state["flags"][-20:]),
             "would": list(self.would),
+            # Before Control: what is still missing, or ready (#312)
+            "readiness": self.readiness(),
+        }
+
+    def readiness(self) -> dict[str, Any]:
+        """What is still missing before Control can start from what was learned (#312).
+
+        Ready once something says when the heating is on and every room that drives
+        the heat source has a heat-up model in some outdoor band: comfort times then
+        start from its warm-up times. ``missing``: no_heating_sensor, learning_off;
+        ``rooms``: the rooms still learning, with their warm-ups so far.
+        """
+        from .learning import heatup_core, tuner_core
+
+        missing = []
+        if self.actual()[1] is None:
+            missing.append("no_heating_sensor")
+        runner = self.ctl.learning
+        rooms = []
+        if runner is None:
+            missing.append("learning_off")
+        else:
+            records = runner.heatup_records
+            for room in self.ctl.rooms.values():
+                if not room.drives:
+                    continue
+                if any(heatup_core.room_model(records, room.room_id, band) for band in tuner_core.BAND_NAMES):
+                    continue
+                fits: dict[Any, int] = {}
+                for r in records:
+                    if r.get("room_id") == room.room_id and "tau_min" in (r.get("fit") or {}):
+                        fits[r.get("band")] = fits.get(r.get("band"), 0) + 1
+                rooms.append({"room": room.name, "warm_ups": max(fits.values(), default=0)})
+        return {
+            "ready": not missing and not rooms,
+            "missing": missing,
+            "rooms": rooms,
+            "needed": heatup_core.MIN_FITS,
         }
 
     def trial_day(self) -> int:
