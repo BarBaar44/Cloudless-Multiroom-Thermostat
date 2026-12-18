@@ -128,6 +128,70 @@ def model(records: list[dict[str, Any]], room_id: str | None, block: str, band: 
     return None
 
 
+EARLY_STOP_MAX = 0.3  # never ask the heat source for more than this below the target
+EARLY_STOP_MIN_PRED = 5  # predictions in the room's time of day block before it acts
+EARLY_STOP_MIN_PRED_BLOCK = {"15_24": 15}  # the evening coast is the largest and still moving
+EARLY_STOP_MAX_ERR = 0.15  # median prediction error above this: the model isn't good enough there
+FACTOR_START = 0.5  # share of the predicted coast to stop early by, to start with
+FACTOR_STEP = 0.1
+FACTOR_MAX = 1.0
+STEP_AFTER = 3  # early-stopped top-ups in a row that still reached the target before a step up
+
+
+def early_stop(
+    records: list[dict[str, Any]], room_id: str | None, block: str | None, band: str, factor: float = FACTOR_START
+) -> dict[str, Any] | None:
+    """
+    How far below the target a top-up can stop, so the coast carries the room
+    the rest of the way (#164). Only where the model has proven itself: at
+    least EARLY_STOP_MIN_PRED predictions in this block (more in the evening),
+    with a median error within EARLY_STOP_MAX_ERR. The stop is factor times
+    the predicted coast, at most EARLY_STOP_MAX, rounded to 0.1.
+    Returns {offset, coast, factor, error, n} or None.
+    """
+    if block is None:
+        return None
+    pred = model(records, room_id, block, band)
+    if pred is None:
+        return None
+    errors = [
+        abs(r["prediction"]["error"])
+        for r in records
+        if r.get("room_id") == room_id
+        and r.get("block") == block
+        and (r.get("prediction") or {}).get("error") is not None
+    ]
+    if len(errors) < EARLY_STOP_MIN_PRED_BLOCK.get(block, EARLY_STOP_MIN_PRED):
+        return None
+    error = _median(errors[-MODEL_N:])
+    if error > EARLY_STOP_MAX_ERR:
+        return None
+    offset = round(min(EARLY_STOP_MAX, factor * pred["coast"]), 1)
+    if offset < 0.1:
+        return None
+    return {"offset": offset, "coast": pred["coast"], "factor": factor, "error": round(error, 2), "n": len(errors)}
+
+
+def next_factor(state: dict[str, Any] | None, rec: dict[str, Any]) -> dict[str, Any] | None:
+    """
+    One step at a time: after an early-stopped top-up, the room's factor and
+    streak. STEP_AFTER top-ups in a row that still reached the target step
+    the factor up by FACTOR_STEP (to FACTOR_MAX); one that ended below the
+    target steps it back down (to FACTOR_START). None when rec says nothing.
+    """
+    m = rec.get("measure") or {}
+    if not rec.get("early_stop") or "coast" not in m:
+        return None
+    factor = (state or {}).get("factor", FACTOR_START)
+    streak = (state or {}).get("streak", 0)
+    if round(m["at_off"] + m["coast"], 2) < 0:  # the peak stayed below the target
+        return {"factor": round(max(FACTOR_START, factor - FACTOR_STEP), 1), "streak": 0}
+    streak += 1
+    if streak >= STEP_AFTER:
+        return {"factor": round(min(FACTOR_MAX, factor + FACTOR_STEP), 1), "streak": 0}
+    return {"factor": factor, "streak": streak}
+
+
 def record(episode: Episode, data: dict[str, Any] | None, records: list[dict[str, Any]]) -> dict[str, Any]:
     """
     The hold record for one top-up: predicted from the earlier records, then
@@ -155,6 +219,9 @@ def record(episode: Episode, data: dict[str, Any] | None, records: list[dict[str
         pred = {**pred, "error": round(pred["coast"] - m["coast"], 2)}
     rec["prediction"] = pred
     rec["measure"] = m
+    stops = [x.get("early_stop") or 0.0 for x in samples]
+    if any(stops):
+        rec["early_stop"] = max(stops)
     return rec
 
 

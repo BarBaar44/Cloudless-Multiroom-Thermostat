@@ -44,6 +44,7 @@ from ..const import (
     CONF_LEARN_AUTO_APPLY,
     CONF_LEARN_DHW,
     CONF_LEARN_DHW_SETPOINT,
+    CONF_LEARN_EARLY_STOP,
     CONF_LEARN_FLAME,
     CONF_LEARN_FLOW_REQUEST,
     CONF_LEARN_GAS,
@@ -95,6 +96,7 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
         self.f_nights = f"{self.dir}/nights.jsonl"
         self.f_heatup = f"{self.dir}/heatup.jsonl"
         self.f_hold = f"{self.dir}/hold.jsonl"
+        self.f_early_stop = f"{self.dir}/early_stop.json"  # the early stop factor per room (#164)
         self.f_curve = f"{self.dir}/curve.jsonl"
         self.f_night_state = f"{self.dir}/night_state.json"
         self.f_gas_days = f"{self.dir}/gas_days.jsonl"
@@ -124,6 +126,11 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
         self._curve_last_change: dict[str, Any] | None = None
         # Heat-up records as last read, for comfort times (empty until read once)
         self.heatup_records: list[dict[str, Any]] = []
+        self.hold_records: list[dict[str, Any]] = []  # early stop reads the coast model from here
+        self.early_stop_factors: dict[str, Any] = {}  # per room: factor and streak (#164)
+        self.early_stop_now: dict[str, Any] | None = None  # the early stop on the running top-up (#164)
+        self._early_stop_for: str | None = None  # start of the episode it was planned for
+        self._early_stop_plan: dict[str, Any] | None = None
         self._cooling: list[dict[str, Any]] = []
         self._last_target: float | None = None
         # The night in progress is saved every sample (long, restarts likely).
@@ -313,12 +320,22 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
         """
         records = store.read_episodes(self.f_hold)
         done = {r["start"] for r in records}
+        factors = store.read_state(self.f_early_stop)
+        changed = False
         for ep in store.read_episodes(self.f_episodes):
             if ep["start"] in done or tuner_core.episode_kind(ep) != "top_up":
                 continue
             rec = hold_core.record(ep, store.read_samples(self.dir, ep["start"]), records)
             store.append_episode(self.f_hold, rec)
             records.append(rec)
+            room_id = str(rec.get("room_id"))
+            if (step := hold_core.next_factor(factors.get(room_id), rec)) is not None:
+                factors[room_id] = step
+                changed = True
+        if changed:
+            store.write_state(self.f_early_stop, factors)
+        self.hold_records = records
+        self.early_stop_factors = factors
         return records
 
     def _update_curve(self) -> list[dict[str, Any]]:
@@ -428,6 +445,7 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
             # With Flow from the integration the request it sends; the firmware's
             # own request sensor then stays at the flow limit (#353)
             "flow_req": self.ctl.flow.request if self._flow else self._float(CONF_LEARN_FLOW_REQUEST),
+            "early_stop": self.early_stop(leader.room_id) if leader else 0.0,
             "people": self._float(CONF_LEARN_PEOPLE),
             "outdoor": self._float(CONF_LEARN_OUTDOOR),
             # ESPHome reports the PID terms x100
@@ -519,6 +537,7 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
     async def _async_load_heatup(self) -> None:
         """Read the heat-up models once at start, so comfort times can use them before the next warm-up."""
         await self._async_extra(self._update_heatup, "the heat-up model")
+        await self._async_extra(self._update_hold, "the hold profile")
         if self.ctl.scheduler.data is not None:
             self.ctl.scheduler.apply()
 
@@ -540,7 +559,69 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
     # ------------------------------------------------------------- episodes
     async def _async_tick(self, _now: Any = None) -> None:
         await self._async_episode_tick()
+        self._update_early_stop()
         await self._async_curve_tick()
+
+    def early_stop(self, room_id: str | None) -> float:
+        """Degrees below the target the heat source gets for this room now (#164), 0 for none."""
+        now = self.early_stop_now
+        return now["offset"] if now is not None and now["room_id"] == room_id else 0.0
+
+    def _update_early_stop(self) -> None:
+        """Stop a top-up early by the predicted coast, where the coast model has proven itself.
+
+        Only top-ups: a warm-up starts too far below the target for the coast
+        to matter. The stop is planned once, at the start of the top-up. It
+        cuts in once the burner has run (or the room has risen) and the room
+        is within the stop of its target, and holds until the top-up ends:
+        the heat source then sees one lower target, and the start of the
+        reheat is never delayed.
+        """
+        ep = self._episode
+        was = self.early_stop_now
+        if not self._s.get(CONF_LEARN_EARLY_STOP) or ep is None:
+            self.early_stop_now = None
+            self._early_stop_for = None
+            self._early_stop_plan = None
+        else:
+            first, last = ep["samples"][0], ep["samples"][-1]
+            if self._early_stop_for != first["t"]:
+                self._early_stop_for = first["t"]
+                self._early_stop_plan = self._plan_early_stop(ep)
+            plan = self._early_stop_plan
+            if plan is not None and was is None:
+                ran = any(x.get("flame") for x in ep["samples"]) or (
+                    last["room"] is not None and first["room"] is not None and last["room"] > first["room"]
+                )
+                near = (
+                    last["room"] is not None
+                    and last["target"] is not None
+                    and (last["room"] >= last["target"] - plan["offset"])
+                )
+                if ran and near:
+                    self.early_stop_now = plan
+                    _LOGGER.info(
+                        "Top-up stopped %.1f °C below the target: %.1f of the predicted coast %.2f",
+                        plan["offset"],
+                        plan["factor"],
+                        plan["coast"],
+                    )
+        if (was or {}).get("offset") != (self.early_stop_now or {}).get("offset"):
+            self.ctl.request_recompute()
+
+    def _plan_early_stop(self, ep: dict[str, Any]) -> dict[str, Any] | None:
+        first = ep["samples"][0]
+        if tuner_core.episode_kind({"target": first["target"], "start_temp": first["room"]}) != "top_up":
+            return None
+        room_id = ep.get("room_id")
+        stop = hold_core.early_stop(
+            self.hold_records,
+            room_id,
+            hold_core.block_of(dt_util.now().hour),
+            tuner_core.outdoor_band(self._float(CONF_LEARN_OUTDOOR)),
+            (self.early_stop_factors.get(str(room_id)) or {}).get("factor", hold_core.FACTOR_START),
+        )
+        return {**stop, "room_id": ep.get("room_id")} if stop is not None else None
 
     async def _async_episode_tick(self) -> None:
         room_id = self._episode["room_id"] if self._episode else None

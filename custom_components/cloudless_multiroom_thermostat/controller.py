@@ -898,7 +898,15 @@ class HeatingController:
                     await self._sync_trv(trv, target, is_winner, room.buffer, force)
 
         await self._sync_pumps(demands)
-        await self._sync_heat_source(demands, force)
+        # A top-up stopped early by its predicted coast: the heat source gets a lower target,
+        # the TRVs keep the room's own (#164)
+        cut = self.early_stop(self.winner.room_id)
+        if cut:
+            demands = [
+                replace(d, target=d.target - cut) if d.room_id == self.winner.room_id and d.target is not None else d
+                for d in demands
+            ]
+        await self._sync_heat_source(demands, force, cut)
         if self.flow.enabled:
             self._demands = demands
             self.flow.update(demands)
@@ -1200,7 +1208,13 @@ class HeatingController:
         self._pump_timer = None
         self.request_recompute()
 
-    async def _sync_heat_source(self, demands: list[RoomDemand], force: bool) -> None:
+    def early_stop(self, room_id: str | None) -> float:
+        """Degrees the heat source's target is lowered for this room now: a top-up stopped by its coast (#164)."""
+        if room_id is None or self.learning is None:
+            return 0.0
+        return float(self.learning.early_stop(room_id))
+
+    async def _sync_heat_source(self, demands: list[RoomDemand], force: bool, cut: float = 0.0) -> None:
         settings = self.settings
         source = settings.get(CONF_HEAT_SOURCE_ENTITY)
         any_heating = any(d.heating and d.drives for d in demands)
@@ -1221,7 +1235,7 @@ class HeatingController:
         state = self.hass.states.get(source)
         if state is None or state.state in _BAD_STATES:
             return
-        desired = round(self.winner.target, 1)
+        desired = round(self.winner.target - cut, 1)
         current = _float(state.attributes.get(ATTR_TEMPERATURE))
         if not force and current is not None and round(current, 1) == desired:
             return

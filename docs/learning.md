@@ -428,9 +428,22 @@ Each top-up with kept minute samples gets a record: the coast (room peak after t
 
 The same is in the `rooms` attribute of `sensor.<system>_hold_profile`; the records are in `hold.jsonl`.
 
-**What it is for:** stopping a top-up early by the predicted coast, so the room lands on target instead of above it ([#164](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/164), after v2.0). That changes the heating, so this only learns and checks itself until then.
+**What it is for:** stopping a top-up early by the predicted coast, so the room lands on target instead of above it. See the next section.
 
-**Why still learning:** a first model, observe only.
+**Why still learning:** a first model. It only acts when you switch on the early stop below, and then only where it has proven itself.
+
+### Stopping top-ups early
+
+With **Stop top-ups early by the predicted coast** on (off by default, on the learning features page), a top-up ends below the target and the coast does the rest ([#164](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/164)):
+
+- **Only where the model has proven itself:** the room's time of day block has at least 5 predicted top-ups (15 after 15:00, where the coast is largest and its prediction still moves), with a median error within 0.15 °C. Until then nothing changes, also with the option on.
+- **How much:** half the predicted coast to start with, at most 0.3 °C, rounded to 0.1. A predicted coast of 0.4 °C stops 0.2 °C below the target. On the living room's data from December this took about a third off the overshoot and practically never ended below the target.
+- **One step at a time:** after 3 early-stopped top-ups in a row that still reached the target, the share goes up by 0.1, up to the whole predicted coast. A top-up that ends below the target steps it back by 0.1, never under half. The share per room is kept in `early_stop.json`.
+- **When:** only on a top-up (the room started less than 0.5 °C below its target), never on a warm-up. The reheat starts on the room's own target; once the burner has run and the room is within the stop of its target, the heat source gets the lower target until the top-up ends. It is planned once per top-up, at its start.
+- **What changes:** only the target the heat source gets (and the room's demand for Flow from the integration or a switch heat source). The room, its TRVs and the card keep the room's target. Its **Why this target** shows `early_stop` while it is in use, and each minute sample keeps the stop in `early_stop`.
+- **Needs:** the burner flame (the coast is measured from when it stops). The outdoor temperature makes the model per band; without it the time of day block is used.
+
+The coast keeps being measured and predicted with the early stop on, so the model keeps checking itself. A lower flow limit for reheats, which would also mean less coast, is left out: the flow limit stays yours to set.
 
 ## Cost per warm-up and per day
 

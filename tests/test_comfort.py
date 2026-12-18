@@ -184,7 +184,7 @@ def _learning(**kw) -> SimpleNamespace:
     async def _stop() -> None:
         return None
 
-    return SimpleNamespace(async_stop=_stop, **kw)
+    return SimpleNamespace(async_stop=_stop, early_stop=lambda _room_id: 0.0, **kw)
 
 
 def _rid(entry) -> str:
