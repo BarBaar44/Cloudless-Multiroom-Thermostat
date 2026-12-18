@@ -78,6 +78,7 @@ from .const import (
     CONF_MANUAL_HOURS,
     CONF_MAX_TEMP,
     CONF_MIN_TEMP,
+    CONF_MODE,
     CONF_NO_SCHEDULE_TEMP,
     CONF_OFF_TEMP,
     CONF_PRESENCE,
@@ -132,6 +133,7 @@ from .const import (
     DEFAULT_WINDOW_CLOSE_DELAY,
     DEFAULT_WINDOW_OPEN_DELAY,
     DOCS_LEARNING_URL,
+    DOCS_SHADOW_URL,
     DOMAIN,
     EXP_ENTITY_KEYS,
     FOUND_OTHER,
@@ -139,6 +141,8 @@ from .const import (
     HEAT_SOURCE_OTGW,
     HEAT_SOURCE_SWITCH,
     HEAT_SOURCE_TYPES,
+    MODE_CONTROL,
+    MODES,
     PRESET_ECO,
     PRESET_WARM,
     SCHEDULING_OFF_CHOICE,
@@ -304,6 +308,10 @@ PRESENCE_SCHEMA = vol.Schema(
             selector.SelectSelectorConfig(options=AWAY_MODES, translation_key=CONF_AWAY_MODE)
         ),
     }
+)
+
+MODE_SELECTOR = selector.SelectSelector(
+    selector.SelectSelectorConfig(options=MODES, translation_key=CONF_MODE, mode=selector.SelectSelectorMode.LIST)
 )
 
 SETTINGS_SCHEMA = vol.Schema(
@@ -630,7 +638,7 @@ class SettingsOptionsFlow(OptionsFlow):
         return self.async_create_entry(data={**self.config_entry.options, **self._options})
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        menu = ["settings", "features"]
+        menu = ["settings", "mode", "features"]
         if self._on(FEATURE_PRESENCE):
             menu.append("presence")
         if self._on(FEATURE_SUN):
@@ -661,6 +669,20 @@ class SettingsOptionsFlow(OptionsFlow):
             data_schema=self.add_suggested_values_to_schema(
                 schema, nest(schema, {k: v for k, v in current.items() if v is not None})
             ),
+        )
+
+    async def async_step_mode(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Control or Shadow (#282): one switch for the whole system."""
+        if user_input is not None:
+            return await self._save({CONF_MODE: user_input[CONF_MODE]})
+        return self.async_show_form(
+            step_id="mode",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_MODE, default=self._current.get(CONF_MODE) or MODE_CONTROL): MODE_SELECTOR,
+                }
+            ),
+            description_placeholders={"docs_url": DOCS_SHADOW_URL},
         )
 
     async def async_step_features(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:

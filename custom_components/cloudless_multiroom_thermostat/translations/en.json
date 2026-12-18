@@ -228,6 +228,7 @@
         "title": "Heating system",
         "menu_options": {
           "settings": "System settings",
+          "mode": "Control or shadow",
           "features": "Features",
           "presence": "Presence and away",
           "learning": "Learning features",
@@ -350,6 +351,16 @@
           "sun_check_delay": "Time after the switch point when the room (and the lux sensor) is checked. Once.",
           "sun_mild_above": "Today's forecast high must be above this as well. Leave empty for no temperature condition.",
           "sun_cold_below": "At the check the preset starts when the room is below this."
+        }
+      },
+      "mode": {
+        "title": "Control or shadow",
+        "description": "**Control** (the default): the integration sets the TRVs and the heat source.\n\n**Shadow (observe only)**: run it next to your current heating for a few weeks. It works out everything it would do, but writes nothing: not to the TRVs, not to the heat source, not to a pump. PID advice is not applied and the heating curve and valve exercise stay off. The **Shadow report** sensor and the card compare your current heating with what it would have done. Switching back is the same choice, and switching to Shadow writes nothing on the way.\n\nBefore you choose Control: see [Shadow mode]({docs_url}) for what to do with your current thermostat.",
+        "data": {
+          "mode": "Mode"
+        },
+        "data_description": {
+          "mode": "One choice for the whole system: there is no mix where some rooms are controlled."
         }
       }
     }
@@ -546,6 +557,12 @@
         "heating_curve": "Heating curve",
         "gas_days": "Gas days"
       }
+    },
+    "mode": {
+      "options": {
+        "control": "Control",
+        "shadow": "Shadow (observe only)"
+      }
     }
   },
   "entity": {
@@ -673,6 +690,9 @@
       },
       "learn_boiler_min_power": {
         "name": "Boiler minimum power"
+      },
+      "shadow_report": {
+        "name": "Shadow report"
       }
     },
     "binary_sensor": {

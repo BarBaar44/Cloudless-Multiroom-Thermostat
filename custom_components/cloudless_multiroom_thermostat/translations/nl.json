@@ -228,6 +228,7 @@
         "title": "Verwarmingssysteem",
         "menu_options": {
           "settings": "Systeeminstellingen",
+          "mode": "Regelen of schaduwmode",
           "features": "Functies",
           "presence": "Aanwezig en afwezig",
           "learning": "Leerfuncties",
@@ -350,6 +351,16 @@
           "sun_check_delay": "Tijdstip na het schakelmoment waarop de ruimte (en de luxsensor) wordt gecontroleerd. Eén keer.",
           "sun_mild_above": "De verwachte maximumtemperatuur voor vandaag moet hier ook boven liggen. Laat leeg als er geen temperatuurvoorwaarde is.",
           "sun_cold_below": "Bij de controle start de voorinstelling als de ruimte onder deze temperatuur zit."
+        }
+      },
+      "mode": {
+        "title": "Regelen of schaduwmode",
+        "description": "**Regelen** (standaard): de integratie stelt de radiatorkranen en de CV in.\n\n**Schaduwmode (alleen observeren)**: laat hem een paar weken naast je huidige verwarming draaien. Hij rekent alles uit wat hij zou doen, maar schrijft niets: niet naar de radiatorkranen, niet naar de CV, niet naar een vloerverwarming. PID-advies wordt niet toegepast, en de stooklijn en het openen en sluiten van de radiatorkranen blijven uit. De sensor **Schaduwrapport** en het dashboard vergelijken je huidige verwarming met wat hij zou hebben gedaan. Terugschakelen is dezelfde keuze, en overschakelen naar de schaduwmode schrijft onderweg niets.\n\nVoordat je Regelen kiest: zie [Schaduwmode]({docs_url}) voor wat je met je huidige thermostaat doet.",
+        "data": {
+          "mode": "Modus"
+        },
+        "data_description": {
+          "mode": "Eén keuze voor het hele systeem: sommige ruimtes regelen en andere niet kan niet."
         }
       }
     }
@@ -546,6 +557,12 @@
         "heating_curve": "Stooklijn",
         "gas_days": "Gasdagen"
       }
+    },
+    "mode": {
+      "options": {
+        "control": "Regelen",
+        "shadow": "Schaduwmode (alleen observeren)"
+      }
     }
   },
   "entity": {
@@ -673,6 +690,9 @@
       },
       "learn_boiler_min_power": {
         "name": "Minimale vermogen van de ketel"
+      },
+      "shadow_report": {
+        "name": "Schaduwrapport"
       }
     },
     "binary_sensor": {

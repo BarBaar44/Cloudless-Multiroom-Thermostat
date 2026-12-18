@@ -300,6 +300,9 @@ class FlowControl:
                 )
 
     async def _service(self, domain: str, service: str, data: dict[str, Any]) -> None:
+        if self.ctl.shadow is not None:
+            self.ctl.shadow.record(domain, service, data)  # shadow mode (#282): recorded, not sent
+            return
         try:
             await self.ctl.hass.services.async_call(domain, service, data, blocking=False)
         except Exception as err:

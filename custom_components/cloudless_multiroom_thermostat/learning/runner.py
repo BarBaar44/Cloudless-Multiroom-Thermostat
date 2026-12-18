@@ -86,6 +86,10 @@ from .runner_night import NightMixin
 class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
     """Observe-only diagnostics for one heating system."""
 
+    # Declared here, so the mixins that set them don't each infer a narrower type
+    _curve_last_change: dict[str, Any] | None
+    _night: dict[str, Any] | None
+
     def __init__(self, hass: HomeAssistant, controller: HeatingController) -> None:
         self.hass = hass
         self.ctl = controller
@@ -123,7 +127,7 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
         # Heating curve applied (#75): outdoor samples for the mean, learned limits, last change
         self._curve_samples: list[tuple[float, float]] = []
         self.curve_learned: dict[str, float | None] = {}
-        self._curve_last_change: dict[str, Any] | None = None
+        self._curve_last_change = None
         # Heat-up records as last read, for comfort times (empty until read once)
         self.heatup_records: list[dict[str, Any]] = []
         self.hold_records: list[dict[str, Any]] = []  # early stop reads the coast model from here
@@ -134,7 +138,7 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
         self._cooling: list[dict[str, Any]] = []
         self._last_target: float | None = None
         # The night in progress is saved every sample (long, restarts likely).
-        self._night: dict[str, Any] | None = None
+        self._night = None
         self._heating_on: bool | None = None
         # Serialises read-modify-write of the night state file
         self._night_lock = asyncio.Lock()
@@ -229,6 +233,8 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
     @property
     def _auto_on(self) -> bool:
         """The option Apply PID advice automatically, with the PID numbers configured on a known scale."""
+        if self.ctl.shadow is not None:
+            return False  # shadow mode writes nothing (#282)
         return bool(self._s.get(CONF_LEARN_AUTO_APPLY)) and self._pid_configured and self._pid_unsupported is None
 
     @property

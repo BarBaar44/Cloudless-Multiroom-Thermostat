@@ -415,7 +415,7 @@ async def test_options_flow_clears_optional_entities(hass: HomeAssistant, setup)
     entry, _ = setup
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["type"] is FlowResultType.MENU
-    assert result["menu_options"] == ["settings", "features", "presence"]  # presence in use: on
+    assert result["menu_options"] == ["settings", "mode", "features", "presence"]  # presence in use: on
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "settings"})
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],

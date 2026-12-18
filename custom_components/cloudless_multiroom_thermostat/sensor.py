@@ -48,6 +48,10 @@ async def async_setup_entry(
             LegacyDeltaSensor(controller),
         ]
     )
+    if controller.shadow is not None:
+        async_add_entities([ShadowSensor(controller)])
+    else:
+        remove_entity(hass, "sensor", f"{controller.entry.entry_id}_shadow_report")
     for sub_id, sub in entry.subentries.items():
         # A room added while this setup was running is in the next one (the add reloads)
         if sub.subentry_type == SUBENTRY_ROOM and sub_id in controller.rooms:
@@ -117,6 +121,28 @@ class WinnerSensor(_SystemSensor):
             # What the card's Boiler view draws when its own options are not set (#343)
             "boiler_entities": ctl.boiler_entities(),
         }
+
+
+class ShadowSensor(_SystemSensor):
+    """Shadow mode (#282): the trial day, with the shadow report in its attributes."""
+
+    _attr_icon = "mdi:eye-outline"
+    _attr_native_unit_of_measurement = UnitOfTime.DAYS
+    # The report changes every minute and is rebuilt from its own file: not for the recorder
+    _unrecorded_attributes = frozenset({"week", "days", "flags", "would"})
+
+    def __init__(self, controller: HeatingController) -> None:
+        super().__init__(controller, "shadow_report")
+
+    @property
+    def native_value(self) -> int | None:
+        shadow = self._controller.shadow
+        return shadow.trial_day() if shadow is not None else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        shadow = self._controller.shadow
+        return shadow.attributes() if shadow is not None else {}
 
 
 class ProcessTemperatureSensor(_SystemSensor):

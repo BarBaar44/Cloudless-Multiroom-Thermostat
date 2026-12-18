@@ -9,6 +9,11 @@ DOMAIN: Final = "cloudless_multiroom_thermostat"
 SUBENTRY_ROOM: Final = "room"
 
 # System (config entry) keys
+# Control (the default) or Shadow: run next to the current heating and write nothing (#282)
+CONF_MODE: Final = "mode"
+MODE_CONTROL: Final = "control"
+MODE_SHADOW: Final = "shadow"
+MODES: Final = [MODE_CONTROL, MODE_SHADOW]
 CONF_HEAT_SOURCE_TYPE: Final = "heat_source_type"
 CONF_HEAT_SOURCE_ENTITY: Final = "heat_source_entity"
 CONF_CH_SWITCH: Final = "ch_switch"
@@ -199,6 +204,7 @@ EXP_SUMMARY_HOUR: Final = 21  # fixed: the night model measures the evening drop
 SERVICE_GET_LEARNING_HISTORY: Final = "get_learning_history"
 SERVICE_EXPORT_LEARNING_DATA: Final = "export_learning_data"
 DOCS_LEARNING_URL: Final = "https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/docs/learning.md"
+DOCS_SHADOW_URL: Final = "https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/docs/shadow-mode.md"
 
 # Presets
 PRESET_ECO: Final = "eco"
