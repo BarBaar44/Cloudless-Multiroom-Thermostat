@@ -25,7 +25,7 @@ from custom_components.cloudless_multiroom_thermostat.learning import gas_core, 
 from custom_components.cloudless_multiroom_thermostat.learning import runner as runner_mod
 from custom_components.cloudless_multiroom_thermostat.learning import runner_live as live_mod
 
-from .test_hold import _top_up
+from .test_hold import _proven, _top_up
 from .test_integration import HALLWAY, LIVING, OFFICE, SYSTEM, _states
 
 
@@ -2226,3 +2226,86 @@ def test_advice_only_on_warm_ups_of_the_pid_that_runs_now() -> None:
     out = tuner_core.per_room(firmware, params, [("b", "B")])
     assert out[0]["warm_ups"] == 2
     assert out[0]["other_pid"] == 0
+
+
+async def _top_up_minutes(hass: HomeAssistant, early_stop: bool) -> tuple[MockConfigEntry, list[dict]]:
+    """A warm living room at 18.3 dips to 18.0 and the burner reheats it, with a proven coast model (#164)."""
+    entry = await _setup(hass, {**EXP, "learn_gas": None, "learn_early_stop": early_stop})
+    runner = entry.runtime_data.learning
+    room_id = _living_id(entry)
+    runner.hold_records = [r for block in ("0_10", "10_13", "13_15", "15_24") for r in _proven(room_id, block)]
+    sent: list[dict] = []
+
+    async def _record(self, domain, service, data, key=None):
+        if data.get("entity_id") == "climate.boiler":
+            sent.append(data)
+
+    with patch("custom_components.cloudless_multiroom_thermostat.controller.HeatingController._call", _record):
+        await hass.services.async_call(
+            "climate",
+            "set_temperature",
+            {"entity_id": "climate.living", "hvac_mode": "heat", "temperature": 18.3},
+            blocking=True,
+        )
+        for temp in (18.0, 18.05, 18.15, 18.2):
+            await _minute(hass, runner, temp)
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=3))
+        await hass.async_block_till_done()
+    return entry, sent
+
+
+async def test_top_up_stops_early_by_the_predicted_coast(hass: HomeAssistant) -> None:
+    entry, sent = await _top_up_minutes(hass, early_stop=True)
+    ctl = entry.runtime_data
+    room_id = _living_id(entry)
+    assert sent[0]["temperature"] == 18.3  # the reheat starts on the room's own target
+    assert ctl.early_stop(room_id) == 0.2  # half the predicted coast of 0.4
+    assert sent[-1]["temperature"] == 18.1  # cut in once the room was within 0.2 of the target
+    state = hass.states.get("climate.living")
+    assert state.attributes["temperature"] == 18.3  # the room and its TRVs keep the target
+    assert "early_stop" in state.attributes["decision"]["adjustments"]
+    assert entry.runtime_data.learning._episode["samples"][-1]["early_stop"] == 0.2
+
+    # The top-up ends: the heat source gets the room's target back
+    entry.runtime_data.learning._episode = None
+    await entry.runtime_data.learning._async_tick()
+    assert ctl.early_stop(room_id) == 0.0
+
+
+async def test_no_early_stop_by_default(hass: HomeAssistant) -> None:
+    entry, sent = await _top_up_minutes(hass, early_stop=False)
+    assert entry.runtime_data.early_stop(_living_id(entry)) == 0.0
+    assert {d["temperature"] for d in sent} == {18.3}
+
+
+async def test_no_early_stop_on_a_warm_up(hass: HomeAssistant) -> None:
+    entry = await _setup(hass, {**EXP, "learn_gas": None, "learn_early_stop": True})
+    runner = entry.runtime_data.learning
+    room_id = _living_id(entry)
+    runner.hold_records = [r for block in ("0_10", "10_13", "13_15", "15_24") for r in _proven(room_id, block)]
+    await hass.services.async_call(
+        "climate",
+        "set_temperature",
+        {"entity_id": "climate.living", "hvac_mode": "heat", "temperature": 19.0},
+        blocking=True,
+    )
+    for temp in (18.0, 18.5, 18.85):
+        await _minute(hass, runner, temp)
+    assert runner._episode is not None
+    assert entry.runtime_data.early_stop(room_id) == 0.0
+
+
+async def test_early_stopped_top_ups_step_the_factor(hass: HomeAssistant) -> None:
+    """Three early-stopped top-ups that still reached the target: the room's factor steps up (#164)."""
+    entry = await _setup(hass, {**EXP, "learn_gas": None, "learn_early_stop": True})
+    runner = entry.runtime_data.learning
+    room_id = _living_id(entry)
+    for day in range(10, 13):
+        samples = [{**x, "early_stop": 0.2} for x in _top_up(coast=0.3)]
+        start = f"2026-11-{day}T11:00:00+01:00"
+        record = {"start": start, "room_id": room_id, "target": 18.0, "start_temp": 17.85, "outdoor_avg": 5.0}
+        store.append_episode(runner.f_episodes, record)
+        store.write_samples(runner.dir, start, {"start": start, "kind": "top_up", "samples": samples})
+    await hass.async_add_executor_job(runner._update_hold)
+    assert runner.early_stop_factors == {room_id: {"factor": 0.6, "streak": 0}}
+    assert _read_json(runner.f_early_stop) == runner.early_stop_factors
