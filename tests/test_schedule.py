@@ -421,3 +421,28 @@ def test_slug() -> None:
     assert slug("!!!", set()) == "preset"
     assert slug("A" * 40, set()) == "a" * 28
     assert slug("  Café  au lait ", set()) == "caf_au_lait"
+
+
+def test_every_schedule_error_has_a_translated_message() -> None:
+    """Service calls show these keys (#363): each needs its text, with the same placeholders."""
+    import json
+    import re
+    from pathlib import Path
+
+    root = Path(__file__).parent.parent / "custom_components" / "cloudless_multiroom_thermostat"
+    messages = json.loads((root / "translations" / "en.json").read_text())["exceptions"]
+    source = (root / "schedule.py").read_text()
+    calls = re.findall(r"raise ScheduleError\((.*?)\)\n", source, re.S)
+    keyed = [(m.group(1), call) for call in calls if (m := re.search(r'",\s*"(\w+)"', call))]
+    assert len(keyed) == 20  # every check a service call can hit
+    for key, call in keyed:
+        assert key in messages, key
+        assert set(re.findall(r"(\w+)=", call)) == set(re.findall(r"{(\w+)}", messages[key]["message"])), key
+    assert "invalid_schedule_data" in messages
+
+
+def test_schedule_error_keeps_its_key_and_placeholders() -> None:
+    with pytest.raises(ScheduleError) as err:
+        validate_presets([*builtin_presets(), {"id": "eco", "name": "Eco 2"}])
+    assert (err.value.key, err.value.placeholders) == ("preset_twice", {"preset": "eco"})
+    assert str(err.value) == "Preset 'eco' is listed twice"

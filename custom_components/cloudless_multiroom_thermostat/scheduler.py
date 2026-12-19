@@ -692,7 +692,7 @@ class Scheduler:
         try:
             new["presets"] = validate_presets(_with_ids(presets))
         except ScheduleError as err:
-            raise ServiceValidationError(str(err)) from err
+            raise _refuse(err.key, **err.placeholders) from err
         ids = set(preset_ids(new))
         removed = set(preset_ids(data)) - ids
         in_use = sorted(
@@ -718,7 +718,7 @@ class Scheduler:
             try:
                 week = validate_week(week, preset_ids(data))
             except ScheduleError as err:
-                raise ServiceValidationError(str(err)) from err
+                raise _refuse(err.key, **err.placeholders) from err
         else:
             week = current["week"] if current else None
         if scheduling == SCHEDULING_ON and week is None:

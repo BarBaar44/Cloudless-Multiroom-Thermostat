@@ -35,7 +35,6 @@ class ExportLearningDataButton(ButtonEntity):
     _attr_has_entity_name = True
     _attr_translation_key = "export_learning_data"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
-    _attr_icon = "mdi:file-export-outline"
 
     def __init__(self, controller: HeatingController) -> None:
         self._controller = controller
