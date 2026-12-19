@@ -145,6 +145,16 @@
         "data": {
           "initial_schedule": "Start with"
         }
+      },
+      "start": {
+        "title": "Control or shadow",
+        "description": "How should the system start? **Control**: it sets the TRVs and the heat source right away. **Shadow**: it only watches next to your current heating, learns your house and tells you in Repairs when it knows enough to take over. Nothing is written in shadow mode, and you never have to fill in PID gains. More in the [shadow mode guide]({docs_url}).",
+        "data": {
+          "mode": "Start with"
+        },
+        "data_description": {
+          "mode": "You can switch later under Configure > Control or shadow."
+        }
       }
     },
     "abort": {
@@ -228,6 +238,7 @@
         "title": "Heating system",
         "menu_options": {
           "settings": "System settings",
+          "mode": "Control or shadow",
           "features": "Features",
           "presence": "Presence and away",
           "learning": "Learning features",
@@ -350,6 +361,16 @@
           "sun_check_delay": "Time after the switch point when the room (and the lux sensor) is checked. Once.",
           "sun_mild_above": "Today's forecast high must be above this as well. Leave empty for no temperature condition.",
           "sun_cold_below": "At the check the preset starts when the room is below this."
+        }
+      },
+      "mode": {
+        "title": "Control or shadow",
+        "description": "**Control** (the default): the integration sets the TRVs and the heat source.\n\n**Shadow (observe only)**: run it next to your current heating for a few weeks. It works out everything it would do, but writes nothing: not to the TRVs, not to the heat source, not to a pump. PID advice is not applied and the heating curve and valve exercise stay off. The **Shadow report** sensor and the card compare your current heating with what it would have done. Switching back is the same choice, and switching to Shadow writes nothing on the way.\n\nBefore you choose Control: see [Shadow mode]({docs_url}) for what to do with your current thermostat.",
+        "data": {
+          "mode": "Mode"
+        },
+        "data_description": {
+          "mode": "One choice for the whole system: there is no mix where some rooms are controlled."
         }
       }
     }
@@ -546,6 +567,12 @@
         "heating_curve": "Heating curve",
         "gas_days": "Gas days"
       }
+    },
+    "mode": {
+      "options": {
+        "control": "Control",
+        "shadow": "Shadow (observe only)"
+      }
     }
   },
   "entity": {
@@ -673,6 +700,9 @@
       },
       "learn_boiler_min_power": {
         "name": "Boiler minimum power"
+      },
+      "shadow_report": {
+        "name": "Shadow report"
       }
     },
     "binary_sensor": {
@@ -1018,6 +1048,24 @@
     "other_inputs": {
       "title": "Sensors or TRVs not working in {system}",
       "description": "These are gone, unavailable or quiet:\n{inputs}\n\nA TRV may not get its target; an external temperature input or sensor select can't keep the TRV on the room temperature; a window sensor can't pause its room; a floor heating pump can't run; presence can't switch to away. Check the device's battery and connection (Zigbee, Wi-Fi), or pick another entity in Edit room or the settings. This goes away by itself once they work again."
+    },
+    "shadow_learning": {
+      "title": "{system} is learning, not controlling yet",
+      "description": "Shadow mode is watching your heating. Before it can take over, still missing:\n{missing}\n\nThis goes away by itself once it is ready. Then a repair offers to switch to Control."
+    },
+    "shadow_ready": {
+      "title": "{system} is ready to take over",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Switch {system} to Control",
+            "description": "Shadow mode has learned how your rooms warm up. Switching to Control makes the system set the TRVs and the heat source. Turn off or set aside the thermostat or automations that do this today, or they fight each other. See the [shadow mode guide]({docs_url}) first, and check the Shadow view on the card.\n\nSubmit to switch now. You can go back under Configure > Control or shadow."
+          }
+        },
+        "abort": {
+          "system_gone": "This heating system no longer exists."
+        }
+      }
     }
   }
 }

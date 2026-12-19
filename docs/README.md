@@ -7,6 +7,7 @@
 | [Rooms](rooms.md) | Room settings, presets, rooms that only heat along, roles |
 | [Schedules](schedules.md) | Week schedules per room, rooms without a schedule, scheduling off |
 | [Sun assist](sun-assist.md) | Rooms that get sun wait for the sun on a sunny morning |
+| [Shadow mode](shadow-mode.md) | Try it next to your current heating before it controls anything |
 | [Away](away.md) | What happens when everybody leaves |
 | [Windows](windows.md) | Open window detection per room |
 | [Cloudless Thermostat Card](card.md) | The dashboard card and its options |

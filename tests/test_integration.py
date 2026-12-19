@@ -336,7 +336,12 @@ async def test_config_flow_creates_entry(hass: HomeAssistant) -> None:
     )
     assert result["step_id"] == "room_schedule"
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"initial_schedule": "default_week"})
+    # The last question: Control now (the default) or start in shadow mode (#312)
+    assert result["step_id"] == "start"
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"mode": "control"})
     assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["options"]["mode"] == "control"
+    assert "guided_start" not in result["data"]
     assert result["title"] == "House"
     assert result["data"]["heat_source_type"] == "switch"
     entry = result["result"]
@@ -370,6 +375,7 @@ async def test_new_system_learning_fills_what_it_knows(hass: HomeAssistant) -> N
             result["flow_id"], {"temperature_sensor": "sensor.living_temp", "pump": {}}
         )
         result = await hass.config_entries.flow.async_configure(result["flow_id"], {"initial_schedule": "default_week"})
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {"mode": "control"})
     options = result["result"].options
     assert options["learn_people"] == "zone.home"
     assert options["learn_diyless"] is True
@@ -415,7 +421,7 @@ async def test_options_flow_clears_optional_entities(hass: HomeAssistant, setup)
     entry, _ = setup
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["type"] is FlowResultType.MENU
-    assert result["menu_options"] == ["settings", "features", "presence"]  # presence in use: on
+    assert result["menu_options"] == ["settings", "mode", "features", "presence"]  # presence in use: on
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "settings"})
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
