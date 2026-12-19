@@ -10,6 +10,8 @@ Before you hand your heating to an integration you don't know yet. Shadow mode i
 
 **Settings > Devices & services > Cloudless Multiroom Thermostat > Configure > Control or shadow**: choose **Shadow (observe only)**. **Control** is the default.
 
+You can also choose it when you set up a new system: the last question is **Control or shadow**. A system started in shadow mode never asks for PID gains: the settings and room forms leave them out, and they start from the defaults and, later, the PID advice.
+
 It is one choice for the whole heating system. There is no mix where the integration controls some rooms and your current thermostat the rest.
 
 ## What it does
@@ -62,6 +64,16 @@ The first of these that has a value:
 3. the heat source: a switch that is on, or a thermostat whose `hvac_action` is *heating*.
 
 With none of them, the report compares room temperatures only and says so.
+
+## When it is ready for Control
+
+While in shadow mode, Home Assistant shows a repair that says what is still missing before the integration can take over:
+
+- Nothing says when your current heating is on (a CH active or burner flame sensor on the learning page; see below).
+- The learning features are off, so no warm-ups are learned.
+- A room that drives the heat source has fewer than 5 fitted warm-ups in every outdoor band, shown as "Office: 3 of 5 warm-ups learned".
+
+The card's Shadow view lists the same under **Before Control**. Once all of it is there, the repair turns into **{system} is ready to take over**: open it, confirm, and the system switches to Control. Nothing is switched without that confirm. Read the list below first.
 
 ## Switching to Control
 

@@ -2268,6 +2268,27 @@ class HeatingControlCard extends HTMLElement {
       .join("");
   }
 
+  // Before Control: what is still missing, or ready (#312)
+  _shadowReadiness(r) {
+    if (!r) return "";
+    const texts = {
+      no_heating_sensor:
+        "Nothing says when your heating is on: add a CH active or burner flame sensor on the learning page",
+      learning_off: "The learning features are off: switch them on, so warm-ups are learned",
+    };
+    if (r.ready) {
+      return `<div class="lsec"><h4>Ready for Control</h4><div class="srow"><b></b><span>Every room has learned its warm-up. Switch to Control in the Repairs of Home Assistant, or in the system's options.</span></div></div>`;
+    }
+    const rows = [
+      ...(r.missing || []).map((k) => `<div class="srow"><b></b><span>${esc(texts[k] || k)}</span></div>`),
+      ...(r.rooms || []).map(
+        (x) =>
+          `<div class="srow"><b>${esc(x.room)}</b><span>${x.warm_ups} of ${r.needed} warm-ups learned</span></div>`,
+      ),
+    ].join("");
+    return `<div class="lsec"><h4>Before Control</h4>${rows}</div>`;
+  }
+
   _shadowReport(a) {
     const week = a.week || { house: {}, rooms: {} };
     const house = week.house || {};
@@ -2284,6 +2305,7 @@ class HeatingControlCard extends HTMLElement {
     return `
       <div class="lsec"><h4>Last ${house.days || 0} ${house.days === 1 ? "day" : "days"}, measured</h4>
         ${this._shadowHouse(house, a.heating_from, a.estimates)}${rooms.map((r) => this._shadowRoom(r)).join("")}</div>
+      ${this._shadowReadiness(a.readiness)}
       ${this._shadowToday(a.today, names)}
       ${flags.length ? `<div class="lsec"><h4>Flags</h4>${flagRows}</div>` : ""}
       <div class="lsec"><h4>What it would have sent</h4>${wouldRows}</div>

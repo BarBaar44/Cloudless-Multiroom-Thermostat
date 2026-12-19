@@ -14,6 +14,8 @@ CONF_MODE: Final = "mode"
 MODE_CONTROL: Final = "control"
 MODE_SHADOW: Final = "shadow"
 MODES: Final = [MODE_CONTROL, MODE_SHADOW]
+# Set up with "Start in shadow mode" (#312): the forms don't ask for PID gains
+CONF_GUIDED_START: Final = "guided_start"
 CONF_HEAT_SOURCE_TYPE: Final = "heat_source_type"
 CONF_HEAT_SOURCE_ENTITY: Final = "heat_source_entity"
 CONF_CH_SWITCH: Final = "ch_switch"

@@ -2103,6 +2103,29 @@ test("shadow mode: without a heating sensor only room temperatures, and nothing 
   assert(!none._el.shadown.classList.contains("show"));
 });
 
+test("shadow mode: what is missing before Control, or ready (#312)", () => {
+  const view = (readiness) => {
+    const x = render(shadowHass({ readiness }), { history_hours: 0 });
+    x._view = "shadow";
+    x.hass = x._hass;
+    return x._el.shadowv.textContent;
+  };
+  const waiting = view({
+    ready: false,
+    missing: ["no_heating_sensor", "learning_off"],
+    rooms: [{ room: "Office", warm_ups: 3 }],
+    needed: 5,
+  });
+  assert(waiting.includes("Before Control"), waiting);
+  assert(waiting.includes("add a CH active or burner flame sensor"), waiting);
+  assert(waiting.includes("switch them on"), waiting);
+  assert(waiting.includes("Office3 of 5 warm-ups learned"), waiting);
+  const ready = view({ ready: true, missing: [], rooms: [], needed: 5 });
+  assert(ready.includes("Ready for Control"), ready);
+  assert(!ready.includes("Before Control"), ready);
+  assert(!view(undefined).includes("Control, or") && !view(undefined).includes("Ready for Control"));
+});
+
 chain.then(
   () => {
     console.log(`\n${n} tests passed`);
