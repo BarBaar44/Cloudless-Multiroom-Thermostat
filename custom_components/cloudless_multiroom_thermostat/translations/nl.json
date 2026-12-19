@@ -165,7 +165,7 @@
       }
     },
     "abort": {
-      "already_configured": "Deze CV hoort al bij een verwarmingssysteem. Voeg de ruimtes daar toe.",
+      "already_configured": "Deze CV hoort al bij een verwarmingssysteem. Voeg de ruimtes daar in plaats daarvan toe.",
       "reconfigure_successful": "De CV is gewijzigd. Het verwarmingssysteem is ermee opnieuw gestart."
     },
     "error": {
@@ -216,7 +216,7 @@
         },
         "data_description": {
           "learn_room": "Opwarmadvies en het nachtmodel volgen deze ruimte. Haar warm-temperatuur is de doeltemperatuur voor de ochtend.",
-          "learn_comfort_weekday": "Wanneer de ruimte 's ochtends warm moet zijn; de nachtvoorspelling zegt wanneer het verwarmen dan moet starten. Heeft de te volgen ruimte een schema, dan geldt het eerste warmere schakelmoment van de ochtend.",
+          "learn_comfort_weekday": "Als de ruimte ’s ochtends warm moet zijn, geeft de nachtvoorspelling aan wanneer de verwarming zou moeten starten. Maar als er een schema voor de ruimte is ingesteld, wordt in plaats daarvan het eerste verwarmingsschakelmoment van de ochtend gebruikt.",
           "learn_outdoor": "Nodig voor gasverbruik per graaddag en het nachtmodel.",
           "learn_weather": "Uurvoorspelling voor de nacht.",
           "learn_people": "zone.home of een telteller. Dagen waarop niemand thuis was, worden niet meegeteld in de gascijfers.",
@@ -265,14 +265,14 @@
           "skip_unchanged_writes": "Ongewijzigde TRV-opdrachten overslaan",
           "external_temp_heartbeat": "Hartslag",
           "heat_source_room_temperature": "Invoer kamertemperatuur (bèta)",
-          "heat_source_control": "Modus kamertemperatuur (bèta)",
+          "heat_source_control": "Kamertemperatuurmodus (bèta)",
           "closed_valve_guard": "Niet stoken op dichte kranen",
           "closed_valve_delay": "Wachttijd dichte kranen",
           "valve_exercise": "Radiatorkranen openen en sluiten"
         },
         "data_description": {
           "heat_source_entity": "Schakelaar: de schakelaar van de ketel. Soort thermostaat: de thermostaat van ESPHome of DIYLess. OTGW: de thermostaat van de OpenTherm Gateway. De winnende ruimte wordt hieraan gekoppeld. Soort thermostaat en OTGW regelen op hun eigen kamertemperatuur, tenzij ze de sensor Temperatuur winnende ruimte lezen (de ESPHome-PID in thermostat.yaml); zie Hoe het werkt in de documentatie (docs/how-it-works.md). Wat de thermostaat moet kunnen: Eisen aan de thermostaat (docs/thermostat.md).",
-          "ch_switch": "Optioneel. Aan zolang een ruimte die de CV aanstuurt verwarmt; uit zolang geen enkele dat doet (ruimtes uit of gepauzeerd, of alleen ruimtes die meeverwarmen).",
+          "ch_switch": "Optioneel. Aan zolang een ruimte die de CV aanstuurt, verwarmt; uit zolang dat niet het geval is (ruimtes uit of gepauzeerd, of alleen ruimtes die meeverwarmen).",
           "hysteresis": "Alleen schakelaar: start als een ruimte zoveel onder haar doeltemperatuur zit, stop als ze die bereikt.",
           "off_temperature": "Wordt naar de CV en de thermostaatkranen gestuurd als er niets verwarmd mag worden (vorstbeveiliging).",
           "temperature_without_schedule": "De temperatuur van een ruimte die nog geen schema heeft, en van elke ruimte met een schema zolang schema's opgeschort zijn (een wijziging met de hand start het schema van die ruimte weer). Maak een schema of zet schema uit voor elke ruimte.",
