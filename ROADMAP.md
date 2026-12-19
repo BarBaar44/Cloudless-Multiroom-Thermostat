@@ -162,7 +162,7 @@ Released 2026-12-15. Milestone [v2.3.2](https://github.com/BarBaar44/Cloudless-M
 
 ### v2.4: try it first
 
-Try the integration next to your current heating before it controls anything. From v2.4 on, a feature release holds at most five issues, so releases stay small and come often; user requests can still move things between them. Milestone [v2.4.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/12).
+Released 2026-12-19. Try the integration next to your current heating before it controls anything. From v2.4 on, a feature release holds at most five issues, so releases stay small and come often; user requests can still move things between them. Milestone [v2.4.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/12).
 
 - **Shadow mode** ([#282](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/282)): install the integration next to your current heating and let it run without writing anything. The card shows what it would have done against what your heating did (start and stop times, missed comfort, heating into closed valves), with estimates clearly labelled as such. Opt-in; when you are convinced, one switch hands it control.
 - **Learn before it controls:** in shadow mode, warm-ups are learned from when the existing thermostat starts heating, so a house that switches to control starts with learned warm-up times and PID values instead of defaults.
