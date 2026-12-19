@@ -326,8 +326,11 @@ async def test_scheduling_back_on_returns_to_the_week(hass: HomeAssistant, house
 
 
 async def test_bad_week_is_refused(hass: HomeAssistant, house) -> None:
-    with pytest.raises(ServiceValidationError, match="15 minute"):
+    with pytest.raises(ServiceValidationError, match="15 minute") as err:
         await _schedule(hass, "climate.living", _every_day(_pt("07:10", "warm")))
+    # Translated (#363): a key with placeholders, not English text passed on
+    assert err.value.translation_key == "time_step"
+    assert err.value.translation_placeholders == {"time": "07:10", "step": "15"}
 
 
 async def test_repairs_issue_goes_when_every_room_is_settled(hass: HomeAssistant, house) -> None:
@@ -693,10 +696,13 @@ async def test_bad_preset_changes_are_refused(hass: HomeAssistant, house, data, 
 
 
 async def test_bad_preset_list_is_refused(hass: HomeAssistant, house) -> None:
-    with pytest.raises(ServiceValidationError, match="can't be removed"):
+    with pytest.raises(ServiceValidationError, match="can't be removed") as err:
         await _presets(hass, presets=[{"id": "eco", "name": "Eco"}])
-    with pytest.raises(ServiceValidationError, match="#ff5722"):
+    assert err.value.translation_key == "builtin_preset_removed"
+    assert err.value.translation_placeholders == {"preset": "warm"}
+    with pytest.raises(ServiceValidationError, match="#ff5722") as err:
         await _presets(hass, presets=[{"id": "eco", "name": "Eco", "color": "orange"}, {"id": "warm", "name": "Warm"}])
+    assert err.value.translation_key == "preset_colour"
 
 
 async def test_card_gets_the_week_and_the_suspend_flag(hass: HomeAssistant, house) -> None:

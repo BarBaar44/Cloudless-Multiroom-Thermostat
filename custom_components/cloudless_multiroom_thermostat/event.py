@@ -38,7 +38,6 @@ class LearningEvent(EventEntity):
     _attr_should_poll = False
     _attr_translation_key = "learning"
     _attr_event_types = EVENT_TYPES
-    _attr_icon = "mdi:school-outline"
 
     def __init__(self, controller: HeatingController) -> None:
         self._controller = controller

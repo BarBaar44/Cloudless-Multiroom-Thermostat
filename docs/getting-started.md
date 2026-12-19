@@ -117,6 +117,10 @@ More rooms: **Add room** on the integration page; the gear next to a room edits 
 
 Upgraded from before the Features page? Features you used stay on: a presence entity set means Presence and away is on, a room with window sensors means Windows is on.
 
+### Another heat source
+
+**System settings** changes the heat source entity, but not its type. To swap a relay for an OpenTherm thermostat (or any other type change), open the heating system's **⋮** menu and pick **Reconfigure**. Pick the type; the next page shows the heat source settings, filled in with what still fits (and, for a new type, a heat source that was found, as at setup). Rooms, schedules, features and learned data stay. Settings that belong only to the old type are removed, such as the hysteresis of a relay or Flow from the integration on a relay. The heating system restarts with the new heat source.
+
 ## Check that it works
 
 1. Add the [Cloudless Thermostat Card](card.md) to a dashboard (reload the browser once after installing).

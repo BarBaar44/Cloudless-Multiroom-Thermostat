@@ -76,15 +76,11 @@ rules:
   entity-device-class: done
   entity-disabled-by-default: done
   entity-translations: done
-  exception-translations:
-    status: todo
-    comment: Schedule and preset validation errors are passed on as English text.
-  icon-translations:
-    status: todo
-    comment: Icons are set in code, there is no icons.json.
+  exception-translations: done
+  icon-translations: done
   reconfiguration-flow:
-    status: todo
-    comment: Rooms can be reconfigured and system settings changed in options, but the heat source type is fixed after setup.
+    status: done
+    comment: Reconfigure changes the heat source type and entity; rooms are reconfigured as subentries.
   repair-issues: done
   stale-devices: done
 

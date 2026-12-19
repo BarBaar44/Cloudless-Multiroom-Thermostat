@@ -64,6 +64,13 @@
           }
         }
       },
+      "reconfigure": {
+        "title": "Change the heat source",
+        "description": "Pick the type of heat source. The next page shows its settings, filled in with what still fits. Rooms, schedules and learned data stay. Settings that only belong to the old type are removed.",
+        "data": {
+          "heat_source_type": "Heat source type"
+        }
+      },
       "room": {
         "title": "First room",
         "description": "Step 1 of 3 of your first room: name and temperatures. More rooms: Add room on the integration page.",
@@ -158,10 +165,12 @@
       }
     },
     "abort": {
-      "already_configured": "This heat source already belongs to a heating system. Add the rooms there instead."
+      "already_configured": "This heat source already belongs to a heating system. Add the rooms there instead.",
+      "reconfigure_successful": "The heat source is changed. The heating system restarted with it."
     },
     "error": {
-      "pump_overrun_one": "With a pump, fill in either the overrun minutes (0: no overrun) or the return temperature, not both."
+      "pump_overrun_one": "With a pump, fill in either the overrun minutes (0: no overrun) or the return temperature, not both.",
+      "already_configured": "This heat source already belongs to another heating system."
     }
   },
   "options": {
@@ -984,6 +993,69 @@
     },
     "export_download": {
       "message": "[Download the file]({url}) (link valid for a day)."
+    },
+    "invalid_schedule_data": {
+      "message": "The schedule data is not valid"
+    },
+    "presets_not_list": {
+      "message": "Presets must be a list"
+    },
+    "too_many_presets": {
+      "message": "At most {max} presets, Eco and Warm included"
+    },
+    "builtin_preset_removed": {
+      "message": "The built in preset {preset} can't be removed"
+    },
+    "preset_not_object": {
+      "message": "A preset must be an object with an id and a name"
+    },
+    "preset_no_name": {
+      "message": "Preset {preset} needs a name"
+    },
+    "preset_name_twice": {
+      "message": "Two presets are called {name}"
+    },
+    "preset_colour": {
+      "message": "Colour of {name} must be like #ff5722"
+    },
+    "preset_id_invalid": {
+      "message": "Preset id {preset} must be lower case letters, digits or _"
+    },
+    "preset_off": {
+      "message": "Off is fixed and can't be a preset of its own"
+    },
+    "preset_twice": {
+      "message": "Preset {preset} is listed twice"
+    },
+    "time_format": {
+      "message": "Time {time} must be HH:MM"
+    },
+    "time_step": {
+      "message": "Time {time} must be on a {step} minute step"
+    },
+    "point_not_object": {
+      "message": "A switch point must be an object with a time and a preset"
+    },
+    "point_unknown_preset": {
+      "message": "Unknown preset {preset} at {time}"
+    },
+    "point_mode": {
+      "message": "Switch point mode {mode} must be at or by"
+    },
+    "week_days": {
+      "message": "A week needs {days} days, Monday first"
+    },
+    "day_not_list": {
+      "message": "Each day must be a list of switch points"
+    },
+    "too_many_points": {
+      "message": "At most {max} switch points per day"
+    },
+    "points_share_time": {
+      "message": "Two switch points on the same day share a time"
+    },
+    "week_empty": {
+      "message": "A schedule needs at least one switch point"
     }
   },
   "issues": {
