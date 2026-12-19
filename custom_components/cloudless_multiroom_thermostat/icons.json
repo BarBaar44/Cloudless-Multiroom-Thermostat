@@ -1,0 +1,139 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "paused": {
+        "default": "mdi:radiator",
+        "state": {
+          "on": "mdi:radiator-off"
+        }
+      }
+    },
+    "button": {
+      "export_learning_data": {
+        "default": "mdi:file-export-outline"
+      }
+    },
+    "event": {
+      "learning": {
+        "default": "mdi:school-outline"
+      }
+    },
+    "sensor": {
+      "winner": {
+        "default": "mdi:trophy-outline"
+      },
+      "legacy_delta": {
+        "default": "mdi:code-json"
+      },
+      "decision": {
+        "default": "mdi:help-rhombus-outline"
+      },
+      "learn_gas_per_degree_day": {
+        "default": "mdi:fire"
+      },
+      "learn_night_prediction": {
+        "default": "mdi:weather-night"
+      },
+      "learn_last_overshoot": {
+        "default": "mdi:thermometer-chevron-up"
+      },
+      "learn_recommendation": {
+        "default": "mdi:tune-variant"
+      },
+      "learn_warm_up": {
+        "default": "mdi:radiator",
+        "state": {
+          "idle": "mdi:radiator-disabled",
+          "warming_up": "mdi:radiator",
+          "watching": "mdi:eye-outline"
+        }
+      },
+      "learn_progress": {
+        "default": "mdi:school-outline"
+      },
+      "learn_heat_up_model": {
+        "default": "mdi:chart-bell-curve-cumulative"
+      },
+      "learn_hold_profile": {
+        "default": "mdi:chart-timeline-variant"
+      },
+      "learn_heating_curve": {
+        "default": "mdi:chart-line"
+      },
+      "learn_boiler_min_power": {
+        "default": "mdi:fire-circle"
+      },
+      "learn_flow_limit_curve": {
+        "default": "mdi:chart-bell-curve-cumulative"
+      },
+      "learn_rise_min": {
+        "default": "mdi:timer-sand"
+      },
+      "learn_undershoot": {
+        "default": "mdi:thermometer-chevron-down"
+      },
+      "learn_flame_starts": {
+        "default": "mdi:fire-circle"
+      },
+      "learn_condensing_pct": {
+        "default": "mdi:water-thermometer"
+      },
+      "learn_warmup_min": {
+        "default": "mdi:timer-sand"
+      },
+      "learn_tau_h": {
+        "default": "mdi:home-thermometer-outline"
+      },
+      "learn_evening_drop": {
+        "default": "mdi:thermometer-minus"
+      },
+      "learn_per_dd_28": {
+        "default": "mdi:fire"
+      },
+      "learn_hot_water_rate": {
+        "default": "mdi:water-boiler"
+      },
+      "learn_base_per_day": {
+        "default": "mdi:fire"
+      }
+    }
+  },
+  "services": {
+    "pause_room": {
+      "service": "mdi:pause"
+    },
+    "resume_room": {
+      "service": "mdi:play"
+    },
+    "set_all_off": {
+      "service": "mdi:power"
+    },
+    "get_learning_history": {
+      "service": "mdi:history"
+    },
+    "set_schedule": {
+      "service": "mdi:calendar-edit"
+    },
+    "resume_schedule": {
+      "service": "mdi:calendar-sync"
+    },
+    "suspend_schedules": {
+      "service": "mdi:calendar-remove"
+    },
+    "resume_schedules": {
+      "service": "mdi:calendar-check"
+    },
+    "set_override": {
+      "service": "mdi:thermometer-lines"
+    },
+    "set_guest_mode": {
+      "service": "mdi:account-clock"
+    },
+    "set_presets": {
+      "service": "mdi:format-list-bulleted"
+    },
+    "export_learning_data": {
+      "service": "mdi:file-export-outline"
+    }
+  }
+}

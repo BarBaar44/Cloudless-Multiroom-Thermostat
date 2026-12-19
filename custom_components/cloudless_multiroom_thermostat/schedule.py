@@ -129,7 +129,16 @@ _TIME = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
 
 
 class ScheduleError(ValueError):
-    """Data that breaks a schedule rule. The message is meant for the user."""
+    """Data that breaks a schedule rule.
+
+    The message is English, for the log. `key` and `placeholders` name the
+    translated message a service call shows (exceptions in the translations).
+    """
+
+    def __init__(self, message: str, key: str = "invalid_schedule_data", **placeholders: str) -> None:
+        super().__init__(message)
+        self.key = key
+        self.placeholders = placeholders
 
 
 # ------------------------------------------------------------------ presets
@@ -140,9 +149,11 @@ def builtin_presets() -> list[Preset]:
 def validate_presets(presets: Any) -> list[Preset]:
     """Check the system preset list and return a clean copy."""
     if not isinstance(presets, list):
-        raise ScheduleError("Presets must be a list")
+        raise ScheduleError("Presets must be a list", "presets_not_list")
     if len(presets) > MAX_PRESETS:
-        raise ScheduleError(f"At most {MAX_PRESETS} presets, Eco and Warm included")
+        raise ScheduleError(
+            f"At most {MAX_PRESETS} presets, Eco and Warm included", "too_many_presets", max=str(MAX_PRESETS)
+        )
     clean: list[Preset] = []
     seen: set[str] = set()
     names: set[str] = set()
@@ -153,23 +164,23 @@ def validate_presets(presets: Any) -> list[Preset]:
         clean.append(item)
     for pid, _ in BUILTIN_PRESETS:
         if pid not in seen:
-            raise ScheduleError(f"The built in preset {pid!r} can't be removed")
+            raise ScheduleError(f"The built in preset {pid!r} can't be removed", "builtin_preset_removed", preset=pid)
     return clean
 
 
 def _clean_preset(preset: Any, seen: set[str], names: set[str]) -> Preset:
     """One checked preset; `seen` and `names` are the ids and folded names before it."""
     if not isinstance(preset, Mapping):
-        raise ScheduleError("A preset must be an object with an id and a name")
+        raise ScheduleError("A preset must be an object with an id and a name", "preset_not_object")
     pid = _preset_id(preset.get("id"), seen)
     name = str(preset.get("name", "")).strip()
     if not name:
-        raise ScheduleError(f"Preset {pid!r} needs a name")
+        raise ScheduleError(f"Preset {pid!r} needs a name", "preset_no_name", preset=pid)
     if name.casefold() in names:
-        raise ScheduleError(f"Two presets are called {name!r}")
+        raise ScheduleError(f"Two presets are called {name!r}", "preset_name_twice", name=name)
     color = preset.get("color")
     if color not in (None, "") and (not isinstance(color, str) or not _COLOR.match(color)):
-        raise ScheduleError(f"Colour of {name} must be like #ff5722")
+        raise ScheduleError(f"Colour of {name} must be like #ff5722", "preset_colour", name=name)
     item: Preset = {"id": pid, "name": name, "builtin": pid in dict(BUILTIN_PRESETS)}
     if color:
         item["color"] = color
@@ -178,11 +189,13 @@ def _clean_preset(preset: Any, seen: set[str], names: set[str]) -> Preset:
 
 def _preset_id(pid: Any, seen: set[str]) -> str:
     if not isinstance(pid, str) or not _PRESET_ID.match(pid):
-        raise ScheduleError(f"Preset id {pid!r} must be lower case letters, digits or _")
+        raise ScheduleError(
+            f"Preset id {pid!r} must be lower case letters, digits or _", "preset_id_invalid", preset=str(pid)
+        )
     if pid == PRESET_OFF:
-        raise ScheduleError("Off is fixed and can't be a preset of its own")
+        raise ScheduleError("Off is fixed and can't be a preset of its own", "preset_off")
     if pid in seen:
-        raise ScheduleError(f"Preset {pid!r} is listed twice")
+        raise ScheduleError(f"Preset {pid!r} is listed twice", "preset_twice", preset=pid)
     return pid
 
 
@@ -203,25 +216,29 @@ def preset_ids(data: ScheduleData) -> list[str]:
 def parse_time(value: Any) -> int:
     """Minutes after midnight for 'HH:MM' on the 15 minute grid."""
     if not isinstance(value, str) or not (match := _TIME.match(value)):
-        raise ScheduleError(f"Time {value!r} must be HH:MM")
+        raise ScheduleError(f"Time {value!r} must be HH:MM", "time_format", time=str(value))
     minutes = int(match.group(1)) * 60 + int(match.group(2))
     if minutes % RESOLUTION_MIN:
-        raise ScheduleError(f"Time {value} must be on a {RESOLUTION_MIN} minute step")
+        raise ScheduleError(
+            f"Time {value} must be on a {RESOLUTION_MIN} minute step", "time_step", time=value, step=str(RESOLUTION_MIN)
+        )
     return minutes
 
 
 def validate_point(point: Any, presets: list[str]) -> SwitchPoint:
     if not isinstance(point, Mapping):
-        raise ScheduleError("A switch point must be an object with a time and a preset")
+        raise ScheduleError("A switch point must be an object with a time and a preset", "point_not_object")
     raw_time = point.get("time")
     parse_time(raw_time)
     time = str(raw_time)
     preset = point.get("preset")
     if preset != PRESET_OFF and preset not in presets:
-        raise ScheduleError(f"Unknown preset {preset!r} at {time}")
+        raise ScheduleError(
+            f"Unknown preset {preset!r} at {time}", "point_unknown_preset", preset=str(preset), time=time
+        )
     mode = point.get("mode", MODE_AT)
     if mode not in POINT_MODES:
-        raise ScheduleError(f"Switch point mode {mode!r} must be at or by")
+        raise ScheduleError(f"Switch point mode {mode!r} must be at or by", "point_mode", mode=str(mode))
     return {"time": time, "preset": preset, "mode": mode}
 
 
@@ -232,20 +249,22 @@ def validate_week(week: Any, presets: list[str]) -> Week:
     as a whole needs at least one point, or there is nothing to hold.
     """
     if not isinstance(week, list) or len(week) != DAYS:
-        raise ScheduleError(f"A week needs {DAYS} days, Monday first")
+        raise ScheduleError(f"A week needs {DAYS} days, Monday first", "week_days", days=str(DAYS))
     clean: Week = []
     for day in week:
         if not isinstance(day, list):
-            raise ScheduleError("Each day must be a list of switch points")
+            raise ScheduleError("Each day must be a list of switch points", "day_not_list")
         if len(day) > MAX_POINTS_PER_DAY:
-            raise ScheduleError(f"At most {MAX_POINTS_PER_DAY} switch points per day")
+            raise ScheduleError(
+                f"At most {MAX_POINTS_PER_DAY} switch points per day", "too_many_points", max=str(MAX_POINTS_PER_DAY)
+            )
         points = sorted((validate_point(p, presets) for p in day), key=lambda p: parse_time(p["time"]))
         times = [p["time"] for p in points]
         if len(set(times)) != len(times):
-            raise ScheduleError("Two switch points on the same day share a time")
+            raise ScheduleError("Two switch points on the same day share a time", "points_share_time")
         clean.append(points)
     if not any(clean):
-        raise ScheduleError("A schedule needs at least one switch point")
+        raise ScheduleError("A schedule needs at least one switch point", "week_empty")
     return clean
 
 

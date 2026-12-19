@@ -64,6 +64,13 @@
           }
         }
       },
+      "reconfigure": {
+        "title": "CV wijzigen",
+        "description": "Kies het type CV. De volgende pagina toont de instellingen, ingevuld met wat nog past. Ruimtes, schema's en geleerde gegevens blijven. Instellingen die alleen bij het oude type horen, worden verwijderd.",
+        "data": {
+          "heat_source_type": "Type CV"
+        }
+      },
       "room": {
         "title": "Eerste ruimte",
         "description": "Stap 1 van 3 voor je eerste ruimte: naam en temperaturen. Meer ruimtes: voeg een ruimte toe op de integratiepagina.",
@@ -148,10 +155,12 @@
       }
     },
     "abort": {
-      "already_configured": "Deze CV hoort al bij een verwarmingssysteem. Voeg de ruimtes daar toe."
+      "already_configured": "Deze CV hoort al bij een verwarmingssysteem. Voeg de ruimtes daar toe.",
+      "reconfigure_successful": "De CV is gewijzigd. Het verwarmingssysteem is ermee opnieuw gestart."
     },
     "error": {
-      "pump_overrun_one": "Vul bij vloerverwarming de nadraaitijd (0: niet nadraaien) of de retourtemperatuur in, niet allebei."
+      "pump_overrun_one": "Vul bij vloerverwarming de nadraaitijd (0: niet nadraaien) of de retourtemperatuur in, niet allebei.",
+      "already_configured": "Deze CV hoort al bij een ander verwarmingssysteem."
     }
   },
   "options": {
@@ -954,6 +963,69 @@
     },
     "export_download": {
       "message": "[Download het bestand]({url}) (link is één dag geldig)."
+    },
+    "invalid_schedule_data": {
+      "message": "De schemagegevens zijn niet geldig"
+    },
+    "presets_not_list": {
+      "message": "Voorinstellingen moeten een lijst zijn"
+    },
+    "too_many_presets": {
+      "message": "Maximaal {max} voorinstellingen, Eco en Warm meegeteld"
+    },
+    "builtin_preset_removed": {
+      "message": "De vaste voorinstelling {preset} kan niet verwijderd worden"
+    },
+    "preset_not_object": {
+      "message": "Een voorinstelling moet een object zijn met een id en een naam"
+    },
+    "preset_no_name": {
+      "message": "Voorinstelling {preset} heeft een naam nodig"
+    },
+    "preset_name_twice": {
+      "message": "Twee voorinstellingen heten {name}"
+    },
+    "preset_colour": {
+      "message": "De kleur van {name} moet eruitzien als #ff5722"
+    },
+    "preset_id_invalid": {
+      "message": "Het id van voorinstelling {preset} mag alleen kleine letters, cijfers of _ bevatten"
+    },
+    "preset_off": {
+      "message": "Uit staat vast en kan geen eigen voorinstelling zijn"
+    },
+    "preset_twice": {
+      "message": "Voorinstelling {preset} staat er twee keer in"
+    },
+    "time_format": {
+      "message": "Tijd {time} moet de vorm UU:MM hebben"
+    },
+    "time_step": {
+      "message": "Tijd {time} moet op een stap van {step} minuten vallen"
+    },
+    "point_not_object": {
+      "message": "Een schakelmoment moet een object zijn met een tijd en een voorinstelling"
+    },
+    "point_unknown_preset": {
+      "message": "Onbekende voorinstelling {preset} om {time}"
+    },
+    "point_mode": {
+      "message": "De modus {mode} van een schakelmoment moet at of by zijn"
+    },
+    "week_days": {
+      "message": "Een week heeft {days} dagen nodig, maandag eerst"
+    },
+    "day_not_list": {
+      "message": "Elke dag moet een lijst met schakelmomenten zijn"
+    },
+    "too_many_points": {
+      "message": "Maximaal {max} schakelmomenten per dag"
+    },
+    "points_share_time": {
+      "message": "Twee schakelmomenten op dezelfde dag hebben dezelfde tijd"
+    },
+    "week_empty": {
+      "message": "Een schema heeft minstens één schakelmoment nodig"
     }
   },
   "issues": {

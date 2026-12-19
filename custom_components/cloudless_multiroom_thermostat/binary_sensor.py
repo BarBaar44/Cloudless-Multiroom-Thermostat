@@ -84,8 +84,6 @@ class WindowSensor(_RoomBinary):
 class PausedSensor(_RoomBinary):
     """On while the room is set to heat but held off (window, away, manual)."""
 
-    _attr_icon = "mdi:radiator-off"
-
     def __init__(self, controller: HeatingController, room: Room) -> None:
         super().__init__(controller, room, "paused")
 

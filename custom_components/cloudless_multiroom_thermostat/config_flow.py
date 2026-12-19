@@ -6,6 +6,7 @@ from typing import Any, Literal
 
 import probatio as vol
 from homeassistant.config_entries import (
+    SOURCE_RECONFIGURE,
     ConfigEntry,
     ConfigFlow,
     ConfigFlowResult,
@@ -295,6 +296,53 @@ def flow_schema(source_type: str) -> dict[Any, Any]:
     return fields
 
 
+# Optional heat source fields: left empty on the form, they are stored as None (cleared).
+OPTIONAL_SOURCE_FIELDS = (
+    CONF_CH_SWITCH,
+    CONF_SOURCE_ROOM_TEMP,
+    CONF_SOURCE_CONTROL,
+    CONF_FLOW_SETPOINT,
+    CONF_FLOW_MODE_SWITCH,
+)
+
+
+def source_fields() -> set[str]:
+    """Every setting that belongs to the heat source, over all types."""
+    names = {CONF_HEAT_SOURCE_TYPE}
+    for source_type in HEAT_SOURCE_TYPES:
+        names |= field_names(heat_source_schema(source_type))
+    return names
+
+
+def carried_over(current: dict[str, Any], source_type: str) -> dict[str, Any]:
+    """Current heat source settings that still fit the type picked on reconfigure.
+
+    The entity only stays for the same type: a relay is no thermostat, and the
+    OTGW form only offers OpenTherm Gateway climates.
+    """
+    fields = field_names(heat_source_schema(source_type))
+    if source_type != current.get(CONF_HEAT_SOURCE_TYPE):
+        fields.discard(CONF_HEAT_SOURCE_ENTITY)
+    return {k: v for k, v in current.items() if k in fields and v is not None}
+
+
+def replace_source(
+    entry: ConfigEntry, source_type: str, values: dict[str, Any], fields: set[str]
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """New entry data and options: every heat source setting replaced by the form's.
+
+    Settings of the old type that the new one has no field for go, so their
+    defaults apply again (no hysteresis on a thermostat, no flow on a relay).
+    """
+    old = source_fields()
+    for optional in OPTIONAL_SOURCE_FIELDS:
+        if optional in fields:
+            values.setdefault(optional, None)  # cleared really clears
+    data = {k: v for k, v in entry.data.items() if k not in old} | {CONF_HEAT_SOURCE_TYPE: source_type} | values
+    options = {k: v for k, v in entry.options.items() if k not in old}
+    return data, options
+
+
 PRESENCE_SCHEMA = vol.Schema(
     {
         vol.Required(CONF_PRESENCE): _entities(
@@ -349,12 +397,15 @@ class CloudlessMultiroomThermostatFlow(ConfigFlow, domain=DOMAIN):
     def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
         return SettingsOptionsFlow()
 
-    def _taken(self) -> set[str]:
-        """Heat sources another heating system already uses: never offered (two would fight)."""
+    def _taken(self, own: str | None = None) -> set[str]:
+        """Heat sources another heating system already uses: never offered (two would fight).
+
+        `own` is the entry being reconfigured: its own heat source is not taken.
+        """
         return {
             source
             for entry in self._async_current_entries(include_ignore=False)
-            if (source := {**entry.data, **entry.options}.get(CONF_HEAT_SOURCE_ENTITY))
+            if entry.entry_id != own and (source := {**entry.data, **entry.options}.get(CONF_HEAT_SOURCE_ENTITY))
         }
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -422,6 +473,8 @@ class CloudlessMultiroomThermostatFlow(ConfigFlow, domain=DOMAIN):
         )
 
     async def async_step_heat_source(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if self.source == SOURCE_RECONFIGURE:
+            return await self._reconfigure_source(user_input)
         if user_input is not None:
             # One heating system per heat source: two would fight over it
             self._async_abort_entries_match({CONF_HEAT_SOURCE_ENTITY: user_input[CONF_HEAT_SOURCE_ENTITY]})
@@ -431,6 +484,51 @@ class CloudlessMultiroomThermostatFlow(ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id="heat_source",
             data_schema=self.add_suggested_values_to_schema(schema, nest(schema, self._preselect)),
+        )
+
+    async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Another heat source, or another type of it (#363). Rooms and other settings stay."""
+        entry = self._get_reconfigure_entry()
+        current = {**entry.data, **entry.options}
+        if user_input is not None:
+            source_type = user_input[CONF_HEAT_SOURCE_TYPE]
+            self._data[CONF_HEAT_SOURCE_TYPE] = source_type
+            self._preselect = carried_over(current, source_type)
+            if source_type != current[CONF_HEAT_SOURCE_TYPE]:
+                found = heat_sources(self.hass, self._taken(own=entry.entry_id))
+                if pick := next((f for f in found if f.source_type == source_type), None):
+                    self._preselect |= {CONF_HEAT_SOURCE_ENTITY: pick.entity_id, **pick.fields}
+            return await self.async_step_heat_source()
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_HEAT_SOURCE_TYPE, default=current[CONF_HEAT_SOURCE_TYPE]
+                    ): selector.SelectSelector(
+                        selector.SelectSelectorConfig(options=HEAT_SOURCE_TYPES, translation_key=CONF_HEAT_SOURCE_TYPE)
+                    ),
+                }
+            ),
+        )
+
+    async def _reconfigure_source(self, user_input: dict[str, Any] | None) -> ConfigFlowResult:
+        """The heat source form for the type picked; saving replaces every heat source setting."""
+        entry = self._get_reconfigure_entry()
+        source_type = self._data[CONF_HEAT_SOURCE_TYPE]
+        schema = heat_source_schema(source_type, flow_open=bool(self._preselect.get(CONF_FLOW_CONTROL)))
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            if user_input[CONF_HEAT_SOURCE_ENTITY] in self._taken(own=entry.entry_id):
+                errors["base"] = "already_configured"
+            else:
+                data, options = replace_source(entry, source_type, flatten(user_input), field_names(schema))
+                return self.async_update_reload_and_abort(entry, data=data, options=options)
+        values = flatten(user_input) if user_input is not None else self._preselect
+        return self.async_show_form(
+            step_id="heat_source",
+            data_schema=self.add_suggested_values_to_schema(schema, nest(schema, values)),
+            errors=errors,
         )
 
     # The first room: setup asks only for the heat source and one room.
@@ -646,13 +744,7 @@ class SettingsOptionsFlow(OptionsFlow):
         if user_input is not None:
             changes = flatten(user_input)
             fields = field_names(schema)
-            for optional in (
-                CONF_CH_SWITCH,
-                CONF_SOURCE_ROOM_TEMP,
-                CONF_SOURCE_CONTROL,
-                CONF_FLOW_SETPOINT,
-                CONF_FLOW_MODE_SWITCH,
-            ):
+            for optional in OPTIONAL_SOURCE_FIELDS:
                 if optional in fields:
                     changes.setdefault(optional, None)  # cleared really clears
             return await self._save(changes)

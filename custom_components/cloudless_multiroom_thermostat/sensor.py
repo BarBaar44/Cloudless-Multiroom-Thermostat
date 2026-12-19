@@ -90,8 +90,6 @@ class _SystemSensor(SensorEntity):
 class WinnerSensor(_SystemSensor):
     """Room driving the heat source, or Off."""
 
-    _attr_icon = "mdi:trophy-outline"
-
     def __init__(self, controller: HeatingController) -> None:
         super().__init__(controller, "winner")
 
@@ -140,7 +138,6 @@ class LegacyDeltaSensor(_SystemSensor):
 
     _attr_entity_registry_enabled_default = False
     _attr_entity_category = EntityCategory.DIAGNOSTIC
-    _attr_icon = "mdi:code-json"
 
     def __init__(self, controller: HeatingController) -> None:
         super().__init__(controller, "legacy_delta")
@@ -159,7 +156,6 @@ class DecisionSensor(SensorEntity):
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = REASONS
     _attr_entity_category = EntityCategory.DIAGNOSTIC
-    _attr_icon = "mdi:help-rhombus-outline"
 
     def __init__(self, controller: HeatingController, room: Room) -> None:
         self._controller = controller
@@ -205,12 +201,10 @@ LEARNING_SENSORS: tuple[LearningSensorDescription, ...] = (
         native_unit_of_measurement="m³/°Cd",
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=3,
-        icon="mdi:fire",
     ),
     LearningSensorDescription(
         key="night_prediction",
         translation_key="learn_night_prediction",
-        icon="mdi:weather-night",
     ),
     LearningSensorDescription(
         key="last_overshoot",
@@ -220,24 +214,20 @@ LEARNING_SENSORS: tuple[LearningSensorDescription, ...] = (
         # Long-term statistics keep the trend of every warm-up's overshoot
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=2,
-        icon="mdi:thermometer-chevron-up",
     ),
     LearningSensorDescription(
         key="recommendation",
         translation_key="learn_recommendation",
-        icon="mdi:tune-variant",
     ),
     LearningSensorDescription(
         key="warm_up",
         translation_key="learn_warm_up",
         device_class=SensorDeviceClass.ENUM,
         options=["idle", "warming_up", "watching"],
-        icon="mdi:radiator",
     ),
     LearningSensorDescription(
         key="learning_progress",
         translation_key="learn_progress",
-        icon="mdi:school-outline",
     ),
     LearningSensorDescription(
         # Bands with a fitted model, over every room
@@ -245,7 +235,6 @@ LEARNING_SENSORS: tuple[LearningSensorDescription, ...] = (
         translation_key="learn_heat_up_model",
         state_class=SensorStateClass.MEASUREMENT,
         entity_category=EntityCategory.DIAGNOSTIC,
-        icon="mdi:chart-bell-curve-cumulative",
     ),
     LearningSensorDescription(
         # Top-ups recorded, over every room
@@ -253,7 +242,6 @@ LEARNING_SENSORS: tuple[LearningSensorDescription, ...] = (
         translation_key="learn_hold_profile",
         state_class=SensorStateClass.MEASUREMENT,
         entity_category=EntityCategory.DIAGNOSTIC,
-        icon="mdi:chart-timeline-variant",
     ),
     LearningSensorDescription(
         # Outdoor bands with a learned steady flow
@@ -261,7 +249,6 @@ LEARNING_SENSORS: tuple[LearningSensorDescription, ...] = (
         translation_key="learn_heating_curve",
         state_class=SensorStateClass.MEASUREMENT,
         entity_category=EntityCategory.DIAGNOSTIC,
-        icon="mdi:chart-line",
     ),
     LearningSensorDescription(
         key="boiler_min_power",
@@ -271,7 +258,6 @@ LEARNING_SENSORS: tuple[LearningSensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=1,
         entity_category=EntityCategory.DIAGNOSTIC,
-        icon="mdi:fire-circle",
     ),
 )
 
@@ -285,11 +271,10 @@ CURVE_SENSOR = LearningSensorDescription(
     device_class=SensorDeviceClass.TEMPERATURE,
     state_class=SensorStateClass.MEASUREMENT,
     suggested_display_precision=1,
-    icon="mdi:chart-bell-curve-cumulative",
 )
 
 
-def _stat(source: str, key: str, unit: str | None, precision: int, icon: str) -> LearningSensorDescription:
+def _stat(source: str, key: str, unit: str | None, precision: int) -> LearningSensorDescription:
     return LearningSensorDescription(
         key=key,
         source=source,
@@ -298,7 +283,6 @@ def _stat(source: str, key: str, unit: str | None, precision: int, icon: str) ->
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=precision,
         entity_category=EntityCategory.DIAGNOSTIC,
-        icon=icon,
     )
 
 
@@ -307,16 +291,16 @@ def _stat(source: str, key: str, unit: str | None, precision: int, icon: str) ->
 # The attributes stay: the card uses them. Temperature values
 # are differences, so no temperature device class.
 LEARNING_STAT_SENSORS: tuple[LearningSensorDescription, ...] = (
-    _stat("last_overshoot", "rise_min", UnitOfTime.MINUTES, 0, "mdi:timer-sand"),
-    _stat("last_overshoot", "undershoot", UnitOfTemperature.CELSIUS, 2, "mdi:thermometer-chevron-down"),
-    _stat("last_overshoot", "flame_starts", None, 0, "mdi:fire-circle"),
-    _stat("last_overshoot", "condensing_pct", PERCENTAGE, 0, "mdi:water-thermometer"),
-    _stat("night_prediction", "warmup_min", UnitOfTime.MINUTES, 0, "mdi:timer-sand"),
-    _stat("night_prediction", "tau_h", UnitOfTime.HOURS, 1, "mdi:home-thermometer-outline"),
-    _stat("night_prediction", "evening_drop", UnitOfTemperature.CELSIUS, 2, "mdi:thermometer-minus"),
-    _stat("gas_per_degree_day", "per_dd_28", "m³/°Cd", 3, "mdi:fire"),
-    _stat("gas_per_degree_day", "hot_water_rate", "m³/min", 4, "mdi:water-boiler"),
-    _stat("gas_per_degree_day", "base_per_day", UnitOfVolume.CUBIC_METERS, 3, "mdi:fire"),
+    _stat("last_overshoot", "rise_min", UnitOfTime.MINUTES, 0),
+    _stat("last_overshoot", "undershoot", UnitOfTemperature.CELSIUS, 2),
+    _stat("last_overshoot", "flame_starts", None, 0),
+    _stat("last_overshoot", "condensing_pct", PERCENTAGE, 0),
+    _stat("night_prediction", "warmup_min", UnitOfTime.MINUTES, 0),
+    _stat("night_prediction", "tau_h", UnitOfTime.HOURS, 1),
+    _stat("night_prediction", "evening_drop", UnitOfTemperature.CELSIUS, 2),
+    _stat("gas_per_degree_day", "per_dd_28", "m³/°Cd", 3),
+    _stat("gas_per_degree_day", "hot_water_rate", "m³/min", 4),
+    _stat("gas_per_degree_day", "base_per_day", UnitOfVolume.CUBIC_METERS, 3),
 )
 
 
