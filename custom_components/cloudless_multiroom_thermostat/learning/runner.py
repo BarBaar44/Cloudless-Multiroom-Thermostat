@@ -83,6 +83,25 @@ from .runner_live import LiveMixin
 from .runner_night import NightMixin
 
 
+def _latest_by_start(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """One record per start (the last one written), oldest first: a record measured again replaces the old one."""
+    return sorted({r["start"]: r for r in records}.values(), key=lambda r: str(r["start"]))
+
+
+def _fitted_starts(records: list[dict[str, Any]], episodes: list[Episode]) -> set[str]:
+    """
+    Starts that need no (new) record. Not those fitted before the #353 fix with a
+    request that was not the one sent: they are fitted again without it.
+    """
+    stale = {
+        ep["start"]
+        for ep in episodes
+        if not tuner_core.flow_req_trusted(ep)
+        and any(r["start"] == ep["start"] and not r.get("req_dropped") for r in records)
+    }
+    return {r["start"] for r in records} - stale
+
+
 class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
     """Observe-only diagnostics for one heating system."""
 
@@ -314,14 +333,16 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
         first, so each is predicted from the ones before it. Also picks up
         the samples kept before this existed. Runs in the executor.
         """
-        records = store.read_episodes(self.f_heatup)
-        done = {r["start"] for r in records}
-        for ep in store.read_episodes(self.f_episodes):
+        episodes = store.read_episodes(self.f_episodes)
+        records = _latest_by_start(store.read_episodes(self.f_heatup))
+        done = _fitted_starts(records, episodes)
+        for ep in episodes:
             if ep["start"] in done or tuner_core.episode_kind(ep) != "warm_up":
                 continue
-            rec = heatup_core.record(ep, store.read_samples(self.dir, ep["start"]), records)
+            before = [r for r in records if r["start"] < ep["start"]]
+            rec = heatup_core.record(ep, store.read_samples(self.dir, ep["start"]), before)
             store.append_episode(self.f_heatup, rec)
-            records.append(rec)
+            records = _latest_by_start([*records, rec])
         self.heatup_records = records  # comfort times read the models from here
         return records
 
@@ -331,18 +352,22 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
         so each is predicted from the ones before it. Also picks up the
         samples kept before this existed. Runs in the executor.
         """
-        records = store.read_episodes(self.f_hold)
-        done = {r["start"] for r in records}
+        episodes = store.read_episodes(self.f_episodes)
+        records = _latest_by_start(store.read_episodes(self.f_hold))
+        done = _fitted_starts(records, episodes)
+        refitted = {r["start"] for r in records}
         factors = store.read_state(self.f_early_stop)
         changed = False
-        for ep in store.read_episodes(self.f_episodes):
+        for ep in episodes:
             if ep["start"] in done or tuner_core.episode_kind(ep) != "top_up":
                 continue
-            rec = hold_core.record(ep, store.read_samples(self.dir, ep["start"]), records)
+            before = [r for r in records if r["start"] < ep["start"]]
+            rec = hold_core.record(ep, store.read_samples(self.dir, ep["start"]), before)
             store.append_episode(self.f_hold, rec)
-            records.append(rec)
+            records = _latest_by_start([*records, rec])
             room_id = str(rec.get("room_id"))
-            if (step := hold_core.next_factor(factors.get(room_id), rec)) is not None:
+            # A record measured again (#353 fix) already counted once for the early-stop factor
+            if ep["start"] not in refitted and (step := hold_core.next_factor(factors.get(room_id), rec)) is not None:
                 factors[room_id] = step
                 changed = True
         if changed:

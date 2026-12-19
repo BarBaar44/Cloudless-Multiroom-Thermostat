@@ -200,11 +200,14 @@ def record(episode: Episode, data: dict[str, Any] | None, records: list[dict[str
     earlier records, then fitted. data is what store.read_samples returned.
     """
     samples = (data or {}).get("samples") or []
-    if not tuner_core.flow_req_trusted(episode):
+    dropped = not tuner_core.flow_req_trusted(episode)
+    if dropped:
         # The request sampled was not the one sent (#353): leave it out
         samples = [{**s, "flow_req": None} for s in samples]
     band = tuner_core.outdoor_band(episode.get("outdoor_avg"))
     rec: dict[str, Any] = {"schema": SCHEMA, "start": episode["start"], "room_id": episode.get("room_id"), "band": band}
+    if dropped:
+        rec["req_dropped"] = True  # fitted without the request: not to be fitted again
     if not samples:
         return {**rec, "fit": {"reason": "no_samples"}, "prediction": None}
     rec["prediction"] = predict(room_model(records, rec["room_id"], band), samples)
