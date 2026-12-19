@@ -176,7 +176,7 @@ def _scheduling_off(ctl: HeatingController, room: Room) -> tuple[str, dict[str, 
 
 def _adjustments(ctl: HeatingController, room: Room) -> list[str]:
     """What changes the target on its way to the TRVs and the heat source, or who counts."""
-    out = []
+    out = ["shadow"] if ctl.shadow is not None else []  # what it would do; nothing is sent (#282)
     if ctl.winner.room_id == room.room_id:
         out.append("winner")
         if room.buffer:

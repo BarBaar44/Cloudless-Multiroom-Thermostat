@@ -19,7 +19,7 @@ class CurveMixin:
     """The flow limit follows the outdoor temperature (mixin of LearningRunner)."""
 
     def _curve_on(self: LearningRunner) -> bool:
-        return bool(self._s.get(CONF_LEARN_CURVE))
+        return bool(self._s.get(CONF_LEARN_CURVE)) and self.ctl.shadow is None  # shadow writes nothing (#282)
 
     def _curve_set_values(self: LearningRunner) -> dict[str, float | None]:
         out: dict[str, float | None] = {}

@@ -80,6 +80,7 @@ from .const import (
     CONF_LEARN_WATER,
     CONF_MAX_TEMP,
     CONF_MIN_TEMP,
+    CONF_MODE,
     CONF_OFF_TEMP,
     CONF_PRESENCE,
     CONF_PUMP,
@@ -121,6 +122,7 @@ from .const import (
     DOMAIN,
     HEAT_SOURCE_CLIMATE,
     HEAT_SOURCE_SWITCH,
+    MODE_SHADOW,
     PAUSE_AWAY,
     PAUSE_MANUAL,
     PAUSE_WINDOW,
@@ -288,6 +290,10 @@ class HeatingController:
         from .flow import FlowControl
 
         self.flow = FlowControl(self)
+        from .shadow import Shadow
+
+        # Shadow mode (#282): the full logic runs, every write is recorded instead of sent
+        self.shadow: Shadow | None = Shadow(self) if self.settings.get(CONF_MODE) == MODE_SHADOW else None
         self._demands: list[RoomDemand] = []
         self.system_device_id: str | None = None  # set in async_setup_entry
         self._unsubs: list[CALLBACK_TYPE] = []
@@ -535,6 +541,8 @@ class HeatingController:
         self._unsubs.append(
             async_track_time_interval(self.hass, self._async_heartbeat, timedelta(minutes=max(minutes, 5)))
         )
+        if self.shadow is not None:
+            await self.shadow.async_start()
         self._unsubs.append(async_at_started(self.hass, self._async_on_started))
         self._unsubs.append(async_track_time_interval(self.hass, self._check_missing, CHECK_EVERY))
         if self.flow.enabled:
@@ -598,6 +606,8 @@ class HeatingController:
             self._remote_timer = None
         await self._release_remote_temperature()
         await self.flow.async_release()
+        if self.shadow is not None:
+            await self.shadow.async_stop()
 
     # ------------------------------------------------------------ listeners
     def _make_temp_listener(self, room_id: str) -> Callable[[Event[EventStateChangedData]], None]:
@@ -630,6 +640,8 @@ class HeatingController:
             if key in attrs:
                 self.exercise.seen_open(entity_id, attrs.get(key), dt_util.utcnow())
                 break
+        if self.shadow is not None:
+            return  # the current heating sets the TRVs: no checks, no changes by hand
         value = _float(attrs.get(ATTR_TEMPERATURE))
         found = self.trv_checks.report(entity_id, value, _float(attrs.get(ATTR_TARGET_TEMP_STEP)), _clock())
         if found == CLAMPED:
@@ -788,7 +800,13 @@ class HeatingController:
         return sent is not None and sent[0] == value and time.monotonic() - sent[1] < WRITE_GRACE_S
 
     async def _call(self, domain: str, service: str, data: dict[str, Any], key: str | None = None) -> None:
-        """Issue a write; key tracks it in flight apart from other writes to the entity."""
+        """Issue a write; key tracks it in flight apart from other writes to the entity.
+
+        In shadow mode nothing is sent: the write is recorded for the shadow report.
+        """
+        if self.shadow is not None:
+            self.shadow.record(domain, service, data, key)
+            return
         entity_id = data[ATTR_ENTITY_ID]
         value = data.get(ATTR_TEMPERATURE, data.get("value", data.get("option", service)))
         self._sent[key or entity_id] = (value, time.monotonic())
@@ -927,7 +945,8 @@ class HeatingController:
     def _valves_closed(self) -> bool:
         """Update the guard: True while the heat request must stop because every valve is closed."""
         guard = self.valve_guard
-        on = bool(self.settings.get(CONF_VALVE_GUARD, DEFAULT_VALVE_GUARD))
+        # In shadow mode there is no heat request to stop; the report counts closed valves instead
+        on = bool(self.settings.get(CONF_VALVE_GUARD, DEFAULT_VALVE_GUARD)) and self.shadow is None
         delay = 60.0 * float(self.settings.get(CONF_VALVE_DELAY_MIN, DEFAULT_VALVE_DELAY_MIN))
         open_path, closed = self._valve_paths()
         now = _clock()
@@ -987,6 +1006,9 @@ class HeatingController:
         if state is None or state.state == STATE_UNAVAILABLE:
             return
         attrs = state.attributes
+        if self.shadow is not None:
+            await self._shadow_trv(entity_id, attrs, target, is_winner, buffer)
+            return
         # The integration holds a room off with the off temperature, never with
         # hvac mode off: a TRV that is off (on the device, by another automation)
         # would ignore every setpoint, so it is put back to heat.
@@ -1023,10 +1045,29 @@ class HeatingController:
             {ATTR_ENTITY_ID: entity_id, ATTR_TEMPERATURE: desired},
         )
 
+    async def _shadow_trv(self, entity_id: str, attrs: Any, target: float, is_winner: bool, buffer: float) -> None:
+        """What the TRV would get, for the shadow report; the current heating keeps setting it."""
+        assert self.shadow is not None
+        desired = trv_target(
+            target,
+            is_winner,
+            buffer,
+            _float(attrs.get(ATTR_TARGET_TEMP_STEP)),
+            _float(attrs.get(ATTR_MIN_TEMP)),
+            _float(attrs.get(ATTR_MAX_TEMP)),
+        )
+        self.shadow.trv_wanted[entity_id] = desired
+        await self._call(
+            CLIMATE_DOMAIN, SERVICE_SET_TEMPERATURE, {ATTR_ENTITY_ID: entity_id, ATTR_TEMPERATURE: desired}
+        )
+
     # --------------------------------------------- valve exercise (#217)
     def _exercise_step(self) -> None:
-        """Start, keep or end a valve exercise. Any heat demand ends it at once."""
+        """Start, keep or end a valve exercise. Any heat demand ends it at once. Never in shadow mode."""
         ex = self.exercise
+        if self.shadow is not None:
+            ex.stop()
+            return
         now = dt_util.utcnow()
         if ex.room_id is not None:
             room = self.rooms.get(ex.room_id)
@@ -1123,7 +1164,7 @@ class HeatingController:
     def _update_trv_repair(self) -> None:
         """A repair while a TRV doesn't confirm what it was sent, gone once it does."""
         trvs = [trv for room in self.rooms.values() for trv in room.config.get(CONF_TRVS) or []]
-        failing = self.trv_checks.failing(trvs)
+        failing = self.trv_checks.failing(trvs) if self.shadow is None else []
         issue_id = f"trv_not_confirming_{self.entry.entry_id}"
         if not failing:
             ir.async_delete_issue(self.hass, DOMAIN, issue_id)
@@ -1271,7 +1312,7 @@ class HeatingController:
     @callback
     def _update_remote_repair(self) -> None:
         issue_id = remote_issue_id(self.entry.entry_id)
-        if not self.remote_control_off():
+        if self.shadow is not None or not self.remote_control_off():
             ir.async_delete_issue(self.hass, DOMAIN, issue_id)
             return
         ir.async_create_issue(

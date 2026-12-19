@@ -175,6 +175,7 @@ def update_repairs(ctl: HeatingController, now: datetime) -> None:
             translation_placeholders={"system": entry.title},
             data={"entry_id": entry.entry_id, "key": key, "option": option},
         )
+    _shadow_repairs(ctl)
     critical, other = not_working(ctl, now)
     for key, lines, severity in (
         ("heating_inputs", critical, ir.IssueSeverity.ERROR),
@@ -192,3 +193,48 @@ def update_repairs(ctl: HeatingController, now: datetime) -> None:
             translation_key=key,
             translation_placeholders={"system": entry.title, "inputs": "\n".join(lines)},
         )
+
+
+SHADOW_LEARNING: Final = "shadow_learning"
+SHADOW_READY: Final = "shadow_ready"
+
+_MISSING_TEXT: Final = {
+    "no_heating_sensor": "Nothing says when your heating is on: add a CH active or burner flame sensor on the learning page",
+    "learning_off": "The learning features are off: switch them on, so warm-ups are learned",
+}
+
+
+def _shadow_repairs(ctl: HeatingController) -> None:
+    """In shadow mode: what is still missing for Control, or a repair that switches to it (#312)."""
+    hass, entry = ctl.hass, ctl.entry
+    shadow = ctl.shadow
+    state = shadow.readiness() if shadow is not None else None
+    for key in (SHADOW_LEARNING, SHADOW_READY):
+        wanted = state is not None and state["ready"] == (key == SHADOW_READY)
+        if not wanted:
+            ir.async_delete_issue(hass, DOMAIN, issue_id(key, entry.entry_id))
+    if state is None:
+        return
+    if state["ready"]:
+        ir.async_create_issue(
+            hass,
+            DOMAIN,
+            issue_id(SHADOW_READY, entry.entry_id),
+            is_fixable=True,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key=SHADOW_READY,
+            translation_placeholders={"system": entry.title},
+            data={"entry_id": entry.entry_id, "key": SHADOW_READY},
+        )
+        return
+    lines = [f"- {_MISSING_TEXT[key]}" for key in state["missing"]]
+    lines += [f"- {r['room']}: {r['warm_ups']} of {state['needed']} warm-ups learned" for r in state["rooms"]]
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        issue_id(SHADOW_LEARNING, entry.entry_id),
+        is_fixable=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key=SHADOW_LEARNING,
+        translation_placeholders={"system": entry.title, "missing": "\n".join(lines)},
+    )

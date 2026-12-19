@@ -195,6 +195,8 @@ class RoomClimate(ClimateEntity, RestoreEntity):
         role = self._controller.role(self._room)
         if role in ("off", "paused"):
             return HVACAction.OFF
+        if self._controller.shadow is not None:
+            return HVACAction.IDLE  # shadow mode heats nothing (#282)
         if role in ("winner", "passenger") and self._controller.source_running():
             return HVACAction.HEATING
         return HVACAction.IDLE
@@ -213,6 +215,8 @@ class RoomClimate(ClimateEntity, RestoreEntity):
             "drives_heat_source": room.drives,
             "bypass": room.bypass,
             "external_sensor_ignored": bool(ctl.external_sensor_ignored(room)),
+            # Shadow mode (#282): the target is what it would set; the current heating controls the room
+            "shadow": ctl.shadow is not None,
             # Why this target: the rule that won and what was added on top (#219)
             "decision": room_decision(ctl, room).as_dict(),
             **ctl.scheduler.attributes(room),

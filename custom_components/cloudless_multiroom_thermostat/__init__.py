@@ -45,6 +45,7 @@ from .frontend import async_remove_frontend, async_setup_frontend
 from .schedule import SCHEDULING_OFF, SCHEDULING_ON, default_week, one_block_week
 from .schedule_store import ScheduleStore
 from .scheduler import issue_ids
+from .shadow import async_remove_shadow
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -390,6 +391,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: CMTConfigEntry) -> None
     """Remove the system's schedules, and the card's dashboard resource with the last system."""
     await ScheduleStore(hass, entry.entry_id).async_remove()
     await ValveExercise(hass, entry.entry_id).async_remove()
+    await async_remove_shadow(hass, entry.entry_id)
     for issue_id in (*issue_ids(entry.entry_id), remote_issue_id(entry.entry_id)):
         ir.async_delete_issue(hass, DOMAIN, issue_id)
     if not any(e.entry_id != entry.entry_id for e in hass.config_entries.async_entries(DOMAIN)):
