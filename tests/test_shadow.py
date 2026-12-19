@@ -402,3 +402,124 @@ def test_today_strip_per_quarter_of_an_hour() -> None:
     assert strip["r"][slot] == [10, 5]  # below target the first 10 minutes; heated while on with its TRV open
     shadow_core.prune(state, date(2026, 12, 19))
     assert "strip" not in state["days"]["2026-12-18"]
+
+
+# ---------------------------------------------------------------- guided start (#312)
+@pytest.mark.v2_schedules
+async def test_setup_can_start_in_shadow_mode(hass: HomeAssistant) -> None:
+    from homeassistant import config_entries
+
+    from .test_integration import _room_step
+
+    flow = hass.config_entries.flow
+    result = await flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    result = await flow.async_configure(result["flow_id"], {"name": "House", "heat_source_type": "switch"})
+    result = await flow.async_configure(result["flow_id"], {"heat_source_entity": "switch.boiler", "hysteresis": 0.3})
+    result = await flow.async_configure(result["flow_id"], _room_step("Living"))
+    result = await flow.async_configure(result["flow_id"], {"temperature_sensor": "sensor.living_temp", "pump": {}})
+    result = await flow.async_configure(result["flow_id"], {"initial_schedule": "default_week"})
+    assert result["step_id"] == "start"
+    result = await flow.async_configure(result["flow_id"], {"mode": "shadow"})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["options"]["mode"] == "shadow"
+    assert result["data"]["guided_start"] is True
+
+
+def _fits(room_id: str, count: int, band: str = "mild") -> list[dict]:
+    return [{"room_id": room_id, "band": band, "fit": {"tau_min": 60, "dead_min": 5, "gain": 0.1}}] * count
+
+
+async def test_readiness_lists_what_is_missing(hass: HomeAssistant, shadow) -> None:
+    ctl = shadow[0].runtime_data
+    state = ctl.shadow.readiness()
+    assert state["ready"] is False
+    assert state["missing"] == ["no_heating_sensor", "learning_off"]
+    assert state["needed"] == 5
+
+    learning = MagicMock(heatup_records=_fits(next(iter(ctl.rooms)), 3))
+    with (
+        patch.object(ctl, "learning", learning),
+        patch.object(type(ctl.shadow), "actual", return_value=(True, "flame")),
+    ):
+        state = ctl.shadow.readiness()
+    assert state["missing"] == []
+    assert state["ready"] is False
+    driving = [r.name for r in ctl.rooms.values() if r.drives]
+    assert [r["room"] for r in state["rooms"]] == driving or len(state["rooms"]) >= 1
+    assert all(r["warm_ups"] in (0, 3) for r in state["rooms"])
+
+
+async def test_ready_repair_switches_to_control(hass: HomeAssistant, shadow) -> None:
+    from custom_components.cloudless_multiroom_thermostat import missing
+    from custom_components.cloudless_multiroom_thermostat.repairs import async_create_fix_flow
+
+    entry, _sent = shadow
+    ctl = entry.runtime_data
+    registry = ir.async_get(hass)
+    learning_id = f"shadow_learning_{entry.entry_id}"
+    ready_id = f"shadow_ready_{entry.entry_id}"
+
+    missing._shadow_repairs(ctl)
+    issue = registry.async_get_issue(DOMAIN, learning_id)
+    assert issue is not None
+    assert not issue.is_fixable
+    assert "Nothing says when your heating is on" in issue.translation_placeholders["missing"]
+    assert registry.async_get_issue(DOMAIN, ready_id) is None
+
+    ready = {"ready": True, "missing": [], "rooms": [], "needed": 5}
+    with patch.object(type(ctl.shadow), "readiness", return_value=ready):
+        missing._shadow_repairs(ctl)
+    assert registry.async_get_issue(DOMAIN, learning_id) is None
+    issue = registry.async_get_issue(DOMAIN, ready_id)
+    assert issue is not None
+    assert issue.is_fixable
+
+    flow = await async_create_fix_flow(hass, issue.issue_id, issue.data)
+    flow.hass = hass
+    result = await flow.async_step_init()
+    assert result["type"] is FlowResultType.FORM
+    assert entry.options["mode"] == "shadow"  # asking changes nothing
+    result = await flow.async_step_init({})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.options["mode"] == "control"
+    assert entry.runtime_data.shadow is None
+
+
+async def test_switch_flow_for_a_removed_system_aborts(hass: HomeAssistant) -> None:
+    from custom_components.cloudless_multiroom_thermostat.repairs import async_create_fix_flow
+
+    flow = await async_create_fix_flow(hass, "shadow_ready_x", {"entry_id": "gone", "key": "shadow_ready"})
+    flow.hass = hass
+    result = await flow.async_step_init()
+    assert result["reason"] == "system_gone"
+
+
+async def test_repairs_go_when_back_in_control(hass: HomeAssistant, shadow) -> None:
+    from custom_components.cloudless_multiroom_thermostat import missing
+
+    entry, _sent = shadow
+    ctl = entry.runtime_data
+    missing._shadow_repairs(ctl)
+    registry = ir.async_get(hass)
+    assert registry.async_get_issue(DOMAIN, f"shadow_learning_{entry.entry_id}") is not None
+    with patch.object(ctl, "shadow", None):
+        missing._shadow_repairs(ctl)
+    assert registry.async_get_issue(DOMAIN, f"shadow_learning_{entry.entry_id}") is None
+
+
+def test_guided_forms_hide_the_gains() -> None:
+    from custom_components.cloudless_multiroom_thermostat import config_flow as cf
+
+    assert cf.asks_gains({}) is True
+    assert cf.asks_gains({"guided_start": True}) is False
+    gains = {str(k) for k in cf.GAINS}
+
+    def advanced(schema) -> set[str]:
+        section = next(v for k, v in schema.schema.items() if str(k) == "advanced")
+        return {str(k) for k in section.schema.schema}
+
+    assert gains & advanced(cf.room_schema())
+    assert not gains & advanced(cf.room_schema(gains=False))
+    assert gains & {str(k) for k in cf.flow_schema("switch")}
+    assert not gains & {str(k) for k in cf.flow_schema("switch", gains=False)}

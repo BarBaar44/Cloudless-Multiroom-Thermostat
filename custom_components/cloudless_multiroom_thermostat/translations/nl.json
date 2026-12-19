@@ -145,6 +145,16 @@
         "data": {
           "initial_schedule": "Begin met"
         }
+      },
+      "start": {
+        "title": "Regelen of schaduw",
+        "description": "Hoe moet het systeem beginnen? **Regelen**: het stelt direct de radiatorkranen en de CV in. **Schaduw**: het kijkt alleen mee naast je huidige verwarming, leert je huis en meldt in Reparaties wanneer het genoeg weet om het over te nemen. In schaduwmode wordt niets geschreven en hoef je nooit PID-waarden in te vullen. Meer in de [handleiding schaduwmode]({docs_url}).",
+        "data": {
+          "mode": "Begin met"
+        },
+        "data_description": {
+          "mode": "Je kunt later wisselen onder Configureren > Regelen of schaduwmode."
+        }
       }
     },
     "abort": {
@@ -1038,6 +1048,24 @@
     "other_inputs": {
       "title": "Sensoren of TRV's werken niet in {system}",
       "description": "Deze zijn weg, niet beschikbaar of stil:\n{inputs}\n\nEen TRV krijgt zijn doeltemperatuur misschien niet; een externe temperatuurinvoer of sensorselectie kan de TRV niet op de ruimtetemperatuur houden; een raamsensor kan zijn ruimte niet pauzeren; de vloerverwarmingspomp kan niet draaien; aanwezigheid kan niet naar afwezig schakelen. Controleer de batterij en de verbinding (Zigbee, wifi) van het apparaat, of kies een andere entiteit bij Ruimte bewerken of in de instellingen. Dit verdwijnt vanzelf zodra ze weer werken."
+    },
+    "shadow_learning": {
+      "title": "{system} leert, en regelt nog niet",
+      "description": "Schaduwmode kijkt mee met je verwarming. Voordat het kan overnemen ontbreekt nog:\n{missing}\n\nDit verdwijnt vanzelf zodra het klaar is. Daarna biedt een reparatie aan om naar Regelen te wisselen."
+    },
+    "shadow_ready": {
+      "title": "{system} is klaar om over te nemen",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "{system} op Regelen zetten",
+            "description": "Schaduwmode heeft geleerd hoe je ruimtes opwarmen. Bij Regelen stelt het systeem de radiatorkranen en de CV in. Zet de thermostaat of automatiseringen die dat nu doen uit of opzij, anders werken ze elkaar tegen. Lees eerst de [handleiding schaduwmode]({docs_url}) en bekijk de Schaduw-weergave in de Heating Control Card.\n\nVerstuur om nu te wisselen. Terug kan onder Configureren > Regelen of schaduwmode."
+          }
+        },
+        "abort": {
+          "system_gone": "Dit verwarmingssysteem bestaat niet meer."
+        }
+      }
     }
   }
 }
