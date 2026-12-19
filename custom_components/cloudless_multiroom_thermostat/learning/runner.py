@@ -88,7 +88,7 @@ def _latest_by_start(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return sorted({r["start"]: r for r in records}.values(), key=lambda r: str(r["start"]))
 
 
-def _fitted_starts(records: list[dict[str, Any]], episodes: list[dict[str, Any]]) -> set[str]:
+def _fitted_starts(records: list[dict[str, Any]], episodes: list[Episode]) -> set[str]:
     """
     Starts that need no (new) record. Not those fitted before the #353 fix with a
     request that was not the one sent: they are fitted again without it.
