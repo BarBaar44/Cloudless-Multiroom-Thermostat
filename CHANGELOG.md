@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Fix: heat-up and hold records from before #353 still used the wrong flow request** ([#396](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/396)). Flow-mode warm-ups and top-ups fitted before the #353 fix kept the request that was not the one sent, because records were fitted once and never redone. They are now fitted again with the flow water temperature, as the #353 entry says. Your files only get new lines; nothing is rewritten.
+
 ## 2.4.0
 
 Try it before it controls: shadow mode, a guided start, repairs that say what is missing, and Home Assistant's quality scale Gold.

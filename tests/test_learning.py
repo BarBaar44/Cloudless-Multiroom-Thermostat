@@ -2309,3 +2309,34 @@ async def test_early_stopped_top_ups_step_the_factor(hass: HomeAssistant) -> Non
     await hass.async_add_executor_job(runner._update_hold)
     assert runner.early_stop_factors == {room_id: {"factor": 0.6, "streak": 0}}
     assert _read_json(runner.f_early_stop) == runner.early_stop_factors
+
+
+async def test_records_fitted_before_353_are_fitted_again_without_the_request(hass: HomeAssistant) -> None:
+    """A flow-mode warm-up fitted with the wrong request is fitted once more, and only the new record counts (#353)."""
+    entry = await _setup(hass, {**EXP, "learn_gas": None})
+    runner = entry.runtime_data.learning
+    room_id = _living_id(entry)
+    start = "2026-12-14T07:12:00+01:00"
+    episode = {"start": start, "room_id": room_id, "schema": 4, "target": 19.0, "start_temp": 17.0, "outdoor_avg": 5.0}
+    store.append_episode(runner.f_episodes, episode)
+    store.write_samples(runner.dir, start, {"start": start, "kind": "warm_up", "samples": []})
+    old = {"schema": 1, "start": start, "room_id": room_id, "band": "0_8", "fit": {"reason": "no_samples"}}
+    store.append_episode(runner.f_heatup, old)
+    for _ in range(2):  # the second run finds nothing left to do
+        records = await hass.async_add_executor_job(runner._update_heatup)
+    assert [r.get("req_dropped") for r in records] == [True]
+    assert len(store.read_episodes(runner.f_heatup)) == 2
+
+
+async def test_top_ups_fitted_before_353_are_measured_again_without_stepping_the_factor(hass: HomeAssistant) -> None:
+    entry = await _setup(hass, {**EXP, "learn_gas": None})
+    runner = entry.runtime_data.learning
+    room_id = _living_id(entry)
+    start = "2026-12-14T11:00:00+01:00"
+    episode = {"start": start, "room_id": room_id, "schema": 4, "target": 18.0, "start_temp": 17.85, "outdoor_avg": 5.0}
+    store.append_episode(runner.f_episodes, episode)
+    store.write_samples(runner.dir, start, {"start": start, "kind": "top_up", "samples": []})
+    store.append_episode(runner.f_hold, {"schema": 1, "start": start, "room_id": room_id, "band": "0_8"})
+    records = await hass.async_add_executor_job(runner._update_hold)
+    assert [r.get("req_dropped") for r in records] == [True]
+    assert runner.early_stop_factors == {}
