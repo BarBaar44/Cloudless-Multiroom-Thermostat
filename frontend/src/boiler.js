@@ -131,7 +131,7 @@ export const BoilerMixin = {
     const cur = this._boilerHours();
     const hours = [...new Set([...BOILER_PERIODS, num(this._config.history_hours)])].sort((a, b) => a - b);
     const name = (h) => (h % 24 === 0 && h > 24 ? `${h / 24} days` : `${h} h`);
-    return `<div class="chips">${hours.map((h) => `<button class="chip${h === cur ? " on" : ""}" data-h="${h}">${name(h)}</button>`).join("")}</div>`;
+    return `<div class="chips">${hours.map((h) => `<button class="chip${h === cur ? " on" : ""}" data-h="${esc(h)}">${name(h)}</button>`).join("")}</div>`;
   },
 
   _boilerHtml() {
@@ -197,7 +197,7 @@ export const BoilerMixin = {
     if (!this._boilerView) return `<div class="hint">Drag across the chart to zoom in, or ctrl + scroll.</div>`;
     const at = (t) => (p1 - t0 > 86400000 ? dayTime(new Date(t).toISOString()) : hhmm(new Date(t).toISOString()));
     const btn = (z, icon, label) =>
-      `<button class="zb" data-z="${z}" title="${label}" aria-label="${label}"><ha-icon icon="${icon}"></ha-icon></button>`;
+      `<button class="zb" data-z="${esc(z)}" title="${esc(label)}" aria-label="${esc(label)}"><ha-icon icon="${esc(icon)}"></ha-icon></button>`;
     return `<div class="bzoom"><span>${esc(at(t0))} – ${esc(t1 >= p1 ? "now" : at(t1))}</span>${btn("left", "mdi:chevron-left", "Earlier")}${btn("right", "mdi:chevron-right", "Later")}${btn("out", "mdi:magnify-minus-outline", "Zoom out")}${btn("reset", "mdi:arrow-expand-horizontal", "Whole period")}</div>`;
   },
 
@@ -317,7 +317,7 @@ export const BoilerMixin = {
       const bars = ROOM_LANES.flatMap(([role]) =>
         (l.roles[role] || []).map(
           ([a, b]) =>
-            `<i class="${role}" data-s="${role}" style="left:${pct(a).toFixed(2)}%;width:${(pct(b) - pct(a)).toFixed(2)}%"></i>`,
+            `<i class="${esc(role)}" data-s="${esc(role)}" style="left:${pct(a).toFixed(2)}%;width:${(pct(b) - pct(a)).toFixed(2)}%"></i>`,
         ),
       ).join("");
       return `<div class="rlane" role="button" data-e="${esc(l.entity)}">${bars}<span>${esc(l.label)}</span></div>`;
@@ -367,7 +367,7 @@ export const BoilerMixin = {
     const bars = (cls, spans) =>
       spans.map(
         ([a, b]) =>
-          `<i class="${cls}" data-s="${cls}" style="left:${pct(a).toFixed(2)}%;width:${(pct(b) - pct(a)).toFixed(2)}%"></i>`,
+          `<i class="${esc(cls)}" data-s="${esc(cls)}" style="left:${pct(a).toFixed(2)}%;width:${(pct(b) - pct(a)).toFixed(2)}%"></i>`,
       );
     return [...bars("dem", st.dem), ...bars("fire", st.burn), ...bars("dhw", st.dhw)].join("");
   },
@@ -384,11 +384,11 @@ export const BoilerMixin = {
       .filter(([, p]) => p.length)
       .map(
         ([cls, p]) =>
-          `<path class="${cls}" data-s="${cls}" d="${linePath(p, t0, t1, lo, hi, H, cls === "set")}"></path>`,
+          `<path class="${esc(cls)}" data-s="${esc(cls)}" d="${linePath(p, t0, t1, lo, hi, H, cls === "set")}"></path>`,
       )
       .join("");
     const mid = Math.round((lo + hi) / 2);
-    return `<div class="blane"${small ? ` data-s="${series[0][0]}"` : ""}><div class="baxis"><span>${hi}${unit}</span><span>${mid}${unit}</span><span>${lo}${unit}</span></div><div class="bchart${small ? " small" : ""}" role="button" data-e="${esc(entity || "")}">${bands}<svg viewBox="0 0 100 ${H}" preserveAspectRatio="none">${paths}</svg></div></div>`;
+    return `<div class="blane"${small ? ` data-s="${esc(series[0][0])}"` : ""}><div class="baxis"><span>${esc(hi)}${esc(unit)}</span><span>${esc(mid)}${esc(unit)}</span><span>${esc(lo)}${esc(unit)}</span></div><div class="bchart${small ? " small" : ""}" role="button" data-e="${esc(entity || "")}">${bands}<svg viewBox="0 0 100 ${esc(H)}" preserveAspectRatio="none">${paths}</svg></div></div>`;
   },
 
   // The legend, each item a toggle: one tap hides or shows that line, band or room role.
@@ -408,7 +408,7 @@ export const BoilerMixin = {
     const hide = this._boilerHide;
     const items = rows.map(
       ([k, text]) =>
-        `<button class="lg${hide.has(k) ? " off" : ""}" data-k="${k}" aria-pressed="${!hide.has(k)}"><i class="${k}"></i>${esc(text)}</button>`,
+        `<button class="lg${hide.has(k) ? " off" : ""}" data-k="${esc(k)}" aria-pressed="${!hide.has(k)}"><i class="${esc(k)}"></i>${esc(text)}</button>`,
     );
     return `<div class="blegend">${items.join("")}</div>`;
   },

@@ -5,10 +5,10 @@
   "scripts": {
     "build": "node build.mjs",
     "build:check": "node build.mjs --check",
-    "test": "node tests/heating-control-card.test.js",
-    "lint": "cd .. && frontend/node_modules/.bin/eslint -c frontend/eslint.config.mjs frontend/src frontend/tests frontend/build.mjs",
-    "format": "prettier --config .prettierrc.json --write src tests build.mjs eslint.config.mjs card-globals.d.ts card-mixins.d.ts",
-    "format:check": "prettier --config .prettierrc.json --check src tests build.mjs eslint.config.mjs card-globals.d.ts card-mixins.d.ts",
+    "test": "node tests/heating-control-card.test.js && node tests/escaped-html-rule.test.js",
+    "lint": "cd .. && frontend/node_modules/.bin/eslint -c frontend/eslint.config.mjs frontend/src frontend/tests frontend/build.mjs frontend/eslint-rules",
+    "format": "prettier --config .prettierrc.json --write src tests eslint-rules build.mjs eslint.config.mjs card-globals.d.ts card-mixins.d.ts",
+    "format:check": "prettier --config .prettierrc.json --check src tests eslint-rules build.mjs eslint.config.mjs card-globals.d.ts card-mixins.d.ts",
     "typecheck": "tsc -p tsconfig.json",
     "coverage": "c8 --allowExternal --include='**/heating-control-card.js' --exclude='**/tests/**' --check-coverage --lines 94 --branches 80 --functions 92 --reporter=text-summary node tests/heating-control-card.test.js"
   },

@@ -77,13 +77,13 @@ export const LearningMixin = {
     box.innerHTML = `
       <div class="lsec"><h4>Now</h4>${this._learnNow(L)}</div>
       <div class="lsec"><h4>Progress</h4>${this._learnProgress(L)}</div>
-      <div class="lsec"><h4>Warm-ups, last ${HISTORY_DAYS} days</h4>${this._learnHistory()}</div>
+      <div class="lsec"><h4>Warm-ups, last ${esc(HISTORY_DAYS)} days</h4>${this._learnHistory()}</div>
       ${this._learnModels(L)}`;
     box.querySelectorAll("[data-e]").forEach((el) => el.addEventListener("click", () => this._moreInfo(el.dataset.e)));
   },
 
   _learnLine(entityId, icon, main, sub) {
-    return `<div class="litem" role="button" data-e="${esc(entityId)}"><ha-icon icon="${icon}"></ha-icon><span>${esc(main)}${sub ? `<small>${esc(sub)}</small>` : ""}</span></div>`;
+    return `<div class="litem" role="button" data-e="${esc(entityId)}"><ha-icon icon="${esc(icon)}"></ha-icon><span>${esc(main)}${sub ? `<small>${esc(sub)}</small>` : ""}</span></div>`;
   },
 
   _learnNow(L) {
@@ -134,7 +134,7 @@ export const LearningMixin = {
     const recs = h.records;
     const topUps = recs.filter(isTopUp).length;
     const used = recs.filter((r) => r.valid && !isTopUp(r)).length;
-    const head = `<div class="dsub">${plural(recs.length - topUps, "warm-up")} (${used} used for the advice), ${plural(topUps, "top-up")}</div>`;
+    const head = `<div class="dsub">${plural(recs.length - topUps, "warm-up")} (${esc(used)} used for the advice), ${plural(topUps, "top-up")}</div>`;
     const rows = recs
       .slice(-HISTORY_ROWS)
       .reverse()
@@ -148,7 +148,7 @@ export const LearningMixin = {
           if (over !== null) text += ` · overshoot ${over >= 0 ? "+" : ""}${fmt(over)}°`;
           detail = `<small>${esc(text)}</small>`;
         }
-        return `<div class="wrow${r.valid ? "" : " skip"}"><b>${esc(dayTime(r.start))}</b><span>${esc(r.area || "")} · ${kind}${detail}</span></div>`;
+        return `<div class="wrow${r.valid ? "" : " skip"}"><b>${esc(dayTime(r.start))}</b><span>${esc(r.area || "")} · ${esc(kind)}${detail}</span></div>`;
       })
       .join("");
     return head + rows;
