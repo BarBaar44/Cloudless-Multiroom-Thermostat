@@ -2126,6 +2126,67 @@ test("shadow mode: what is missing before Control, or ready (#312)", () => {
   assert(!view(undefined).includes("Control, or") && !view(undefined).includes("Ready for Control"));
 });
 
+test("translations: the card follows hass.language, Dutch first, English for anything else (#332)", () => {
+  const h = intHass({ [LIVING]: room("Living Room", 17, 20, { role: "waiting", is_winner: false }) });
+  const en = render(h);
+  assert.strictEqual(read(en).rows[0].role, "Waiting for heat");
+  assert.strictEqual(en._el.title.textContent, "Heating");
+  h.language = "nl-NL";
+  const nl = render(h);
+  assert.strictEqual(read(nl).rows[0].role, "Wacht op warmte");
+  assert.strictEqual(nl._el.title.textContent, "Verwarming");
+  assert(read(nl).sub.includes("Ketel in rust"), read(nl).sub);
+  // A title typed in the card settings stays as typed
+  assert.strictEqual(render(h, { title: "Huis" })._el.title.textContent, "Huis");
+  // A language without a translation: English
+  h.language = "fr";
+  assert.strictEqual(read(render(h)).rows[0].role, "Waiting for heat");
+  // The language can change while the card is open: texts and the open tab follow
+  h.language = "nl";
+  const live = render(h);
+  live._view = "learning";
+  h.language = "en";
+  live.hass = h;
+  assert.strictEqual(read(live).rows[0].role, "Waiting for heat");
+  h.language = "nl";
+  live.hass = h;
+  assert.strictEqual(read(live).rows[0].role, "Wacht op warmte");
+  h.language = undefined;
+  render(h);
+});
+
+test("translations: dialogs, week days and the editor labels in Dutch (#332)", () => {
+  const h = intHass({
+    [LIVING]: room("Living Room", 17, 20, {
+      schedule_state: "active",
+      schedule: Array.from({ length: 7 }, () => [{ time: "00:00", preset: "eco" }]),
+      presets: [
+        { id: "eco", name: "Eco", temperature: 17 },
+        { id: "warm", name: "Warm", temperature: 21 },
+      ],
+      preset_mode: "eco",
+    }),
+  });
+  h.language = "nl";
+  const c = render(h, { history_hours: 0 });
+  const tabs = [...c.shadowRoot.querySelectorAll(".tab")].map((t) => t.textContent);
+  assert(tabs.includes("Ruimtes") && tabs.includes("Week"), tabs.join());
+  c._view = "week";
+  c.hass = h;
+  const week = c._el.weekv.textContent;
+  assert(week.includes("ma") && week.includes("zo") && week.includes("Voorinstellingen"), week);
+  c._targetTap(LIVING);
+  const dlg = c.shadowRoot.querySelector(".dlg").textContent;
+  assert(dlg.includes("Aanhouden tot") && dlg.includes("Volgende schemawijziging"), dlg);
+  c._closeDialog();
+  const Editor = w.customElements.get("heating-control-card-editor");
+  const ed = new Editor();
+  ed.hass = h;
+  assert.strictEqual(ed._schema().find((x) => x.name === "colors").title, "Kleuren");
+  h.language = undefined;
+  render(h);
+});
+
 chain.then(
   () => {
     console.log(`\n${n} tests passed`);

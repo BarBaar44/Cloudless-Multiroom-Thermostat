@@ -55,4 +55,11 @@ Weblate's pull request runs the same CI. Merge it before a pull request that cha
 
 ## Card
 
-The card is English only for now. When the card gets translations ([#332](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/332)), its files become a third Weblate component in the same project, using the same glossary, and the CI checks cover them too.
+The card follows the language of Home Assistant (`hass.language`): English, and Dutch since [#332](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/332). Any other language shows English.
+
+The card's texts are not in Weblate (yet): the Dutch is one file, [`frontend/src/i18n-nl.js`](../frontend/src/i18n-nl.js), edited in a pull request. Each line is the English text of the card and its Dutch.
+
+- **A new text in the card:** write `tr("English text")` (with `{room}`-style placeholders for values: `tr("{room} waiting", { room })`) and add the line `"English text": "Nederlandse tekst"` to `i18n-nl.js` in the same pull request. A table of texts uses `trMark("English text")` and translates when it shows them. `npm test` fails on a text without Dutch, on a Dutch line nothing uses, and on different `{placeholders}`.
+- **Always wrap `tr()` in `esc()`** inside HTML that is built from strings: `${esc(tr("Close"))}`. The lint rule checks it.
+- **Another language:** add `frontend/src/i18n-xx.js` like `i18n-nl.js` and one line in `LANGS` in [`i18n.js`](../frontend/src/i18n.js).
+- Numbers keep a decimal point in every language; dates and weekdays follow the language.

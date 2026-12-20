@@ -197,6 +197,10 @@ When the boiler entities exist, the card gets a **Boiler** view: what the boiler
 
 Missing entities just leave their part out: without a flame entity, central heating active counts as burning.
 
+## Language
+
+The card follows the language of your Home Assistant profile: English and Dutch. Another language shows English. A title you set in the card settings and the names of your presets stay as you typed them; the default title "Heating" becomes "Verwarming" in Dutch. To add a language, see [Translating](translating.md#card).
+
 ## Common questions
 
 **The card shows "Custom element doesn't exist".** Reload the browser. On a dashboard in YAML mode, add the resource yourself, see [How it gets on your dashboard](#how-it-gets-on-your-dashboard).

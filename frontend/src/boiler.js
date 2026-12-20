@@ -17,7 +17,7 @@ import {
   spanMs,
   spansByValue,
 } from "./boiler-model.js";
-import { plural } from "./room-model.js";
+import { tr, trMark, trPlural } from "./i18n.js";
 import { BOILER_FROM_INTEGRATION, DEFAULTS, INTEGRATION, esc, fmt, hhmm, num } from "./util.js";
 
 /** @import { HeatingControlCard } from "./card.js" */
@@ -130,14 +130,15 @@ export const BoilerMixin = {
   _boilerPeriods() {
     const cur = this._boilerHours();
     const hours = [...new Set([...BOILER_PERIODS, num(this._config.history_hours)])].sort((a, b) => a - b);
-    const name = (h) => (h % 24 === 0 && h > 24 ? `${h / 24} days` : `${h} h`);
+    const name = (h) => (h % 24 === 0 && h > 24 ? tr("{n} days", { n: h / 24 }) : tr("{n} h", { n: h }));
     return `<div class="chips">${hours.map((h) => `<button class="chip${h === cur ? " on" : ""}" data-h="${esc(h)}">${name(h)}</button>`).join("")}</div>`;
   },
 
   _boilerHtml() {
     const h = this._boilerHist;
-    if (!h) return `<div class="hint">Loading…</div>`;
-    if (h.error) return `<div class="hint">Couldn't load the boiler history: ${esc(h.error)}</div>`;
+    if (!h) return `<div class="hint">${esc(tr("Loading…"))}</div>`;
+    if (h.error)
+      return `<div class="hint">${esc(tr("Couldn't load the boiler history: {error}", { error: h.error }))}</div>`;
     const c = this._config;
     const { start: p0, end: p1, data } = h;
     // Zoomed: everything below, the numbers too, is about the window shown.
@@ -189,16 +190,17 @@ export const BoilerMixin = {
       const iso = new Date(t).toISOString();
       return t1 - t0 > 86400000 ? dayTime(iso) : hhmm(iso);
     };
-    return `<div class="ticks"><span>${at(t0)}</span><span>${at(t0 + (t1 - t0) / 2)}</span><span>${t1 >= p1 ? "now" : at(t1)}</span></div>`;
+    return `<div class="ticks"><span>${at(t0)}</span><span>${at(t0 + (t1 - t0) / 2)}</span><span>${esc(t1 >= p1 ? tr("now") : at(t1))}</span></div>`;
   },
 
   // Zoomed: the window shown, pan left and right, zoom out, back to the whole period. Else how to zoom.
   _boilerZoomBar(t0, t1, p1) {
-    if (!this._boilerView) return `<div class="hint">Drag across the chart to zoom in, or ctrl + scroll.</div>`;
+    if (!this._boilerView)
+      return `<div class="hint">${esc(tr("Drag across the chart to zoom in, or ctrl + scroll."))}</div>`;
     const at = (t) => (p1 - t0 > 86400000 ? dayTime(new Date(t).toISOString()) : hhmm(new Date(t).toISOString()));
     const btn = (z, icon, label) =>
       `<button class="zb" data-z="${esc(z)}" title="${esc(label)}" aria-label="${esc(label)}"><ha-icon icon="${esc(icon)}"></ha-icon></button>`;
-    return `<div class="bzoom"><span>${esc(at(t0))} – ${esc(t1 >= p1 ? "now" : at(t1))}</span>${btn("left", "mdi:chevron-left", "Earlier")}${btn("right", "mdi:chevron-right", "Later")}${btn("out", "mdi:magnify-minus-outline", "Zoom out")}${btn("reset", "mdi:arrow-expand-horizontal", "Whole period")}</div>`;
+    return `<div class="bzoom"><span>${esc(at(t0))} – ${esc(t1 >= p1 ? tr("now") : at(t1))}</span>${btn("left", "mdi:chevron-left", tr("Earlier"))}${btn("right", "mdi:chevron-right", tr("Later"))}${btn("out", "mdi:magnify-minus-outline", tr("Zoom out"))}${btn("reset", "mdi:arrow-expand-horizontal", tr("Whole period"))}</div>`;
   },
 
   // Zoom and pan over the fetched period; no new fetch, the numbers follow the window.
@@ -274,7 +276,7 @@ export const BoilerMixin = {
     const flame = pts.flame.length > 0;
     const rooms = this._roomFacts(lanes);
     if (!flame && !pts.boiler.length)
-      return `<div class="lsec"><div class="hint">No burner history in the recorder.</div>${rooms}</div>`;
+      return `<div class="lsec"><div class="hint">${esc(tr("No burner history in the recorder."))}</div>${rooms}</div>`;
     return `<div class="lsec">${this._burnFact(st, flame)}${this._condFact(st)}${this._spreadFact(st)}${rooms}</div>`;
   },
 
@@ -304,8 +306,8 @@ export const BoilerMixin = {
     return this._learnLine(
       first,
       "mdi:home-thermometer",
-      drove ? `Drove the boiler: ${drove}` : "No room drove the boiler",
-      along ? `Heated along: ${along}` : "",
+      drove ? tr("Drove the boiler: {rooms}", { rooms: drove }) : tr("No room drove the boiler"),
+      along ? tr("Heated along: {rooms}", { rooms: along }) : "",
     );
   },
 
@@ -328,13 +330,13 @@ export const BoilerMixin = {
   _burnFact(st, flame) {
     const c = this._config;
     const avg = st.starts ? st.burnMs / st.starts / 60000 : null;
-    const sub = avg === null ? "" : `On average ${fmt(avg, 0)} min a burn`;
+    const sub = avg === null ? "" : tr("On average {n} min a burn", { n: fmt(avg, 0) });
     const short = st.starts >= SHORT_CYCLE_STARTS && avg !== null && avg < SHORT_BURN_MIN;
     return this._learnLine(
       flame ? c.flame : c.boiler,
       short ? "mdi:alert" : "mdi:fire",
-      `${flame ? "Burner on" : "Central heating on"} ${duration(st.burnMs)} · ${plural(st.starts, "start")}`,
-      short ? `${sub}: short cycling. A lower flow limit can help.` : sub,
+      `${flame ? tr("Burner on") : tr("Central heating on")} ${duration(st.burnMs)} · ${trPlural(st.starts, "{n} start", "{n} starts")}`,
+      short ? tr("{sub}: short cycling. A lower flow limit can help.", { sub }) : sub,
     );
   },
 
@@ -344,8 +346,10 @@ export const BoilerMixin = {
     return this._learnLine(
       this._config.return_temp,
       "mdi:water-thermometer",
-      `Condensing ${share} % of the heating time`,
-      `Return below ${CONDENSING_RETURN}°${share < 100 ? ": cooler water saves gas" : ""}`,
+      tr("Condensing {share} % of the heating time", { share }),
+      share < 100
+        ? tr("Return below {temp}°: cooler water saves gas", { temp: CONDENSING_RETURN })
+        : tr("Return below {temp}°", { temp: CONDENSING_RETURN }),
     );
   },
 
@@ -355,8 +359,8 @@ export const BoilerMixin = {
     return this._learnLine(
       this._config.flow_temp,
       "mdi:thermometer-lines",
-      `Flow ${fmt(dt)}° above return while heating`,
-      dt < 5 ? "A small spread: the water flows fast or the radiators take little heat" : "",
+      tr("Flow {n}° above return while heating", { n: fmt(dt) }),
+      dt < 5 ? tr("A small spread: the water flows fast or the radiators take little heat") : "",
     );
   },
 
@@ -394,21 +398,21 @@ export const BoilerMixin = {
   // The legend, each item a toggle: one tap hides or shows that line, band or room role.
   _boilerLegend(pts, rooms) {
     const rows = [
-      ["flow", "Flow", "flow_temp"],
-      ["ret", "Return", "return_temp"],
-      ["set", "Flow asked", "flow_setpoint"],
-      ["fire", "Flame", pts.flame.length ? "flame" : "boiler"],
-      ["dhw", "Hot water", "hot_water"],
-      ["dem", "Demand", "boiler"],
-      ["mod", "Modulation", "modulation"],
-      ["cond", `Condensing below ${CONDENSING_RETURN}°`, "return_temp"],
+      ["flow", trMark("Flow"), "flow_temp"],
+      ["ret", trMark("Return"), "return_temp"],
+      ["set", trMark("Flow asked"), "flow_setpoint"],
+      ["fire", trMark("Flame"), pts.flame.length ? "flame" : "boiler"],
+      ["dhw", trMark("Hot water"), "hot_water"],
+      ["dem", trMark("Demand"), "boiler"],
+      ["mod", trMark("Modulation"), "modulation"],
+      ["cond", "", "return_temp"],
     ]
       .filter(([, , k]) => pts[k].length)
       .concat(rooms ? ROOM_LANES.map(([role, text]) => [role, text]) : []);
     const hide = this._boilerHide;
     const items = rows.map(
       ([k, text]) =>
-        `<button class="lg${hide.has(k) ? " off" : ""}" data-k="${esc(k)}" aria-pressed="${!hide.has(k)}"><i class="${esc(k)}"></i>${esc(text)}</button>`,
+        `<button class="lg${hide.has(k) ? " off" : ""}" data-k="${esc(k)}" aria-pressed="${!hide.has(k)}"><i class="${esc(k)}"></i>${esc(k === "cond" ? tr("Condensing below {temp}°", { temp: CONDENSING_RETURN }) : tr(text))}</button>`,
     );
     return `<div class="blegend">${items.join("")}</div>`;
   },

@@ -1,5 +1,5 @@
 import { dayTime, isTopUp } from "./boiler-model.js";
-import { plural } from "./room-model.js";
+import { tr, trPlural } from "./i18n.js";
 import {
   HISTORY_DAYS,
   HISTORY_ROWS,
@@ -75,9 +75,9 @@ export const LearningMixin = {
     this._learnKey = key;
     const box = this._el.learnv;
     box.innerHTML = `
-      <div class="lsec"><h4>Now</h4>${this._learnNow(L)}</div>
-      <div class="lsec"><h4>Progress</h4>${this._learnProgress(L)}</div>
-      <div class="lsec"><h4>Warm-ups, last ${esc(HISTORY_DAYS)} days</h4>${this._learnHistory()}</div>
+      <div class="lsec"><h4>${esc(tr("Now"))}</h4>${this._learnNow(L)}</div>
+      <div class="lsec"><h4>${esc(tr("Progress"))}</h4>${this._learnProgress(L)}</div>
+      <div class="lsec"><h4>${esc(tr("Warm-ups, last {n} days", { n: HISTORY_DAYS }))}</h4>${this._learnHistory()}</div>
       ${this._learnModels(L)}`;
     box.querySelectorAll("[data-e]").forEach((el) => el.addEventListener("click", () => this._moreInfo(el.dataset.e)));
   },
@@ -91,25 +91,41 @@ export const LearningMixin = {
     const wu = this._state(L.warm_up);
     if (wu) {
       const a = wu.attributes;
-      let text = "No warm-up right now";
+      let text = tr("No warm-up right now");
       if (wu.state === "warming_up")
-        text = `${a.room} warming up from ${fmt(a.start_temperature)}° to ${fmt(a.target)}° since ${hhmm(a.start)}`;
-      else if (wu.state === "watching") text = `${a.room} on target, watching the overshoot`;
+        text = tr("{room} warming up from {from}° to {to}° since {time}", {
+          room: a.room,
+          from: fmt(a.start_temperature),
+          to: fmt(a.target),
+          time: hhmm(a.start),
+        });
+      else if (wu.state === "watching") text = tr("{room} on target, watching the overshoot", { room: a.room });
       lines.push(this._learnLine(L.warm_up, "mdi:radiator", text));
     }
     const adv = this._state(L.advice);
     if (adv) {
       const check = adv.attributes.check;
-      lines.push(this._learnLine(L.advice, "mdi:tune-variant", `PID advice: ${adv.state}`, check ? String(check) : ""));
+      lines.push(
+        this._learnLine(
+          L.advice,
+          "mdi:tune-variant",
+          tr("PID advice: {advice}", { advice: adv.state }),
+          check ? String(check) : "",
+        ),
+      );
     }
     const night = this._state(L.night);
     if (night) {
       const err = num(night.attributes.last_error);
       const sub =
-        err === null ? "" : `Last night ended ${fmt(Math.abs(err))}° ${err >= 0 ? "above" : "below"} the prediction`;
+        err === null
+          ? ""
+          : err >= 0
+            ? tr("Last night ended {n}° above the prediction", { n: fmt(Math.abs(err)) })
+            : tr("Last night ended {n}° below the prediction", { n: fmt(Math.abs(err)) });
       const main = /^\d\d:\d\d$/.test(night.state)
-        ? `Night model: start the morning warm-up at ${night.state}`
-        : `Night model: ${night.state}`;
+        ? tr("Night model: start the morning warm-up at {time}", { time: night.state })
+        : tr("Night model: {state}", { state: night.state });
       lines.push(this._learnLine(L.night, "mdi:weather-night", main, sub));
     }
     return lines.join("");
@@ -121,31 +137,35 @@ export const LearningMixin = {
     return LEARN_FEATURES.filter(([k]) => a[k])
       .map(([k, name]) => {
         const f = a[k];
-        return `<div class="litem${f.proven ? " proven" : ""}" role="button" data-e="${esc(L.progress)}"><ha-icon icon="${f.proven ? "mdi:check-circle" : "mdi:progress-clock"}"></ha-icon><span>${esc(name)} · ${f.proven ? "proven" : "learning"}${f.text ? `<small>${esc(f.text)}</small>` : ""}</span></div>`;
+        return `<div class="litem${f.proven ? " proven" : ""}" role="button" data-e="${esc(L.progress)}"><ha-icon icon="${f.proven ? "mdi:check-circle" : "mdi:progress-clock"}"></ha-icon><span>${esc(tr(name))} · ${esc(f.proven ? tr("proven") : tr("learning"))}${f.text ? `<small>${esc(f.text)}</small>` : ""}</span></div>`;
       })
       .join("");
   },
 
   _learnHistory() {
     const h = this._history;
-    if (!h) return `<div class="hint">Loading…</div>`;
-    if (h.error) return `<div class="hint">Couldn't load the warm-ups: ${esc(h.error)}</div>`;
-    if (!h.records.length) return `<div class="hint">No warm-ups recorded yet.</div>`;
+    if (!h) return `<div class="hint">${esc(tr("Loading…"))}</div>`;
+    if (h.error) return `<div class="hint">${esc(tr("Couldn't load the warm-ups: {error}", { error: h.error }))}</div>`;
+    if (!h.records.length) return `<div class="hint">${esc(tr("No warm-ups recorded yet."))}</div>`;
     const recs = h.records;
     const topUps = recs.filter(isTopUp).length;
     const used = recs.filter((r) => r.valid && !isTopUp(r)).length;
-    const head = `<div class="dsub">${plural(recs.length - topUps, "warm-up")} (${esc(used)} used for the advice), ${plural(topUps, "top-up")}</div>`;
+    const head = `<div class="dsub">${esc(`${trPlural(recs.length - topUps, "{n} warm-up", "{n} warm-ups")} (${tr("{n} used for the advice", { n: used })}), ${trPlural(topUps, "{n} top-up", "{n} top-ups")}`)}</div>`;
     const rows = recs
       .slice(-HISTORY_ROWS)
       .reverse()
       .map((r) => {
-        const kind = isTopUp(r) ? "Top-up" : "Warm-up";
+        const kind = isTopUp(r) ? tr("Top-up") : tr("Warm-up");
         let detail;
         if (!r.valid) detail = skipDetail(r.invalid_reasons || []);
         else {
           const over = num(r.overshoot);
-          let text = `${fmt(r.start_temp)}° to ${fmt(r.target)}° in ${r.rise_min} min`;
-          if (over !== null) text += ` · overshoot ${over >= 0 ? "+" : ""}${fmt(over)}°`;
+          let text = tr("{from}° to {to}° in {min} min", {
+            from: fmt(r.start_temp),
+            to: fmt(r.target),
+            min: r.rise_min,
+          });
+          if (over !== null) text += ` · ${tr("overshoot")} ${over >= 0 ? "+" : ""}${fmt(over)}°`;
           detail = `<small>${esc(text)}</small>`;
         }
         return `<div class="wrow${r.valid ? "" : " skip"}"><b>${esc(dayTime(r.start))}</b><span>${esc(r.area || "")} · ${esc(kind)}${detail}</span></div>`;
@@ -167,6 +187,6 @@ export const LearningMixin = {
         return text ? this._learnLine(L[k], icon, String(text).replace(/^- /, "")) : "";
       })
       .join("");
-    return lines ? `<div class="lsec"><h4>What it learned</h4>${lines}</div>` : "";
+    return lines ? `<div class="lsec"><h4>${esc(tr("What it learned"))}</h4>${lines}</div>` : "";
   },
 };
