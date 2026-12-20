@@ -163,7 +163,7 @@ export function presetCellEditor(st) {
       : `<label class="cval"><input type="text" inputmode="decimal" enterkeyhint="done" value="${fmt(v)}" aria-label="Temperature"><span>°</span></label>`;
   return `<div class="cedit"><div><b style="font-size:13px;min-width:0;text-align:left">${esc(label)} · ${esc(p.name)}</b></div>
           ${builtinPreset(pid) ? "" : `<button class="btn nu" style="flex:none">${v === null ? "Use here" : "Not used"}</button>`}
-          <button class="adj cdown" aria-label="Lower"${off}>−</button>${value}<button class="adj cup" aria-label="Raise"${off}>+</button></div>`;
+          <button class="adj cdown" aria-label="Lower"${esc(off)}>−</button>${value}<button class="adj cup" aria-label="Raise"${esc(off)}>+</button></div>`;
 }
 
 // The editor of the selected preset: name, colour, remove.
@@ -207,8 +207,8 @@ export function blockTimesHtml(b, firstBlock, lastBlock, whole) {
   if (whole) return `<div class="hint">One block for the whole day: split it to get a switch point you can move.</div>`;
   const from = firstBlock ? " disabled" : "";
   const to = lastBlock ? " disabled" : "";
-  return `<div class="trow"><span class="hint">From</span><button class="adj" data-t="0" data-d="-1" aria-label="Start 15 minutes earlier"${from}>−</button><b>${hm(b[0])}</b><button class="adj" data-t="0" data-d="1" aria-label="Start 15 minutes later"${from}>+</button></div>
-          <div class="trow"><span class="hint">To</span><button class="adj" data-t="1" data-d="-1" aria-label="End 15 minutes earlier"${to}>−</button><b>${hm(b[1])}</b><button class="adj" data-t="1" data-d="1" aria-label="End 15 minutes later"${to}>+</button></div>`;
+  return `<div class="trow"><span class="hint">From</span><button class="adj" data-t="0" data-d="-1" aria-label="Start 15 minutes earlier"${esc(from)}>−</button><b>${hm(b[0])}</b><button class="adj" data-t="0" data-d="1" aria-label="Start 15 minutes later"${esc(from)}>+</button></div>
+          <div class="trow"><span class="hint">To</span><button class="adj" data-t="1" data-d="-1" aria-label="End 15 minutes earlier"${esc(to)}>−</button><b>${hm(b[1])}</b><button class="adj" data-t="1" data-d="1" aria-label="End 15 minutes later"${esc(to)}>+</button></div>`;
 }
 
 // Warm by: the block's preset is reached by its start time (a comfort time),
@@ -289,7 +289,7 @@ export function manualBack(m, P, isOff, a) {
 export function listPointsHtml(blocks, options, P) {
   return blocks
     .map(
-      ([a, , p, by], i) => `<div class="pt" data-i="${i}">
+      ([a, , p, by], i) => `<div class="pt" data-i="${esc(i)}">
           <input type="time" step="900" aria-label="Time" value="${hm(a)}"${i === 0 ? " disabled" : ""}>
           <select aria-label="Preset">${options.map((k) => `<option value="${esc(k)}"${k === p ? " selected" : ""}>${esc(P[k].name)}${k !== "off" && P[k].temperature === null ? " (not used: Off)" : ""}</option>`).join("")}</select>
           <label class="by" title="Warm by this time: the room starts early"><input type="checkbox" class="bychk"${by ? " checked" : ""}${p === "off" ? " disabled" : ""}>by</label>

@@ -265,7 +265,7 @@ export const RowsMixin = {
     const nowMin = now.getHours() * 60 + now.getMinutes();
     const pct = (m) => `${(Math.max(0, Math.min(1440, m)) / 1440) * 100}%`;
     const box = (from, to, cls, bg = "") =>
-      `<i class="${cls}" style="left:${pct(from)};width:${pct(to - from)}${bg ? `;background:${bg}` : ""}"></i>`;
+      `<i class="${esc(cls)}" style="left:${pct(from)};width:${pct(to - from)}${bg ? `;background:${esc(bg)}` : ""}"></i>`;
     let html = blocks
       .map(([from, to, p]) => {
         // A preset the room doesn't use means Off there

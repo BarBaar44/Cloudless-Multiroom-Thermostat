@@ -243,7 +243,7 @@ export const ScheduleEditorMixin = {
           id === current
             ? `background:${esc(this._presetColor(P, id))};color:${id === "off" ? "#c8c8c8" : "#1c1c1c"}`
             : "";
-        return `<button class="choice" data-p="${esc(id)}" style="${bg}">${esc(p.name)}<small>${t}</small></button>`;
+        return `<button class="choice" data-p="${esc(id)}" style="${esc(bg)}">${esc(p.name)}<small>${esc(t)}</small></button>`;
       })
       .join("");
   },
@@ -297,10 +297,10 @@ export const ScheduleEditorMixin = {
       ? `Painting ${esc(P[ed.tool].name)}: drag over a day, or down over more days`
       : "Drag a preset onto a day, or tap it and drag over the days";
     return `<div>
-          <div class="chips" style="margin-bottom:10px"><span class="hint" style="align-self:center">${hint}</span>
+          <div class="chips" style="margin-bottom:10px"><span class="hint" style="align-self:center">${esc(hint)}</span>
             ${palette.map((k) => `<button class="chip${ed.tool === k ? " pick" : ""}" data-tool="${esc(k)}" aria-pressed="${ed.tool === k}"><i style="display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;background:${esc(this._presetColor(P, k))}"></i>${esc(P[k].name)}</button>`).join("")}</div>
           <div class="ticks"><span>00</span><span>03</span><span>06</span><span>09</span><span>12</span><span>15</span><span>18</span><span>21</span><span>24</span></div>
-          <div class="lanes">${ed.days.map((blocks, d) => `<div class="lane" data-d="${d}"><span class="dl" data-d="${d}" title="Drag onto other days to copy">${DAY_NAMES[d]}</span><div class="bar ed" data-d="${d}">${this._edBar(blocks, d)}</div></div>`).join("")}</div>
+          <div class="lanes">${ed.days.map((blocks, d) => `<div class="lane" data-d="${esc(d)}"><span class="dl" data-d="${esc(d)}" title="Drag onto other days to copy">${esc(DAY_NAMES[d])}</span><div class="bar ed" data-d="${esc(d)}">${this._edBar(blocks, d)}</div></div>`).join("")}</div>
           <div class="hint" style="margin-top:8px">Drag a white switch point to change its time, or drag a block to move it. Tap a block to select it; tap it again to split it there. Drag a day's name onto other days to copy it. Everything snaps to 15 minutes.</div>
         </div>`;
   },
@@ -313,13 +313,13 @@ export const ScheduleEditorMixin = {
     const tooMany = this._tooMany();
     return `<div class="panel">
           <div class="dsub">Selected block</div>
-          <div class="dtitle" style="font-size:16px">${DAY_NAMES[sd]} · ${hm(b[0])} to ${hm(b[1])}</div>
+          <div class="dtitle" style="font-size:16px">${esc(DAY_NAMES[sd])} · ${hm(b[0])} to ${hm(b[1])}</div>
           ${blockTimesHtml(b, si === 0, si === day.length - 1, day.length === 1)}
           <div class="choices">${this._choicesHtml(b[2])}</div>
           ${byHtml(b)}
           <div class="dbtns"><button class="btn split"${b[1] - b[0] < 2 * SNAP ? " disabled" : ""}>Split block</button><button class="btn rmblock"${day.length < 2 ? " disabled" : ""}>Remove block</button></div>
           <div class="dbtns"><button class="btn copyday">Copy day to…</button></div>
-          <div class="chips copyto" style="display:none">${DAY_NAMES.map((n, d) => (d === sd ? "" : `<button class="chip${ed.also.has(d) ? " pick" : ""}" data-also="${d}">${n}</button>`)).join("")}</div>
+          <div class="chips copyto" style="display:none">${DAY_NAMES.map((n, d) => (d === sd ? "" : `<button class="chip${ed.also.has(d) ? " pick" : ""}" data-also="${esc(d)}">${esc(n)}</button>`)).join("")}</div>
           ${tooMany ? `<div class="warnline">${esc(tooMany)}</div>` : ""}
           <div class="dbtns" style="margin-top:auto"><button class="btn cancel">Cancel</button><button class="btn primary save"${tooMany ? " disabled" : ""}>Save</button></div>
         </div>`;

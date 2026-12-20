@@ -79,7 +79,7 @@ import { ScheduleListMixin } from "./schedule-list.js";
 import { ShadowMixin } from "./shadow.js";
 import { STYLE } from "./style.js";
 import { TodayMixin } from "./today.js";
-import { BAD, COLORS, DEFAULTS, INTEGRATION, ROLES, TABS, cssColor, fmt, num } from "./util.js";
+import { BAD, COLORS, DEFAULTS, INTEGRATION, ROLES, TABS, cssColor, esc, fmt, num } from "./util.js";
 
 export class HeatingControlCard extends HTMLElement {
   constructor() {
@@ -172,7 +172,7 @@ export class HeatingControlCard extends HTMLElement {
         <div class="note" id="sched"><ha-icon icon="mdi:calendar-clock"></ha-icon><span>Central heating switch is off</span></div>
         <div class="note" id="warn"><ha-icon icon="mdi:alert"></ha-icon><span id="warnText"></span></div>
         <div class="tabs" id="tabs" role="tablist">
-          ${TABS.map(([v, name]) => `<button role="tab" class="tab${v === "rooms" ? " on" : ""}" data-v="${v}">${name}</button>`).join("")}
+          ${TABS.map(([v, name]) => `<button role="tab" class="tab${v === "rooms" ? " on" : ""}" data-v="${esc(v)}">${esc(name)}</button>`).join("")}
         </div>
         <div class="rooms" id="rooms"></div>
         <div class="todayv" id="todayv"></div>
