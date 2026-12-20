@@ -35,7 +35,7 @@ export const DialogsMixin = {
   },
 
   _opt(name, value, title, small, checked) {
-    return `<label class="opt"><input type="radio" name="${name}" value="${esc(value)}"${checked ? " checked" : ""}><span><b>${esc(title)}</b>${small ? `<small>${esc(small)}</small>` : ""}</span></label>`;
+    return `<label class="opt"><input type="radio" name="${esc(name)}" value="${esc(value)}"${checked ? " checked" : ""}><span><b>${esc(title)}</b>${small ? `<small>${esc(small)}</small>` : ""}</span></label>`;
   },
 
   // "Keep this until" (set_override): on a room with a schedule until a
@@ -233,7 +233,7 @@ export const DialogsMixin = {
     const html = `${this._head("Someone is home", "For visitors Home Assistant doesn't track. Presence is ignored and every room follows its schedule, as if you were home.")}
       <fieldset><legend>Ends</legend>
         ${this._opt("ends", "off", "Until I turn it off", "stays on when you come home and leave again", true)}
-        <label class="opt"><input type="radio" name="ends" value="at"><span><b>At a set time</b><input type="datetime-local" class="at" value="${local}"></span></label>
+        <label class="opt"><input type="radio" name="ends" value="at"><span><b>At a set time</b><input type="datetime-local" class="at" value="${esc(local)}"></span></label>
       </fieldset>
       <div class="dbtns">${on ? `<button class="btn stop">Turn off</button>` : ""}<button class="btn primary start">${on ? "Save" : "Start guest mode"}</button></div>`;
     this._openDialog(html, (d) => {

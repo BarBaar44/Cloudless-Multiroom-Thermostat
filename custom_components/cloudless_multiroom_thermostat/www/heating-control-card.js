@@ -569,7 +569,7 @@
     const value = v === null ? "<b>--</b>" : `<label class="cval"><input type="text" inputmode="decimal" enterkeyhint="done" value="${fmt(v)}" aria-label="Temperature"><span>°</span></label>`;
     return `<div class="cedit"><div><b style="font-size:13px;min-width:0;text-align:left">${esc(label)} · ${esc(p.name)}</b></div>
           ${builtinPreset(pid) ? "" : `<button class="btn nu" style="flex:none">${v === null ? "Use here" : "Not used"}</button>`}
-          <button class="adj cdown" aria-label="Lower"${off}>−</button>${value}<button class="adj cup" aria-label="Raise"${off}>+</button></div>`;
+          <button class="adj cdown" aria-label="Lower"${esc(off)}>−</button>${value}<button class="adj cup" aria-label="Raise"${esc(off)}>+</button></div>`;
   }
   function presetHeadEditor(p) {
     const fixed = builtinPreset(p.id);
@@ -597,8 +597,8 @@
     if (whole) return `<div class="hint">One block for the whole day: split it to get a switch point you can move.</div>`;
     const from = firstBlock ? " disabled" : "";
     const to = lastBlock ? " disabled" : "";
-    return `<div class="trow"><span class="hint">From</span><button class="adj" data-t="0" data-d="-1" aria-label="Start 15 minutes earlier"${from}>−</button><b>${hm(b[0])}</b><button class="adj" data-t="0" data-d="1" aria-label="Start 15 minutes later"${from}>+</button></div>
-          <div class="trow"><span class="hint">To</span><button class="adj" data-t="1" data-d="-1" aria-label="End 15 minutes earlier"${to}>−</button><b>${hm(b[1])}</b><button class="adj" data-t="1" data-d="1" aria-label="End 15 minutes later"${to}>+</button></div>`;
+    return `<div class="trow"><span class="hint">From</span><button class="adj" data-t="0" data-d="-1" aria-label="Start 15 minutes earlier"${esc(from)}>−</button><b>${hm(b[0])}</b><button class="adj" data-t="0" data-d="1" aria-label="Start 15 minutes later"${esc(from)}>+</button></div>
+          <div class="trow"><span class="hint">To</span><button class="adj" data-t="1" data-d="-1" aria-label="End 15 minutes earlier"${esc(to)}>−</button><b>${hm(b[1])}</b><button class="adj" data-t="1" data-d="1" aria-label="End 15 minutes later"${esc(to)}>+</button></div>`;
   }
   function byHtml(b) {
     if (b[2] === "off") return "";
@@ -659,7 +659,7 @@
   }
   function listPointsHtml(blocks, options, P) {
     return blocks.map(
-      ([a, , p, by], i) => `<div class="pt" data-i="${i}">
+      ([a, , p, by], i) => `<div class="pt" data-i="${esc(i)}">
           <input type="time" step="900" aria-label="Time" value="${hm(a)}"${i === 0 ? " disabled" : ""}>
           <select aria-label="Preset">${options.map((k) => `<option value="${esc(k)}"${k === p ? " selected" : ""}>${esc(P[k].name)}${k !== "off" && P[k].temperature === null ? " (not used: Off)" : ""}</option>`).join("")}</select>
           <label class="by" title="Warm by this time: the room starts early"><input type="checkbox" class="bychk"${by ? " checked" : ""}${p === "off" ? " disabled" : ""}>by</label>
@@ -766,7 +766,7 @@
       const cur = this._boilerHours();
       const hours = [.../* @__PURE__ */ new Set([...BOILER_PERIODS, num(this._config.history_hours)])].sort((a, b) => a - b);
       const name = (h) => h % 24 === 0 && h > 24 ? `${h / 24} days` : `${h} h`;
-      return `<div class="chips">${hours.map((h) => `<button class="chip${h === cur ? " on" : ""}" data-h="${h}">${name(h)}</button>`).join("")}</div>`;
+      return `<div class="chips">${hours.map((h) => `<button class="chip${h === cur ? " on" : ""}" data-h="${esc(h)}">${name(h)}</button>`).join("")}</div>`;
     },
     _boilerHtml() {
       const h = this._boilerHist;
@@ -824,7 +824,7 @@
     _boilerZoomBar(t0, t1, p1) {
       if (!this._boilerView) return `<div class="hint">Drag across the chart to zoom in, or ctrl + scroll.</div>`;
       const at = (t) => p1 - t0 > 864e5 ? dayTime(new Date(t).toISOString()) : hhmm(new Date(t).toISOString());
-      const btn = (z, icon, label) => `<button class="zb" data-z="${z}" title="${label}" aria-label="${label}"><ha-icon icon="${icon}"></ha-icon></button>`;
+      const btn = (z, icon, label) => `<button class="zb" data-z="${esc(z)}" title="${esc(label)}" aria-label="${esc(label)}"><ha-icon icon="${esc(icon)}"></ha-icon></button>`;
       return `<div class="bzoom"><span>${esc(at(t0))} – ${esc(t1 >= p1 ? "now" : at(t1))}</span>${btn("left", "mdi:chevron-left", "Earlier")}${btn("right", "mdi:chevron-right", "Later")}${btn("out", "mdi:magnify-minus-outline", "Zoom out")}${btn("reset", "mdi:arrow-expand-horizontal", "Whole period")}</div>`;
     },
     // Zoom and pan over the fetched period; no new fetch, the numbers follow the window.
@@ -928,7 +928,7 @@
       const rows = lanes.map((l) => {
         const bars = ROOM_LANES.flatMap(
           ([role]) => (l.roles[role] || []).map(
-            ([a, b]) => `<i class="${role}" data-s="${role}" style="left:${pct(a).toFixed(2)}%;width:${(pct(b) - pct(a)).toFixed(2)}%"></i>`
+            ([a, b]) => `<i class="${esc(role)}" data-s="${esc(role)}" style="left:${pct(a).toFixed(2)}%;width:${(pct(b) - pct(a)).toFixed(2)}%"></i>`
           )
         ).join("");
         return `<div class="rlane" role="button" data-e="${esc(l.entity)}">${bars}<span>${esc(l.label)}</span></div>`;
@@ -972,7 +972,7 @@
     _boilerBands(st, t0, t1) {
       const pct = (t) => (t - t0) / (t1 - t0) * 100;
       const bars = (cls, spans) => spans.map(
-        ([a, b]) => `<i class="${cls}" data-s="${cls}" style="left:${pct(a).toFixed(2)}%;width:${(pct(b) - pct(a)).toFixed(2)}%"></i>`
+        ([a, b]) => `<i class="${esc(cls)}" data-s="${esc(cls)}" style="left:${pct(a).toFixed(2)}%;width:${(pct(b) - pct(a)).toFixed(2)}%"></i>`
       );
       return [...bars("dem", st.dem), ...bars("fire", st.burn), ...bars("dhw", st.dhw)].join("");
     },
@@ -984,10 +984,10 @@
     _chart(series, t0, t1, lo, hi, unit, bands, entity, small = false) {
       const H = 100;
       const paths = series.filter(([, p]) => p.length).map(
-        ([cls, p]) => `<path class="${cls}" data-s="${cls}" d="${linePath(p, t0, t1, lo, hi, H, cls === "set")}"></path>`
+        ([cls, p]) => `<path class="${esc(cls)}" data-s="${esc(cls)}" d="${linePath(p, t0, t1, lo, hi, H, cls === "set")}"></path>`
       ).join("");
       const mid = Math.round((lo + hi) / 2);
-      return `<div class="blane"${small ? ` data-s="${series[0][0]}"` : ""}><div class="baxis"><span>${hi}${unit}</span><span>${mid}${unit}</span><span>${lo}${unit}</span></div><div class="bchart${small ? " small" : ""}" role="button" data-e="${esc(entity || "")}">${bands}<svg viewBox="0 0 100 ${H}" preserveAspectRatio="none">${paths}</svg></div></div>`;
+      return `<div class="blane"${small ? ` data-s="${esc(series[0][0])}"` : ""}><div class="baxis"><span>${esc(hi)}${esc(unit)}</span><span>${esc(mid)}${esc(unit)}</span><span>${esc(lo)}${esc(unit)}</span></div><div class="bchart${small ? " small" : ""}" role="button" data-e="${esc(entity || "")}">${bands}<svg viewBox="0 0 100 ${esc(H)}" preserveAspectRatio="none">${paths}</svg></div></div>`;
     },
     // The legend, each item a toggle: one tap hides or shows that line, band or room role.
     _boilerLegend(pts, rooms) {
@@ -1003,7 +1003,7 @@
       ].filter(([, , k]) => pts[k].length).concat(rooms ? ROOM_LANES.map(([role, text]) => [role, text]) : []);
       const hide = this._boilerHide;
       const items = rows.map(
-        ([k, text]) => `<button class="lg${hide.has(k) ? " off" : ""}" data-k="${k}" aria-pressed="${!hide.has(k)}"><i class="${k}"></i>${esc(text)}</button>`
+        ([k, text]) => `<button class="lg${hide.has(k) ? " off" : ""}" data-k="${esc(k)}" aria-pressed="${!hide.has(k)}"><i class="${esc(k)}"></i>${esc(text)}</button>`
       );
       return `<div class="blegend">${items.join("")}</div>`;
     },
@@ -1046,7 +1046,7 @@
       <button class="dclose" aria-label="Close"><ha-icon icon="mdi:close"></ha-icon></button></div>`;
     },
     _opt(name, value, title, small, checked) {
-      return `<label class="opt"><input type="radio" name="${name}" value="${esc(value)}"${checked ? " checked" : ""}><span><b>${esc(title)}</b>${small ? `<small>${esc(small)}</small>` : ""}</span></label>`;
+      return `<label class="opt"><input type="radio" name="${esc(name)}" value="${esc(value)}"${checked ? " checked" : ""}><span><b>${esc(title)}</b>${small ? `<small>${esc(small)}</small>` : ""}</span></label>`;
     },
     // "Keep this until" (set_override): on a room with a schedule until a
     // schedule change, with scheduling off for the room's own time.
@@ -1225,7 +1225,7 @@
       const html = `${this._head("Someone is home", "For visitors Home Assistant doesn't track. Presence is ignored and every room follows its schedule, as if you were home.")}
       <fieldset><legend>Ends</legend>
         ${this._opt("ends", "off", "Until I turn it off", "stays on when you come home and leave again", true)}
-        <label class="opt"><input type="radio" name="ends" value="at"><span><b>At a set time</b><input type="datetime-local" class="at" value="${local}"></span></label>
+        <label class="opt"><input type="radio" name="ends" value="at"><span><b>At a set time</b><input type="datetime-local" class="at" value="${esc(local)}"></span></label>
       </fieldset>
       <div class="dbtns">${on ? `<button class="btn stop">Turn off</button>` : ""}<button class="btn primary start">${on ? "Save" : "Start guest mode"}</button></div>`;
       this._openDialog(html, (d) => {
@@ -1364,12 +1364,12 @@
       box.innerHTML = `
       <div class="lsec"><h4>Now</h4>${this._learnNow(L)}</div>
       <div class="lsec"><h4>Progress</h4>${this._learnProgress(L)}</div>
-      <div class="lsec"><h4>Warm-ups, last ${HISTORY_DAYS} days</h4>${this._learnHistory()}</div>
+      <div class="lsec"><h4>Warm-ups, last ${esc(HISTORY_DAYS)} days</h4>${this._learnHistory()}</div>
       ${this._learnModels(L)}`;
       box.querySelectorAll("[data-e]").forEach((el) => el.addEventListener("click", () => this._moreInfo(el.dataset.e)));
     },
     _learnLine(entityId, icon, main, sub) {
-      return `<div class="litem" role="button" data-e="${esc(entityId)}"><ha-icon icon="${icon}"></ha-icon><span>${esc(main)}${sub ? `<small>${esc(sub)}</small>` : ""}</span></div>`;
+      return `<div class="litem" role="button" data-e="${esc(entityId)}"><ha-icon icon="${esc(icon)}"></ha-icon><span>${esc(main)}${sub ? `<small>${esc(sub)}</small>` : ""}</span></div>`;
     },
     _learnNow(L) {
       const lines = [];
@@ -1412,7 +1412,7 @@
       const recs = h.records;
       const topUps = recs.filter(isTopUp).length;
       const used = recs.filter((r) => r.valid && !isTopUp(r)).length;
-      const head = `<div class="dsub">${plural(recs.length - topUps, "warm-up")} (${used} used for the advice), ${plural(topUps, "top-up")}</div>`;
+      const head = `<div class="dsub">${plural(recs.length - topUps, "warm-up")} (${esc(used)} used for the advice), ${plural(topUps, "top-up")}</div>`;
       const rows = recs.slice(-HISTORY_ROWS).reverse().map((r) => {
         const kind = isTopUp(r) ? "Top-up" : "Warm-up";
         let detail;
@@ -1423,7 +1423,7 @@
           if (over !== null) text += ` · overshoot ${over >= 0 ? "+" : ""}${fmt(over)}°`;
           detail = `<small>${esc(text)}</small>`;
         }
-        return `<div class="wrow${r.valid ? "" : " skip"}"><b>${esc(dayTime(r.start))}</b><span>${esc(r.area || "")} · ${kind}${detail}</span></div>`;
+        return `<div class="wrow${r.valid ? "" : " skip"}"><b>${esc(dayTime(r.start))}</b><span>${esc(r.area || "")} · ${esc(kind)}${detail}</span></div>`;
       }).join("");
       return head + rows;
     },
@@ -1479,7 +1479,7 @@
       const editor = st.head !== null ? presetHeadEditor(st.presets[st.head]) : st.cell ? presetCellEditor(st) : "";
       const html = `${this._head("Presets", "Heating system")}
         <div class="pgrid" style="grid-template-columns: minmax(90px,1.4fr) repeat(${st.presets.length}, minmax(64px,1fr))">
-          <span></span>${st.presets.map((p, i) => `<button class="ph" data-h="${i}"><i style="background:${esc(p.color)}"></i>${esc(p.name)}</button>`).join("")}
+          <span></span>${st.presets.map((p, i) => `<button class="ph" data-h="${esc(i)}"><i style="background:${esc(p.color)}"></i>${esc(p.name)}</button>`).join("")}
           ${rooms.map((r) => `<span class="rn">${esc(r.label)}</span>${st.presets.map((p) => presetCell(st, r, p)).join("")}`).join("")}
         </div>
         <div class="hint">Tap a temperature to change it, or a preset to rename it, pick its colour or remove it. Not used means Off in that room.</div>
@@ -1848,7 +1848,7 @@
       const now = /* @__PURE__ */ new Date();
       const nowMin = now.getHours() * 60 + now.getMinutes();
       const pct = (m) => `${Math.max(0, Math.min(1440, m)) / 1440 * 100}%`;
-      const box = (from, to, cls, bg = "") => `<i class="${cls}" style="left:${pct(from)};width:${pct(to - from)}${bg ? `;background:${bg}` : ""}"></i>`;
+      const box = (from, to, cls, bg = "") => `<i class="${esc(cls)}" style="left:${pct(from)};width:${pct(to - from)}${bg ? `;background:${esc(bg)}` : ""}"></i>`;
       let html = blocks.map(([from, to, p]) => {
         const notUsed = p !== "off" && P[p] && P[p].temperature === null;
         return box(from, to, "blk", esc(notUsed ? P.off.color : (P[p] || P.off).color));
@@ -2017,9 +2017,9 @@
       const sel = ed.sel[0] === day ? ed.sel[1] : -1;
       const bars = this._bars(blocks, ed.P).replace(
         /<b data-i="(\d+)"/g,
-        (all, i) => Number(i) === sel ? `<b class="sel" data-i="${i}"` : all
+        (all, i) => Number(i) === sel ? `<b class="sel" data-i="${esc(i)}"` : all
       );
-      const grips = blocks.slice(1).map(([a], k) => `<i class="g" data-k="${k + 1}" style="left:${a / 1440 * 100}%"></i>`).join("");
+      const grips = blocks.slice(1).map(([a], k) => `<i class="g" data-k="${esc(k + 1)}" style="left:${a / 1440 * 100}%"></i>`).join("");
       return bars + grips;
     },
     // One pointer model for the week grid: press near a switch point drags it,
@@ -2459,7 +2459,7 @@
         const notUsed = id !== "off" && p.temperature === null;
         const t = id === "off" ? "Off" : notUsed ? "not used · Off" : `${fmt(p.temperature)}°`;
         const bg = id === current ? `background:${esc(this._presetColor(P, id))};color:${id === "off" ? "#c8c8c8" : "#1c1c1c"}` : "";
-        return `<button class="choice" data-p="${esc(id)}" style="${bg}">${esc(p.name)}<small>${t}</small></button>`;
+        return `<button class="choice" data-p="${esc(id)}" style="${esc(bg)}">${esc(p.name)}<small>${esc(t)}</small></button>`;
       }).join("");
     },
     _tooMany() {
@@ -2503,10 +2503,10 @@
       const P = ed.P;
       const hint = ed.tool ? `Painting ${esc(P[ed.tool].name)}: drag over a day, or down over more days` : "Drag a preset onto a day, or tap it and drag over the days";
       return `<div>
-          <div class="chips" style="margin-bottom:10px"><span class="hint" style="align-self:center">${hint}</span>
+          <div class="chips" style="margin-bottom:10px"><span class="hint" style="align-self:center">${esc(hint)}</span>
             ${palette.map((k) => `<button class="chip${ed.tool === k ? " pick" : ""}" data-tool="${esc(k)}" aria-pressed="${ed.tool === k}"><i style="display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;background:${esc(this._presetColor(P, k))}"></i>${esc(P[k].name)}</button>`).join("")}</div>
           <div class="ticks"><span>00</span><span>03</span><span>06</span><span>09</span><span>12</span><span>15</span><span>18</span><span>21</span><span>24</span></div>
-          <div class="lanes">${ed.days.map((blocks, d) => `<div class="lane" data-d="${d}"><span class="dl" data-d="${d}" title="Drag onto other days to copy">${DAY_NAMES[d]}</span><div class="bar ed" data-d="${d}">${this._edBar(blocks, d)}</div></div>`).join("")}</div>
+          <div class="lanes">${ed.days.map((blocks, d) => `<div class="lane" data-d="${esc(d)}"><span class="dl" data-d="${esc(d)}" title="Drag onto other days to copy">${esc(DAY_NAMES[d])}</span><div class="bar ed" data-d="${esc(d)}">${this._edBar(blocks, d)}</div></div>`).join("")}</div>
           <div class="hint" style="margin-top:8px">Drag a white switch point to change its time, or drag a block to move it. Tap a block to select it; tap it again to split it there. Drag a day's name onto other days to copy it. Everything snaps to 15 minutes.</div>
         </div>`;
     },
@@ -2518,13 +2518,13 @@
       const tooMany = this._tooMany();
       return `<div class="panel">
           <div class="dsub">Selected block</div>
-          <div class="dtitle" style="font-size:16px">${DAY_NAMES[sd]} · ${hm(b[0])} to ${hm(b[1])}</div>
+          <div class="dtitle" style="font-size:16px">${esc(DAY_NAMES[sd])} · ${hm(b[0])} to ${hm(b[1])}</div>
           ${blockTimesHtml(b, si === 0, si === day.length - 1, day.length === 1)}
           <div class="choices">${this._choicesHtml(b[2])}</div>
           ${byHtml(b)}
           <div class="dbtns"><button class="btn split"${b[1] - b[0] < 2 * SNAP ? " disabled" : ""}>Split block</button><button class="btn rmblock"${day.length < 2 ? " disabled" : ""}>Remove block</button></div>
           <div class="dbtns"><button class="btn copyday">Copy day to…</button></div>
-          <div class="chips copyto" style="display:none">${DAY_NAMES.map((n, d) => d === sd ? "" : `<button class="chip${ed.also.has(d) ? " pick" : ""}" data-also="${d}">${n}</button>`).join("")}</div>
+          <div class="chips copyto" style="display:none">${DAY_NAMES.map((n, d) => d === sd ? "" : `<button class="chip${ed.also.has(d) ? " pick" : ""}" data-also="${esc(d)}">${esc(n)}</button>`).join("")}</div>
           ${tooMany ? `<div class="warnline">${esc(tooMany)}</div>` : ""}
           <div class="dbtns" style="margin-top:auto"><button class="btn cancel">Cancel</button><button class="btn primary save"${tooMany ? " disabled" : ""}>Save</button></div>
         </div>`;
@@ -2544,13 +2544,13 @@
       const tooMany = this._tooMany();
       const html = `${this._head(ed.label, ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][day])}
       <div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1">${this._roomChipsHtml()}</div>${this._undoHtml()}</div>
-      <div class="chips">${DAY_NAMES.map((n, d) => `<button class="chip${d === day ? " on" : ""}" data-day="${d}">${n}</button>`).join("")}</div>
+      <div class="chips">${DAY_NAMES.map((n, d) => `<button class="chip${d === day ? " on" : ""}" data-day="${esc(d)}">${esc(n)}</button>`).join("")}</div>
       <div><div class="bar" style="height:22px;cursor:default">${this._bars(blocks, P, false)}</div>
         <div class="ticks" style="margin-left:0"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div></div>
       <fieldset><legend>Switch points</legend><div class="pts">
         ${listPointsHtml(blocks, options, P)}
       </div><button class="btn addpt" style="margin-top:6px">+ Add switch point</button></fieldset>
-      <fieldset><legend>Also use for</legend><div class="chips">${DAY_NAMES.map((n, d) => d === day ? "" : `<button class="chip${ed.also.has(d) ? " pick" : ""}" data-also="${d}">${n}</button>`).join("")}</div></fieldset>
+      <fieldset><legend>Also use for</legend><div class="chips">${DAY_NAMES.map((n, d) => d === day ? "" : `<button class="chip${ed.also.has(d) ? " pick" : ""}" data-also="${esc(d)}">${esc(n)}</button>`).join("")}</div></fieldset>
       ${tooMany ? `<div class="warnline">${esc(tooMany)}</div>` : ""}
       <div class="dbtns"><button class="btn cancel">Cancel</button><button class="btn primary save"${tooMany ? " disabled" : ""}>Save${ed.also.size ? ` ${[day, ...ed.also].sort().map((d) => DAY_NAMES[d]).join(" + ")}` : ""}</button></div>`;
       this._openDialog(html, (d) => {
@@ -2770,8 +2770,8 @@
       const row = (k) => {
         const cells = today[k].map(
           ([would, did], i) => [
-            would ? `<rect class="sw" x="${i}" y="0" width="1" height="4" opacity="${fmt(Math.min(would / 15, 1), 2)}"/>` : "",
-            did ? `<rect class="sd" x="${i}" y="5" width="1" height="4" opacity="${fmt(Math.min(did / 15, 1), 2)}"/>` : ""
+            would ? `<rect class="sw" x="${esc(i)}" y="0" width="1" height="4" opacity="${fmt(Math.min(would / 15, 1), 2)}"/>` : "",
+            did ? `<rect class="sd" x="${esc(i)}" y="5" width="1" height="4" opacity="${fmt(Math.min(did / 15, 1), 2)}"/>` : ""
           ].join("")
         ).join("");
         const name = k === "_house" ? "House" : names[k] || k;
@@ -2799,7 +2799,7 @@
       const rows = [
         ...(r.missing || []).map((k) => `<div class="srow"><b></b><span>${esc(texts[k] || k)}</span></div>`),
         ...(r.rooms || []).map(
-          (x) => `<div class="srow"><b>${esc(x.room)}</b><span>${x.warm_ups} of ${r.needed} warm-ups learned</span></div>`
+          (x) => `<div class="srow"><b>${esc(x.room)}</b><span>${esc(x.warm_ups)} of ${esc(r.needed)} warm-ups learned</span></div>`
         )
       ].join("");
       return `<div class="lsec"><h4>Before Control</h4>${rows}</div>`;
@@ -2815,7 +2815,7 @@
       const wouldRows = this._shadowWould(a.would);
       const names = Object.fromEntries(Object.entries(week.rooms || {}).map(([k, r]) => [k, r.name]));
       return `
-      <div class="lsec"><h4>Last ${house.days || 0} ${house.days === 1 ? "day" : "days"}, measured</h4>
+      <div class="lsec"><h4>Last ${esc(house.days || 0)} ${house.days === 1 ? "day" : "days"}, measured</h4>
         ${this._shadowHouse(house, a.heating_from, a.estimates)}${rooms.map((r) => this._shadowRoom(r)).join("")}</div>
       ${this._shadowReadiness(a.readiness)}
       ${this._shadowToday(a.today, names)}
@@ -3190,7 +3190,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
     _bars(blocks, P, label = true) {
       return blocks.map(([a, e, p], i) => {
         const lab = label && e - a >= 120 && P[p] ? esc(P[p].name) : "";
-        return `<b data-i="${i}" style="left:${a / 1440 * 100}%;width:${(e - a) / 1440 * 100}%;background:${esc(this._presetColor(P, p))};color:${p === "off" ? "#c8c8c8" : "#1c1c1c"}">${lab}</b>`;
+        return `<b data-i="${esc(i)}" style="left:${a / 1440 * 100}%;width:${(e - a) / 1440 * 100}%;background:${esc(this._presetColor(P, p))};color:${p === "off" ? "#c8c8c8" : "#1c1c1c"}">${lab}</b>`;
       }).join("");
     },
     _renderWeek(scheduled) {
@@ -3222,7 +3222,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       <div class="chips">${withWeek.map((r) => `<button class="chip${r.entity === this._weekRoom ? " on" : ""}" data-e="${esc(r.entity)}">${esc(r.label)}</button>`).join("")}</div>
       <div class="legend">${[...used].map((p) => `<span><i style="background:${esc(this._presetColor(P, p))}"></i>${esc(P[p] ? P[p].name : p)}${P[p] && P[p].temperature !== null && p !== "off" ? ` ${fmt(P[p].temperature)}°` : ""}</span>`).join("")}</div>
       <div class="ticks"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
-      <div class="lanes">${days.map((b, d) => `<div class="lane${d === today ? " today" : ""}" data-d="${d}"><span>${DAY_NAMES[d]}</span><div class="bar" role="button" aria-label="Edit ${DAY_NAMES[d]}">${this._bars(b, P)}</div></div>`).join("")}</div>
+      <div class="lanes">${days.map((b, d) => `<div class="lane${d === today ? " today" : ""}" data-d="${esc(d)}"><span>${esc(DAY_NAMES[d])}</span><div class="bar" role="button" aria-label="Edit ${esc(DAY_NAMES[d])}">${this._bars(b, P)}</div></div>`).join("")}</div>
       ${a.drives_heat_source === false ? `<div class="hint along"><ha-icon icon="mdi:radiator" style="--mdc-icon-size:14px;vertical-align:-2px"></ha-icon> ${esc(ALONG_TEXT)}</div>` : ""}
       <div class="hint">Tap a day to edit it. Away and open windows still win over the schedule.</div>
       <div class="dbtns"><button class="btn presets">Presets</button><button class="btn copy">Copy to room…</button>${a.schedule_state === "off" ? `<button class="btn on">Turn schedule on</button>` : `<button class="btn off">Turn off schedule</button>`}</div>`;
@@ -3270,7 +3270,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       const lanes = rooms.map((r) => this._todayLane(r, now, coming));
       const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
       box.innerHTML = `
-      <div class="dsub">Today · ${days[now.getDay()]}</div>
+      <div class="dsub">Today · ${esc(days[now.getDay()])}</div>
       <div class="ticks tticks"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
       <div class="lanes">${lanes.join("")}</div>
       <div class="coming"><h4>Coming up</h4>${comingHtml(coming)}</div>`;
@@ -3405,7 +3405,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
         <div class="note" id="sched"><ha-icon icon="mdi:calendar-clock"></ha-icon><span>Central heating switch is off</span></div>
         <div class="note" id="warn"><ha-icon icon="mdi:alert"></ha-icon><span id="warnText"></span></div>
         <div class="tabs" id="tabs" role="tablist">
-          ${TABS.map(([v, name]) => `<button role="tab" class="tab${v === "rooms" ? " on" : ""}" data-v="${v}">${name}</button>`).join("")}
+          ${TABS.map(([v, name]) => `<button role="tab" class="tab${v === "rooms" ? " on" : ""}" data-v="${esc(v)}">${esc(name)}</button>`).join("")}
         </div>
         <div class="rooms" id="rooms"></div>
         <div class="todayv" id="todayv"></div>

@@ -41,7 +41,7 @@ export const PresetsMixin = {
     const editor = st.head !== null ? presetHeadEditor(st.presets[st.head]) : st.cell ? presetCellEditor(st) : "";
     const html = `${this._head("Presets", "Heating system")}
         <div class="pgrid" style="grid-template-columns: minmax(90px,1.4fr) repeat(${st.presets.length}, minmax(64px,1fr))">
-          <span></span>${st.presets.map((p, i) => `<button class="ph" data-h="${i}"><i style="background:${esc(p.color)}"></i>${esc(p.name)}</button>`).join("")}
+          <span></span>${st.presets.map((p, i) => `<button class="ph" data-h="${esc(i)}"><i style="background:${esc(p.color)}"></i>${esc(p.name)}</button>`).join("")}
           ${rooms.map((r) => `<span class="rn">${esc(r.label)}</span>${st.presets.map((p) => presetCell(st, r, p)).join("")}`).join("")}
         </div>
         <div class="hint">Tap a temperature to change it, or a preset to rename it, pick its colour or remove it. Not used means Off in that room.</div>

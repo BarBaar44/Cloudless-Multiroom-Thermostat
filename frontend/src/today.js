@@ -17,7 +17,7 @@ export const TodayMixin = {
     return blocks
       .map(([a, e, p], i) => {
         const lab = label && e - a >= 120 && P[p] ? esc(P[p].name) : "";
-        return `<b data-i="${i}" style="left:${(a / 1440) * 100}%;width:${((e - a) / 1440) * 100}%;background:${esc(this._presetColor(P, p))};color:${p === "off" ? "#c8c8c8" : "#1c1c1c"}">${lab}</b>`;
+        return `<b data-i="${esc(i)}" style="left:${(a / 1440) * 100}%;width:${((e - a) / 1440) * 100}%;background:${esc(this._presetColor(P, p))};color:${p === "off" ? "#c8c8c8" : "#1c1c1c"}">${lab}</b>`;
       })
       .join("");
   },
@@ -51,7 +51,7 @@ export const TodayMixin = {
       <div class="chips">${withWeek.map((r) => `<button class="chip${r.entity === this._weekRoom ? " on" : ""}" data-e="${esc(r.entity)}">${esc(r.label)}</button>`).join("")}</div>
       <div class="legend">${[...used].map((p) => `<span><i style="background:${esc(this._presetColor(P, p))}"></i>${esc(P[p] ? P[p].name : p)}${P[p] && P[p].temperature !== null && p !== "off" ? ` ${fmt(P[p].temperature)}°` : ""}</span>`).join("")}</div>
       <div class="ticks"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
-      <div class="lanes">${days.map((b, d) => `<div class="lane${d === today ? " today" : ""}" data-d="${d}"><span>${DAY_NAMES[d]}</span><div class="bar" role="button" aria-label="Edit ${DAY_NAMES[d]}">${this._bars(b, P)}</div></div>`).join("")}</div>
+      <div class="lanes">${days.map((b, d) => `<div class="lane${d === today ? " today" : ""}" data-d="${esc(d)}"><span>${esc(DAY_NAMES[d])}</span><div class="bar" role="button" aria-label="Edit ${esc(DAY_NAMES[d])}">${this._bars(b, P)}</div></div>`).join("")}</div>
       ${a.drives_heat_source === false ? `<div class="hint along"><ha-icon icon="mdi:radiator" style="--mdc-icon-size:14px;vertical-align:-2px"></ha-icon> ${esc(ALONG_TEXT)}</div>` : ""}
       <div class="hint">Tap a day to edit it. Away and open windows still win over the schedule.</div>
       <div class="dbtns"><button class="btn presets">Presets</button><button class="btn copy">Copy to room…</button>${
@@ -104,7 +104,7 @@ export const TodayMixin = {
     const lanes = rooms.map((r) => this._todayLane(r, now, coming));
     const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
     box.innerHTML = `
-      <div class="dsub">Today · ${days[now.getDay()]}</div>
+      <div class="dsub">Today · ${esc(days[now.getDay()])}</div>
       <div class="ticks tticks"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
       <div class="lanes">${lanes.join("")}</div>
       <div class="coming"><h4>Coming up</h4>${comingHtml(coming)}</div>`;

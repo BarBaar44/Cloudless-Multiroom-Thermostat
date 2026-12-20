@@ -18,7 +18,7 @@ Run from the repo root. Install: `pip install -r requirements_test.txt`, and `cd
 - Lint: `ruff check custom_components tests dev` and `ruff format --check custom_components tests dev`. Max function complexity 10: split, do not raise it.
 - Types: `mypy` (strict, every function fully annotated).
 - Shell: `shellcheck dev/vm/*.sh`. shellcheck-py is unpinned in CI, so new releases can turn lint red.
-- Card, in `frontend/`: `npm run build` after every change in `src/` (CI runs `npm run build:check`), `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test`, `npm run coverage`. Also `node --check` on the built card file.
+- Card, in `frontend/`: `npm run build` after every change in `src/` (CI runs `npm run build:check`), `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test`, `npm run coverage`. Also `node --check` on the built card file. `npm run lint` includes the rule `card/escaped-html` (`frontend/eslint-rules/`): every `${...}` in an HTML template must be `esc(...)`, a number formatter or an audited HTML builder. Wrap new values in `esc()`; extend the allow-lists in the rule only for a helper that escapes inside itself.
 
 ## Rules for every change
 

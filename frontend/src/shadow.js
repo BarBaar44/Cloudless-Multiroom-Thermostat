@@ -104,10 +104,10 @@ export const ShadowMixin = {
         .map(([would, did], i) =>
           [
             would
-              ? `<rect class="sw" x="${i}" y="0" width="1" height="4" opacity="${fmt(Math.min(would / 15, 1), 2)}"/>`
+              ? `<rect class="sw" x="${esc(i)}" y="0" width="1" height="4" opacity="${fmt(Math.min(would / 15, 1), 2)}"/>`
               : "",
             did
-              ? `<rect class="sd" x="${i}" y="5" width="1" height="4" opacity="${fmt(Math.min(did / 15, 1), 2)}"/>`
+              ? `<rect class="sd" x="${esc(i)}" y="5" width="1" height="4" opacity="${fmt(Math.min(did / 15, 1), 2)}"/>`
               : "",
           ].join(""),
         )
@@ -144,7 +144,7 @@ export const ShadowMixin = {
       ...(r.missing || []).map((k) => `<div class="srow"><b></b><span>${esc(texts[k] || k)}</span></div>`),
       ...(r.rooms || []).map(
         (x) =>
-          `<div class="srow"><b>${esc(x.room)}</b><span>${x.warm_ups} of ${r.needed} warm-ups learned</span></div>`,
+          `<div class="srow"><b>${esc(x.room)}</b><span>${esc(x.warm_ups)} of ${esc(r.needed)} warm-ups learned</span></div>`,
       ),
     ].join("");
     return `<div class="lsec"><h4>Before Control</h4>${rows}</div>`;
@@ -164,7 +164,7 @@ export const ShadowMixin = {
     const wouldRows = this._shadowWould(a.would);
     const names = Object.fromEntries(Object.entries(week.rooms || {}).map(([k, r]) => [k, r.name]));
     return `
-      <div class="lsec"><h4>Last ${house.days || 0} ${house.days === 1 ? "day" : "days"}, measured</h4>
+      <div class="lsec"><h4>Last ${esc(house.days || 0)} ${house.days === 1 ? "day" : "days"}, measured</h4>
         ${this._shadowHouse(house, a.heating_from, a.estimates)}${rooms.map((r) => this._shadowRoom(r)).join("")}</div>
       ${this._shadowReadiness(a.readiness)}
       ${this._shadowToday(a.today, names)}
