@@ -1,8 +1,9 @@
 // Card translations (#332). The English text is the key: `tr("Heating off")`. A language is one file
-// (i18n-nl.js: { "English text": "vertaling" }) added to LANGS below; a text it lacks shows in English.
+// (translations/nl.json: { "English text": "vertaling" }, kept in Weblate) added to LANGS below; a text it
+// lacks shows in English. translations/en.json is the Weblate source file: `npm run i18n:en` writes it.
 // {name} in a text is filled from the second argument: tr("{room} waiting", { room }).
 // The HTML of the card is built from strings, so wrap every tr() in esc() there (lint rule card/escaped-html).
-import { NL } from "./i18n-nl.js";
+import NL from "../translations/nl.json";
 
 const LANGS = { nl: NL };
 let lang = "en";

@@ -4,6 +4,7 @@
   "description": "Development only: the sources (src/), build (esbuild) and checks (ESLint, Prettier, TypeScript check, c8 coverage) of the Heating Control Card. `npm run build` bundles src/ into custom_components/cloudless_multiroom_thermostat/www/heating-control-card.js, the one file the integration serves. The card has no runtime dependencies.",
   "scripts": {
     "build": "node build.mjs",
+    "i18n:en": "node i18n-keys.js",
     "build:check": "node build.mjs --check",
     "test": "node tests/heating-control-card.test.js && node tests/escaped-html-rule.test.js && node tests/i18n.test.js",
     "lint": "cd .. && frontend/node_modules/.bin/eslint -c frontend/eslint.config.mjs frontend/src frontend/tests frontend/build.mjs frontend/eslint-rules",

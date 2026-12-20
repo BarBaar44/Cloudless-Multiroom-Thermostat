@@ -3,8 +3,8 @@
  * Built file, do not edit. The sources are in frontend/src/; build with `npm run build` in frontend/.
  */
 (() => {
-  // src/i18n-nl.js
-  var NL = {
+  // translations/nl.json
+  var nl_default = {
     "Drives the boiler": "Stuurt de ketel aan",
     "Calls for heat": "Vraagt warmte",
     "Heats along": "Verwarmt mee",
@@ -389,7 +389,7 @@
   };
 
   // src/i18n.js
-  var LANGS = { nl: NL };
+  var LANGS = { nl: nl_default };
   var lang = "en";
   function setLanguage(code) {
     const base = String(code || "en").toLowerCase().split(/[-_]/)[0];

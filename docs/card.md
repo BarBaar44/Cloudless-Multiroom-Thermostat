@@ -199,7 +199,7 @@ Missing entities just leave their part out: without a flame entity, central heat
 
 ## Language
 
-The card follows the language of your Home Assistant profile: English and Dutch. Another language shows English. A title you set in the card settings and the names of your presets stay as you typed them; the default title "Heating" becomes "Verwarming" in Dutch. To add a language, see [Translating](translating.md#card).
+The card follows the language of your Home Assistant profile: English and Dutch. Another language shows English. A title you set in the card settings and the names of your presets stay as you typed them; the default title "Heating" becomes "Verwarming" in Dutch. The texts are translated in Weblate; to add a language, see [Translating](translating.md#card).
 
 ## Common questions
 
