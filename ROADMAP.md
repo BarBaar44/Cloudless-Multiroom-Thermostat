@@ -171,6 +171,7 @@ Released 2026-12-19. Try the integration next to your current heating before it 
 - **Stop early: daytime reheats and before a cooler preset** ([#164](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/164)): end a top-up at target minus the coast predicted by the hold profile, so a warm room lands on target instead of above it. Opt-in, with the same guardrails as applying the PID advice. The same prediction stops heating before a switch point to a cooler preset when the room will coast to the end within a set margin (moved from v2.2.0, and from v2.3 to keep that release small).
 - **Home Assistant quality scale Gold** ([#363](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/363)): translated error messages, icons in `icons.json`, and a reconfigure flow for the heat source.
 - **v2.4.1, 2026-12-20:** warm-ups and top-ups fitted before the #353 fix are fitted again with the flow water temperature ([#396](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/396))
+- **v2.4.2, 2026-12-21:** the card is built from one source file per part, same single file and address, nothing changes for you ([#374](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/374))
 
 ### v2.5: heat pump ready, fewer boiler starts
 

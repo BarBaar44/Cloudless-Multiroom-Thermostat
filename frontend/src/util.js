@@ -1,4 +1,4 @@
-export const VERSION = "2.4.1";
+export const VERSION = "2.4.2";
 
 export const INTEGRATION = "cloudless_multiroom_thermostat";
 // The integration's learning entities (translation key: what the Learning view calls it).
