@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Short cycling: opt-in rooms take the excess heat** ([#344](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/344)). When a small room alone asks for heat, the boiler fires at its minimum output, overshoots and restarts every few minutes. Two new room settings (Advanced): **Radiator output** and **May take excess heat**. When the room that drives the boiler can't take the learned minimum power, opted-in rooms below their warm temperature open along; if none can help, the small room waits (at most 30 minutes, never when a degree or more below target). Off by default; see [Rooms](docs/rooms.md#may-take-excess-heat).
 - **Under the hood: the card's code is split into modules** ([#374](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/374)). The card is built from one source file per part (rows, boiler view, learning view, schedule editor, dialogs) into the same single file as before, at the same address. Nothing changes in how it looks or works.
 
 ## 2.4.1
