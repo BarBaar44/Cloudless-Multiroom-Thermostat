@@ -211,4 +211,4 @@ Missing entities just leave their part out: without a flame entity, central heat
 
 ## Development
 
-The card is one file without a build step: [`custom_components/cloudless_multiroom_thermostat/www/heating-control-card.js`](../custom_components/cloudless_multiroom_thermostat/www/heating-control-card.js). Its tests run in jsdom: `cd frontend && npm install && npm test`. CI runs them on every change.
+The card's sources are ES modules in [`frontend/src/`](../frontend/src/), one per part of the card (rows, boiler view, learning view, schedule editor, dialogs, settings editor). `cd frontend && npm install && npm run build` bundles them with esbuild into the one file the integration serves, [`custom_components/cloudless_multiroom_thermostat/www/heating-control-card.js`](../custom_components/cloudless_multiroom_thermostat/www/heating-control-card.js); commit that file with the sources, CI checks that it matches. The tests run in jsdom against the built file: `npm test`.

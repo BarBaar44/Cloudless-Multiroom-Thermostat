@@ -1,0 +1,216 @@
+export const VERSION = "2.4.1";
+
+export const INTEGRATION = "cloudless_multiroom_thermostat";
+// The integration's learning entities (translation key: what the Learning view calls it).
+export const LEARN_KEYS = {
+  learn_progress: "progress",
+  learn_warm_up: "warm_up",
+  learn_recommendation: "advice",
+  learn_night_prediction: "night",
+  learn_heat_up_model: "heatup",
+  learn_hold_profile: "hold",
+  learn_heating_curve: "curve",
+  learn_boiler_min_power: "minpower",
+  learning: "events",
+};
+export const LEARN_FEATURES = [
+  ["gas", "Gas per degree-day"],
+  ["night", "Night cooldown model"],
+  ["pid", "PID advice"],
+];
+// Why a warm-up isn't used for the advice (invalid_reasons), in words
+export const SKIP_TEXT = {
+  too_short: "too short",
+  other_room: "not the room to follow",
+  winner_changed: "another room took over",
+  target_changed: "target changed by hand",
+  schedule_changed: "schedule changed",
+  garden_doors: "window open",
+  hot_water: "long hot water run",
+  target_not_reached: "target not reached",
+  max_ch_changed: "flow limit changed",
+  heating_stopped: "heating stopped",
+};
+// Causes first, consequences (too short, target not reached) last: the first is shown as the main reason
+export const SKIP_ORDER = [
+  "heating_stopped",
+  "target_changed",
+  "schedule_changed",
+  "winner_changed",
+  "garden_doors",
+  "hot_water",
+  "max_ch_changed",
+  "other_room",
+  "target_not_reached",
+  "too_short",
+];
+export const HISTORY_DAYS = 14;
+/** Why a warm-up isn't used: the main reason, the rest behind a tap (#371). */
+export const skipDetail = (reasons) => {
+  const rank = (x) => {
+    const i = SKIP_ORDER.indexOf(x);
+    return i < 0 ? SKIP_ORDER.length : i;
+  };
+  const texts = [...reasons].sort((a, b) => rank(a) - rank(b)).map((x) => SKIP_TEXT[x] || String(x).replace(/_/g, " "));
+  if (texts.length < 2) return `<small>${esc(`Not used: ${texts[0] || "unknown"}`)}</small>`;
+  const main = `Not used: ${texts[0]} and ${texts.length - 1} more`;
+  return `<details class="why"><summary><small>${esc(main)}</small></summary><small>${esc(texts.join(", "))}</small></details>`;
+};
+export const TABS = [
+  ["rooms", "Rooms"],
+  ["shadow", "Shadow"],
+  ["today", "Today"],
+  ["week", "Week"],
+  ["learning", "Learning"],
+  ["boiler", "Boiler"],
+];
+export const HISTORY_ROWS = 12;
+// Shadow report flags (#282).
+export const SHADOW_FLAGS = {
+  closed_valves: "heating on while every valve was closed",
+  nobody_home: "heating on with nobody home",
+};
+
+// Room roles the integration sets (attribute `role`).
+export const ROLES = ["winner", "passenger", "calls_for_heat", "waiting", "reached", "paused", "off"];
+
+export const DEFAULTS = {
+  title: "Heating",
+  // null: every room climate of the integration, sorted by name.
+  thermostats: null,
+  boiler: "binary_sensor.main_thermostat_central_heating_active",
+  hot_water: "binary_sensor.main_thermostat_domestic_hot_water_active",
+  flame: "binary_sensor.diyless_thermostat_flame_on",
+  modulation: "sensor.thermostat_relative_modulation_level",
+  ch_enabled: "switch.main_thermostat_central_heating_enabled",
+  pressure: "sensor.thermostat_water_pressure_in_ch_circuit",
+  pressure_min: 1.4,
+  pressure_max: 2.7,
+  fault: "binary_sensor.main_thermostat_fault_indication",
+  // Optional water meter in L/min; null hides the flow entirely.
+  water_flow: null,
+  // Boiler view: flow and return water temperature, and how many hours back (0 or null: no Boiler view).
+  flow_temp: "sensor.thermostat_water_temperature",
+  return_temp: "sensor.thermostat_return_water_temperature",
+  // What the flow was asked to be, e.g. the integration's flow setpoint (Flow from the integration).
+  flow_setpoint: "number.thermostat_central_heating_flow_setpoint",
+  history_hours: 24,
+  step: null,
+  on_mode: null,
+  show_off: true,
+  // Any CSS color ("#ff9800", "orange", "var(--orange-color)") or [r, g, b].
+  // Unset keys keep the defaults in COLORS.
+  colors: null,
+};
+
+// Boiler view options the integration fills in when the card config leaves them out (#343).
+export const BOILER_FROM_INTEGRATION = ["flow_temp", "return_temp", "flow_setpoint"];
+
+// colors key -> CSS variable and default.
+export const COLORS = {
+  heating: ["--hc-fire", "#ff5722"],
+  hot_water: ["--hc-dhw", "var(--amber-color, #ffb300)"],
+  pumping: ["--hc-pump", "var(--disabled-color, #9e9e9e)"],
+  idle: ["--hc-idle", "var(--disabled-color, #9e9e9e)"],
+  offline: ["--hc-offline", "var(--disabled-color, #9e9e9e)"],
+  fault: ["--hc-err", "var(--error-color, #db4437)"],
+  warning: ["--hc-warn", "var(--error-color, #db4437)"],
+  room: ["--hc-heat", "var(--state-climate-heat-color, #ff8100)"],
+  water: ["--hc-water", "var(--light-blue-color, #03a9f4)"],
+  // Primary buttons, selection and focus in the card and its dialogs
+  accent: ["--hc-accent", "#ff8100"],
+  // Changes by hand that expire, on rows and the today strip
+  override: ["--hc-override", "#ffb26b"],
+};
+
+// Labels of the Colors section of the card settings. Its keys overlap with the
+// entity fields there (hot_water, fault), so they have their own map and travel
+// on the schema item.
+export const COLOR_LABELS = {
+  heating: "Heating",
+  hot_water: "Hot water",
+  pumping: "Pumping",
+  idle: "Idle",
+  offline: "Offline",
+  fault: "Fault",
+  warning: "Pressure warning",
+  room: "Rooms in heat",
+  water: "Water flow",
+  accent: "Accent (buttons, selection)",
+  override: "Change by hand",
+};
+
+// Preset colours when a preset has none of its own (set in the presets dialog).
+export const PRESET_COLORS = { eco: "#2f8f83", warm: "#ff8100", off: "#3d3d3d" };
+export const PALETTE = ["#9b8bd6", "#5c9ded", "#d6a23a", "#c76fa8", "#6fbf73", "#e07a5f", "#8d99ae", "#4db6ac"];
+export const SUN = "#f5c242";
+
+export const cssColor = (v) => {
+  if (Array.isArray(v) && v.length === 3 && v.every((n) => num(n) !== null)) return `rgb(${v.map(Number).join(",")})`;
+  return typeof v === "string" && v.trim() ? v.trim() : null;
+};
+
+export const BAD = ["unknown", "unavailable", "none", ""];
+export const num = (v) => (v === undefined || v === null || v === "" || isNaN(Number(v)) ? null : Number(v));
+export const fmt = (v, d = 1) => (num(v) === null ? "--" : Number(v).toFixed(d));
+export const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+export const pad = (n) => String(n).padStart(2, "0");
+// Local wall time of an ISO time from the integration, e.g. 17:00
+export const hhmm = (iso) => {
+  const d = iso ? new Date(iso) : null;
+  return d && !isNaN(d.getTime()) ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : "";
+};
+export const minutes = (t) => {
+  const [h, m] = String(t).split(":").map(Number);
+  return h * 60 + m;
+};
+// A typed temperature: comma or point, with or without °
+export const typedTemp = (text) => num(String(text).replace(",", ".").replace(/[°\s]/g, ""));
+
+// Tap steps once; hold repeats, speeding up the longer it is held
+export function holdRepeat(btn, step) {
+  if (!btn) return;
+  let timer = null;
+  let n = 0;
+  const stop = () => {
+    if (timer === null) return;
+    clearTimeout(timer);
+    timer = null;
+    window.removeEventListener("pointerup", stop);
+    window.removeEventListener("pointercancel", stop);
+  };
+  const tick = () => {
+    if (btn.disabled) return stop();
+    step();
+    n++;
+    timer = setTimeout(tick, n < 8 ? 150 : n < 24 ? 80 : 40);
+  };
+  btn.addEventListener("pointerdown", (ev) => {
+    if ((ev.button !== undefined && ev.button !== 0) || btn.disabled) return;
+    ev.preventDefault();
+    stop();
+    n = 0;
+    step();
+    timer = setTimeout(tick, 450);
+    window.addEventListener("pointerup", stop);
+    window.addEventListener("pointercancel", stop);
+  });
+  btn.addEventListener("contextmenu", (ev) => ev.preventDefault());
+  // Keyboard (Enter, Space) and scripted clicks have no pointer
+  btn.addEventListener("click", (ev) => {
+    if (ev.detail === 0) step();
+  });
+}
+
+// Presets of a room: id -> { name, color, temperature } (attribute presets).
+export function presetMap(a) {
+  const out = { off: { name: "Off", color: PRESET_COLORS.off, temperature: null } };
+  (a.presets || []).forEach((p, i) => {
+    out[p.id] = {
+      name: p.name,
+      color: p.color || PRESET_COLORS[p.id] || PALETTE[(i - 2 + PALETTE.length) % PALETTE.length],
+      temperature: p.temperature,
+    };
+  });
+  return out;
+}

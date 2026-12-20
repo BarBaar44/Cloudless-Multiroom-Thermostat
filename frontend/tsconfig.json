@@ -11,10 +11,13 @@
       "dom.iterable"
     ],
     "strict": false,
+    "noImplicitThis": true,
+    "moduleResolution": "bundler",
     "skipLibCheck": true
   },
   "files": [
     "card-globals.d.ts",
-    "../custom_components/cloudless_multiroom_thermostat/www/heating-control-card.js"
+    "card-mixins.d.ts",
+    "src/index.js"
   ]
 }

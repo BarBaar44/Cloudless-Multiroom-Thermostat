@@ -55,6 +55,8 @@ jobs:
           node-version: "22"
       - run: node --check ../custom_components/cloudless_multiroom_thermostat/www/heating-control-card.js
       - run: npm install --no-audit --no-fund
+      # The served card file must be what frontend/src builds to
+      - run: npm run build:check
       - run: npm run lint
       - run: npm run format:check
       - run: npm run typecheck
