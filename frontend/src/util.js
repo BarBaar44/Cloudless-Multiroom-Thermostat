@@ -47,8 +47,8 @@ export const SKIP_ORDER = [
   "too_short",
 ];
 export const HISTORY_DAYS = 14;
-/** Why a warm-up isn't used: the main reason, the rest behind a tap (#371). */
-export const skipDetail = (reasons) => {
+/** Why a warm-up isn't used, in words: the main reason first (causes before consequences). */
+export const skipText = (reasons) => {
   const rank = (x) => {
     const i = SKIP_ORDER.indexOf(x);
     return i < 0 ? SKIP_ORDER.length : i;
@@ -56,9 +56,8 @@ export const skipDetail = (reasons) => {
   const texts = [...reasons]
     .sort((a, b) => rank(a) - rank(b))
     .map((x) => (SKIP_TEXT[x] ? tr(SKIP_TEXT[x]) : String(x).replace(/_/g, " ")));
-  if (texts.length < 2) return `<small>${esc(tr("Not used: {reason}", { reason: texts[0] || tr("unknown") }))}</small>`;
-  const main = tr("Not used: {reason} and {n} more", { reason: texts[0], n: texts.length - 1 });
-  return `<details class="why"><summary><small>${esc(main)}</small></summary><small>${esc(texts.join(", "))}</small></details>`;
+  if (texts.length < 2) return tr("Not used: {reason}", { reason: texts[0] || tr("unknown") });
+  return `${tr("Not used: {reason} and {n} more", { reason: texts[0], n: texts.length - 1 })} (${texts.join(", ")})`;
 };
 export const TABS = [
   ["rooms", trMark("Rooms")],
@@ -68,7 +67,6 @@ export const TABS = [
   ["learning", trMark("Learning")],
   ["boiler", trMark("Boiler")],
 ];
-export const HISTORY_ROWS = 12;
 // Shadow report flags (#282).
 export const SHADOW_FLAGS = {
   closed_valves: trMark("heating on while every valve was closed"),

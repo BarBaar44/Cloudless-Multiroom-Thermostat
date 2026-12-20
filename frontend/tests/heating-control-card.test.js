@@ -1601,8 +1601,8 @@ const LEARN = {
     st(1, {
       features: 3,
       gas: { proven: true, text: "30 days, steady" },
-      night: { proven: false, text: "12 of 30 nights" },
-      pid: { proven: false, text: "waiting for warm-ups" },
+      night: { proven: false, text: "Night model: 12 of 30 predicted nights, 0 of 1 outdoor bands confirmed" },
+      pid: { proven: false, text: "PID advice: 1 of 3 outdoor bands confirmed" },
     }),
   ],
   "sensor.heating_warm_up": [
@@ -1615,26 +1615,63 @@ const LEARN = {
   "sensor.heating_hold_profile": ["learn_hold_profile", st(0, { text: null })],
   "event.heating_learning_events": ["learning", st("2026-12-11T06:00:00+00:00", { event_type: "warm_up_finished" })],
 };
+const daysAgo = (d, h = 6, m = 10) => {
+  const x = new Date();
+  x.setDate(x.getDate() - d);
+  x.setHours(h, m, 0, 0);
+  return x.toISOString();
+};
 const WARM_UPS = [
   {
-    start: "2026-12-01T06:10:00+01:00",
+    start: daysAgo(3),
     area: "Living Room",
     valid: true,
     kind: "warm_up",
     start_temp: 18,
     target: 21,
     rise_min: 55,
-    overshoot: 0.2,
+    overshoot: 0.3,
+    outdoor_avg: 4,
+    params: { kp: 70, ki: 0.3 },
   },
   {
-    start: "2026-12-02T06:10:00+01:00",
+    start: daysAgo(2),
     area: "Living Room",
     valid: false,
+    kind: "warm_up",
     invalid_reasons: ["too_short", "odd_reason", "schedule_changed"],
     start_temp: 18,
     target: 21,
+    rise_min: 40,
+    outdoor_avg: 9,
+  },
+  {
+    start: daysAgo(1),
+    area: "Living Room",
+    valid: true,
+    kind: "warm_up",
+    start_temp: 18,
+    target: 21,
+    rise_min: 45,
+    overshoot: 0.1,
+    outdoor_avg: 10,
+    params: { kp: 70, ki: 0.27 },
   },
   { start: todayAt(14), area: "Office", valid: true, start_temp: 20.7, target: 21, rise_min: 9, overshoot: -0.1 },
+];
+const HEAT_UP = [
+  { start: daysAgo(3), band: "0_8", prediction: { reach_min: 58 } },
+  { start: daysAgo(1), band: "8_15", prediction: { reach_min: 34 } },
+];
+const NIGHTS = [
+  { start: daysAgo(4, 22, 0), valid: true, prediction_error: 0.2 },
+  { start: daysAgo(3, 22, 0), valid: true, prediction_error: -0.4 },
+  { start: daysAgo(2, 22, 0), valid: false, prediction_error: 0.1 },
+];
+const CURVE = [
+  { start: daysAgo(3), hold_flow: 44 },
+  { start: daysAgo(2), hold_flow: 40 },
+  { start: daysAgo(1), hold_flow: 36 },
 ];
 
 function learnHass(o = {}) {
@@ -1648,7 +1685,9 @@ function learnHass(o = {}) {
   h.callWS = async (msg) => {
     h.ws.push(msg);
     if (o.fail) throw new Error("no learning");
-    return { response: { kind: "warm_ups", records: o.records || WARM_UPS } };
+    const kind = msg.service_data.kind;
+    const records = { warm_ups: o.records || WARM_UPS, heat_up: HEAT_UP, nights: NIGHTS, heating_curve: CURVE }[kind];
+    return { response: { kind, records } };
   };
   return h;
 }
@@ -1669,7 +1708,7 @@ test("learning view: a tab only with the learning features, next to Rooms withou
   assert.strictEqual(c._view, "rooms");
 });
 
-test("learning view: now, progress, warm-ups with why one wasn't used, what it learned", async () => {
+test("learning view: now, progress bars, graphs with a caption, what it learned", async () => {
   const h = learnHass();
   const c = render(h);
   c.shadowRoot.querySelector('.tab[data-v="learning"]').click();
@@ -1677,11 +1716,15 @@ test("learning view: now, progress, warm-ups with why one wasn't used, what it l
   assert.strictEqual(c._el.rooms.style.display, "none");
   assert(c._el.learnv.textContent.includes("Loading"));
   await new Promise((r) => setTimeout(r, 0));
+  same(
+    h.ws.map((m) => m.service_data.kind),
+    ["warm_ups", "heat_up", "nights", "heating_curve"],
+  );
   same(h.ws[0], {
     type: "call_service",
     domain: INT,
     service: "get_learning_history",
-    service_data: { kind: "warm_ups", days: 14, config_entry_id: "entry1" },
+    service_data: { kind: "warm_ups", days: 60, config_entry_id: "entry1" },
     return_response: true,
   });
   const t = c._el.learnv.textContent;
@@ -1691,24 +1734,42 @@ test("learning view: now, progress, warm-ups with why one wasn't used, what it l
     t.includes("Night model: start the morning warm-up at 06:15") &&
       t.includes("Last night ended 0.3° below the prediction"),
   );
-  assert(t.includes("Gas per degree-day · proven") && t.includes("12 of 30 nights"));
-  assert(c._el.learnv.querySelector(".litem.proven"));
-  assert(t.includes("2 warm-ups (1 used for the advice), 1 top-up"), t);
-  const rows = [...c._el.learnv.querySelectorAll(".wrow")].map((r) => r.textContent);
-  assert.strictEqual(rows.length, 3);
-  assert(
-    rows[0].startsWith("Today 14:00") && rows[0].includes("Office · Top-up") && rows[0].includes("overshoot -0.1°"),
-    rows[0],
+  // Progress: a bar per feature, the count from its text
+  const bars = [...c._el.learnv.querySelectorAll(".lbar")];
+  same(
+    bars.map((b) => b.textContent),
+    ["Gas per degree-dayproven", "Night cooldown model12/30", "PID advice1/3"],
   );
-  // The main reason first (causes before consequences), the rest behind a tap (#371)
-  const why = c._el.learnv.querySelectorAll(".wrow")[1].querySelector("details.why");
-  assert.strictEqual(why.querySelector("summary").textContent, "Not used: schedule changed and 2 more");
-  assert(rows[1].includes("schedule changed, too short, odd reason"), rows[1]);
-  assert(rows[2].includes("18.0° to 21.0° in 55 min · overshoot +0.2°"), rows[2]);
-  assert(t.includes("Living Room: 2 bands fitted") && !t.includes("- Living"));
+  assert.strictEqual(bars[1].querySelector("b").style.width, "40%");
+  assert(bars[0].classList.contains("proven"));
+  // Warm-ups: a dot per warm-up with a rise time and an outdoor temperature (not the top-up, not the one
+  // without outdoor), hollow when not used, the model as a dashed line per band
+  const dots = c._el.learnv.querySelectorAll(".lplot .dot[data-g=warm]");
+  assert.strictEqual(dots.length, 3);
+  assert.strictEqual(c._el.learnv.querySelectorAll(".lplot .dot.hollow").length, 1);
+  assert.strictEqual(c._el.learnv.querySelectorAll(".lplot path.mdl").length, 2);
+  dots[1].click();
+  const detail = c._el.learnv.querySelector('.ldetail[data-g="warm"]').textContent;
+  // The main reason first (causes before consequences), the rest after it
+  assert(detail.includes("Living Room: 18.0° to 21.0° in 40 min") && detail.includes("9.0° outside"), detail);
+  assert(detail.includes("Not used: schedule changed and 2 more (schedule changed, too short, odd reason)"), detail);
+  assert(t.includes("Colder outside, longer warm-ups"));
+  // Overshoot: a bar per valid warm-up, the Ki change marked, the caption says what happened since
+  assert.strictEqual(c._el.learnv.querySelectorAll(".obar").length, 2);
+  assert(c._el.learnv.querySelector(".mark small").textContent === "Ki 0.30 → 0.27");
+  assert(t.includes("Since Ki 0.30 → 0.27: 1 warm-up, average overshoot 0.1° (before: 0.3°)."), t);
+  // Nights: only valid nights with an error; the caption has the average and the worst
+  assert.strictEqual(c._el.learnv.querySelectorAll(".dot.night").length, 2);
+  assert(t.includes("Average error 0.3°, inside the 0.3° target. Worst night 0.4°."), t);
+  assert(t.includes("2 of 30 nights"));
+  // Heating curve: points with the fitted line
+  assert.strictEqual(c._el.learnv.querySelectorAll(".dot.curve").length, 3);
+  assert(c._el.learnv.querySelector("path.fit"));
+  assert(t.includes("Flow temperature the room holds at 5° outside"), t);
+  assert(t.includes("Living Room: 2 bands fitted") === false);
   // Same states: nothing fetched or drawn again; a tap opens the sensor
   c.hass = h;
-  assert.strictEqual(h.ws.length, 1);
+  assert.strictEqual(h.ws.length, 4);
   const seen = [];
   c.addEventListener("hass-more-info", (ev) => seen.push(ev.detail.entityId));
   c._el.learnv.querySelector(".litem").click();
@@ -1716,7 +1777,7 @@ test("learning view: now, progress, warm-ups with why one wasn't used, what it l
   // The warm-up ends: fetched again
   h.states["sensor.heating_warm_up"] = st("idle", {});
   c.hass = h;
-  assert.strictEqual(h.ws.length, 2);
+  assert.strictEqual(h.ws.length, 8);
   assert(c._el.learnv.textContent.includes("No warm-up right now"));
   h.states["sensor.heating_night_prediction"] = st("learning", {});
   c.hass = h;

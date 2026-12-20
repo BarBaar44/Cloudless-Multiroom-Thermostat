@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **The Learning tab is graph-first** ([#331](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/331)). Progress to proven is three bars. The warm-up list is now a graph of minutes to target against outdoor temperature (a colour per room, hollow dots for warm-ups that weren't used, the heat-up model as a dashed line per outdoor band, tap a dot for its details or why it was skipped). New graphs: overshoot per warm-up with the PID changes marked, the night model's forecast error against its target band, and the heating curve with its fitted line. Every graph has a one-line caption. The card only reads what `get_learning_history` already returns.
 - **The card is translated, Dutch first** ([#332](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/332)). The card follows the language of Home Assistant: tabs, status lines, rows, dialogs, the schedule editor and the Learning, Shadow and Boiler views, with the terms of the glossary (ruimte, CV, schema, doeltemperatuur, schakelmoment, Schaduwmode). Any other language keeps showing English. Texts you typed yourself (a card title, preset names) stay as you wrote them. New texts are added with `tr()`, see [Translating](docs/translating.md#card). The card's texts are a Weblate component, so translators can work on them like the integration's.
 
 ## 2.4.2
