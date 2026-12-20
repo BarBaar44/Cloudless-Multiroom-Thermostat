@@ -1,6 +1,6 @@
 // Types for the TypeScript check of the card (tsconfig.json, checkJs). The card is
-// plain JavaScript without a build, so these declare what Home Assistant's
-// frontend provides and loosen a few DOM types the card relies on.
+// plain JavaScript (frontend/src, bundled without a type build), so these declare what
+// Home Assistant's frontend provides and loosen a few DOM types the card relies on.
 
 interface CustomCardEntry {
   type: string;
