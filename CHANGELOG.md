@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Heat pump readiness** ([#288](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/288)). A new sensor, "Heat pump readiness", tells you how low the water temperature can go before the coldest room no longer stays warm, built from what the heating curve learned in your own house. Its attributes list every room: the water temperature it needs, the lowest standard step it is ready at (35 to 70 °C) and whether its radiator is too small for 45 °C, with plain advice. Observe only; it changes nothing.
+
 ## 2.4.2
 
 A tidy-up release: the card's code is split into modules, nothing changes for you.
