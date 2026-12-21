@@ -182,15 +182,24 @@ Milestone [v2.5.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/m
 - **Card in your language** ([#332](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/332)) and a **graph-first Learning tab** ([#331](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/331)): progress, warm-up times against outdoor temperature, overshoot over time with PID changes marked.
 - **Add rooms from Home Assistant areas** ([#362](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/362)): pick an area, or several at once, and get a room per area with its sensor and TRVs suggested; *Drives the heat source* is always your choice.
 
-### v2.6: forecast, gas per room, upkeep
+### v2.6: system overview, forecast, upkeep
 
 Milestone [v2.6.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/18).
 
+- **Rooms list their devices** ([#410](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/410)): each room reports its TRVs, sensor, windows and floor pump, so the card can show them.
+- **System overview card** ([#411](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/411)): one full-screen card with the boiler, every room and each room's devices, and a detail window that explains what the room is doing and why.
+- **Overview pipes** ([#412](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/412)): pipes coloured by water temperature, with moving stripes where water flows.
 - **Forecast and solar gain** ([#284](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/284)): start later, or aim lower, when the forecast says warmth or sun is coming, from what each room learned it gains. Generalises sun assist, and takes over its fixed morning window: the forecast and each room's learned sun gain say which hours count, so no window by sunrise or solar noon is needed.
-- **Gas per room** ([#285](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/285)): the day's gas split over the rooms by their heat demand. An estimate: gas meters only give a daily total.
 - **Maintenance alerts** ([#289](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/289)): a falling boiler pressure trend, TRV batteries running low, and an optional bleed reminder.
+
+### v2.10: gas per room, reports, backup
+
+Milestone [v2.10.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/26).
+
+- **Gas per room** ([#285](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/285)): the day's gas split over the rooms by their heat demand. An estimate: gas meters only give a daily total.
 - **Monthly heating report** ([#290](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/290)): gas per degree-day for the month against earlier months and last year, with what changed in between.
 - **Export and import settings** ([#291](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/291)): a full backup of settings and learned values to bring back into Home Assistant. Shares its export code with the scrubbed learning data export ([#238](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/238)).
+- **Simpler system settings** ([#408](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/408), [#409](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/409)): the heat source changes only through Reconfigure with tuning collapsed, and comfort times, weather and learning room are derived instead of asked.
 
 ## v3: hybrid heat pump, local and controllable
 
