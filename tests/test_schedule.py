@@ -426,9 +426,12 @@ def test_slug() -> None:
 def test_every_schedule_error_has_a_translated_message() -> None:
     """Service calls show these keys (#363): each needs its text, with the same placeholders."""
     import json
+    import os
     import re
     from pathlib import Path
 
+    if "MUTANT_UNDER_TEST" in os.environ:
+        pytest.skip("scans schedule.py source, which mutmut rewrites into trampolines")
     root = Path(__file__).parent.parent / "custom_components" / "cloudless_multiroom_thermostat"
     messages = json.loads((root / "translations" / "en.json").read_text())["exceptions"]
     source = (root / "schedule.py").read_text()
