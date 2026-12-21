@@ -2,10 +2,6 @@
 
 ## Unreleased
 
-## 2.4.2
-
-A tidy-up release: the card's code is split into modules, nothing changes for you.
-
 - **Under the hood: the card's code is split into modules** ([#374](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/374)). The card is built from one source file per part (rows, boiler view, learning view, schedule editor, dialogs) into the same single file as before, at the same address. Nothing changes in how it looks or works.
 
 ## 2.4.1
