@@ -40,6 +40,7 @@ export const BOILER_SERIES = [
   "fire",
   "dhw",
   "dem",
+  "pump",
   "mod",
   "cond",
   "winner",
@@ -91,6 +92,20 @@ export function spansByValue(spans) {
 }
 
 export const spanMs = (spans) => (spans || []).reduce((sum, [a, b]) => sum + (b - a), 0);
+
+// The time any of the given span lists is on, as merged spans (floor pumps of several rooms: any on).
+export function unionSpans(lists) {
+  const out = [];
+  lists
+    .flat()
+    .sort((x, y) => x[0] - y[0])
+    .forEach(([a, b]) => {
+      const last = out[out.length - 1];
+      if (last && a <= last[1]) last[1] = Math.max(last[1], b);
+      else out.push([a, b]);
+    });
+  return out;
+}
 
 // Add [a, b] to merged spans.
 export function addSpan(spans, a, b) {

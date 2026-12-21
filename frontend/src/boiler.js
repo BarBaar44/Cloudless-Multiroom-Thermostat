@@ -16,6 +16,7 @@ import {
   linePath,
   spanMs,
   spansByValue,
+  unionSpans,
 } from "./boiler-model.js";
 import { plural } from "./room-model.js";
 import { BOILER_FROM_INTEGRATION, DEFAULTS, INTEGRATION, esc, fmt, hhmm, num } from "./util.js";
@@ -46,6 +47,29 @@ export const BoilerMixin = {
     return [...new Set(keys.map((k) => c[k]).filter((id) => id && this._state(id)))];
   },
 
+  // The floor heating pumps of the rooms (#443): the pump entity each room climate lists in its devices
+  // attribute, that exists in Home Assistant.
+  _pumpEntities() {
+    const ids = this._rooms()
+      .map((r) => {
+        const s = this._state(r.entity);
+        const d = s && s.attributes && s.attributes.devices;
+        return d && d.pump;
+      })
+      .filter((id) => id && this._state(id));
+    return [...new Set(ids)];
+  },
+
+  // The time any room's floor pump is on over [t0, t1] as merged spans in stats.pump; pts.pump says
+  // whether there is any (the legend shows the item then).
+  _addPumps(stats, pts, data, t0, t1) {
+    const on = this._pumpEntities()
+      .filter((id) => data[id])
+      .map((id) => spansByValue(histSpans(histPoints(data[id]), t0, t1)).on || []);
+    stats.pump = unionSpans(on);
+    pts.pump = stats.pump.length ? [[0, "on"]] : [];
+  },
+
   // Hours shown: the period picked in the view, else history_hours.
   _boilerHours() {
     return this._boilerPick || num(this._config.history_hours);
@@ -72,7 +96,7 @@ export const BoilerMixin = {
     // The rooms with their attributes: the role (drives, calls for heat, heats along) is one.
     const rooms = this._rooms().map((r) => r.entity);
     try {
-      const [res, roomRes] = await Promise.all([ask(ids, false), ask(rooms, true)]);
+      const [res, roomRes] = await Promise.all([ask([...ids, ...this._pumpEntities()], false), ask(rooms, true)]);
       this._boilerHist = { start, end, data: res || {}, rooms: roomRes || {} };
     } catch (err) {
       this._boilerHist = { error: (err && err.message) || String(err) };
@@ -83,7 +107,7 @@ export const BoilerMixin = {
 
   _renderBoiler() {
     const ids = this._boilerEntities();
-    const idsKey = JSON.stringify([ids, this._rooms().map((r) => r.entity), this._boilerHours()]);
+    const idsKey = JSON.stringify([ids, this._rooms().map((r) => r.entity), this._pumpEntities(), this._boilerHours()]);
     if (idsKey !== this._boilerIds || !this._boilerAt || Date.now() - this._boilerAt > BOILER_REFRESH_MS) {
       if (idsKey !== this._boilerIds) {
         this._boilerHist = null;
@@ -149,6 +173,7 @@ export const BoilerMixin = {
       sp[k] = histSpans(pts[k], t0, t1);
     });
     const stats = boilerStats(sp, t0, t1);
+    this._addPumps(stats, pts, data, t0, t1);
     const lanes = this._roomLanes(h.rooms || {}, t0, t1);
     const temps = [pts.flow_temp, pts.return_temp, pts.flow_setpoint];
     const vals = temps
@@ -369,7 +394,12 @@ export const BoilerMixin = {
         ([a, b]) =>
           `<i class="${esc(cls)}" data-s="${esc(cls)}" style="left:${pct(a).toFixed(2)}%;width:${(pct(b) - pct(a)).toFixed(2)}%"></i>`,
       );
-    return [...bars("dem", st.dem), ...bars("fire", st.burn), ...bars("dhw", st.dhw)].join("");
+    return [
+      ...bars("dem", st.dem),
+      ...bars("fire", st.burn),
+      ...bars("dhw", st.dhw),
+      ...bars("pump", st.pump || []),
+    ].join("");
   },
 
   // The condensing limit as a dotted line, when it falls inside the scale.
@@ -400,6 +430,7 @@ export const BoilerMixin = {
       ["fire", "Flame", pts.flame.length ? "flame" : "boiler"],
       ["dhw", "Hot water", "hot_water"],
       ["dem", "Demand", "boiler"],
+      ["pump", "Floor pump", "pump"],
       ["mod", "Modulation", "modulation"],
       ["cond", `Condensing below ${CONDENSING_RETURN}°`, "return_temp"],
     ]

@@ -307,6 +307,7 @@
     "fire",
     "dhw",
     "dem",
+    "pump",
     "mod",
     "cond",
     "winner",
@@ -344,6 +345,15 @@
     return out;
   }
   var spanMs = (spans) => (spans || []).reduce((sum, [a, b]) => sum + (b - a), 0);
+  function unionSpans(lists) {
+    const out = [];
+    lists.flat().sort((x, y) => x[0] - y[0]).forEach(([a, b]) => {
+      const last = out[out.length - 1];
+      if (last && a <= last[1]) last[1] = Math.max(last[1], b);
+      else out.push([a, b]);
+    });
+    return out;
+  }
   function addSpan(spans, a, b) {
     const last = spans[spans.length - 1];
     if (last && last[1] === a) last[1] = b;
@@ -692,6 +702,23 @@
       const keys = ["boiler", "flame", "hot_water", "flow_temp", "return_temp", "flow_setpoint", "modulation"];
       return [...new Set(keys.map((k) => c[k]).filter((id) => id && this._state(id)))];
     },
+    // The floor heating pumps of the rooms (#443): the pump entity each room climate lists in its devices
+    // attribute, that exists in Home Assistant.
+    _pumpEntities() {
+      const ids = this._rooms().map((r) => {
+        const s = this._state(r.entity);
+        const d = s && s.attributes && s.attributes.devices;
+        return d && d.pump;
+      }).filter((id) => id && this._state(id));
+      return [...new Set(ids)];
+    },
+    // The time any room's floor pump is on over [t0, t1] as merged spans in stats.pump; pts.pump says
+    // whether there is any (the legend shows the item then).
+    _addPumps(stats, pts, data, t0, t1) {
+      const on = this._pumpEntities().filter((id) => data[id]).map((id) => spansByValue(histSpans(histPoints(data[id]), t0, t1)).on || []);
+      stats.pump = unionSpans(on);
+      pts.pump = stats.pump.length ? [[0, "on"]] : [];
+    },
     // Hours shown: the period picked in the view, else history_hours.
     _boilerHours() {
       return this._boilerPick || num(this._config.history_hours);
@@ -713,7 +740,7 @@
       }) : Promise.resolve({});
       const rooms = this._rooms().map((r) => r.entity);
       try {
-        const [res, roomRes] = await Promise.all([ask(ids, false), ask(rooms, true)]);
+        const [res, roomRes] = await Promise.all([ask([...ids, ...this._pumpEntities()], false), ask(rooms, true)]);
         this._boilerHist = { start, end, data: res || {}, rooms: roomRes || {} };
       } catch (err) {
         this._boilerHist = { error: err && err.message || String(err) };
@@ -723,7 +750,7 @@
     },
     _renderBoiler() {
       const ids = this._boilerEntities();
-      const idsKey = JSON.stringify([ids, this._rooms().map((r) => r.entity), this._boilerHours()]);
+      const idsKey = JSON.stringify([ids, this._rooms().map((r) => r.entity), this._pumpEntities(), this._boilerHours()]);
       if (idsKey !== this._boilerIds || !this._boilerAt || Date.now() - this._boilerAt > BOILER_REFRESH_MS) {
         if (idsKey !== this._boilerIds) {
           this._boilerHist = null;
@@ -782,6 +809,7 @@
         sp[k] = histSpans(pts[k], t0, t1);
       });
       const stats = boilerStats(sp, t0, t1);
+      this._addPumps(stats, pts, data, t0, t1);
       const lanes = this._roomLanes(h.rooms || {}, t0, t1);
       const temps = [pts.flow_temp, pts.return_temp, pts.flow_setpoint];
       const vals = temps.flat().map(([, s]) => num(s)).filter((v) => v !== null && v > 0);
@@ -974,7 +1002,12 @@
       const bars = (cls, spans) => spans.map(
         ([a, b]) => `<i class="${esc(cls)}" data-s="${esc(cls)}" style="left:${pct(a).toFixed(2)}%;width:${(pct(b) - pct(a)).toFixed(2)}%"></i>`
       );
-      return [...bars("dem", st.dem), ...bars("fire", st.burn), ...bars("dhw", st.dhw)].join("");
+      return [
+        ...bars("dem", st.dem),
+        ...bars("fire", st.burn),
+        ...bars("dhw", st.dhw),
+        ...bars("pump", st.pump || [])
+      ].join("");
     },
     // The condensing limit as a dotted line, when it falls inside the scale.
     _condLine(lo, hi, hasReturn) {
@@ -998,6 +1031,7 @@
         ["fire", "Flame", pts.flame.length ? "flame" : "boiler"],
         ["dhw", "Hot water", "hot_water"],
         ["dem", "Demand", "boiler"],
+        ["pump", "Floor pump", "pump"],
         ["mod", "Modulation", "modulation"],
         ["cond", `Condensing below ${CONDENSING_RETURN}°`, "return_temp"]
       ].filter(([, , k]) => pts[k].length).concat(rooms ? ROOM_LANES.map(([role, text]) => [role, text]) : []);
@@ -3040,6 +3074,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   .bchart > i { position: absolute; }
   .bchart > i.dem { top: 0; bottom: 0; background: color-mix(in srgb, var(--hc-fire) 14%, transparent); }
   .bchart > i.fire, .bchart > i.dhw { bottom: 3px; height: 8px; border-radius: 2px; }
+  .bchart > i.pump { bottom: 14px; height: 8px; border-radius: 2px; }
   .baxis { display: flex; flex-direction: column; justify-content: space-between; text-align: right; }
   .boilv .ticks { margin-left: 46px; }
   .blegend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--secondary-text-color); }
@@ -3048,6 +3083,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   .blegend i { display: inline-block; width: 12px; height: 4px; border-radius: 2px; margin-right: 4px; vertical-align: 3px; }
   .bchart > i.fire, .blegend i.fire, .blegend i.flow { background: var(--hc-fire); }
   .bchart > i.dhw, .blegend i.dhw { background: var(--hc-dhw); }
+  .bchart > i.pump, .blegend i.pump { background: var(--hc-water); }
   .blegend i.ret { background: var(--hc-water); }
   .blegend i.mod { background: var(--hc-accent); }
   .blegend i.set { height: 0; border-top: 2px dashed var(--primary-text-color); opacity: .6; }
@@ -3060,7 +3096,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   .rlane i.passenger, .blegend i.passenger { background: repeating-linear-gradient(135deg, var(--hc-heat) 0 3px, transparent 3px 6px); opacity: .7; }
   .blegend i.winner, .blegend i.calls_for_heat, .blegend i.passenger { height: 10px; vertical-align: -1px; }
   .blegend i.cond { height: 0; border-top: 2px dotted var(--hc-water); }
-  .blegend i.fire, .blegend i.dhw, .blegend i.dem { height: 10px; vertical-align: -1px; }
+  .blegend i.fire, .blegend i.dhw, .blegend i.dem, .blegend i.pump { height: 10px; vertical-align: -1px; }
   .blegend i.dem { background: color-mix(in srgb, var(--hc-fire) 25%, transparent); }
   .coming h4 { margin: 4px 0 0; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--secondary-text-color); font-weight: 500; }
   .citem { display: grid; grid-template-columns: 46px 10px 1fr; gap: 8px; align-items: center; font-size: 13px; }

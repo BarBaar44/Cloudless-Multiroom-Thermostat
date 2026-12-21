@@ -217,6 +217,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   .bchart > i { position: absolute; }
   .bchart > i.dem { top: 0; bottom: 0; background: color-mix(in srgb, var(--hc-fire) 14%, transparent); }
   .bchart > i.fire, .bchart > i.dhw { bottom: 3px; height: 8px; border-radius: 2px; }
+  .bchart > i.pump { bottom: 14px; height: 8px; border-radius: 2px; }
   .baxis { display: flex; flex-direction: column; justify-content: space-between; text-align: right; }
   .boilv .ticks { margin-left: 46px; }
   .blegend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--secondary-text-color); }
@@ -225,6 +226,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   .blegend i { display: inline-block; width: 12px; height: 4px; border-radius: 2px; margin-right: 4px; vertical-align: 3px; }
   .bchart > i.fire, .blegend i.fire, .blegend i.flow { background: var(--hc-fire); }
   .bchart > i.dhw, .blegend i.dhw { background: var(--hc-dhw); }
+  .bchart > i.pump, .blegend i.pump { background: var(--hc-water); }
   .blegend i.ret { background: var(--hc-water); }
   .blegend i.mod { background: var(--hc-accent); }
   .blegend i.set { height: 0; border-top: 2px dashed var(--primary-text-color); opacity: .6; }
@@ -237,7 +239,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   .rlane i.passenger, .blegend i.passenger { background: repeating-linear-gradient(135deg, var(--hc-heat) 0 3px, transparent 3px 6px); opacity: .7; }
   .blegend i.winner, .blegend i.calls_for_heat, .blegend i.passenger { height: 10px; vertical-align: -1px; }
   .blegend i.cond { height: 0; border-top: 2px dotted var(--hc-water); }
-  .blegend i.fire, .blegend i.dhw, .blegend i.dem { height: 10px; vertical-align: -1px; }
+  .blegend i.fire, .blegend i.dhw, .blegend i.dem, .blegend i.pump { height: 10px; vertical-align: -1px; }
   .blegend i.dem { background: color-mix(in srgb, var(--hc-fire) 25%, transparent); }
   .coming h4 { margin: 4px 0 0; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--secondary-text-color); font-weight: 500; }
   .citem { display: grid; grid-template-columns: 46px 10px 1fr; gap: 8px; align-items: center; font-size: 13px; }

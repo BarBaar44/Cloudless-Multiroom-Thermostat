@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Floor pump in the Boiler graph** ([#443](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/443)). The Boiler view draws a bar for the time any room's floor heating pump was on, next to the flame bar, with its own legend item to hide it. Each room climate lists its pump in a new `devices` attribute for the card. No new settings. See [the Boiler view](docs/card.md#boiler).
+
 ## 2.4.2
 
 A tidy-up release: the card's code is split into modules, nothing changes for you.
