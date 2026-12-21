@@ -2,6 +2,8 @@
 # release for 2026.11 exists yet (checked 2026-12-01: the newest, 0.13.375, pins 2026.10.4 and fails to import on
 # 2026.11.3, so the pin can't be overridden either). Dependabot opens a PR when a newer plugin is released.
 pytest-homeassistant-custom-component==0.13.375
+# Pinned to what homeassistant 2026.10.4 constrains: habluetooth 10 dropped util.recover_adapter, which the plugin patches.
+habluetooth==7.1.2
 
 # Quality gates (#222)
 # pytest-cov comes with the plugin above
