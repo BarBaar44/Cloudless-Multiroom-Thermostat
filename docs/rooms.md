@@ -8,7 +8,7 @@ Always: rooms are the core of the integration. Add every room you want to heat, 
 
 ## How to add one
 
-On the integration page, **Add room**. Three steps:
+On the integration page, **Add room**. When Home Assistant has areas that no room is named after yet, a first page lets you pick one (or leave it empty for an empty room): the name and the suggestions in step 2 then come from that area, even if you rename the room. Nothing is saved there. Three steps:
 
 1. **Name and temperatures.** Only the name, Eco, Warm and Drives the heat source show; the rest sits under **Advanced**, closed, with defaults that suit most rooms.
 2. **Sensors and valves** for that room. When Home Assistant has an area with the room's name, its temperature sensor, TRVs and their external temperature inputs and selects come filled in. Check them before you save: a sensor on the TRV itself is never suggested, and when an area has more than one other temperature sensor, none is.

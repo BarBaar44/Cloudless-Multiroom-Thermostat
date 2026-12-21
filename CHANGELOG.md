@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Add a room from a Home Assistant area** ([#362](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/362)). Add room first offers the areas that no room is named after yet. Pick one and the room name, temperature sensor, TRVs and their external inputs come filled in, even when you rename the room. Leave it empty for an empty room as before. Nothing is saved until the last step.
+
 ## 2.4.2
 
 A tidy-up release: the card's code is split into modules, nothing changes for you.
