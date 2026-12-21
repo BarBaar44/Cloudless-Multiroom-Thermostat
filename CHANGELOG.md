@@ -2,10 +2,6 @@
 
 ## Unreleased
 
-## 2.4.2
-
-A tidy-up release: the card's code is split into modules and releases come as a zip file for HACS, nothing changes for you.
-
 - **Under the hood: the card's code is split into modules** ([#374](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/374)). The card is built from one source file per part (rows, boiler view, learning view, schedule editor, dialogs) into the same single file as before, at the same address. Nothing changes in how it looks or works.
 - **Under the hood: every release carries a zip file for HACS** ([#441](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/441)). HACS now downloads the zip attached to a release instead of the source, so GitHub counts installs and updates per version. Nothing is sent from your Home Assistant. Nothing changes for you: updating works as before.
 
