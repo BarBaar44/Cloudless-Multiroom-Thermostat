@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Under the hood: every release carries a zip file for HACS** ([#441](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/441)). HACS now downloads the zip attached to a release instead of the source, so GitHub counts installs and updates per version. Nothing is sent from your Home Assistant. Nothing changes for you: updating works as before.
+
 ## 2.4.2
 
 A tidy-up release: the card's code is split into modules, nothing changes for you.
