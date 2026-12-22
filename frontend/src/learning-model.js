@@ -171,8 +171,36 @@ export function progressOf(text, pattern) {
   const m = String(text || "").match(pattern);
   return m ? [Number(m[1]), Number(m[2])] : null;
 }
+/** A progress bar: how full (0 to 100), the count, and whether it is full without being proven. */
+export function barState(f, pattern) {
+  const n = progressOf(f.text, pattern);
+  const done = n ? Math.min(100, n[1] ? (n[0] / n[1]) * 100 : 0) : f.proven ? 100 : 0;
+  return { n, done, stalled: !f.proven && !!n && n[1] > 0 && n[0] >= n[1] };
+}
 export const PROGRESS_PATTERNS = {
   gas: /(\d+) of (\d+) days/,
   night: /(\d+) of (\d+) predicted nights/,
   pid: /(\d+) of (\d+) outdoor bands/,
 };
+
+/** The hold profile's coast per room as table rows: [{room, topUps, rows: [{block, coast, n, within}]}]. */
+export function holdTable(rooms, blocks) {
+  return (Array.isArray(rooms) ? rooms : [])
+    .map((r) => ({
+      room: String(r.room || ""),
+      topUps: num(r.top_ups) ?? 0,
+      rows: blocks
+        .filter(([k]) => r.blocks && r.blocks[k])
+        .map(([k, label]) => {
+          const b = r.blocks[k];
+          const errs = (b.errors || []).map((e) => Math.abs(Number(e))).filter((e) => !isNaN(e));
+          return {
+            label,
+            coast: num(b.median),
+            n: num(b.coasts) ?? 0,
+            within: errs.length ? errs.reduce((s, e) => s + e, 0) / errs.length : null,
+          };
+        }),
+    }))
+    .filter((r) => r.rows.length);
+}

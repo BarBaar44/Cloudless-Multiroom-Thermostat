@@ -47,18 +47,30 @@ export const SKIP_ORDER = [
   "too_short",
 ];
 export const HISTORY_DAYS = 14;
-/** Why a warm-up isn't used, in words: the main reason first (causes before consequences). */
-export const skipText = (reasons) => {
+const skipTexts = (reasons) => {
   const rank = (x) => {
     const i = SKIP_ORDER.indexOf(x);
     return i < 0 ? SKIP_ORDER.length : i;
   };
-  const texts = [...reasons]
+  return [...reasons]
     .sort((a, b) => rank(a) - rank(b))
     .map((x) => (SKIP_TEXT[x] ? tr(SKIP_TEXT[x]) : String(x).replace(/_/g, " ")));
+};
+/** The main reason a warm-up isn't used, in words (causes before consequences). */
+export const mainSkip = (reasons) => skipTexts(reasons)[0] || tr("unknown");
+/** Why a warm-up isn't used, in words: the main reason first (causes before consequences). */
+export const skipText = (reasons) => {
+  const texts = skipTexts(reasons);
   if (texts.length < 2) return tr("Not used: {reason}", { reason: texts[0] || tr("unknown") });
   return `${tr("Not used: {reason} and {n} more", { reason: texts[0], n: texts.length - 1 })} (${texts.join(", ")})`;
 };
+// The hold profile's time of day blocks (hold_core.BLOCKS), in the order of the day
+export const HOLD_BLOCKS = [
+  ["0_10", trMark("before 10:00")],
+  ["10_13", trMark("10:00 to 13:00")],
+  ["13_15", trMark("13:00 to 15:00")],
+  ["15_24", trMark("after 15:00")],
+];
 export const TABS = [
   ["rooms", trMark("Rooms")],
   ["shadow", trMark("Shadow")],

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Learning graphs are clearer** ([#462](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/462)). A progress bar that is full but not proven (the night model with its 30 nights but an average error above 0.3 °C) is amber and says why. The warm-up caption explains the dashed line and names the most common reason warm-ups weren't used. The overshoot graph names the room (a colour per room when there are several) and has a line at 0. The night graph shows dates instead of 1 to 30 and says what above and below 0 mean. The heating curve's fitted line is drawn over the dots and its title no longer wraps. The coast under *What it learned* is a small table per room instead of one long line.
+
 - **Fix: the learning data download link works on a normal click** ([#457](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/457)). In the notification after **Export learning data**, clicking **Download the file** did nothing in Chrome, because Home Assistant treated the click as navigation inside the app. The link now opens in a new tab, which starts the download.
 
 - **Fix: the overshoot graph no longer marks a PID change that never happened** ([#455](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/455)). Switching from the firmware PID to Flow from the integration rescales Ki and Kp (for example 0.0075 → 0.3) but keeps the same controller, and the graph showed it as a change with a "Since Ki ..." caption. The card now compares effective gains, like the integration does, so only real changes are marked.
