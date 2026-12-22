@@ -77,6 +77,7 @@ import { ScheduleDragMixin } from "./schedule-drag.js";
 import { ScheduleEditorMixin } from "./schedule-editor.js";
 import { ScheduleListMixin } from "./schedule-list.js";
 import { ShadowMixin } from "./shadow.js";
+import { setLanguage, tr, trPlural } from "./i18n.js";
 import { STYLE } from "./style.js";
 import { TodayMixin } from "./today.js";
 import { BAD, COLORS, DEFAULTS, INTEGRATION, ROLES, TABS, cssColor, esc, fmt, num } from "./util.js";
@@ -111,18 +112,30 @@ export class HeatingControlCard extends HTMLElement {
     this._config = c;
     this._own = { ...config };
     this._applyColors(c.colors || {});
+    this._rebuild();
+    if (this._hass) this._update();
+  }
+
+  // The card's own HTML again: rows, views and their caches start over.
+  _rebuild() {
     this._rows.forEach((r) => {
       clearTimeout(r.timer);
       clearTimeout(r.clear);
     });
     this._rows.clear();
     this._rowKey = "";
+    this._learnKey = this._histKey = this._shadowKey = this._boilerKey = this._weekKey = this._todayKey = null;
     this._build();
-    if (this._hass) this._update();
   }
 
   set hass(hass) {
     this._hass = hass;
+    // Another language: the static texts and every cached view are built again.
+    if (setLanguage(hass && hass.language) && this._config) {
+      const view = this._view;
+      this._rebuild();
+      this._view = view;
+    }
     this._boilerFromIntegration();
     this._update();
   }
@@ -152,9 +165,9 @@ export class HeatingControlCard extends HTMLElement {
     this.shadowRoot.innerHTML = `
       <style>${STYLE}</style>
       <ha-card>
-        <div id="fault"><ha-icon icon="mdi:alert-octagon"></ha-icon><div>Boiler fault<small>The boiler reports a fault. Check its display; heating may not work.</small></div></div>
+        <div id="fault"><ha-icon icon="mdi:alert-octagon"></ha-icon><div>${esc(tr("Boiler fault"))}<small>${esc(tr("The boiler reports a fault. Check its display; heating may not work."))}</small></div></div>
         <div class="head">
-          <button class="icon" id="icon" title="Boiler"><ha-icon id="flame" icon="mdi:fire-off"></ha-icon><span id="drip"></span></button>
+          <button class="icon" id="icon" title="${esc(tr("Boiler"))}"><ha-icon id="flame" icon="mdi:fire-off"></ha-icon><span id="drip"></span></button>
           <div class="htext" id="htext">
             <div class="title" id="title"></div>
             <div class="winner" id="winner"></div>
@@ -164,15 +177,15 @@ export class HeatingControlCard extends HTMLElement {
           <button class="mode" id="hmode"><ha-icon id="hmicon" icon="mdi:radiator-off"></ha-icon></button>
         </div>
         <div class="pills" id="pills">
-          <button class="pill" id="spill"><ha-icon icon="mdi:clock-outline"></ha-icon><span id="spillText">Schedule</span></button>
-          <button class="pill" id="gpill"><ha-icon icon="mdi:account-plus-outline"></ha-icon><span id="gpillText">Guest mode</span></button>
+          <button class="pill" id="spill"><ha-icon icon="mdi:clock-outline"></ha-icon><span id="spillText">${esc(tr("Schedule"))}</span></button>
+          <button class="pill" id="gpill"><ha-icon icon="mdi:account-plus-outline"></ha-icon><span id="gpillText">${esc(tr("Guest mode"))}</span></button>
         </div>
         <div class="note shadown" id="shadown" role="button"><ha-icon icon="mdi:eye-outline"></ha-icon><span id="shadownText"></span></div>
         <div class="note" id="nosched"><ha-icon icon="mdi:alert"></ha-icon><span id="noschedText"></span></div>
-        <div class="note" id="sched"><ha-icon icon="mdi:calendar-clock"></ha-icon><span>Central heating switch is off</span></div>
+        <div class="note" id="sched"><ha-icon icon="mdi:calendar-clock"></ha-icon><span>${esc(tr("Central heating switch is off"))}</span></div>
         <div class="note" id="warn"><ha-icon icon="mdi:alert"></ha-icon><span id="warnText"></span></div>
         <div class="tabs" id="tabs" role="tablist">
-          ${TABS.map(([v, name]) => `<button role="tab" class="tab${v === "rooms" ? " on" : ""}" data-v="${esc(v)}">${esc(name)}</button>`).join("")}
+          ${TABS.map(([v, name]) => `<button role="tab" class="tab${v === "rooms" ? " on" : ""}" data-v="${esc(v)}">${esc(tr(name))}</button>`).join("")}
         </div>
         <div class="rooms" id="rooms"></div>
         <div class="todayv" id="todayv"></div>
@@ -339,7 +352,9 @@ export class HeatingControlCard extends HTMLElement {
     this._winnerEntity = w.entity;
     const h = this._houseStatus(house, b.chDisabled);
 
-    this._el.title.textContent = this._config.title || "";
+    // The default title follows the language; a title set in the card configuration stays as typed.
+    this._el.title.textContent =
+      this._own.title === undefined ? tr(this._config.title || "") : this._config.title || "";
     this._headline(b, h, w);
     const flowing = this._flowStatus(b, w);
     const icon = this._headerIcon(b, flowing);
@@ -438,11 +453,11 @@ export class HeatingControlCard extends HTMLElement {
   // What the boiler is doing, for the status line.
   _activity(b) {
     const modText = b.mod !== null ? ` · ${Math.round(b.mod)}%` : "";
-    if (b.offline) return "thermostat offline";
-    if (b.heating) return `boiler heating${modText}`;
-    if (b.pumping) return "boiler pumping";
-    if (b.dhw) return `boiler on for hot water${b.firing ? modText : ""}`;
-    return "boiler idle";
+    if (b.offline) return tr("thermostat offline");
+    if (b.heating) return `${tr("boiler heating")}${modText}`;
+    if (b.pumping) return tr("boiler pumping");
+    if (b.dhw) return `${tr("boiler on for hot water")}${b.firing ? modText : ""}`;
+    return tr("boiler idle");
   }
 
   // The header's two lines: who calls for heat and what the boiler does.
@@ -450,11 +465,13 @@ export class HeatingControlCard extends HTMLElement {
     const e = this._el;
     const activity = this._activity(b);
     if (b.fault) {
-      e.winner.textContent = "Boiler fault";
-      e.sub.textContent = w.area ? `Heating for ${w.area} may not work` : "Heating may not work";
+      e.winner.textContent = tr("Boiler fault");
+      e.sub.textContent = w.area ? tr("Heating for {room} may not work", { room: w.area }) : tr("Heating may not work");
     } else if (b.offline) {
-      e.winner.textContent = "Thermostat offline";
-      e.sub.textContent = w.area ? `${w.area} calls for heat · boiler status unknown` : "Boiler status unknown";
+      e.winner.textContent = tr("Thermostat offline");
+      e.sub.textContent = w.area
+        ? tr("{room} calls for heat · boiler status unknown", { room: w.area })
+        : tr("Boiler status unknown");
     } else if (w.area) {
       e.winner.textContent = w.area;
       const temps = w.curr !== null && w.target !== null ? `${fmt(w.curr)}° → ${fmt(w.target)}°` : "";
@@ -475,7 +492,7 @@ export class HeatingControlCard extends HTMLElement {
     // Hot during a hot water run, else cold; offline we cannot tell. With no
     // winning room (and no offline or fault text) the flow takes the status
     // line, else it is a small line under the temperatures.
-    const flowText = flowing ? `${waterKind(b)} at ${flow.toFixed(1)} L/min` : "";
+    const flowText = flowing ? tr("{kind} at {flow} L/min", { kind: waterKind(b), flow: flow.toFixed(1) }) : "";
     // The flow takes the status line only when nothing else says something there
     this._flowHead = flowing && !(b.offline || b.fault || w.area);
     if (this._flowHead) e.winner.textContent = flowText;
@@ -523,10 +540,10 @@ export class HeatingControlCard extends HTMLElement {
     e.spill.style.display = scheduled.length ? "" : "none";
     e.spill.classList.toggle("susp", suspended);
     e.spill.querySelector("ha-icon").setAttribute("icon", suspended ? "mdi:pause" : "mdi:clock-outline");
-    e.spillText.textContent = suspended ? "Suspended" : "Schedule";
+    e.spillText.textContent = suspended ? tr("Suspended") : tr("Schedule");
     e.spill.setAttribute(
       "aria-label",
-      suspended ? "Schedules suspended, tap to resume" : "Schedules on, tap to suspend",
+      suspended ? tr("Schedules suspended, tap to resume") : tr("Schedules on, tap to suspend"),
     );
     this._guest = this._guestEntity();
     const gs = this._state(this._guest);
@@ -539,8 +556,10 @@ export class HeatingControlCard extends HTMLElement {
   }
 
   _guestText(gs, guestOn) {
-    if (!guestOn) return "Guest mode";
-    return gs.attributes.until ? `Guest · until ${this._when(gs.attributes.until)}` : "Guest · on";
+    if (!guestOn) return tr("Guest mode");
+    return gs.attributes.until
+      ? tr("Guest · until {time}", { time: this._when(gs.attributes.until) })
+      : tr("Guest · on");
   }
 
   // Views: Rooms, Week and Today once a room has schedules, Learning with the learning features on.
@@ -591,7 +610,12 @@ export class HeatingControlCard extends HTMLElement {
     const none = scheduled.filter((r) => this._state(r.entity).attributes.schedule_state === "none");
     e.nosched.classList.toggle("show", none.length > 0);
     e.noschedText.textContent = none.length
-      ? `${none.length === 1 ? "1 room" : `${none.length} rooms`} without a schedule · holds ${fmt(num(this._state(none[0].entity).attributes.temperature) ?? 15, 0)}°`
+      ? trPlural(
+          none.length,
+          "1 room without a schedule · holds {temp}°",
+          "{n} rooms without a schedule · holds {temp}°",
+          { temp: fmt(num(this._state(none[0].entity).attributes.temperature) ?? 15, 0) },
+        )
       : "";
   }
 
@@ -601,9 +625,9 @@ export class HeatingControlCard extends HTMLElement {
     e.sched.classList.toggle("show", chOff);
     e.warn.classList.toggle("show", b.lowP || b.highP);
     e.warnText.textContent = b.lowP
-      ? `Low CH pressure: ${fmt(b.p)} bar (min ${fmt(c.pressure_min)})`
+      ? tr("Low CH pressure: {p} bar (min {min})", { p: fmt(b.p), min: fmt(c.pressure_min) })
       : b.highP
-        ? `High CH pressure: ${fmt(b.p)} bar (max ${fmt(c.pressure_max)})`
+        ? tr("High CH pressure: {p} bar (max {max})", { p: fmt(b.p), max: fmt(c.pressure_max) })
         : "";
   }
 

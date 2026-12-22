@@ -1,3 +1,4 @@
+import { dateLocale, tr, trMark } from "./i18n.js";
 import { hm } from "./schedule-model.js";
 import { BAD, esc, hhmm, num, pad } from "./util.js";
 
@@ -27,9 +28,9 @@ export const SHORT_CYCLE_STARTS = 6;
 
 // Room roles drawn in the Boiler view, with the words for them.
 export const ROOM_LANES = [
-  ["winner", "Drives the boiler"],
-  ["calls_for_heat", "Calls for heat"],
-  ["passenger", "Heats along"],
+  ["winner", trMark("Drives the boiler")],
+  ["calls_for_heat", trMark("Calls for heat")],
+  ["passenger", trMark("Heats along")],
 ];
 
 // What the legend of the Boiler view can hide and show, one tap each.
@@ -102,7 +103,7 @@ export function addSpan(spans, a, b) {
 // "3 h 20 min", "45 min"
 export function duration(ms) {
   const m = Math.round(ms / 60000);
-  return m >= 60 ? `${Math.floor(m / 60)} h ${pad(m % 60)} min` : `${m} min`;
+  return m >= 60 ? tr("{h} h {m} min", { h: Math.floor(m / 60), m: pad(m % 60) }) : tr("{m} min", { m });
 }
 
 // While the burner fires for heating: the time with a known return (and below CONDENSING_RETURN), and
@@ -172,8 +173,8 @@ export function dayTime(iso) {
   if (isNaN(d.getTime())) return "";
   const day =
     d.toDateString() === new Date().toDateString()
-      ? "Today"
-      : `${d.toLocaleDateString(undefined, { weekday: "short" })} ${d.getDate()}`;
+      ? tr("Today")
+      : `${d.toLocaleDateString(dateLocale(), { weekday: "short" })} ${d.getDate()}`;
   return `${day} ${hhmm(iso)}`;
 }
 
@@ -185,7 +186,7 @@ export function comingHtml(coming) {
     if (same) same.room += `, ${c.room}`;
     else grouped.push({ ...c });
   });
-  if (!grouped.length) return `<div class="hint">Nothing more changes today.</div>`;
+  if (!grouped.length) return `<div class="hint">${esc(tr("Nothing more changes today."))}</div>`;
   return grouped
     .slice(0, 6)
     .map(
@@ -200,22 +201,26 @@ export const isOffState = (state) => !!state && state.state === "off";
 
 export const isBad = (state) => !!state && BAD.includes(state.state);
 
+// One room or several: two texts, {room} and {n}.
 export const roomsText = (list, one, many) =>
-  list.length === 1 ? `${list[0].label} ${one}` : `${list.length} rooms ${many}`;
+  list.length === 1 ? tr(one, { room: list[0].label }) : tr(many, { n: list.length });
 
 // The status line when no room wins: the boiler's activity, and the rooms waiting for heat.
 export function idleSub(h, activity) {
-  const note = !h.chOff && !h.calling.length && h.waiting.length ? roomsText(h.waiting, "waiting", "waiting") : "";
+  const note =
+    !h.chOff && !h.calling.length && h.waiting.length
+      ? roomsText(h.waiting, trMark("{room} waiting"), trMark("{n} rooms waiting"))
+      : "";
   return [activity.charAt(0).toUpperCase() + activity.slice(1), note].filter(Boolean).join(" · ");
 }
 
 // The header line when no room wins: nothing set to heat, or every room at target.
 export function idleHeadline(b, h) {
-  if (b.dhw) return "Hot water";
-  if (!h.anyHeat || h.chOff) return "Heating off";
-  if (h.awayAll) return "Heating off · nobody home";
-  if (h.allPaused) return "Heating paused";
-  if (h.calling.length) return roomsText(h.calling, "calls for heat", "call for heat");
+  if (b.dhw) return tr("Hot water");
+  if (!h.anyHeat || h.chOff) return tr("Heating off");
+  if (h.awayAll) return tr("Heating off · nobody home");
+  if (h.allPaused) return tr("Heating paused");
+  if (h.calling.length) return roomsText(h.calling, trMark("{room} calls for heat"), trMark("{n} rooms call for heat"));
   // On, but nothing drives the boiler now; off is only for off
-  return h.waiting.length ? "Not heating" : "All rooms at target";
+  return h.waiting.length ? tr("Not heating") : tr("All rooms at target");
 }

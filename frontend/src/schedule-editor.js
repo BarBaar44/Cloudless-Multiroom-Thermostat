@@ -1,7 +1,7 @@
 import { blockTimesHtml, byHtml, editable } from "./room-model.js";
 import {
   ALONG_TEXT,
-  DAY_NAMES,
+  dayNames,
   MAX_POINTS,
   SNAP,
   defaultWeek,
@@ -10,6 +10,7 @@ import {
   toWeek,
   weekBlocks,
 } from "./schedule-model.js";
+import { tr } from "./i18n.js";
 import { INTEGRATION, esc, fmt, presetMap } from "./util.js";
 
 /** @import { HeatingControlCard } from "./card.js" */
@@ -86,7 +87,7 @@ export const ScheduleEditorMixin = {
 
   _undoHtml() {
     const ed = this._ed;
-    return `<button class="btn undo" style="flex:none" aria-label="Undo (Ctrl+Z)"${ed.hpos > 0 ? "" : " disabled"}><ha-icon icon="mdi:undo"></ha-icon> Undo</button><button class="btn redo" style="flex:none" aria-label="Redo (Ctrl+Y)"${ed.hist && ed.hpos < ed.hist.length - 1 ? "" : " disabled"}><ha-icon icon="mdi:redo"></ha-icon> Redo</button>`;
+    return `<button class="btn undo" style="flex:none" aria-label="${esc(tr("Undo (Ctrl+Z)"))}"${ed.hpos > 0 ? "" : " disabled"}><ha-icon icon="mdi:undo"></ha-icon> ${esc(tr("Undo"))}</button><button class="btn redo" style="flex:none" aria-label="${esc(tr("Redo (Ctrl+Y)"))}"${ed.hist && ed.hpos < ed.hist.length - 1 ? "" : " disabled"}><ha-icon icon="mdi:redo"></ha-icon> ${esc(tr("Redo"))}</button>`;
   },
 
   _wireUndo(d) {
@@ -111,14 +112,14 @@ export const ScheduleEditorMixin = {
   _renderEmpty() {
     const ed = this._ed;
     const kept = !ed.fresh;
-    const html = `${this._head("Edit schedule", ed.label)}
+    const html = `${this._head(tr("Edit schedule"), ed.label)}
       <div>${this._roomChipsHtml()}</div>
       <div class="panel" style="align-items:flex-start">
-        <div class="dtitle" style="font-size:16px">${esc(ed.label)} has no schedule</div>
-        <div class="hint">${kept ? "Scheduling is off: the room keeps the temperature you set. Its last week is kept; turn scheduling on with it, or start over from the default week." : "The room keeps the temperature you set. Make a schedule to start from the default week (Warm 07:00 to 22:00, Eco the rest of the day)."} Nothing changes until you save.</div>
-        <div class="dbtns" style="flex-wrap:wrap">${kept ? `<button class="btn primary mklast">Use its last week</button><button class="btn mkdef">Start from the default week</button>` : `<button class="btn primary mkdef">Make schedule</button>`}</div>
+        <div class="dtitle" style="font-size:16px">${esc(tr("{room} has no schedule", { room: ed.label }))}</div>
+        <div class="hint">${esc(kept ? tr("Scheduling is off: the room keeps the temperature you set. Its last week is kept; turn scheduling on with it, or start over from the default week.") : tr("The room keeps the temperature you set. Make a schedule to start from the default week (Warm 07:00 to 22:00, Eco the rest of the day)."))} ${esc(tr("Nothing changes until you save."))}</div>
+        <div class="dbtns" style="flex-wrap:wrap">${kept ? `<button class="btn primary mklast">${esc(tr("Use its last week"))}</button><button class="btn mkdef">${esc(tr("Start from the default week"))}</button>` : `<button class="btn primary mkdef">${esc(tr("Make schedule"))}</button>`}</div>
       </div>
-      <div class="dbtns"><button class="btn cancel">Close</button></div>`;
+      <div class="dbtns"><button class="btn cancel">${esc(tr("Close"))}</button></div>`;
     this._openDialog(html, (d) => {
       if (ed.wide) d.querySelector(".dbox").classList.add("wide");
       this._wireRoomChips(d);
@@ -157,29 +158,29 @@ export const ScheduleEditorMixin = {
     const why = (id) => {
       const at = this._state(id).attributes;
       const st = at.schedule_state;
-      const along = at.drives_heat_source === false ? " · heats along only" : "";
-      return (st === "off" ? " · scheduling off" : st === "none" ? " · no schedule" : "") + along;
+      const along = at.drives_heat_source === false ? ` · ${tr("heats along only")}` : "";
+      return (st === "off" ? ` · ${tr("scheduling off")}` : st === "none" ? ` · ${tr("no schedule")}` : "") + along;
     };
     const cur = this._state(ed.entity);
     const along =
       cur && cur.attributes.drives_heat_source === false
-        ? `<div class="hint along" style="margin-top:6px"><ha-icon icon="mdi:radiator" style="--mdc-icon-size:14px;vertical-align:-2px"></ha-icon> ${esc(ALONG_TEXT)}</div>`
+        ? `<div class="hint along" style="margin-top:6px"><ha-icon icon="mdi:radiator" style="--mdc-icon-size:14px;vertical-align:-2px"></ha-icon> ${esc(tr(ALONG_TEXT))}</div>`
         : "";
     const note =
       along +
       (ed.fresh
-        ? `<div class="hint" style="margin-top:6px">${esc(ed.label)} has no schedule yet: this is the default week. Save starts it.</div>`
+        ? `<div class="hint" style="margin-top:6px">${esc(tr("{room} has no schedule yet: this is the default week. Save starts it.", { room: ed.label }))}</div>`
         : ed.wasOff
-          ? `<div class="hint" style="margin-top:6px">Scheduling is off for ${esc(ed.label)}: Save turns it on with this week.</div>`
+          ? `<div class="hint" style="margin-top:6px">${esc(tr("Scheduling is off for {room}: Save turns it on with this week.", { room: ed.label }))}</div>`
           : "");
     const ask = ed.switchTo
-      ? `<div class="warnline" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px">Unsaved changes in ${esc(ed.label)}.
-        <button class="btn swsave" style="flex:none">Save and switch</button><button class="btn swdrop" style="flex:none">Discard</button><button class="btn swstay" style="flex:none">Stay</button></div>`
+      ? `<div class="warnline" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px">${esc(tr("Unsaved changes in {room}.", { room: ed.label }))}
+        <button class="btn swsave" style="flex:none">${esc(tr("Save and switch"))}</button><button class="btn swdrop" style="flex:none">${esc(tr("Discard"))}</button><button class="btn swstay" style="flex:none">${esc(tr("Stay"))}</button></div>`
       : "";
     const pick =
       rooms.length < 2
         ? ""
-        : `<select class="edroom" aria-label="Room">${rooms.map((r) => `<option value="${esc(r.entity)}"${r.entity === ed.entity ? " selected" : ""}>${esc(r.label)}${why(r.entity)}</option>`).join("")}</select>`;
+        : `<select class="edroom" aria-label="${esc(tr("Room"))}">${rooms.map((r) => `<option value="${esc(r.entity)}"${r.entity === ed.entity ? " selected" : ""}>${esc(r.label)}${why(r.entity)}</option>`).join("")}</select>`;
     return `${pick}${ask}${note}`;
   },
 
@@ -238,7 +239,7 @@ export const ScheduleEditorMixin = {
       .concat([["off", P.off]])
       .map(([id, p]) => {
         const notUsed = id !== "off" && p.temperature === null;
-        const t = id === "off" ? "Off" : notUsed ? "not used · Off" : `${fmt(p.temperature)}°`;
+        const t = id === "off" ? tr("Off") : notUsed ? tr("not used · Off") : `${fmt(p.temperature)}°`;
         const bg =
           id === current
             ? `background:${esc(this._presetColor(P, id))};color:${id === "off" ? "#c8c8c8" : "#1c1c1c"}`
@@ -249,8 +250,10 @@ export const ScheduleEditorMixin = {
   },
 
   _tooMany() {
-    const bad = this._ed.days.map((b, d) => (merge(b).length > MAX_POINTS ? DAY_NAMES[d] : null)).filter(Boolean);
-    return bad.length ? `At most ${MAX_POINTS} switch points per day: ${bad.join(", ")}` : "";
+    const bad = this._ed.days.map((b, d) => (merge(b).length > MAX_POINTS ? dayNames()[d] : null)).filter(Boolean);
+    return bad.length
+      ? tr("At most {max} switch points per day: {days}", { max: MAX_POINTS, days: bad.join(", ") })
+      : "";
   },
 
   _renderWide() {
@@ -267,8 +270,8 @@ export const ScheduleEditorMixin = {
     const palette = Object.keys(ed.P)
       .filter((k) => k !== "off")
       .concat(["off"]);
-    const html = `${this._head("Edit schedule", ed.label)}
-      <div style="display:flex;gap:10px;align-items:flex-start;margin-top:-6px"><div style="flex:1">${this._roomChipsHtml()}</div>${this._undoHtml()}<button class="btn openpresets" style="flex:none">Presets</button></div>
+    const html = `${this._head(tr("Edit schedule"), ed.label)}
+      <div style="display:flex;gap:10px;align-items:flex-start;margin-top:-6px"><div style="flex:1">${this._roomChipsHtml()}</div>${this._undoHtml()}<button class="btn openpresets" style="flex:none">${esc(tr("Presets"))}</button></div>
       <div class="edgrid">
         ${this._wideWeekHtml(palette)}
         ${this._widePanelHtml(sd, si)}
@@ -294,14 +297,14 @@ export const ScheduleEditorMixin = {
     const ed = this._ed;
     const P = ed.P;
     const hint = ed.tool
-      ? `Painting ${esc(P[ed.tool].name)}: drag over a day, or down over more days`
-      : "Drag a preset onto a day, or tap it and drag over the days";
+      ? tr("Painting {preset}: drag over a day, or down over more days", { preset: P[ed.tool].name })
+      : tr("Drag a preset onto a day, or tap it and drag over the days");
     return `<div>
           <div class="chips" style="margin-bottom:10px"><span class="hint" style="align-self:center">${esc(hint)}</span>
             ${palette.map((k) => `<button class="chip${ed.tool === k ? " pick" : ""}" data-tool="${esc(k)}" aria-pressed="${ed.tool === k}"><i style="display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;background:${esc(this._presetColor(P, k))}"></i>${esc(P[k].name)}</button>`).join("")}</div>
           <div class="ticks"><span>00</span><span>03</span><span>06</span><span>09</span><span>12</span><span>15</span><span>18</span><span>21</span><span>24</span></div>
-          <div class="lanes">${ed.days.map((blocks, d) => `<div class="lane" data-d="${esc(d)}"><span class="dl" data-d="${esc(d)}" title="Drag onto other days to copy">${esc(DAY_NAMES[d])}</span><div class="bar ed" data-d="${esc(d)}">${this._edBar(blocks, d)}</div></div>`).join("")}</div>
-          <div class="hint" style="margin-top:8px">Drag a white switch point to change its time, or drag a block to move it. Tap a block to select it; tap it again to split it there. Drag a day's name onto other days to copy it. Everything snaps to 15 minutes.</div>
+          <div class="lanes">${ed.days.map((blocks, d) => `<div class="lane" data-d="${esc(d)}"><span class="dl" data-d="${esc(d)}" title="${esc(tr("Drag onto other days to copy"))}">${esc(dayNames()[d])}</span><div class="bar ed" data-d="${esc(d)}">${this._edBar(blocks, d)}</div></div>`).join("")}</div>
+          <div class="hint" style="margin-top:8px">${esc(tr("Drag a white switch point to change its time, or drag a block to move it. Tap a block to select it; tap it again to split it there. Drag a day's name onto other days to copy it. Everything snaps to 15 minutes."))}</div>
         </div>`;
   },
 
@@ -312,16 +315,22 @@ export const ScheduleEditorMixin = {
     const b = day[si] || day[0];
     const tooMany = this._tooMany();
     return `<div class="panel">
-          <div class="dsub">Selected block</div>
-          <div class="dtitle" style="font-size:16px">${esc(DAY_NAMES[sd])} · ${hm(b[0])} to ${hm(b[1])}</div>
+          <div class="dsub">${esc(tr("Selected block"))}</div>
+          <div class="dtitle" style="font-size:16px">${esc(dayNames()[sd])} · ${esc(tr("{from} to {to}", { from: hm(b[0]), to: hm(b[1]) }))}</div>
           ${blockTimesHtml(b, si === 0, si === day.length - 1, day.length === 1)}
           <div class="choices">${this._choicesHtml(b[2])}</div>
           ${byHtml(b)}
-          <div class="dbtns"><button class="btn split"${b[1] - b[0] < 2 * SNAP ? " disabled" : ""}>Split block</button><button class="btn rmblock"${day.length < 2 ? " disabled" : ""}>Remove block</button></div>
-          <div class="dbtns"><button class="btn copyday">Copy day to…</button></div>
-          <div class="chips copyto" style="display:none">${DAY_NAMES.map((n, d) => (d === sd ? "" : `<button class="chip${ed.also.has(d) ? " pick" : ""}" data-also="${esc(d)}">${esc(n)}</button>`)).join("")}</div>
+          <div class="dbtns"><button class="btn split"${b[1] - b[0] < 2 * SNAP ? " disabled" : ""}>${esc(tr("Split block"))}</button><button class="btn rmblock"${day.length < 2 ? " disabled" : ""}>${esc(tr("Remove block"))}</button></div>
+          <div class="dbtns"><button class="btn copyday">${esc(tr("Copy day to…"))}</button></div>
+          <div class="chips copyto" style="display:none">${dayNames()
+            .map((n, d) =>
+              d === sd
+                ? ""
+                : `<button class="chip${ed.also.has(d) ? " pick" : ""}" data-also="${esc(d)}">${esc(n)}</button>`,
+            )
+            .join("")}</div>
           ${tooMany ? `<div class="warnline">${esc(tooMany)}</div>` : ""}
-          <div class="dbtns" style="margin-top:auto"><button class="btn cancel">Cancel</button><button class="btn primary save"${tooMany ? " disabled" : ""}>Save</button></div>
+          <div class="dbtns" style="margin-top:auto"><button class="btn cancel">${esc(tr("Cancel"))}</button><button class="btn primary save"${tooMany ? " disabled" : ""}>${esc(tr("Save"))}</button></div>
         </div>`;
   },
 };
