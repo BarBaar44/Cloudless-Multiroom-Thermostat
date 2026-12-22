@@ -257,7 +257,11 @@ async def async_export_and_notify(runner: LearningRunner, days: int, house: dict
         path=result["path"], warm_ups=result["warm_ups"], issue_url=result["issue_url"]
     )
     if download:
-        message += "\n\n" + texts.get(f"{key}.export_download.message", "{url}").format(url=download)
+        # An HTML link, not markdown: HA's frontend only leaves a link to the browser when it has a
+        # target (#457). hassfest forbids HTML in translations, so only the label comes from there.
+        label = texts.get(f"{key}.export_download_label.message", "Download the file")
+        link = f'<a href="{download}" target="_blank">{label}</a>'
+        message += "\n\n" + texts.get(f"{key}.export_download.message", "{link}").format(link=link)
     persistent_notification.async_create(
         hass,
         message,

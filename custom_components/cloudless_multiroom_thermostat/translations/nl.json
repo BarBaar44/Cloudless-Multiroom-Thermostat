@@ -1016,8 +1016,11 @@
     "export_ready": {
       "message": "Je geanonimiseerde leerdata staan in `{path}` ({warm_ups} opwarmingen). Er is niets verstuurd: open het bestand en controleer het eerst als je wilt.\n\nOm ze te delen: [open een nieuwe Learning data-issue]({issue_url}) en sleep het bestand erin. Eén issue per export."
     },
+    "export_download_label": {
+      "message": "Download het bestand"
+    },
     "export_download": {
-      "message": "[Download het bestand]({url}) (link is één dag geldig)."
+      "message": "{link} (link is één dag geldig)."
     },
     "invalid_schedule_data": {
       "message": "De schemagegevens zijn niet geldig"
