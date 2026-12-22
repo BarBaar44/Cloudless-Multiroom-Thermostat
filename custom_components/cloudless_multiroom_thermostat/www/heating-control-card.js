@@ -4,7 +4,7 @@
  */
 (() => {
   // src/util.js
-  var VERSION = "2.4.2";
+  var VERSION = "2.4.1";
   var INTEGRATION = "cloudless_multiroom_thermostat";
   var LEARN_KEYS = {
     learn_progress: "progress",
