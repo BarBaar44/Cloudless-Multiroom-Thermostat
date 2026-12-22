@@ -415,7 +415,6 @@
     "Overshoot per warm-up: {room}": "Doorschieten per opwarming: {room}",
     "Above 0: ended warmer than predicted; below 0: colder.": "Boven 0: eindigde warmer dan voorspeld; onder 0: kouder.",
     "Heating curve: flow °C": "Stooklijn: aanvoer °C",
-    "Flow temperature the room holds at {out}° outside: {n}°.": "Aanvoertemperatuur die de ruimte op temperatuur houdt bij {out}° buiten: {n}°.",
     Coast: "Nawarmte",
     "Top-ups": "Bijverwarmingen",
     "Predicted within": "Voorspeld binnen",
