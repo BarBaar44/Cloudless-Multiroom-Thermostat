@@ -152,7 +152,7 @@
       },
       "room_schedule": {
         "title": "Schema",
-        "description": "Laatste stap voor {room}. Een ruimte begint altijd met een schema: Warm van 07:00 tot 22:00 en Eco de rest van de dag, elke dag. Dit kun je later op het dashboard aanpassen. Of schakel de planning uit: dan is de ruimte helemaal van jou. Het leerproces begint, in de observatiemodus: dit verandert niets aan de verwarming. Schakel daarna in Configure > Features in wat je verder nog wilt.",
+        "description": "Laatste stap voor {room}. Een ruimte begint altijd met een schema: Warm van 07:00 tot 22:00 en Eco de rest van de dag, elke dag. Dit kun je later op het dashboard aanpassen. Of schakel het schema uit: dan is de ruimte helemaal van jou. Het leerproces begint, in de observatiemodus: dit verandert niets aan de verwarming. Schakel daarna in Configure > Features in wat je verder nog wilt.",
         "data": {
           "initial_schedule": "Begin met"
         }
@@ -813,7 +813,7 @@
     },
     "set_schedule": {
       "name": "Schema instellen",
-      "description": "Sla het schema van de ruimte op, of zet de planning voor de ruimte aan of uit.",
+      "description": "Sla het schema van de ruimte op, of zet het schema voor de ruimte aan of uit.",
       "fields": {
         "week": {
           "name": "Week",
@@ -966,7 +966,7 @@
   },
   "exceptions": {
     "no_schedule": {
-      "message": "{room} heeft geen schema: maak er een aan of schakel de planning uit"
+      "message": "{room} heeft geen schema: maak er een aan of schakel het schema uit"
     },
     "schedules_blocked": {
       "message": "Schema's kunnen nu niet gebruikt worden (zie Reparaties), dus {room} kan niet gewijzigd worden"
