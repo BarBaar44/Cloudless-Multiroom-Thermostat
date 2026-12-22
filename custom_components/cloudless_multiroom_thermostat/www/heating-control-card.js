@@ -386,7 +386,6 @@
     "No warm-ups with an outdoor temperature yet.": "Nog geen opwarmingen met een buitentemperatuur.",
     "{n}° outside": "{n}° buiten",
     Model: "Model",
-    "Colder outside, longer warm-ups. Tap a dot for that warm-up.": "Kouder buiten, langere opwarmingen. Tik op een stip voor die opwarming.",
     "Overshoot per warm-up": "Doorschieten per opwarming",
     "No warm-ups with an overshoot yet.": "Nog geen opwarmingen met doorschieten.",
     "steady ±{n}°": "stabiel ±{n}°",
@@ -400,7 +399,6 @@
     inside: "binnen",
     outside: "buiten",
     "{n} of {total} nights": "{n} van {total} nachten",
-    "Heating curve: flow °C vs outdoor °C": "Stooklijn: aanvoer °C tegen buiten °C",
     "Not enough measurements of the flow yet.": "Nog te weinig metingen van de aanvoer.",
     "flow {n}° at {out}° outside": "aanvoer {n}° bij {out}° buiten",
     "Not enough measurements for a line yet.": "Nog te weinig metingen voor een lijn.",
@@ -409,7 +407,23 @@
     "Since {name} {from} → {to}: {count}, average overshoot {avg}° (before: {before}°).": "Sinds {name} {from} → {to}: {count}, gemiddeld doorschieten {avg}° (daarvoor: {before}°).",
     "Average overshoot {avg}° over {count}; steady is within ±{band}°.": "Gemiddeld doorschieten {avg}° over {count}; stabiel is binnen ±{band}°.",
     "{n} warm-up": "{n} opwarming",
-    "{n} warm-ups": "{n} opwarmingen"
+    "{n} warm-ups": "{n} opwarmingen",
+    "Enough nights, not accurate enough yet": "Genoeg nachten, nog niet nauwkeurig genoeg",
+    "Enough data, not proven yet": "Genoeg gegevens, nog niet bewezen",
+    "Dashed line: what the model expects per outdoor band. Tap a dot for that warm-up.": "Streeplijn: wat het model verwacht per buitentemperatuurband. Tik op een stip voor die opwarming.",
+    "{n} not used, mostly: {reason}.": "{n} niet gebruikt, meestal: {reason}.",
+    "Overshoot per warm-up: {room}": "Doorschieten per opwarming: {room}",
+    "Above 0: ended warmer than predicted; below 0: colder.": "Boven 0: eindigde warmer dan voorspeld; onder 0: kouder.",
+    "Heating curve: flow °C": "Stooklijn: aanvoer °C",
+    Coast: "Nawarmte",
+    "Top-ups": "Bijverwarmingen",
+    "Predicted within": "Voorspeld binnen",
+    "{n} top-up": "{n} bijverwarming",
+    "{n} top-ups": "{n} bijverwarmingen",
+    "before 10:00": "voor 10:00",
+    "10:00 to 13:00": "10:00 tot 13:00",
+    "13:00 to 15:00": "13:00 tot 15:00",
+    "after 15:00": "na 15:00"
   };
 
   // src/i18n.js
@@ -475,15 +489,25 @@
     "too_short"
   ];
   var HISTORY_DAYS = 14;
-  var skipText = (reasons) => {
+  var skipTexts = (reasons) => {
     const rank = (x) => {
       const i = SKIP_ORDER.indexOf(x);
       return i < 0 ? SKIP_ORDER.length : i;
     };
-    const texts = [...reasons].sort((a, b) => rank(a) - rank(b)).map((x) => SKIP_TEXT[x] ? tr(SKIP_TEXT[x]) : String(x).replace(/_/g, " "));
+    return [...reasons].sort((a, b) => rank(a) - rank(b)).map((x) => SKIP_TEXT[x] ? tr(SKIP_TEXT[x]) : String(x).replace(/_/g, " "));
+  };
+  var mainSkip = (reasons) => skipTexts(reasons)[0] || tr("unknown");
+  var skipText = (reasons) => {
+    const texts = skipTexts(reasons);
     if (texts.length < 2) return tr("Not used: {reason}", { reason: texts[0] || tr("unknown") });
     return `${tr("Not used: {reason} and {n} more", { reason: texts[0], n: texts.length - 1 })} (${texts.join(", ")})`;
   };
+  var HOLD_BLOCKS = [
+    ["0_10", trMark("before 10:00")],
+    ["10_13", trMark("10:00 to 13:00")],
+    ["13_15", trMark("13:00 to 15:00")],
+    ["15_24", trMark("after 15:00")]
+  ];
   var TABS = [
     ["rooms", trMark("Rooms")],
     ["shadow", trMark("Shadow")],
@@ -1900,11 +1924,32 @@
     const m = String(text || "").match(pattern);
     return m ? [Number(m[1]), Number(m[2])] : null;
   }
+  function barState(f, pattern) {
+    const n = progressOf(f.text, pattern);
+    const done = n ? Math.min(100, n[1] ? n[0] / n[1] * 100 : 0) : f.proven ? 100 : 0;
+    return { n, done, stalled: !f.proven && !!n && n[1] > 0 && n[0] >= n[1] };
+  }
   var PROGRESS_PATTERNS = {
     gas: /(\d+) of (\d+) days/,
     night: /(\d+) of (\d+) predicted nights/,
     pid: /(\d+) of (\d+) outdoor bands/
   };
+  function holdTable(rooms, blocks) {
+    return (Array.isArray(rooms) ? rooms : []).map((r) => ({
+      room: String(r.room || ""),
+      topUps: num(r.top_ups) ?? 0,
+      rows: blocks.filter(([k]) => r.blocks && r.blocks[k]).map(([k, label]) => {
+        const b = r.blocks[k];
+        const errs = (b.errors || []).map((e) => Math.abs(Number(e))).filter((e) => !isNaN(e));
+        return {
+          label,
+          coast: num(b.median),
+          n: num(b.coasts) ?? 0,
+          within: errs.length ? errs.reduce((s, e) => s + e, 0) / errs.length : null
+        };
+      })
+    })).filter((r) => r.rows.length);
+  }
 
   // src/learning.js
   var LearningMixin = {
@@ -2031,13 +2076,14 @@
     _learnProgress(L) {
       const pr = this._state(L.progress);
       const a = pr ? pr.attributes : {};
-      return LEARN_FEATURES.filter(([k]) => a[k]).map(([k, name]) => {
-        const f = a[k];
-        const n = progressOf(f.text, PROGRESS_PATTERNS[k]);
-        const done = n ? Math.min(100, n[1] ? n[0] / n[1] * 100 : 0) : f.proven ? 100 : 0;
-        const value = f.proven ? tr("proven") : n ? `${n[0]}/${n[1]}` : tr("learning");
-        return `<div class="lbar${f.proven ? " proven" : ""}" role="button" data-e="${esc(L.progress)}" title="${esc(f.text || "")}"><span>${esc(tr(name))}</span><i class="trk"><b style="width:${done.toFixed(1)}%"></b></i><small>${esc(value)}</small></div>`;
-      }).join("");
+      return LEARN_FEATURES.filter(([k]) => a[k]).map(([k, name]) => this._learnBar(L, k, name, a[k])).join("");
+    },
+    _learnBar(L, k, name, f) {
+      const { n, done, stalled } = barState(f, PROGRESS_PATTERNS[k]);
+      const value = f.proven ? tr("proven") : n ? `${n[0]}/${n[1]}` : tr("learning");
+      const reason = k === "night" ? tr("Enough nights, not accurate enough yet") : tr("Enough data, not proven yet");
+      const note = stalled ? `<em class="lnote">${esc(reason)}</em>` : "";
+      return `<div class="lbar${f.proven ? " proven" : ""}${stalled ? " stalled" : ""}" role="button" data-e="${esc(L.progress)}" title="${esc(f.text || "")}"><span>${esc(tr(name))}</span><i class="trk"><b style="width:${done.toFixed(1)}%"></b></i><small>${esc(value)}</small>${note}</div>`;
     },
     // The graphs: each with a heading, the chart and a one-line caption.
     _learnGraphsHtml() {
@@ -2056,9 +2102,14 @@
       return `<div class="lsec"><h4 class="lh"><span>${esc(title)}</span><em>${esc(right)}</em></h4>${body}<div class="dsub">${esc(caption)}</div>${g ? `<div class="dsub ldetail" data-g="${esc(g)}" aria-live="polite"></div>` : ""}</div>`;
     },
     // A plot: y axis left, the area with its parts, x ticks under it.
-    _lplotHtml(yLabels, area, ticks) {
+    // `rest`: percent of the width left empty at the right, so the last tick stands under the last dot.
+    _lplotHtml(yLabels, area, ticks, rest = 0) {
       const axis = yLabels.map((t) => `<span>${esc(t)}</span>`).join("");
-      return `<div class="blane"><div class="baxis">${axis}</div><div class="bchart lplot">${area}</div></div><div class="ticks">${ticks.map((t) => `<span>${esc(t)}</span>`).join("")}</div>`;
+      const last = ticks.length - 1;
+      const spans = ticks.map(
+        (t, i) => `<span${i === last && i > 0 && rest ? ` style="margin-right:${rest.toFixed(2)}%"` : ""}>${esc(t)}</span>`
+      ).join("");
+      return `<div class="blane"><div class="baxis">${axis}</div><div class="bchart lplot">${area}</div></div><div class="ticks">${spans}</div>`;
     },
     _shortDate(iso) {
       const d = new Date(iso);
@@ -2104,11 +2155,19 @@
       for (let x = x0; x <= x1; x += 5) ticks.push(String(x));
       const legend = `<div class="blegend">${rooms.map((a) => `<span class="lg"><i class="dotkey" style="--c:${esc(color(a))}"></i>${esc(a)}</span>`).join("")}<span class="lg"><i class="dotkey hollow"></i>${esc(tr("Not used"))}</span>${models.length ? `<span class="lg"><i class="set"></i>${esc(tr("Model"))}</span>` : ""}</div>`;
       const body = this._lplotHtml([y1, Math.round(y1 / 2), 0], area, ticks) + legend;
+      const skipped = pts.filter((p) => !p.used).map((p) => mainSkip(p.r.invalid_reasons || []));
+      const counts = {};
+      skipped.forEach((x) => counts[x] = (counts[x] || 0) + 1);
+      const top = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0];
+      const caption = [
+        tr("Dashed line: what the model expects per outdoor band. Tap a dot for that warm-up."),
+        top ? tr("{n} not used, mostly: {reason}.", { n: skipped.length, reason: top }) : ""
+      ].filter(Boolean).join(" ");
       return this._lsecHtml(
         tr("Minutes to target vs outdoor °C"),
         tr("{n} days", { n: HISTORY_DAYS }),
         body,
-        tr("Colder outside, longer warm-ups. Tap a dot for that warm-up."),
+        caption,
         "warm"
       );
     },
@@ -2116,7 +2175,8 @@
       const { bars, changes } = overshootBars(
         h.records.filter((r) => Date.now() - new Date(r.start).getTime() < HISTORY_DAYS * 864e5)
       );
-      const title = tr("Overshoot per warm-up");
+      const rooms = [...new Set(bars.map((r) => r.area || ""))].sort();
+      const title = rooms.length === 1 && rooms[0] ? tr("Overshoot per warm-up: {room}", { room: rooms[0] }) : tr("Overshoot per warm-up");
       if (!bars.length)
         return `<div class="lsec"><h4>${esc(title)}</h4><div class="hint">${esc(tr("No warm-ups with an overshoot yet."))}</div></div>`;
       const vals = bars.map((r) => Number(r.overshoot));
@@ -2124,6 +2184,7 @@
       const lo = Math.min(-0.2, Math.floor(Math.min(...vals) / 0.2) * 0.2);
       const py = (v) => (hi - v) / (hi - lo) * 100;
       const slot = 100 / bars.length;
+      const color = (area) => PALETTE[rooms.indexOf(area) % PALETTE.length];
       this._learnDetail.over = [];
       const cols = bars.map((r, i) => {
         const v = Number(r.overshoot);
@@ -2132,8 +2193,9 @@
         const ki = num(r.params && r.params.ki);
         const text = `${dayTime(r.start)} · ${r.area || ""}: ${tr("overshoot")} ${v >= 0 ? "+" : ""}${fmt(v)}°${ki !== null ? ` · Ki ${fmt(ki, 2)}` : ""}`;
         this._learnDetail.over.push(text);
-        return `<button class="obar" data-g="over" data-i="${esc(i)}" style="left:${(i * slot + slot * 0.2).toFixed(2)}%;width:${(slot * 0.6).toFixed(2)}%;top:${top.toFixed(2)}%;height:${height.toFixed(2)}%" aria-label="${esc(text)}"></button>`;
+        return `<button class="obar" data-g="over" data-i="${esc(i)}" style="left:${(i * slot + slot * 0.2).toFixed(2)}%;width:${(slot * 0.6).toFixed(2)}%;top:${top.toFixed(2)}%;height:${height.toFixed(2)}%;--c:${esc(color(r.area || ""))}" aria-label="${esc(text)}"></button>`;
       }).join("");
+      const zero = `<b class="zero" style="top:${py(0).toFixed(2)}%"></b>`;
       const steady = `<i class="steady" style="top:${py(STEADY_BAND).toFixed(2)}%;height:${(Number(py(-STEADY_BAND)) - Number(py(STEADY_BAND))).toFixed(2)}%"><small>${esc(tr("steady ±{n}°", { n: STEADY_BAND }))}</small></i>`;
       const marks = changes.map((c2, i) => {
         const label = i === changes.length - 1 ? `<small>${esc(`${c2.name} ${fmt(c2.from, 2)} → ${fmt(c2.to, 2)}`)}</small>` : "";
@@ -2142,6 +2204,7 @@
       const last = bars[bars.length - 1];
       const ticks = [this._shortDate(bars[0].start), this._shortDate(last.start)];
       const labels = [hi, (hi + lo) / 2, lo].map((v) => fmt(v));
+      const legend = rooms.length > 1 ? `<div class="blegend">${rooms.map((a) => `<span class="lg"><i class="dotkey" style="--c:${esc(color(a))}"></i>${esc(a)}</span>`).join("")}</div>` : "";
       const since = sinceChange(bars, changes);
       const c = changes[changes.length - 1];
       const caption = since ? tr("Since {name} {from} → {to}: {count}, average overshoot {avg}° (before: {before}°).", {
@@ -2159,7 +2222,7 @@
       return this._lsecHtml(
         title,
         tr("PID check"),
-        this._lplotHtml(labels, `${steady}${cols}${marks}`, ticks),
+        this._lplotHtml(labels, `${steady}${zero}${cols}${marks}`, ticks) + legend,
         caption,
         "over"
       );
@@ -2184,19 +2247,21 @@
       const band = `<i class="steady" style="top:${py(NIGHT_TARGET).toFixed(2)}%;height:${(Number(py(-NIGHT_TARGET)) - Number(py(NIGHT_TARGET))).toFixed(2)}%"></i><b class="zero" style="top:${py(0).toFixed(2)}%"></b>`;
       const rest = nights.length < NIGHTS_PROVEN ? `<i class="tocome" style="left:${(nights.length / NIGHTS_PROVEN * 100).toFixed(2)}%"><small>${esc(tr("to come"))}</small></i>` : "";
       const st = nightStats(nights);
-      const caption = tr("Average error {avg}°, {where} the {target}° target. Worst night {worst}°.", {
+      const stats = tr("Average error {avg}°, {where} the {target}° target. Worst night {worst}°.", {
         avg: fmt(st.avg),
         where: Math.round(st.avg * 100) / 100 <= NIGHT_TARGET ? tr("inside") : tr("outside"),
         target: NIGHT_TARGET,
         worst: fmt(st.worst)
       });
+      const caption = `${stats} ${tr("Above 0: ended warmer than predicted; below 0: colder.")}`;
       return this._lsecHtml(
         title,
         tr("{n} of {total} nights", { n: nights.length, total: NIGHTS_PROVEN }),
         this._lplotHtml(
           [m, 0, -m].map((v) => fmt(v)),
           `${band}${rest}${dots}`,
-          ["1", String(NIGHTS_PROVEN)]
+          nights.length > 1 ? [this._shortDate(nights[0].start), this._shortDate(nights[nights.length - 1].start)] : [this._shortDate(nights[0].start)],
+          (1 - (nights.length - 0.5) / NIGHTS_PROVEN) * 100
         ),
         caption,
         "night"
@@ -2204,7 +2269,7 @@
     },
     _curveGraphHtml(h) {
       const { pts, line } = curvePoints(h.curve, h.records);
-      const title = tr("Heating curve: flow °C vs outdoor °C");
+      const title = tr("Heating curve: flow °C");
       if (pts.length < 2)
         return `<div class="lsec"><h4>${esc(title)}</h4><div class="hint">${esc(tr("Not enough measurements of the flow yet."))}</div></div>`;
       const [x0, x1] = outdoorScale(pts.map((p) => p.x));
@@ -2236,22 +2301,36 @@
       return this._lsecHtml(
         title,
         tr("{n} measurements", { n: pts.length }),
-        this._lplotHtml([y1, Math.round((y0 + y1) / 2), y0], `${fit}${dots}`, ticks),
+        this._lplotHtml([y1, Math.round((y0 + y1) / 2), y0], `${dots}${fit}`, ticks),
         caption,
         "curve"
       );
     },
+    // The coast after top-ups (the room keeps rising once the burner is off), a small table per room.
+    _holdTables(entityId, table) {
+      const head = `<span></span><span>${esc(tr("Coast"))}</span><span>${esc(tr("Top-ups"))}</span><span>${esc(tr("Predicted within"))}</span>`;
+      return table.map((r) => {
+        const rows = r.rows.map(
+          (x) => `<span>${esc(tr(x.label))}</span><span>${x.coast === null ? "" : esc(`${fmt(x.coast, 2)}°`)}</span><span>${esc(x.n)}</span><span>${x.within === null ? "" : esc(`${fmt(x.within, 2)}°`)}</span>`
+        ).join("");
+        const title = `${r.room}, ${trPlural(r.topUps, "{n} top-up", "{n} top-ups")}`;
+        return `<div class="lhold" role="button" data-e="${esc(entityId)}"><b>${esc(title)}</b><div class="ltable">${head}${rows}</div></div>`;
+      }).join("");
+    },
     // What the other models learned, as one line each: the hold profile and the boiler's minimum power.
     _learnModels(L) {
+      const hs = this._state(L.hold);
+      const table = holdTable(hs && hs.attributes.rooms, HOLD_BLOCKS);
+      const hold = table.length ? this._holdTables(L.hold, table) : "";
       const lines = [
-        ["hold", "mdi:chart-timeline-variant", "text"],
+        ...table.length ? [] : [["hold", "mdi:chart-timeline-variant", "text"]],
         ["minpower", "mdi:fire-circle", "text"]
       ].map(([k, icon, attr]) => {
         const s = this._state(L[k]);
         const text = s && s.attributes[attr];
         return text ? this._learnLine(L[k], icon, String(text).replace(/^- /, "")) : "";
       }).join("");
-      return lines ? `<div class="lsec"><h4>${esc(tr("What it learned"))}</h4>${lines}</div>` : "";
+      return hold || lines ? `<div class="lsec"><h4>${esc(tr("What it learned"))}</h4>${hold}${lines}</div>` : "";
     }
   };
 
@@ -3867,6 +3946,12 @@ ${Object.values(COLORS).map(([v, d]) => `    ${v}: ${d};`).join("\n")}
   .lbar .trk { height: 8px; border-radius: 4px; background: var(--hc-soft); overflow: hidden; }
   .lbar .trk b { display: block; height: 100%; border-radius: 4px; background: var(--hc-accent); }
   .lbar.proven .trk b { background: var(--success-color, #43a047); }
+  .lbar.stalled .trk b { background: var(--warning-color, #ffa726); }
+  .lbar .lnote { grid-column: 1 / -1; font-style: normal; font-size: 12px; color: var(--secondary-text-color); margin-top: -4px; }
+  .lhold { cursor: pointer; font-size: 13px; }
+  .ltable { display: grid; grid-template-columns: 1.6fr 1fr 1fr 1.4fr; gap: 2px 8px; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .ltable span:nth-child(4n+1) { color: var(--secondary-text-color); }
+  .ltable span:nth-child(-n+4) { color: var(--secondary-text-color); font-size: 11px; }
   .lplot { cursor: default; }
   .lplot svg { pointer-events: none; }
   .lplot .band { position: absolute; top: 0; bottom: 0; }
@@ -3878,11 +3963,11 @@ ${Object.values(COLORS).map(([v, d]) => `    ${v}: ${d};`).join("\n")}
   .lplot .dot.night { --c: ${PALETTE[0]}; }
   .lplot .dot.curve { --c: var(--hc-fire); }
   .lplot path.mdl { stroke: var(--primary-text-color); stroke-width: 2; stroke-dasharray: 5 4; }
-  .lplot path.fit { stroke: var(--hc-fire); stroke-width: 2; }
+  .lplot path.fit { stroke: var(--hc-fire); stroke-width: 3; }
   .lplot .steady { position: absolute; left: 0; right: 0; background: color-mix(in srgb, var(--success-color, #43a047) 16%, transparent); }
   .lplot .steady small { left: 6px; bottom: 2px; color: var(--success-color, #43a047); }
   .lplot .zero { position: absolute; left: 0; right: 0; border-top: 1px solid var(--divider-color, rgba(127,127,127,.4)); }
-  .lplot .obar { position: absolute; padding: 0; border: 0; border-radius: 2px; background: var(--hc-accent); opacity: .75; cursor: pointer; }
+  .lplot .obar { position: absolute; padding: 0; border: 0; border-radius: 2px; background: var(--c, var(--hc-accent)); opacity: .75; cursor: pointer; }
   .lplot .mark { position: absolute; top: 0; bottom: 0; border-left: 1px dashed var(--hc-accent); }
   .lplot .mark small { top: 2px; right: 4px; color: var(--hc-accent); }
   .lplot .tocome { position: absolute; top: 0; bottom: 0; right: 0; }
