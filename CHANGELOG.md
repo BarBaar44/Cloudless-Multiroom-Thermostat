@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 2.5.0
+
+Fewer boiler starts, a heat pump check, a graph-first Learning tab, and a card in your language. It is also the first release with a zip file for HACS, and the card is now built from modules (the planned v2.4.2 was never published, so this release carries it).
+
 - **Heat pump readiness** ([#288](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/288)). A new sensor, "Heat pump readiness", tells you how low the water temperature can go before the coldest room no longer stays warm, built from what the heating curve learned in your own house. Its attributes list every room: the water temperature it needs, the lowest standard step it is ready at (35 to 70 °C) and whether its radiator is too small for 45 °C, with plain advice. Observe only; it changes nothing.
 - **Short cycling: opt-in rooms take the excess heat** ([#344](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/344)). When a small room alone asks for heat, the boiler fires at its minimum output, overshoots and restarts every few minutes. Two new room settings (Advanced): **Radiator output** and **May take excess heat**. When the room that drives the boiler can't take the learned minimum power, opted-in rooms below their warm temperature open along; if none can help, the small room waits (at most 30 minutes, never when a degree or more below target). Off by default; see [Rooms](docs/rooms.md#may-take-excess-heat).
 - **The Learning tab is graph-first** ([#331](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/331)). Progress to proven is three bars. The warm-up list is now a graph of minutes to target against outdoor temperature (a colour per room, hollow dots for warm-ups that weren't used, the heat-up model as a dashed line per outdoor band, tap a dot for its details or why it was skipped). New graphs: overshoot per warm-up with the PID changes marked, the night model's forecast error against its target band, and the heating curve with its fitted line. Every graph has a one-line caption. The card only reads what `get_learning_history` already returns.
