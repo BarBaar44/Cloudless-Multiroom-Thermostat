@@ -96,7 +96,9 @@
               "flow_ki": "PID Ki (°C aanvoer per °C per seconde)",
               "flow_kd": "PID Kd (°C aanvoer per °C/s)",
               "manual_change_hours": "Handmatig aanpassen duurt",
-              "comfort_fallback_minutes": "Comforttijd: start zonder model"
+              "comfort_fallback_minutes": "Comforttijd: start zonder model",
+              "takes_excess_heat": "Mag overtollige warmte opnemen",
+              "emitter_power": "Radiatorvermogen"
             },
             "data_description": {
               "overshoot_buffer": "Wordt alleen aan de TRV-doeltemperaturen toegevoegd als deze ruimte de CV aanstuurt.",
@@ -104,7 +106,9 @@
               "flow_ki": "Leeg: de PID-waarden van het systeem (alleen bij Aanvoertemperatuur vanuit de integratie).",
               "flow_kd": "Leeg: de PID-waarden van het systeem (alleen bij Aanvoertemperatuur vanuit de integratie).",
               "manual_change_hours": "Alleen als het schema is uitgeschakeld. Een handmatige wijziging (dashboard, Home Assistant, een automatisering) duurt zoveel uur en daarna keert de ruimte terug naar de oude stand, inclusief 'uit'. 0: het blijft zo totdat je het weer verandert. Ruimtes met een schema beëindigen een wijziging bij het volgende schakelmoment.",
-              "comfort_fallback_minutes": "Alleen voor schakelmomenten die op tijd warm moeten zijn (Warm by in de Cloudless Thermostat Card). Zolang de ruimte nog niet heeft geleerd hoe lang de opwarming duurt (leerfuncties, minstens 5 opwarmingen in de buitentemperatuurband van die dag), begint de ruimte zoveel minuten voor het schakelmoment. Daarna volgt de start het opwarmmodel van de ruimte."
+              "comfort_fallback_minutes": "Alleen voor schakelmomenten die op tijd warm moeten zijn (Warm by in de Cloudless Thermostat Card). Zolang de ruimte nog niet heeft geleerd hoe lang de opwarming duurt (leerfuncties, minstens 5 opwarmingen in de buitentemperatuurband van die dag), begint de ruimte zoveel minuten voor het schakelmoment. Daarna volgt de start het opwarmmodel van de ruimte.",
+              "takes_excess_heat": "Standaard uit. Aan: als een kleine ruimte alleen de ketel onder zijn minimumvermogen zou laten branden, gaan de kranen van deze ruimte ook open zolang ze onder haar warm-temperatuur zit, zodat de brander de warmte kwijt kan. Handig voor een ruimte die mag meeverwarmen, zoals een hal.",
+              "emitter_power": "Wat de radiatoren van deze ruimte afgeven bij de gebruikelijke aanvoertemperatuur, in kW. Samen met het geleerde minimumvermogen van de ketel bepaalt dit of deze ruimte het minimum van de brander alleen aankan. Leeg: de ruimte wacht nooit."
             }
           }
         }
@@ -426,7 +430,9 @@
                 "flow_ki": "PID Ki (°C aanvoer per °C per seconde)",
                 "flow_kd": "PID Kd (°C aanvoer per °C/s)",
                 "manual_change_hours": "Handmatig aanpassen duurt",
-                "comfort_fallback_minutes": "Comforttijd: start zonder model"
+                "comfort_fallback_minutes": "Comforttijd: start zonder model",
+                "takes_excess_heat": "Mag overtollige warmte opnemen",
+                "emitter_power": "Radiatorvermogen"
               },
               "data_description": {
                 "overshoot_buffer": "Wordt alleen aan de TRV-doeltemperaturen toegevoegd als deze ruimte de CV aanstuurt.",
@@ -434,7 +440,9 @@
                 "flow_ki": "Leeg: de PID-waarden van het systeem (alleen bij Aanvoertemperatuur vanuit de integratie).",
                 "flow_kd": "Leeg: de PID-waarden van het systeem (alleen bij Aanvoertemperatuur vanuit de integratie).",
                 "manual_change_hours": "Alleen als het schema is uitgeschakeld. Een handmatige wijziging (dashboard, Home Assistant, een automatisering) duurt zoveel uur en daarna keert de ruimte terug naar de oude stand, inclusief 'uit'. 0: het blijft zo totdat je het weer verandert. Ruimtes met een schema beëindigen een wijziging bij het volgende schakelmoment.",
-                "comfort_fallback_minutes": "Alleen voor schakelmomenten die op tijd warm moeten zijn (Warm by in de Cloudless Thermostat Card). Zolang de ruimte nog niet heeft geleerd hoe lang de opwarming duurt (leerfuncties, minstens 5 opwarmingen in de buitentemperatuurband van die dag), begint de ruimte zoveel minuten voor het schakelmoment. Daarna volgt de start het opwarmmodel van de ruimte."
+                "comfort_fallback_minutes": "Alleen voor schakelmomenten die op tijd warm moeten zijn (Warm by in de Cloudless Thermostat Card). Zolang de ruimte nog niet heeft geleerd hoe lang de opwarming duurt (leerfuncties, minstens 5 opwarmingen in de buitentemperatuurband van die dag), begint de ruimte zoveel minuten voor het schakelmoment. Daarna volgt de start het opwarmmodel van de ruimte.",
+                "takes_excess_heat": "Standaard uit. Aan: als een kleine ruimte alleen de ketel onder zijn minimumvermogen zou laten branden, gaan de kranen van deze ruimte ook open zolang ze onder haar warm-temperatuur zit, zodat de brander de warmte kwijt kan. Handig voor een ruimte die mag meeverwarmen, zoals een hal.",
+                "emitter_power": "Wat de radiatoren van deze ruimte afgeven bij de gebruikelijke aanvoertemperatuur, in kW. Samen met het geleerde minimumvermogen van de ketel bepaalt dit of deze ruimte het minimum van de brander alleen aankan. Leeg: de ruimte wacht nooit."
               }
             }
           }
@@ -464,7 +472,9 @@
                 "flow_ki": "PID Ki (°C aanvoer per °C per seconde)",
                 "flow_kd": "PID Kd (°C aanvoer per °C/s)",
                 "manual_change_hours": "Handmatig aanpassen duurt",
-                "comfort_fallback_minutes": "Comforttijd: start zonder model"
+                "comfort_fallback_minutes": "Comforttijd: start zonder model",
+                "takes_excess_heat": "Mag overtollige warmte opnemen",
+                "emitter_power": "Radiatorvermogen"
               },
               "data_description": {
                 "overshoot_buffer": "Wordt alleen aan de TRV-doeltemperaturen toegevoegd als deze ruimte de CV aanstuurt.",
@@ -472,7 +482,9 @@
                 "flow_ki": "Leeg: de PID-waarden van het systeem (alleen bij Aanvoertemperatuur vanuit de integratie).",
                 "flow_kd": "Leeg: de PID-waarden van het systeem (alleen bij Aanvoertemperatuur vanuit de integratie).",
                 "manual_change_hours": "Alleen als het schema is uitgeschakeld. Een handmatige wijziging (dashboard, Home Assistant, een automatisering) duurt zoveel uur en daarna keert de ruimte terug naar de oude stand, inclusief 'uit'. 0: het blijft zo totdat je het weer verandert. Ruimtes met een schema beëindigen een wijziging bij het volgende schakelmoment.",
-                "comfort_fallback_minutes": "Alleen voor schakelmomenten die op tijd warm moeten zijn (Warm by in de Cloudless Thermostat Card). Zolang de ruimte nog niet heeft geleerd hoe lang de opwarming duurt (leerfuncties, minstens 5 opwarmingen in de buitentemperatuurband van die dag), begint de ruimte zoveel minuten voor het schakelmoment. Daarna volgt de start het opwarmmodel van de ruimte."
+                "comfort_fallback_minutes": "Alleen voor schakelmomenten die op tijd warm moeten zijn (Warm by in de Cloudless Thermostat Card). Zolang de ruimte nog niet heeft geleerd hoe lang de opwarming duurt (leerfuncties, minstens 5 opwarmingen in de buitentemperatuurband van die dag), begint de ruimte zoveel minuten voor het schakelmoment. Daarna volgt de start het opwarmmodel van de ruimte.",
+                "takes_excess_heat": "Standaard uit. Aan: als een kleine ruimte alleen de ketel onder zijn minimumvermogen zou laten branden, gaan de kranen van deze ruimte ook open zolang ze onder haar warm-temperatuur zit, zodat de brander de warmte kwijt kan. Handig voor een ruimte die mag meeverwarmen, zoals een hal.",
+                "emitter_power": "Wat de radiatoren van deze ruimte afgeven bij de gebruikelijke aanvoertemperatuur, in kW. Samen met het geleerde minimumvermogen van de ketel bepaalt dit of deze ruimte het minimum van de brander alleen aankan. Leeg: de ruimte wacht nooit."
               }
             }
           }
@@ -716,6 +728,9 @@
       },
       "learn_heating_curve": {
         "name": "Geleerde stooklijn"
+      },
+      "learn_heat_pump_readiness": {
+        "name": "Warmtepompgereedheid"
       },
       "learn_boiler_min_power": {
         "name": "Minimale vermogen van de ketel"

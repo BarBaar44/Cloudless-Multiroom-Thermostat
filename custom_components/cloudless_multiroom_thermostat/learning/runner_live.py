@@ -27,7 +27,7 @@ from ..const import (
     CONF_LEARN_MIN_MODULATION,
     CONF_LEARN_MIN_POWER,
 )
-from . import autotune, curve_core, heatup_core, hold_core, progress, store, tuner_core
+from . import autotune, curve_core, heatup_core, hold_core, progress, readiness_core, store, tuner_core
 from .records import Episode
 from .runner_common import _LOGGER, FORECAST_RETRIES, FORECAST_RETRY_DELAY, _num, signal_learning_event
 
@@ -196,6 +196,12 @@ class LiveMixin:
                 "text": curve_core.summary_line(curve) if curve else None,
                 "flow_at_limit": tuner_core.curve_line(episodes),
             },
+        )
+        ready = readiness_core.report(await self._io(store.read_episodes, self.f_curve), rooms)
+        self._set(
+            "heat_pump_readiness",
+            ready["flow"],
+            {**ready, "text": readiness_core.summary_line(ready)},
         )
         identity, min_power = self._boiler_identity(episodes)
         self._set(

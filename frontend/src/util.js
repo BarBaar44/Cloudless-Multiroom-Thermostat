@@ -1,4 +1,6 @@
-export const VERSION = "2.4.2";
+import { tr, trMark } from "./i18n.js";
+
+export const VERSION = "2.4.1";
 
 export const INTEGRATION = "cloudless_multiroom_thermostat";
 // The integration's learning entities (translation key: what the Learning view calls it).
@@ -14,22 +16,22 @@ export const LEARN_KEYS = {
   learning: "events",
 };
 export const LEARN_FEATURES = [
-  ["gas", "Gas per degree-day"],
-  ["night", "Night cooldown model"],
-  ["pid", "PID advice"],
+  ["gas", trMark("Gas per degree-day")],
+  ["night", trMark("Night cooldown model")],
+  ["pid", trMark("PID advice")],
 ];
 // Why a warm-up isn't used for the advice (invalid_reasons), in words
 export const SKIP_TEXT = {
-  too_short: "too short",
-  other_room: "not the room to follow",
-  winner_changed: "another room took over",
-  target_changed: "target changed by hand",
-  schedule_changed: "schedule changed",
-  garden_doors: "window open",
-  hot_water: "long hot water run",
-  target_not_reached: "target not reached",
-  max_ch_changed: "flow limit changed",
-  heating_stopped: "heating stopped",
+  too_short: trMark("too short"),
+  other_room: trMark("not the room to follow"),
+  winner_changed: trMark("another room took over"),
+  target_changed: trMark("target changed by hand"),
+  schedule_changed: trMark("schedule changed"),
+  garden_doors: trMark("window open"),
+  hot_water: trMark("long hot water run"),
+  target_not_reached: trMark("target not reached"),
+  max_ch_changed: trMark("flow limit changed"),
+  heating_stopped: trMark("heating stopped"),
 };
 // Causes first, consequences (too short, target not reached) last: the first is shown as the main reason
 export const SKIP_ORDER = [
@@ -45,37 +47,37 @@ export const SKIP_ORDER = [
   "too_short",
 ];
 export const HISTORY_DAYS = 14;
-/** Why a warm-up isn't used: the main reason, the rest behind a tap (#371). */
-export const skipDetail = (reasons) => {
+/** Why a warm-up isn't used, in words: the main reason first (causes before consequences). */
+export const skipText = (reasons) => {
   const rank = (x) => {
     const i = SKIP_ORDER.indexOf(x);
     return i < 0 ? SKIP_ORDER.length : i;
   };
-  const texts = [...reasons].sort((a, b) => rank(a) - rank(b)).map((x) => SKIP_TEXT[x] || String(x).replace(/_/g, " "));
-  if (texts.length < 2) return `<small>${esc(`Not used: ${texts[0] || "unknown"}`)}</small>`;
-  const main = `Not used: ${texts[0]} and ${texts.length - 1} more`;
-  return `<details class="why"><summary><small>${esc(main)}</small></summary><small>${esc(texts.join(", "))}</small></details>`;
+  const texts = [...reasons]
+    .sort((a, b) => rank(a) - rank(b))
+    .map((x) => (SKIP_TEXT[x] ? tr(SKIP_TEXT[x]) : String(x).replace(/_/g, " ")));
+  if (texts.length < 2) return tr("Not used: {reason}", { reason: texts[0] || tr("unknown") });
+  return `${tr("Not used: {reason} and {n} more", { reason: texts[0], n: texts.length - 1 })} (${texts.join(", ")})`;
 };
 export const TABS = [
-  ["rooms", "Rooms"],
-  ["shadow", "Shadow"],
-  ["today", "Today"],
-  ["week", "Week"],
-  ["learning", "Learning"],
-  ["boiler", "Boiler"],
+  ["rooms", trMark("Rooms")],
+  ["shadow", trMark("Shadow")],
+  ["today", trMark("Today")],
+  ["week", trMark("Week")],
+  ["learning", trMark("Learning")],
+  ["boiler", trMark("Boiler")],
 ];
-export const HISTORY_ROWS = 12;
 // Shadow report flags (#282).
 export const SHADOW_FLAGS = {
-  closed_valves: "heating on while every valve was closed",
-  nobody_home: "heating on with nobody home",
+  closed_valves: trMark("heating on while every valve was closed"),
+  nobody_home: trMark("heating on with nobody home"),
 };
 
 // Room roles the integration sets (attribute `role`).
 export const ROLES = ["winner", "passenger", "calls_for_heat", "waiting", "reached", "paused", "off"];
 
 export const DEFAULTS = {
-  title: "Heating",
+  title: trMark("Heating"),
   // null: every room climate of the integration, sorted by name.
   thermostats: null,
   boiler: "binary_sensor.main_thermostat_central_heating_active",
@@ -127,17 +129,17 @@ export const COLORS = {
 // entity fields there (hot_water, fault), so they have their own map and travel
 // on the schema item.
 export const COLOR_LABELS = {
-  heating: "Heating",
-  hot_water: "Hot water",
-  pumping: "Pumping",
-  idle: "Idle",
-  offline: "Offline",
-  fault: "Fault",
-  warning: "Pressure warning",
-  room: "Rooms in heat",
-  water: "Water flow",
-  accent: "Accent (buttons, selection)",
-  override: "Change by hand",
+  heating: trMark("Heating"),
+  hot_water: trMark("Hot water"),
+  pumping: trMark("Pumping"),
+  idle: trMark("Idle"),
+  offline: trMark("Offline"),
+  fault: trMark("Fault"),
+  warning: trMark("Pressure warning"),
+  room: trMark("Rooms in heat"),
+  water: trMark("Water flow"),
+  accent: trMark("Accent (buttons, selection)"),
+  override: trMark("Change by hand"),
 };
 
 // Preset colours when a preset has none of its own (set in the presets dialog).
@@ -204,7 +206,7 @@ export function holdRepeat(btn, step) {
 
 // Presets of a room: id -> { name, color, temperature } (attribute presets).
 export function presetMap(a) {
-  const out = { off: { name: "Off", color: PRESET_COLORS.off, temperature: null } };
+  const out = { off: { name: tr("Off"), color: PRESET_COLORS.off, temperature: null } };
   (a.presets || []).forEach((p, i) => {
     out[p.id] = {
       name: p.name,

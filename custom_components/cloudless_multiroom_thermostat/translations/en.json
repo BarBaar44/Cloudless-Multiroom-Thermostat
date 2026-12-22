@@ -96,7 +96,9 @@
               "flow_ki": "PID Ki (°C flow per °C per second)",
               "flow_kd": "PID Kd (°C flow per °C/s)",
               "manual_change_hours": "Change by hand lasts",
-              "comfort_fallback_minutes": "Comfort time: start without a model"
+              "comfort_fallback_minutes": "Comfort time: start without a model",
+              "takes_excess_heat": "May take excess heat",
+              "emitter_power": "Radiator output"
             },
             "data_description": {
               "overshoot_buffer": "Added to the TRV targets only while this room drives the heat source.",
@@ -104,7 +106,9 @@
               "flow_ki": "Empty: the system's PID values (Flow from the integration only).",
               "flow_kd": "Empty: the system's PID values (Flow from the integration only).",
               "manual_change_hours": "Only with scheduling off. A change by hand (card, Home Assistant, an automation) ends after this many hours and the room goes back to how it was before, off included. 0: it lasts until you change it again. Rooms with a schedule end a change at the next schedule change.",
-              "comfort_fallback_minutes": "Only for switch points set to warm by. Until the room has learned how long its warm-up takes (learning features, at least 5 warm-ups in the outdoor band of the day), it starts this many minutes before the switch point. Once learned, the start follows the room's heat-up model."
+              "comfort_fallback_minutes": "Only for switch points set to warm by. Until the room has learned how long its warm-up takes (learning features, at least 5 warm-ups in the outdoor band of the day), it starts this many minutes before the switch point. Once learned, the start follows the room's heat-up model.",
+              "takes_excess_heat": "Off by default. On: when a small room alone would make the boiler fire below its minimum power, this room's valves open too, while it is below its warm temperature, so the burner has somewhere to put the heat. Good for a room that heats along, such as a hallway.",
+              "emitter_power": "What this room's radiators give at the usual flow temperature, in kW. Together with the learned boiler minimum power it tells whether this room can take the burner's minimum alone. Empty: the room is never held back."
             }
           }
         }
@@ -426,7 +430,9 @@
                 "flow_ki": "PID Ki (°C flow per °C per second)",
                 "flow_kd": "PID Kd (°C flow per °C/s)",
                 "manual_change_hours": "Change by hand lasts",
-                "comfort_fallback_minutes": "Comfort time: start without a model"
+                "comfort_fallback_minutes": "Comfort time: start without a model",
+                "takes_excess_heat": "May take excess heat",
+                "emitter_power": "Radiator output"
               },
               "data_description": {
                 "overshoot_buffer": "Added to the TRV targets only while this room drives the heat source.",
@@ -434,7 +440,9 @@
                 "flow_ki": "Empty: the system's PID values (Flow from the integration only).",
                 "flow_kd": "Empty: the system's PID values (Flow from the integration only).",
                 "manual_change_hours": "Only with scheduling off. A change by hand (card, Home Assistant, an automation) ends after this many hours and the room goes back to how it was before, off included. 0: it lasts until you change it again. Rooms with a schedule end a change at the next schedule change.",
-                "comfort_fallback_minutes": "Only for switch points set to warm by. Until the room has learned how long its warm-up takes (learning features, at least 5 warm-ups in the outdoor band of the day), it starts this many minutes before the switch point. Once learned, the start follows the room's heat-up model."
+                "comfort_fallback_minutes": "Only for switch points set to warm by. Until the room has learned how long its warm-up takes (learning features, at least 5 warm-ups in the outdoor band of the day), it starts this many minutes before the switch point. Once learned, the start follows the room's heat-up model.",
+                "takes_excess_heat": "Off by default. On: when a small room alone would make the boiler fire below its minimum power, this room's valves open too, while it is below its warm temperature, so the burner has somewhere to put the heat. Good for a room that heats along, such as a hallway.",
+                "emitter_power": "What this room's radiators give at the usual flow temperature, in kW. Together with the learned boiler minimum power it tells whether this room can take the burner's minimum alone. Empty: the room is never held back."
               }
             }
           }
@@ -464,7 +472,9 @@
                 "flow_ki": "PID Ki (°C flow per °C per second)",
                 "flow_kd": "PID Kd (°C flow per °C/s)",
                 "manual_change_hours": "Change by hand lasts",
-                "comfort_fallback_minutes": "Comfort time: start without a model"
+                "comfort_fallback_minutes": "Comfort time: start without a model",
+                "takes_excess_heat": "May take excess heat",
+                "emitter_power": "Radiator output"
               },
               "data_description": {
                 "overshoot_buffer": "Added to the TRV targets only while this room drives the heat source.",
@@ -472,7 +482,9 @@
                 "flow_ki": "Empty: the system's PID values (Flow from the integration only).",
                 "flow_kd": "Empty: the system's PID values (Flow from the integration only).",
                 "manual_change_hours": "Only with scheduling off. A change by hand (card, Home Assistant, an automation) ends after this many hours and the room goes back to how it was before, off included. 0: it lasts until you change it again. Rooms with a schedule end a change at the next schedule change.",
-                "comfort_fallback_minutes": "Only for switch points set to warm by. Until the room has learned how long its warm-up takes (learning features, at least 5 warm-ups in the outdoor band of the day), it starts this many minutes before the switch point. Once learned, the start follows the room's heat-up model."
+                "comfort_fallback_minutes": "Only for switch points set to warm by. Until the room has learned how long its warm-up takes (learning features, at least 5 warm-ups in the outdoor band of the day), it starts this many minutes before the switch point. Once learned, the start follows the room's heat-up model.",
+                "takes_excess_heat": "Off by default. On: when a small room alone would make the boiler fire below its minimum power, this room's valves open too, while it is below its warm temperature, so the burner has somewhere to put the heat. Good for a room that heats along, such as a hallway.",
+                "emitter_power": "What this room's radiators give at the usual flow temperature, in kW. Together with the learned boiler minimum power it tells whether this room can take the burner's minimum alone. Empty: the room is never held back."
               }
             }
           }
@@ -651,6 +663,9 @@
       },
       "learn_recommendation": {
         "name": "PID advice"
+      },
+      "learn_heat_pump_readiness": {
+        "name": "Heat pump readiness"
       },
       "learn_flow_limit_curve": {
         "name": "Heating curve flow limit"

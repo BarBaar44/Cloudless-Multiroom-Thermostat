@@ -1,3 +1,4 @@
+import { setLanguage, tr, trMark } from "./i18n.js";
 import { COLORS, COLOR_LABELS } from "./util.js";
 
 /* ---------- Visual editor ---------- */
@@ -21,7 +22,7 @@ export const SCHEMA = [
   {
     type: "expandable",
     name: "colors",
-    title: "Colors",
+    title: trMark("Colors"),
     schema: [
       {
         type: "grid",
@@ -48,24 +49,24 @@ export const SCHEMA = [
 ];
 
 export const LABELS = {
-  title: "Title",
-  thermostats: "Rooms (empty: all rooms of Cloudless Multiroom Thermostat)",
-  show_off: "Show rooms that are off",
-  boiler: "Central heating active",
-  hot_water: "Hot water active",
-  flame: "Flame on",
-  modulation: "Relative modulation level",
-  ch_enabled: "Central heating enabled",
-  pressure: "CH water pressure",
-  fault: "Boiler fault indication",
-  water_flow: "Water flow (L/min, optional)",
-  flow_temp: "Flow water temperature (Boiler view)",
-  return_temp: "Return water temperature (Boiler view)",
-  flow_setpoint: "Flow setpoint (Boiler view, optional)",
-  history_hours: "Boiler view: hours of history (0: no Boiler view)",
-  pressure_min: "Low pressure threshold",
-  pressure_max: "High pressure threshold",
-  step: "Setpoint step",
+  title: trMark("Title"),
+  thermostats: trMark("Rooms (empty: all rooms of Cloudless Multiroom Thermostat)"),
+  show_off: trMark("Show rooms that are off"),
+  boiler: trMark("Central heating active"),
+  hot_water: trMark("Hot water active"),
+  flame: trMark("Flame on"),
+  modulation: trMark("Relative modulation level"),
+  ch_enabled: trMark("Central heating enabled"),
+  pressure: trMark("CH water pressure"),
+  fault: trMark("Boiler fault indication"),
+  water_flow: trMark("Water flow (L/min, optional)"),
+  flow_temp: trMark("Flow water temperature (Boiler view)"),
+  return_temp: trMark("Return water temperature (Boiler view)"),
+  flow_setpoint: trMark("Flow setpoint (Boiler view, optional)"),
+  history_hours: trMark("Boiler view: hours of history (0: no Boiler view)"),
+  pressure_min: trMark("Low pressure threshold"),
+  pressure_max: trMark("High pressure threshold"),
+  step: trMark("Setpoint step"),
 };
 
 export async function loadHaForm() {
@@ -84,6 +85,7 @@ export class HeatingControlCardEditor extends HTMLElement {
 
   set hass(hass) {
     this._hass = hass;
+    if (setLanguage(hass && hass.language) && this._form) this._form.schema = this._schema();
     this._render();
   }
 
@@ -92,12 +94,17 @@ export class HeatingControlCardEditor extends HTMLElement {
     this._render();
   }
 
+  // The form's schema with the section titles in the card's language.
+  _schema() {
+    return SCHEMA.map((item) => (item.title ? { ...item, title: tr(item.title) } : item));
+  }
+
   _render() {
     if (!this._hass || !this._config || !customElements.get("ha-form")) return;
     if (!this._form) {
       this._form = document.createElement("ha-form");
-      this._form.schema = SCHEMA;
-      this._form.computeLabel = (s) => s.label || LABELS[s.name] || s.name;
+      this._form.schema = this._schema();
+      this._form.computeLabel = (s) => tr(s.label || LABELS[s.name] || s.name);
       this._form.addEventListener("value-changed", (ev) => {
         ev.stopPropagation();
         const cfg = { ...ev.detail.value };
