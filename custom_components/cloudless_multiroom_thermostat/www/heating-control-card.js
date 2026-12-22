@@ -1831,6 +1831,17 @@
     });
     return OUTDOOR_BANDS.filter(([k]) => by[k]).map(([k, from, to]) => ({ band: k, from, to, y: median(by[k]) }));
   }
+  var SCHEMA_FLOW = 4;
+  function outputScale(r) {
+    const schema = num(r.schema) ?? 1;
+    const cap = num(r.max_ch);
+    if (schema === SCHEMA_FLOW) return 1;
+    return schema >= 3 && cap !== null && cap > 0 ? cap : 100;
+  }
+  function effectiveGain(r, key) {
+    const v = num(r.params && r.params[key]);
+    return v === null ? null : Math.round(v * outputScale(r) * 1e6) / 1e6;
+  }
   function overshootBars(records) {
     const bars = records.filter((r) => r.valid && !isTopUp(r) && !r.shadow && num(r.overshoot) !== null).sort((a, b) => String(a.start).localeCompare(String(b.start)));
     const changes = [];
@@ -1841,10 +1852,10 @@
         ["ki", "Ki"],
         ["kp", "Kp"]
       ]) {
-        const a = num(p.params && p.params[key]);
-        const b = num(r.params && r.params[key]);
+        const a = effectiveGain(p, key);
+        const b = effectiveGain(r, key);
         if (a !== null && b !== null && a !== b) {
-          changes.push({ at: i, name, from: a, to: b });
+          changes.push({ at: i, name, from: num(p.params[key]), to: num(r.params[key]) });
           return;
         }
       }
