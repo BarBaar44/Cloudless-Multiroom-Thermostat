@@ -1,3 +1,4 @@
+import { tr } from "./i18n.js";
 import { hoursText, laterTime, manualBack, tempRange } from "./room-model.js";
 import { defaultWeek, weekBlocks } from "./schedule-model.js";
 import { BAD, INTEGRATION, esc, fmt, hhmm, holdRepeat, num, pad, presetMap, typedTemp } from "./util.js";
@@ -31,7 +32,7 @@ export const DialogsMixin = {
 
   _head(title, sub) {
     return `<div class="dhead"><div><div class="dtitle">${esc(title)}</div><div class="dsub">${esc(sub || "")}</div></div>
-      <button class="dclose" aria-label="Close"><ha-icon icon="mdi:close"></ha-icon></button></div>`;
+      <button class="dclose" aria-label="${esc(tr("Close"))}"><ha-icon icon="mdi:close"></ha-icon></button></div>`;
   },
 
   _opt(name, value, title, small, checked) {
@@ -68,22 +69,30 @@ export const DialogsMixin = {
     const P = presetMap(a);
     const nc = a.next_change;
     const past = (h) =>
-      nc && new Date(nc.at) < new Date(Date.now() + h * 3600e3) ? `, past the ${hhmm(nc.at)} change` : "";
+      nc && new Date(nc.at) < new Date(Date.now() + h * 3600e3)
+        ? `, ${tr("past the {time} change", { time: hhmm(nc.at) })}`
+        : "";
     const o = a.override;
     const says = nc
-      ? `Schedule says ${P[a.preset_mode] ? P[a.preset_mode].name : ""} until ${hhmm(nc.at)}`
-      : "Follows its schedule";
-    const next = nc ? `${P[nc.preset] ? P[nc.preset].name : nc.preset} at ${hhmm(nc.at)}` : "";
+      ? tr("Schedule says {preset} until {time}", {
+          preset: P[a.preset_mode] ? P[a.preset_mode].name : "",
+          time: hhmm(nc.at),
+        })
+      : tr("Follows its schedule");
+    const next = nc
+      ? tr("{preset} at {time}", { preset: P[nc.preset] ? P[nc.preset].name : nc.preset, time: hhmm(nc.at) })
+      : "";
+    const until = (h) => tr("until {time}", { time: laterTime(h) }) + past(h);
     return `${this._head(r.room.label, says)}${this._dset(a)}
-        <fieldset><legend>Keep this until</legend>
-          ${this._opt("until", "next_change", "Next schedule change", next, !o || !!o.until)}
-          ${this._opt("until", "1", "1 hour", `until ${laterTime(1)}${past(1)}`, false)}
-          ${this._opt("until", "3", "3 hours", `until ${laterTime(3)}${past(3)}`, false)}
-          ${this._opt("until", "permanent", "Until I change it", "schedule off for this room until Back to schedule", !!o && !o.until)}
+        <fieldset><legend>${esc(tr("Keep this until"))}</legend>
+          ${this._opt("until", "next_change", tr("Next schedule change"), next, !o || !!o.until)}
+          ${this._opt("until", "1", tr("{n} hour", { n: 1 }), until(1), false)}
+          ${this._opt("until", "3", tr("{n} hours", { n: 3 }), until(3), false)}
+          ${this._opt("until", "permanent", tr("Until I change it"), tr("schedule off for this room until Back to schedule"), !!o && !o.until)}
         </fieldset>
-        <label class="opt"><input type="checkbox" class="keep"${o && o.keep_when_away ? " checked" : ""}><span><b>Keep when everyone is away</b>
-          <small>Off: this change ends when the house goes away. On: for a visitor Home Assistant doesn't track.</small></span></label>
-        <div class="dbtns"><button class="btn back">Back to schedule</button><button class="btn primary set"></button></div>`;
+        <label class="opt"><input type="checkbox" class="keep"${o && o.keep_when_away ? " checked" : ""}><span><b>${esc(tr("Keep when everyone is away"))}</b>
+          <small>${esc(tr("Off: this change ends when the house goes away. On: for a visitor Home Assistant doesn't track."))}</small></span></label>
+        <div class="dbtns"><button class="btn back">${esc(tr("Back to schedule"))}</button><button class="btn primary set"></button></div>`;
   },
 
   // Scheduling off: the change ends after the room's own time, then the room goes back
@@ -92,17 +101,20 @@ export const DialogsMixin = {
     const own = num(a.manual_change_hours) ?? 3;
     const back = manualBack(m, presetMap(a), isOff, a);
     const sub =
-      m && m.until ? `Changed by hand until ${this._when(m.until)}, then ${back}` : "Scheduling off · you control it";
-    const choices = own > 0 ? [["next_change", `${hoursText(own)}`, `the room setting · until ${laterTime(own)}`]] : [];
-    [1, 3].filter((h) => h !== own).forEach((h) => choices.push([String(h), hoursText(h), `until ${laterTime(h)}`]));
+      m && m.until
+        ? tr("Changed by hand until {time}, then {back}", { time: this._when(m.until), back })
+        : tr("Scheduling off · you control it");
+    const until = (h) => tr("until {time}", { time: laterTime(h) });
+    const choices = own > 0 ? [["next_change", hoursText(own), `${tr("the room setting")} · ${until(own)}`]] : [];
+    [1, 3].filter((h) => h !== own).forEach((h) => choices.push([String(h), hoursText(h), until(h)]));
     const untilChanged = !!m && !m.until;
     return `${this._head(r.room.label, sub)}${this._dset(a)}
-        <fieldset><legend>Keep this for</legend>
+        <fieldset><legend>${esc(tr("Keep this for"))}</legend>
           ${choices.map(([v, t, small], i) => this._opt("until", v, t, small, i === 0 && !untilChanged)).join("")}
-          ${this._opt("until", "permanent", "Until I change it", "no end: the room keeps this", own <= 0 || untilChanged)}
+          ${this._opt("until", "permanent", tr("Until I change it"), tr("no end: the room keeps this"), own <= 0 || untilChanged)}
         </fieldset>
-        <div class="hint">Then the room goes back to ${esc(back)}. Above the room temperature turns the room on.</div>
-        <div class="dbtns">${m ? '<button class="btn back">Back now</button>' : ""}<button class="btn primary set"></button></div>`;
+        <div class="hint">${esc(tr("Then the room goes back to {back}. Above the room temperature turns the room on.", { back }))}</div>
+        <div class="dbtns">${m ? `<button class="btn back">${esc(tr("Back now"))}</button>` : ""}<button class="btn primary set"></button></div>`;
   },
 
   _wireTarget(d, t) {
@@ -111,7 +123,9 @@ export const DialogsMixin = {
     const show = () => {
       if (document.activeElement !== input) input.value = fmt(t.value);
       d.querySelector(".set").textContent =
-        t.isOff && t.value > num(t.a.current_temperature) ? `Heat to ${fmt(t.value)}°` : `Set ${fmt(t.value)}°`;
+        t.isOff && t.value > num(t.a.current_temperature)
+          ? tr("Heat to {temp}°", { temp: fmt(t.value) })
+          : tr("Set {temp}°", { temp: fmt(t.value) });
     };
     const move = (dir) => {
       t.value = clamp(t.value + dir * t.step);
@@ -157,9 +171,9 @@ export const DialogsMixin = {
 
   // The value of the target dialog: − or + (hold repeats) around a value you can type
   _dset(a) {
-    return `<div class="dset"><button class="adj ddown" aria-label="Lower target"><ha-icon icon="mdi:minus"></ha-icon></button>
-      <div class="dval"><label class="dv"><input type="text" inputmode="decimal" enterkeyhint="done" aria-label="Target temperature"><span>°</span></label><small>now ${fmt(a.current_temperature)}°</small></div>
-      <button class="adj dup" aria-label="Raise target"><ha-icon icon="mdi:plus"></ha-icon></button></div>`;
+    return `<div class="dset"><button class="adj ddown" aria-label="${esc(tr("Lower target"))}"><ha-icon icon="mdi:minus"></ha-icon></button>
+      <div class="dval"><label class="dv"><input type="text" inputmode="decimal" enterkeyhint="done" aria-label="${esc(tr("Target temperature"))}"><span>°</span></label><small>${esc(tr("now {temp}°", { temp: fmt(a.current_temperature) }))}</small></div>
+      <button class="adj dup" aria-label="${esc(tr("Raise target"))}"><ha-icon icon="mdi:plus"></ha-icon></button></div>`;
   },
 
   // Every room without a schedule, also the ones this card doesn't list
@@ -170,16 +184,16 @@ export const DialogsMixin = {
       return t && t.attributes.schedule_state === "none";
     });
     if (!rooms.length) return this._closeDialog();
-    const html = `${this._head("Rooms without a schedule", "Each holds the Temperature without schedule until you choose")}
+    const html = `${this._head(tr("Rooms without a schedule"), tr("Each holds the Temperature without schedule until you choose"))}
       <div class="lanes">${rooms
         .map(
           (
             r,
           ) => `<div class="dbtns" style="align-items:center"><span style="flex:1;font-weight:500">${esc(r.label)}</span>
-        <button class="btn primary make" data-e="${esc(r.entity)}" style="flex:none">Make schedule</button><button class="btn mine" data-e="${esc(r.entity)}" style="flex:none">Scheduling off</button></div>`,
+        <button class="btn primary make" data-e="${esc(r.entity)}" style="flex:none">${esc(tr("Make schedule"))}</button><button class="btn mine" data-e="${esc(r.entity)}" style="flex:none">${esc(tr("Scheduling off"))}</button></div>`,
         )
         .join("")}</div>
-      <div class="hint">Make schedule starts with Eco, Warm 07:00 to 22:00, Eco, every day. Scheduling off: the room is yours, with presets and targets set by hand.</div>`;
+      <div class="hint">${esc(tr("Make schedule starts with Eco, Warm 07:00 to 22:00, Eco, every day. Scheduling off: the room is yours, with presets and targets set by hand."))}</div>`;
     this._openDialog(html, (d) => {
       d.querySelectorAll(".make").forEach((b) =>
         b.addEventListener("click", () => this._makeDialog(b.dataset.e, () => this._noSchedDialog())),
@@ -207,11 +221,17 @@ export const DialogsMixin = {
     const P = presetMap(s.attributes);
     const blocks = weekBlocks(defaultWeek())[0];
     const t = (p) => (P[p] && P[p].temperature !== null ? ` ${fmt(P[p].temperature)}°` : "");
-    const html = `${this._head(r.room.label, "Start with this day, every day; change it in the Week view later.")}
+    const html = `${this._head(r.room.label, tr("Start with this day, every day; change it in the Week view later."))}
       <div><div class="bar" style="height:22px;cursor:default">${this._bars(blocks, P)}</div>
         <div class="ticks" style="margin-left:0"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div></div>
-      <div class="hint">${esc(P.eco ? P.eco.name : "Eco")}${t("eco")} until 07:00, ${esc(P.warm ? P.warm.name : "Warm")}${t("warm")} until 22:00, then ${esc(P.eco ? P.eco.name : "Eco")} again.</div>
-      <div class="dbtns"><button class="btn cancel">Cancel</button><button class="btn primary save">Save schedule</button></div>`;
+      <div class="hint">${esc(
+        tr("{eco} until 07:00, {warm} until 22:00, then {eco2} again.", {
+          eco: `${P.eco ? P.eco.name : "Eco"}${t("eco")}`,
+          warm: `${P.warm ? P.warm.name : "Warm"}${t("warm")}`,
+          eco2: P.eco ? P.eco.name : "Eco",
+        }),
+      )}</div>
+      <div class="dbtns"><button class="btn cancel">${esc(tr("Cancel"))}</button><button class="btn primary save">${esc(tr("Save schedule"))}</button></div>`;
     this._openDialog(html, (d) => {
       d.querySelector(".cancel").addEventListener("click", () => this._closeDialog());
       d.querySelector(".save").addEventListener("click", async () => {
@@ -230,12 +250,12 @@ export const DialogsMixin = {
     const on = gs.state === "on";
     const end = new Date(Date.now() + 24 * 3600e3);
     const local = `${end.getFullYear()}-${pad(end.getMonth() + 1)}-${pad(end.getDate())}T${pad(end.getHours())}:00`;
-    const html = `${this._head("Someone is home", "For visitors Home Assistant doesn't track. Presence is ignored and every room follows its schedule, as if you were home.")}
-      <fieldset><legend>Ends</legend>
-        ${this._opt("ends", "off", "Until I turn it off", "stays on when you come home and leave again", true)}
-        <label class="opt"><input type="radio" name="ends" value="at"><span><b>At a set time</b><input type="datetime-local" class="at" value="${esc(local)}"></span></label>
+    const html = `${this._head(tr("Someone is home"), tr("For visitors Home Assistant doesn't track. Presence is ignored and every room follows its schedule, as if you were home."))}
+      <fieldset><legend>${esc(tr("Ends"))}</legend>
+        ${this._opt("ends", "off", tr("Until I turn it off"), tr("stays on when you come home and leave again"), true)}
+        <label class="opt"><input type="radio" name="ends" value="at"><span><b>${esc(tr("At a set time"))}</b><input type="datetime-local" class="at" value="${esc(local)}"></span></label>
       </fieldset>
-      <div class="dbtns">${on ? `<button class="btn stop">Turn off</button>` : ""}<button class="btn primary start">${on ? "Save" : "Start guest mode"}</button></div>`;
+      <div class="dbtns">${on ? `<button class="btn stop">${esc(tr("Turn off"))}</button>` : ""}<button class="btn primary start">${esc(on ? tr("Save") : tr("Start guest mode"))}</button></div>`;
     this._openDialog(html, (d) => {
       const stop = d.querySelector(".stop");
       if (stop)

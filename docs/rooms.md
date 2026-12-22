@@ -8,7 +8,7 @@ Always: rooms are the core of the integration. Add every room you want to heat, 
 
 ## How to add one
 
-On the integration page, **Add room**. Three steps:
+On the integration page, **Add room**. When Home Assistant has areas that no room is named after yet, a first page lets you pick one (or leave it empty for an empty room): the name and the suggestions in step 2 then come from that area, even if you rename the room. Nothing is saved there. Three steps:
 
 1. **Name and temperatures.** Only the name, Eco, Warm and Drives the heat source show; the rest sits under **Advanced**, closed, with defaults that suit most rooms.
 2. **Sensors and valves** for that room. When Home Assistant has an area with the room's name, its temperature sensor, TRVs and their external temperature inputs and selects come filled in. Check them before you save: a sensor on the TRV itself is never suggested, and when an area has more than one other temperature sensor, none is.
@@ -73,6 +73,19 @@ Turn it off for a room that may be heated but must never make the heat source ru
 - still gets its target on its TRVs, so it heats along whenever another room drives the heat source;
 - shows as **waiting** while it is below target and nothing else needs heat;
 - still has a schedule: it sets what the room heats to while another room heats. The card labels it **Heats along only** in the Week view and the schedule editor.
+
+### May take excess heat
+
+For the short cycling of a small room (#344). A room with a little radiator (a bedroom with 1 kW) can ask for heat while the rest of the house is closed. The boiler then fires at its minimum output (say 8 kW), the water gets too hot, the boiler stops on its own limit and starts again six minutes later.
+
+Two settings in the room's **Advanced** section stop that:
+
+- **Radiator output** (kW): what the room's radiators give at your usual flow temperature. Empty: the room is never held back and never counted.
+- **May take excess heat**: off by default. On for a room that may heat along, such as a hallway.
+
+When the room that drives the boiler has less output than the learned [Boiler minimum power](learning.md#boiler-minimum-power) (together with the other rooms that ask for heat), the integration opens the valves of rooms with **May take excess heat** that are below their warm temperature, the coldest first, until their output reaches the minimum. When the small room is warm, they go back to their own target. When no such room can help, the small room waits instead of starting the boiler: at most 30 minutes, and never when it is a degree or more below its target. Nothing changes until the boiler minimum power is known and every room that asks for heat has a radiator output.
+
+The room's `decision` shows `takes_excess_heat` or `waits_for_excess_heat`.
 
 ### TRV external temperature inputs
 

@@ -1,0 +1,39 @@
+name: Bug report
+description: Something does not work or behaves differently than you expect
+title: "Bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A few details help us fix this without guessing. Please check [Troubleshooting](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/docs/troubleshooting.md) first.
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened?
+      description: Which room, pump or screen, and what you saw. One sentence is not enough, say when it happened and what you did before.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect instead?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Integration version
+      description: Settings → Devices & services → Cloudless Multiroom Thermostat, or HACS. For example 2.4.1.
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics file and logs
+      description: Drag the file from ⋮ → Download diagnostics here. Add log lines if you have them. The file holds entity ids and temperatures, nothing secret.
+  - type: textarea
+    id: house
+    attributes:
+      label: About your heating
+      description: Optional. Radiators or floor heating, boiler type, number of rooms.

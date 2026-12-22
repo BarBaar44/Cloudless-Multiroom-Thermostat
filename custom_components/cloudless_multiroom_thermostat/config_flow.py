@@ -18,6 +18,7 @@ from homeassistant.config_entries import (
 from homeassistant.const import CONF_NAME
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import section
+from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import selector
 
 from .const import (
@@ -29,6 +30,7 @@ from .const import (
     CONF_COMFORT_FALLBACK,
     CONF_DRIVES_SOURCE,
     CONF_ECO_TEMP,
+    CONF_EMITTER_KW,
     CONF_EXT_SELECT,
     CONF_EXT_TEMP,
     CONF_FLOW_CONTROL,
@@ -93,6 +95,7 @@ from .const import (
     CONF_SOURCE_CONTROL,
     CONF_SOURCE_ROOM_TEMP,
     CONF_STEP,
+    CONF_TAKES_EXCESS,
     CONF_TEMP_SENSOR,
     CONF_TRV_BY_HAND,
     CONF_TRVS,
@@ -152,7 +155,7 @@ from .const import (
     SUBENTRY_ROOM,
     curve_key,
 )
-from .discovery import FoundSource, heat_sources, learning_suggestions, room_suggestions
+from .discovery import FoundSource, free_areas, heat_sources, learning_suggestions, room_suggestions
 from .diyless import diyless_mac
 from .features import (
     FEATURE_LEARNING,
@@ -940,6 +943,12 @@ ROOM_ADVANCED: dict[Any, Any] = {
             min=0, max=240, step=15, mode=selector.NumberSelectorMode.BOX, unit_of_measurement="min"
         )
     ),
+    vol.Required(CONF_TAKES_EXCESS, default=False): selector.BooleanSelector(),
+    vol.Optional(CONF_EMITTER_KW): selector.NumberSelector(
+        selector.NumberSelectorConfig(
+            min=0.1, max=20, step=0.1, mode=selector.NumberSelectorMode.BOX, unit_of_measurement="kW"
+        )
+    ),
 }
 
 
@@ -1022,12 +1031,17 @@ def validate_room(data: dict[str, Any]) -> dict[str, str]:
     return errors
 
 
+CONF_AREA_CHOICE = "area_choice"
+
+
 class RoomSubentryFlow(ConfigSubentryFlow):
     """Add or edit a room in two steps: room and temperatures, then sensors."""
 
     def __init__(self) -> None:
         self._data: dict[str, Any] = {}
         self._editing = False
+        self._area_id: str | None = None
+        self._area_asked = False
 
     @property
     def _current(self) -> dict[str, Any]:
@@ -1063,7 +1077,34 @@ class RoomSubentryFlow(ConfigSubentryFlow):
 
     # Step 1 -----------------------------------------------------------------
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+        if not self._area_asked:
+            rooms = [sub.title for sub in self._get_entry().subentries.values() if sub.subentry_type == SUBENTRY_ROOM]
+            if areas := free_areas(self.hass, rooms):
+                return await self.async_step_area(None, areas)
         return await self._room_step("user", user_input)
+
+    async def async_step_area(
+        self, user_input: dict[str, Any] | None = None, areas: dict[str, str] | None = None
+    ) -> SubentryFlowResult:
+        """Start from a Home Assistant area (#362), or from an empty room. Nothing is saved here."""
+        if user_input is not None:
+            self._area_asked = True
+            area_id = user_input.get(CONF_AREA_CHOICE) or None
+            if area_id:
+                self._area_id = area_id
+                name = ar.async_get(self.hass).async_get_area(area_id)
+                if name is not None:
+                    self._data[CONF_ROOM_NAME] = name.name
+            return await self._room_step("user", None)
+        options = [selector.SelectOptionDict(value=k, label=v) for k, v in (areas or {}).items()]
+        schema = vol.Schema(
+            {
+                vol.Optional(CONF_AREA_CHOICE): selector.SelectSelector(
+                    selector.SelectSelectorConfig(options=options, mode=selector.SelectSelectorMode.DROPDOWN)
+                )
+            }
+        )
+        return self.async_show_form(step_id="area", data_schema=schema)
 
     async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
         self._editing = True
@@ -1084,7 +1125,7 @@ class RoomSubentryFlow(ConfigSubentryFlow):
                 return await self.async_step_sensors()
         entry = self._get_entry()
         schema = room_schema(asks_gains({**entry.data, **entry.options}))
-        values = user_input if user_input is not None else self._current
+        values = user_input if user_input is not None else self._current or dict(self._data)
         if values:
             values = {**values, CONF_STEP: str(values.get(CONF_STEP, DEFAULT_STEP))}
         return self.async_show_form(
@@ -1130,7 +1171,10 @@ class RoomSubentryFlow(ConfigSubentryFlow):
         else:
             # A new room gets its sensor and TRVs suggested from the area with its name (#308)
             suggested = self._current or room_suggestions(
-                self.hass, self._data[CONF_ROOM_NAME], self._get_entry().data.get(CONF_HEAT_SOURCE_ENTITY)
+                self.hass,
+                self._data[CONF_ROOM_NAME],
+                self._get_entry().data.get(CONF_HEAT_SOURCE_ENTITY),
+                self._area_id,
             )
         schema = sensors_schema(self._windows_on(), pump_open=bool(suggested.get(CONF_PUMP)))
         return self.async_show_form(

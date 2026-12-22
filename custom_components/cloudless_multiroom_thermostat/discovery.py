@@ -151,9 +151,19 @@ def _select_has_remote(hass: HomeAssistant, entity_id: str) -> bool:
     return any(("remote" in str(o).lower() or "external" in str(o).lower()) for o in options)
 
 
-def room_suggestions(hass: HomeAssistant, room_name: str, heat_source: str | None) -> dict[str, Any]:
-    """Room sensor and TRVs from the area with the room's name, if there is one."""
-    area = ar.async_get(hass).async_get_area_by_name(room_name)
+def free_areas(hass: HomeAssistant, room_names: Iterable[str]) -> dict[str, str]:
+    """Area id to name for the areas no room is named after yet (#362), by name."""
+    used = {name.casefold() for name in room_names}
+    areas = {area.id: area.name for area in ar.async_get(hass).async_list_areas() if area.name.casefold() not in used}
+    return dict(sorted(areas.items(), key=lambda item: item[1].casefold()))
+
+
+def room_suggestions(
+    hass: HomeAssistant, room_name: str, heat_source: str | None, area_id: str | None = None
+) -> dict[str, Any]:
+    """Room sensor and TRVs from the area picked at Add room, else the area with the room's name."""
+    registry = ar.async_get(hass)
+    area = registry.async_get_area(area_id) if area_id else registry.async_get_area_by_name(room_name)
     if area is None:
         return {}
     in_area = _area_entities(hass, area.id)

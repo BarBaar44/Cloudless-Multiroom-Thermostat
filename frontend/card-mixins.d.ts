@@ -40,6 +40,7 @@ declare module "./src/card.js" {
     _ed: any;
     _histKey: any;
     _history: any;
+    _learnDetail: any;
     _learnKey: any;
     _pd: any;
     _shadowKey: any;
