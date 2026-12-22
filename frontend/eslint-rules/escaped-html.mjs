@@ -55,6 +55,10 @@ const SAFE_NAMES = new Set([
   "axis",
   "area",
   "dots",
+  "note",
+  "spans",
+  "head",
+  "hold",
   "label",
   "value",
 ]);
@@ -72,6 +76,7 @@ const SAFE_METHODS = new Set([
   "_learnProgress",
   "_learnModels",
   "_learnLine",
+  "_learnBar",
   "_shadowHouse",
   "_shadowReadiness",
   "_shadowToday",
