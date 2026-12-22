@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Fix: a reload shortly after startup could leave a stopped scheduler running** ([#461](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/461)). The learning start-up could finish after the integration was unloaded and start the old scheduler's timer again. The leftover never sent anything to your TRVs or boiler, but it could set and clear the "rooms without a schedule" repair next to the new one. A stopped scheduler now stays stopped.
+
 - **Fix: the learning data download link works on a normal click** ([#457](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/457)). In the notification after **Export learning data**, clicking **Download the file** did nothing in Chrome, because Home Assistant treated the click as navigation inside the app. The link now opens in a new tab, which starts the download.
 
 - **Fix: the overshoot graph no longer marks a PID change that never happened** ([#455](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/455)). Switching from the firmware PID to Flow from the integration rescales Ki and Kp (for example 0.0075 → 0.3) but keeps the same controller, and the graph showed it as a change with a "Since Ki ..." caption. The card now compares effective gains, like the integration does, so only real changes are marked.
