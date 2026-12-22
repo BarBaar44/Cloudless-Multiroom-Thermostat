@@ -544,7 +544,7 @@
         "max_below_min": "Het maximum moet hoger zijn dan het minimum.",
         "preset_out_of_range": "Moet tussen het minimum en het maximum liggen.",
         "name_exists": "Er bestaat al een ruimte met deze naam.",
-        "name_required": "Vul een naam voor de ruimte in.",
+        "name_required": "Voer een ruimtenaam in.",
         "pump_overrun_one": "Vul bij vloerverwarming de nadraaitijd (0: niet nadraaien) of de retourtemperatuur in, niet allebei."
       },
       "abort": {
@@ -813,7 +813,7 @@
     },
     "set_schedule": {
       "name": "Schema instellen",
-      "description": "Sla het weekschema van een ruimte op, of zet schema aan of uit voor de ruimte.",
+      "description": "Sla het schema van de ruimte op, of zet de planning voor de ruimte aan of uit.",
       "fields": {
         "week": {
           "name": "Week",
@@ -925,7 +925,7 @@
         },
         "kind": {
           "name": "Records",
-          "description": "Welk leerbestand."
+          "description": "Welk leerbestand?"
         },
         "days": {
           "name": "Dagen",
@@ -966,7 +966,7 @@
   },
   "exceptions": {
     "no_schedule": {
-      "message": "{room} heeft geen schema: maak er een of zet schema uit"
+      "message": "{room} heeft geen schema: maak er een aan of schakel de planning uit"
     },
     "schedules_blocked": {
       "message": "Schema's kunnen nu niet gebruikt worden (zie Reparaties), dus {room} kan niet gewijzigd worden"
