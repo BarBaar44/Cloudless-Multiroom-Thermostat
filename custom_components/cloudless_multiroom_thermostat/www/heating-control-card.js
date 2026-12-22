@@ -146,8 +146,6 @@
     "High pressure threshold": "Drempel hoge druk",
     "Setpoint step": "Stapgrootte doeltemperatuur",
     Now: "Nu",
-    Progress: "Voortgang",
-    "Warm-ups, last {n} days": "Opwarmingen, laatste {n} dagen",
     "No warm-up right now": "Op dit moment geen opwarming",
     "{room} warming up from {from}° to {to}° since {time}": "{room} warmt op van {from}° naar {to}° sinds {time}",
     "{room} on target, watching the overshoot": "{room} op doeltemperatuur, bewaakt het doorschieten",
@@ -160,16 +158,9 @@
     learning: "leert",
     "Couldn't load the warm-ups: {error}": "Kon de opwarmingen niet laden: {error}",
     "No warm-ups recorded yet.": "Nog geen opwarmingen vastgelegd.",
-    "{n} used for the advice": "{n} gebruikt voor het advies",
-    "Top-up": "Bijverwarmen",
-    "Warm-up": "Opwarming",
     "{from}° to {to}° in {min} min": "{from}° naar {to}° in {min} min",
     overshoot: "doorschieten",
     "What it learned": "Wat het geleerd heeft",
-    "{n} warm-up": "{n} opwarming",
-    "{n} warm-ups": "{n} opwarmingen",
-    "{n} top-up": "{n} keer bijverwarmen",
-    "{n} top-ups": "{n} keer bijverwarmen",
     Presets: "Voorinstellingen",
     "Heating system": "Verwarmingssysteem",
     "Tap a temperature to change it, or a preset to rename it, pick its colour or remove it. Not used means Off in that room.": "Tik op een temperatuur om die te wijzigen, of op een voorinstelling om die te hernoemen, een kleur te kiezen of te verwijderen. Niet gebruikt betekent Uit in die ruimte.",
@@ -385,7 +376,40 @@
     "Rooms in heat": "Ruimtes die verwarmen",
     "Water flow": "Waterstroom",
     "Accent (buttons, selection)": "Accent (knoppen, selectie)",
-    "Change by hand": "Wijziging met de hand"
+    "Change by hand": "Wijziging met de hand",
+    "below 0°": "onder 0°",
+    "0–8°": "0–8°",
+    "8–15°": "8–15°",
+    "above 15°": "boven 15°",
+    "Progress to proven": "Voortgang naar bewezen",
+    "Minutes to target vs outdoor °C": "Minuten tot doel tegen buiten °C",
+    "No warm-ups with an outdoor temperature yet.": "Nog geen opwarmingen met een buitentemperatuur.",
+    "{n}° outside": "{n}° buiten",
+    Model: "Model",
+    "Colder outside, longer warm-ups. Tap a dot for that warm-up.": "Kouder buiten, langere opwarmingen. Tik op een stip voor die opwarming.",
+    "Overshoot per warm-up": "Doorschieten per opwarming",
+    "No warm-ups with an overshoot yet.": "Nog geen opwarmingen met doorschieten.",
+    "steady ±{n}°": "stabiel ±{n}°",
+    "PID check": "PID-controle",
+    "Night model: forecast vs morning": "Nachtmodel: voorspelling tegen ochtend",
+    "No predicted nights yet.": "Nog geen voorspelde nachten.",
+    "ended {n}° above the prediction": "eindigde {n}° boven de voorspelling",
+    "ended {n}° below the prediction": "eindigde {n}° onder de voorspelling",
+    "to come": "nog te komen",
+    "Average error {avg}°, {where} the {target}° target. Worst night {worst}°.": "Gemiddelde afwijking {avg}°, {where} het doel van {target}°. Slechtste nacht {worst}°.",
+    inside: "binnen",
+    outside: "buiten",
+    "{n} of {total} nights": "{n} van {total} nachten",
+    "Heating curve: flow °C vs outdoor °C": "Stooklijn: aanvoer °C tegen buiten °C",
+    "Not enough measurements of the flow yet.": "Nog te weinig metingen van de aanvoer.",
+    "flow {n}° at {out}° outside": "aanvoer {n}° bij {out}° buiten",
+    "Not enough measurements for a line yet.": "Nog te weinig metingen voor een lijn.",
+    "Flow temperature the room holds at {out}° outside: {n}°.": "Aanvoertemperatuur die de ruimte op temperatuur houdt bij {out}° buiten: {n}°.",
+    "{n} measurements": "{n} metingen",
+    "Since {name} {from} → {to}: {count}, average overshoot {avg}° (before: {before}°).": "Sinds {name} {from} → {to}: {count}, gemiddeld doorschieten {avg}° (daarvoor: {before}°).",
+    "Average overshoot {avg}° over {count}; steady is within ±{band}°.": "Gemiddeld doorschieten {avg}° over {count}; stabiel is binnen ±{band}°.",
+    "{n} warm-up": "{n} opwarming",
+    "{n} warm-ups": "{n} opwarmingen"
   };
 
   // src/i18n.js
@@ -451,15 +475,14 @@
     "too_short"
   ];
   var HISTORY_DAYS = 14;
-  var skipDetail = (reasons) => {
+  var skipText = (reasons) => {
     const rank = (x) => {
       const i = SKIP_ORDER.indexOf(x);
       return i < 0 ? SKIP_ORDER.length : i;
     };
     const texts = [...reasons].sort((a, b) => rank(a) - rank(b)).map((x) => SKIP_TEXT[x] ? tr(SKIP_TEXT[x]) : String(x).replace(/_/g, " "));
-    if (texts.length < 2) return `<small>${esc(tr("Not used: {reason}", { reason: texts[0] || tr("unknown") }))}</small>`;
-    const main = tr("Not used: {reason} and {n} more", { reason: texts[0], n: texts.length - 1 });
-    return `<details class="why"><summary><small>${esc(main)}</small></summary><small>${esc(texts.join(", "))}</small></details>`;
+    if (texts.length < 2) return tr("Not used: {reason}", { reason: texts[0] || tr("unknown") });
+    return `${tr("Not used: {reason} and {n} more", { reason: texts[0], n: texts.length - 1 })} (${texts.join(", ")})`;
   };
   var TABS = [
     ["rooms", trMark("Rooms")],
@@ -469,7 +492,6 @@
     ["learning", trMark("Learning")],
     ["boiler", trMark("Boiler")]
   ];
-  var HISTORY_ROWS = 12;
   var SHADOW_FLAGS = {
     closed_valves: trMark("heating on while every valve was closed"),
     nobody_home: trMark("heating on with nobody home")
@@ -1766,6 +1788,113 @@
     }
   };
 
+  // src/learning-model.js
+  var OUTDOOR_BANDS = [
+    ["below_0", -Infinity, 0],
+    ["0_8", 0, 8],
+    ["8_15", 8, 15],
+    ["above_15", 15, Infinity]
+  ];
+  var BAND_LABELS = {
+    below_0: trMark("below 0°"),
+    "0_8": trMark("0–8°"),
+    "8_15": trMark("8–15°"),
+    above_15: trMark("above 15°")
+  };
+  var STEADY_BAND = 0.1;
+  var NIGHT_TARGET = 0.3;
+  var NIGHTS_PROVEN = 30;
+  var MODEL_DAYS = 60;
+  var NIGHT_DAYS = 120;
+  var median = (list) => {
+    const s = [...list].sort((a, b) => a - b);
+    const m = s.length >> 1;
+    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  };
+  function outdoorScale(values) {
+    const v = values.filter((x) => x !== null);
+    const lo = Math.min(-5, ...v.map((x) => Math.floor(x / 5) * 5));
+    const hi = Math.max(15, ...v.map((x) => Math.ceil(x / 5) * 5));
+    return [lo, hi];
+  }
+  function niceMax(values, step, min) {
+    return Math.max(min, Math.ceil(Math.max(0, ...values) / step) * step);
+  }
+  function warmUpPoints(records) {
+    return records.filter((r) => !isTopUp(r) && num(r.rise_min) !== null && num(r.outdoor_avg) !== null).map((r) => ({ r, x: Number(r.outdoor_avg), y: Number(r.rise_min), used: !!r.valid }));
+  }
+  function modelLines(heatUp) {
+    const by = {};
+    heatUp.forEach((rec) => {
+      const m = num(rec.prediction && rec.prediction.reach_min);
+      if (m !== null && rec.band) (by[rec.band] = by[rec.band] || []).push(m);
+    });
+    return OUTDOOR_BANDS.filter(([k]) => by[k]).map(([k, from, to]) => ({ band: k, from, to, y: median(by[k]) }));
+  }
+  function overshootBars(records) {
+    const bars = records.filter((r) => r.valid && !isTopUp(r) && !r.shadow && num(r.overshoot) !== null).sort((a, b) => String(a.start).localeCompare(String(b.start)));
+    const changes = [];
+    bars.forEach((r, i) => {
+      const p = bars[i - 1];
+      if (!p) return;
+      for (const [key, name] of [
+        ["ki", "Ki"],
+        ["kp", "Kp"]
+      ]) {
+        const a = num(p.params && p.params[key]);
+        const b = num(r.params && r.params[key]);
+        if (a !== null && b !== null && a !== b) {
+          changes.push({ at: i, name, from: a, to: b });
+          return;
+        }
+      }
+    });
+    return { bars, changes };
+  }
+  function sinceChange(bars, changes) {
+    if (!changes.length) return null;
+    const at = changes[changes.length - 1].at;
+    const avg = (list) => list.length ? list.reduce((s, r) => s + Number(r.overshoot), 0) / list.length : null;
+    const after = bars.slice(at);
+    const before = bars.slice(0, at);
+    return { n: after.length, avg: avg(after), before: avg(before) };
+  }
+  function nightErrors(nights) {
+    return nights.filter((n) => n.valid && num(n.prediction_error) !== null).sort((a, b) => String(a.start).localeCompare(String(b.start))).slice(-NIGHTS_PROVEN);
+  }
+  function nightStats(nights) {
+    if (!nights.length) return null;
+    const abs = nights.map((n) => Math.abs(Number(n.prediction_error)));
+    return { avg: abs.reduce((s, v) => s + v, 0) / abs.length, worst: Math.max(...abs) };
+  }
+  function curvePoints(curve, warmUps) {
+    const outdoor = {};
+    warmUps.forEach((r) => {
+      if (num(r.outdoor_avg) !== null) outdoor[r.start] = Number(r.outdoor_avg);
+    });
+    const pts = curve.filter((r) => num(r.hold_flow) !== null && outdoor[r.start] !== void 0).map((r) => ({ r, x: outdoor[r.start], y: Number(r.hold_flow) }));
+    return { pts, line: fitLine(pts) };
+  }
+  function fitLine(pts) {
+    const n = pts.length;
+    if (n < 3) return null;
+    const mx = pts.reduce((s, p) => s + p.x, 0) / n;
+    const my = pts.reduce((s, p) => s + p.y, 0) / n;
+    const sxx = pts.reduce((s, p) => s + (p.x - mx) ** 2, 0);
+    if (sxx < 1) return null;
+    const slope = pts.reduce((s, p) => s + (p.x - mx) * (p.y - my), 0) / sxx;
+    return { slope, at: (x) => my + slope * (x - mx) };
+  }
+  function progressOf(text, pattern) {
+    const m = String(text || "").match(pattern);
+    return m ? [Number(m[1]), Number(m[2])] : null;
+  }
+  var PROGRESS_PATTERNS = {
+    gas: /(\d+) of (\d+) days/,
+    night: /(\d+) of (\d+) predicted nights/,
+    pid: /(\d+) of (\d+) outdoor bands/
+  };
+
   // src/learning.js
   var LearningMixin = {
     _learningEntities() {
@@ -1784,13 +1913,14 @@
       const entries = dev && dev.config_entries || [];
       return entries.length === 1 ? entries[0] : null;
     },
-    // The warm-ups of the last days, through get_learning_history. Fetched again after every learning
-    // event and every change of the warm-up sensor, so a finished warm-up shows up.
+    // The records behind the graphs, through get_learning_history: the warm-ups of the last days (without
+    // them there is nothing to show), and the heat-up model, nights and heating curve over longer. Fetched
+    // again after every learning event and every change of the warm-up sensor, so a finished warm-up shows up.
     async _fetchHistory(L) {
-      const data = { kind: "warm_ups", days: HISTORY_DAYS };
       const entry = this._entryOf(L.progress);
-      if (entry) data.config_entry_id = entry;
-      try {
+      const ask = async (kind, days) => {
+        const data = { kind, days };
+        if (entry) data.config_entry_id = entry;
         const res = await this._hass.callWS({
           type: "call_service",
           domain: INTEGRATION,
@@ -1798,7 +1928,17 @@
           service_data: data,
           return_response: true
         });
-        this._history = { records: res && res.response && res.response.records || [] };
+        return res && res.response && res.response.records || [];
+      };
+      const soft = (kind, days) => ask(kind, days).catch(() => []);
+      try {
+        const [records, heatUp, nights, curve] = await Promise.all([
+          ask("warm_ups", Math.max(HISTORY_DAYS, MODEL_DAYS)),
+          soft("heat_up", MODEL_DAYS),
+          soft("nights", NIGHT_DAYS),
+          soft("heating_curve", MODEL_DAYS)
+        ]);
+        this._history = { records, heatUp, nights, curve };
       } catch (err) {
         this._history = { error: err && err.message || String(err) };
       }
@@ -1822,12 +1962,19 @@
       if (key === this._learnKey) return;
       this._learnKey = key;
       const box = this._el.learnv;
+      this._learnDetail = {};
       box.innerHTML = `
       <div class="lsec"><h4>${esc(tr("Now"))}</h4>${this._learnNow(L)}</div>
-      <div class="lsec"><h4>${esc(tr("Progress"))}</h4>${this._learnProgress(L)}</div>
-      <div class="lsec"><h4>${esc(tr("Warm-ups, last {n} days", { n: HISTORY_DAYS }))}</h4>${this._learnHistory()}</div>
+      <div class="lsec"><h4>${esc(tr("Progress to proven"))}</h4>${this._learnProgress(L)}</div>
+      ${this._learnGraphsHtml()}
       ${this._learnModels(L)}`;
       box.querySelectorAll("[data-e]").forEach((el) => el.addEventListener("click", () => this._moreInfo(el.dataset.e)));
+      box.querySelectorAll("[data-g]").forEach(
+        (el) => el.addEventListener("click", () => {
+          const out = box.querySelector(`.ldetail[data-g="${el.dataset.g}"]`);
+          if (out) out.textContent = this._learnDetail[el.dataset.g][Number(el.dataset.i)] || "";
+        })
+      );
     },
     _learnLine(entityId, icon, main, sub) {
       return `<div class="litem" role="button" data-e="${esc(entityId)}"><ha-icon icon="${esc(icon)}"></ha-icon><span>${esc(main)}${sub ? `<small>${esc(sub)}</small>` : ""}</span></div>`;
@@ -1869,46 +2016,224 @@
       }
       return lines.join("");
     },
+    // Progress to proven: a bar per feature, the count from its text; tap for the text itself.
     _learnProgress(L) {
       const pr = this._state(L.progress);
       const a = pr ? pr.attributes : {};
       return LEARN_FEATURES.filter(([k]) => a[k]).map(([k, name]) => {
         const f = a[k];
-        return `<div class="litem${f.proven ? " proven" : ""}" role="button" data-e="${esc(L.progress)}"><ha-icon icon="${f.proven ? "mdi:check-circle" : "mdi:progress-clock"}"></ha-icon><span>${esc(tr(name))} · ${esc(f.proven ? tr("proven") : tr("learning"))}${f.text ? `<small>${esc(f.text)}</small>` : ""}</span></div>`;
+        const n = progressOf(f.text, PROGRESS_PATTERNS[k]);
+        const done = n ? Math.min(100, n[1] ? n[0] / n[1] * 100 : 0) : f.proven ? 100 : 0;
+        const value = f.proven ? tr("proven") : n ? `${n[0]}/${n[1]}` : tr("learning");
+        return `<div class="lbar${f.proven ? " proven" : ""}" role="button" data-e="${esc(L.progress)}" title="${esc(f.text || "")}"><span>${esc(tr(name))}</span><i class="trk"><b style="width:${done.toFixed(1)}%"></b></i><small>${esc(value)}</small></div>`;
       }).join("");
     },
-    _learnHistory() {
+    // The graphs: each with a heading, the chart and a one-line caption.
+    _learnGraphsHtml() {
       const h = this._history;
       if (!h) return `<div class="hint">${esc(tr("Loading…"))}</div>`;
       if (h.error) return `<div class="hint">${esc(tr("Couldn't load the warm-ups: {error}", { error: h.error }))}</div>`;
       if (!h.records.length) return `<div class="hint">${esc(tr("No warm-ups recorded yet."))}</div>`;
-      const recs = h.records;
-      const topUps = recs.filter(isTopUp).length;
-      const used = recs.filter((r) => r.valid && !isTopUp(r)).length;
-      const head = `<div class="dsub">${esc(`${trPlural(recs.length - topUps, "{n} warm-up", "{n} warm-ups")} (${tr("{n} used for the advice", { n: used })}), ${trPlural(topUps, "{n} top-up", "{n} top-ups")}`)}</div>`;
-      const rows = recs.slice(-HISTORY_ROWS).reverse().map((r) => {
-        const kind = isTopUp(r) ? tr("Top-up") : tr("Warm-up");
-        let detail;
-        if (!r.valid) detail = skipDetail(r.invalid_reasons || []);
-        else {
-          const over = num(r.overshoot);
-          let text = tr("{from}° to {to}° in {min} min", {
-            from: fmt(r.start_temp),
-            to: fmt(r.target),
-            min: r.rise_min
-          });
-          if (over !== null) text += ` · ${tr("overshoot")} ${over >= 0 ? "+" : ""}${fmt(over)}°`;
-          detail = `<small>${esc(text)}</small>`;
-        }
-        return `<div class="wrow${r.valid ? "" : " skip"}"><b>${esc(dayTime(r.start))}</b><span>${esc(r.area || "")} · ${esc(kind)}${detail}</span></div>`;
-      }).join("");
-      return head + rows;
+      return [
+        this._warmUpGraphHtml(h),
+        this._overshootGraphHtml(h),
+        this._nightGraphHtml(h),
+        this._curveGraphHtml(h)
+      ].join("");
     },
+    _lsecHtml(title, right, body, caption, g) {
+      return `<div class="lsec"><h4 class="lh"><span>${esc(title)}</span><em>${esc(right)}</em></h4>${body}<div class="dsub">${esc(caption)}</div>${g ? `<div class="dsub ldetail" data-g="${esc(g)}" aria-live="polite"></div>` : ""}</div>`;
+    },
+    // A plot: y axis left, the area with its parts, x ticks under it.
+    _lplotHtml(yLabels, area, ticks) {
+      const axis = yLabels.map((t) => `<span>${esc(t)}</span>`).join("");
+      return `<div class="blane"><div class="baxis">${axis}</div><div class="bchart lplot">${area}</div></div><div class="ticks">${ticks.map((t) => `<span>${esc(t)}</span>`).join("")}</div>`;
+    },
+    _shortDate(iso) {
+      const d = new Date(iso);
+      return isNaN(d.getTime()) ? "" : d.toLocaleDateString(dateLocale(), { day: "numeric", month: "short" });
+    },
+    _warmUpGraphHtml(h) {
+      const pts = warmUpPoints(h.records.filter((r) => Date.now() - new Date(r.start).getTime() < HISTORY_DAYS * 864e5));
+      if (!pts.length)
+        return `<div class="lsec"><h4>${esc(tr("Minutes to target vs outdoor °C"))}</h4><div class="hint">${esc(tr("No warm-ups with an outdoor temperature yet."))}</div></div>`;
+      const [x0, x1] = outdoorScale(pts.map((p) => p.x));
+      const y1 = niceMax(
+        pts.map((p) => p.y),
+        30,
+        60
+      );
+      const px = (x) => (Math.min(x1, Math.max(x0, x)) - x0) / (x1 - x0) * 100;
+      const py = (y) => (y1 - y) / y1 * 100;
+      const rooms = [...new Set(pts.map((p) => p.r.area || ""))].sort();
+      const color = (area2) => PALETTE[rooms.indexOf(area2) % PALETTE.length];
+      const models = modelLines(h.heatUp);
+      const bands = OUTDOOR_BANDS.filter(([, a, b]) => b > x0 && a < x1).map(([k, a, b], i) => {
+        const l = px(a === -Infinity ? x0 : a);
+        const w = px(b === Infinity ? x1 : b) - l;
+        return `<i class="band${i % 2 ? " alt" : ""}" style="left:${l.toFixed(2)}%;width:${w.toFixed(2)}%"><small>${esc(tr(BAND_LABELS[k]))}</small></i>`;
+      }).join("");
+      const lines = models.map(
+        (m) => `<path class="mdl" d="M${px(m.from).toFixed(2)} ${py(m.y).toFixed(2)}H${px(m.to).toFixed(2)}" vector-effect="non-scaling-stroke"></path>`
+      ).join("");
+      this._learnDetail.warm = [];
+      const dots = pts.map((p, i) => {
+        const r = p.r;
+        const when = dayTime(r.start);
+        let text = `${when} · ${r.area || ""}: ${tr("{from}° to {to}° in {min} min", { from: fmt(r.start_temp), to: fmt(r.target), min: r.rise_min })}`;
+        const over = num(r.overshoot);
+        if (over !== null) text += ` · ${tr("overshoot")} ${over >= 0 ? "+" : ""}${fmt(over)}°`;
+        text += ` · ${tr("{n}° outside", { n: fmt(p.x) })}`;
+        if (!p.used) text += `. ${skipText(r.invalid_reasons || [])}`;
+        this._learnDetail.warm.push(text);
+        return `<button class="dot${p.used ? "" : " hollow"}" data-g="warm" data-i="${esc(i)}" style="left:${px(p.x).toFixed(2)}%;top:${py(p.y).toFixed(2)}%;--c:${esc(color(r.area || ""))}" aria-label="${esc(text)}"></button>`;
+      }).join("");
+      const area = `${bands}<svg viewBox="0 0 100 100" preserveAspectRatio="none">${lines}</svg>${dots}`;
+      const ticks = [];
+      for (let x = x0; x <= x1; x += 5) ticks.push(String(x));
+      const legend = `<div class="blegend">${rooms.map((a) => `<span class="lg"><i class="dotkey" style="--c:${esc(color(a))}"></i>${esc(a)}</span>`).join("")}<span class="lg"><i class="dotkey hollow"></i>${esc(tr("Not used"))}</span>${models.length ? `<span class="lg"><i class="set"></i>${esc(tr("Model"))}</span>` : ""}</div>`;
+      const body = this._lplotHtml([y1, Math.round(y1 / 2), 0], area, ticks) + legend;
+      return this._lsecHtml(
+        tr("Minutes to target vs outdoor °C"),
+        tr("{n} days", { n: HISTORY_DAYS }),
+        body,
+        tr("Colder outside, longer warm-ups. Tap a dot for that warm-up."),
+        "warm"
+      );
+    },
+    _overshootGraphHtml(h) {
+      const { bars, changes } = overshootBars(
+        h.records.filter((r) => Date.now() - new Date(r.start).getTime() < HISTORY_DAYS * 864e5)
+      );
+      const title = tr("Overshoot per warm-up");
+      if (!bars.length)
+        return `<div class="lsec"><h4>${esc(title)}</h4><div class="hint">${esc(tr("No warm-ups with an overshoot yet."))}</div></div>`;
+      const vals = bars.map((r) => Number(r.overshoot));
+      const hi = niceMax(vals, 0.2, 0.4);
+      const lo = Math.min(-0.2, Math.floor(Math.min(...vals) / 0.2) * 0.2);
+      const py = (v) => (hi - v) / (hi - lo) * 100;
+      const slot = 100 / bars.length;
+      this._learnDetail.over = [];
+      const cols = bars.map((r, i) => {
+        const v = Number(r.overshoot);
+        const top = v >= 0 ? py(v) : py(0);
+        const height = Math.abs(py(v) - py(0));
+        const ki = num(r.params && r.params.ki);
+        const text = `${dayTime(r.start)} · ${r.area || ""}: ${tr("overshoot")} ${v >= 0 ? "+" : ""}${fmt(v)}°${ki !== null ? ` · Ki ${fmt(ki, 2)}` : ""}`;
+        this._learnDetail.over.push(text);
+        return `<button class="obar" data-g="over" data-i="${esc(i)}" style="left:${(i * slot + slot * 0.2).toFixed(2)}%;width:${(slot * 0.6).toFixed(2)}%;top:${top.toFixed(2)}%;height:${height.toFixed(2)}%" aria-label="${esc(text)}"></button>`;
+      }).join("");
+      const steady = `<i class="steady" style="top:${py(STEADY_BAND).toFixed(2)}%;height:${(Number(py(-STEADY_BAND)) - Number(py(STEADY_BAND))).toFixed(2)}%"><small>${esc(tr("steady ±{n}°", { n: STEADY_BAND }))}</small></i>`;
+      const marks = changes.map((c2, i) => {
+        const label = i === changes.length - 1 ? `<small>${esc(`${c2.name} ${fmt(c2.from, 2)} → ${fmt(c2.to, 2)}`)}</small>` : "";
+        return `<b class="mark" style="left:${(c2.at * slot).toFixed(2)}%">${label}</b>`;
+      }).join("");
+      const last = bars[bars.length - 1];
+      const ticks = [this._shortDate(bars[0].start), this._shortDate(last.start)];
+      const labels = [hi, (hi + lo) / 2, lo].map((v) => fmt(v));
+      const since = sinceChange(bars, changes);
+      const c = changes[changes.length - 1];
+      const caption = since ? tr("Since {name} {from} → {to}: {count}, average overshoot {avg}° (before: {before}°).", {
+        name: c.name,
+        from: fmt(c.from, 2),
+        to: fmt(c.to, 2),
+        count: trPlural(since.n, "{n} warm-up", "{n} warm-ups"),
+        avg: fmt(since.avg),
+        before: fmt(since.before)
+      }) : tr("Average overshoot {avg}° over {count}; steady is within ±{band}°.", {
+        avg: fmt(vals.reduce((s, v) => s + v, 0) / vals.length),
+        count: trPlural(bars.length, "{n} warm-up", "{n} warm-ups"),
+        band: STEADY_BAND
+      });
+      return this._lsecHtml(
+        title,
+        tr("PID check"),
+        this._lplotHtml(labels, `${steady}${cols}${marks}`, ticks),
+        caption,
+        "over"
+      );
+    },
+    _nightGraphHtml(h) {
+      const nights = nightErrors(h.nights);
+      const title = tr("Night model: forecast vs morning");
+      if (!nights.length)
+        return `<div class="lsec"><h4>${esc(title)}</h4><div class="hint">${esc(tr("No predicted nights yet."))}</div></div>`;
+      const m = Math.max(
+        0.6,
+        Math.ceil(Math.max(...nights.map((n) => Math.abs(Number(n.prediction_error)))) / 0.3) * 0.3
+      );
+      const py = (v) => (m - v) / (2 * m) * 100;
+      this._learnDetail.night = [];
+      const dots = nights.map((n, i) => {
+        const e = Number(n.prediction_error);
+        const text = `${this._shortDate(n.start)}: ${e >= 0 ? tr("ended {n}° above the prediction", { n: fmt(Math.abs(e)) }) : tr("ended {n}° below the prediction", { n: fmt(Math.abs(e)) })}`;
+        this._learnDetail.night.push(text);
+        return `<button class="dot night" data-g="night" data-i="${esc(i)}" style="left:${((i + 0.5) / NIGHTS_PROVEN * 100).toFixed(2)}%;top:${py(e).toFixed(2)}%" aria-label="${esc(text)}"></button>`;
+      }).join("");
+      const band = `<i class="steady" style="top:${py(NIGHT_TARGET).toFixed(2)}%;height:${(Number(py(-NIGHT_TARGET)) - Number(py(NIGHT_TARGET))).toFixed(2)}%"></i><b class="zero" style="top:${py(0).toFixed(2)}%"></b>`;
+      const rest = nights.length < NIGHTS_PROVEN ? `<i class="tocome" style="left:${(nights.length / NIGHTS_PROVEN * 100).toFixed(2)}%"><small>${esc(tr("to come"))}</small></i>` : "";
+      const st = nightStats(nights);
+      const caption = tr("Average error {avg}°, {where} the {target}° target. Worst night {worst}°.", {
+        avg: fmt(st.avg),
+        where: Math.round(st.avg * 100) / 100 <= NIGHT_TARGET ? tr("inside") : tr("outside"),
+        target: NIGHT_TARGET,
+        worst: fmt(st.worst)
+      });
+      return this._lsecHtml(
+        title,
+        tr("{n} of {total} nights", { n: nights.length, total: NIGHTS_PROVEN }),
+        this._lplotHtml(
+          [m, 0, -m].map((v) => fmt(v)),
+          `${band}${rest}${dots}`,
+          ["1", String(NIGHTS_PROVEN)]
+        ),
+        caption,
+        "night"
+      );
+    },
+    _curveGraphHtml(h) {
+      const { pts, line } = curvePoints(h.curve, h.records);
+      const title = tr("Heating curve: flow °C vs outdoor °C");
+      if (pts.length < 2)
+        return `<div class="lsec"><h4>${esc(title)}</h4><div class="hint">${esc(tr("Not enough measurements of the flow yet."))}</div></div>`;
+      const [x0, x1] = outdoorScale(pts.map((p) => p.x));
+      const xs = pts.map((p) => p.x);
+      const from = Math.min(...xs);
+      const to = Math.max(...xs);
+      const ys = pts.map((p) => p.y).concat(line ? [line.at(from), line.at(to)] : []);
+      const y0 = Math.floor(Math.min(...ys) / 10) * 10;
+      const y1 = Math.max(Math.ceil(Math.max(...ys) / 10) * 10, y0 + 20);
+      const px = (x) => (x - x0) / (x1 - x0) * 100;
+      const py = (y) => (y1 - y) / (y1 - y0) * 100;
+      this._learnDetail.curve = [];
+      const dots = pts.map((p, i) => {
+        const text = `${this._shortDate(p.r.start)}: ${tr("flow {n}° at {out}° outside", { n: fmt(p.y), out: fmt(p.x) })}`;
+        this._learnDetail.curve.push(text);
+        return `<button class="dot curve" data-g="curve" data-i="${esc(i)}" style="left:${px(p.x).toFixed(2)}%;top:${py(p.y).toFixed(2)}%" aria-label="${esc(text)}"></button>`;
+      }).join("");
+      const fit = line ? `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path class="fit" d="M${px(from).toFixed(2)} ${py(line.at(from)).toFixed(2)}L${px(to).toFixed(2)} ${py(line.at(to)).toFixed(2)}" vector-effect="non-scaling-stroke"></path></svg>` : "";
+      const ticks = [];
+      for (let x = x0; x <= x1; x += 5) ticks.push(String(x));
+      let caption = tr("Not enough measurements for a line yet.");
+      if (line) {
+        const at = Math.min(to, Math.max(from, 5));
+        caption = tr("Flow temperature the room holds at {out}° outside: {n}°.", {
+          out: fmt(at, 0),
+          n: fmt(line.at(at), 0)
+        });
+      }
+      return this._lsecHtml(
+        title,
+        tr("{n} measurements", { n: pts.length }),
+        this._lplotHtml([y1, Math.round((y0 + y1) / 2), y0], `${fit}${dots}`, ticks),
+        caption,
+        "curve"
+      );
+    },
+    // What the other models learned, as one line each: the hold profile and the boiler's minimum power.
     _learnModels(L) {
       const lines = [
-        ["heatup", "mdi:chart-bell-curve-cumulative", "text"],
         ["hold", "mdi:chart-timeline-variant", "text"],
-        ["curve", "mdi:chart-line", "text"],
         ["minpower", "mdi:fire-circle", "text"]
       ].map(([k, icon, attr]) => {
         const s = this._state(L[k]);
@@ -3523,12 +3848,38 @@ ${Object.values(COLORS).map(([v, d]) => `    ${v}: ${d};`).join("\n")}
   .litem { display: grid; grid-template-columns: 22px 1fr; gap: 8px; align-items: start; font-size: 13px; cursor: pointer; }
   .litem ha-icon { --mdc-icon-size: 18px; color: var(--secondary-text-color); }
   .litem.proven ha-icon { color: var(--success-color, #43a047); }
-  .litem small, .wrow small { display: block; color: var(--secondary-text-color); font-size: 12px; }
-  .wrow { display: grid; grid-template-columns: 96px 1fr; gap: 8px; font-size: 13px; }
-  .wrow b { font-weight: 500; font-variant-numeric: tabular-nums; }
-  .wrow.skip span { color: var(--secondary-text-color); }
-  .wrow details.why summary { cursor: pointer; list-style: none; }
-  .wrow details.why summary::-webkit-details-marker { display: none; }
+  .litem small { display: block; color: var(--secondary-text-color); font-size: 12px; }
+  .lsec h4.lh { display: flex; justify-content: space-between; }
+  .lsec h4.lh em { font-style: normal; text-transform: none; letter-spacing: 0; }
+  .lbar { display: grid; grid-template-columns: 130px 1fr 64px; gap: 10px; align-items: center; font-size: 13px; cursor: pointer; }
+  .lbar small { text-align: right; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
+  .lbar .trk { height: 8px; border-radius: 4px; background: var(--hc-soft); overflow: hidden; }
+  .lbar .trk b { display: block; height: 100%; border-radius: 4px; background: var(--hc-accent); }
+  .lbar.proven .trk b { background: var(--success-color, #43a047); }
+  .lplot { cursor: default; }
+  .lplot svg { pointer-events: none; }
+  .lplot .band { position: absolute; top: 0; bottom: 0; }
+  .lplot .band.alt { background: color-mix(in srgb, var(--primary-text-color) 6%, transparent); }
+  .lplot small { position: absolute; font-size: 10px; color: var(--secondary-text-color); white-space: nowrap; }
+  .lplot .band small { top: 4px; left: 0; right: 0; text-align: center; }
+  .lplot .dot { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; padding: 0; border-radius: 50%; border: 2px solid var(--c, var(--hc-accent)); background: var(--c, var(--hc-accent)); cursor: pointer; }
+  .lplot .dot.hollow, .dotkey.hollow { background: transparent; }
+  .lplot .dot.night { --c: ${PALETTE[0]}; }
+  .lplot .dot.curve { --c: var(--hc-fire); }
+  .lplot path.mdl { stroke: var(--primary-text-color); stroke-width: 2; stroke-dasharray: 5 4; }
+  .lplot path.fit { stroke: var(--hc-fire); stroke-width: 2; }
+  .lplot .steady { position: absolute; left: 0; right: 0; background: color-mix(in srgb, var(--success-color, #43a047) 16%, transparent); }
+  .lplot .steady small { left: 6px; bottom: 2px; color: var(--success-color, #43a047); }
+  .lplot .zero { position: absolute; left: 0; right: 0; border-top: 1px solid var(--divider-color, rgba(127,127,127,.4)); }
+  .lplot .obar { position: absolute; padding: 0; border: 0; border-radius: 2px; background: var(--hc-accent); opacity: .75; cursor: pointer; }
+  .lplot .mark { position: absolute; top: 0; bottom: 0; border-left: 1px dashed var(--hc-accent); }
+  .lplot .mark small { top: 2px; right: 4px; color: var(--hc-accent); }
+  .lplot .tocome { position: absolute; top: 0; bottom: 0; right: 0; }
+  .lplot .tocome small { top: 4px; left: 0; right: 0; text-align: center; }
+  .dotkey { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 50%; border: 2px solid var(--c, var(--secondary-text-color)); background: var(--c, transparent); vertical-align: -1px; box-sizing: content-box; }
+  .blegend i.set { width: 14px; }
+  .ldetail:empty { display: none; }
+  .ldetail { color: var(--primary-text-color); }
   .boilv { display: flex; flex-direction: column; gap: 8px; }
 ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }`).join("\n")}
   .blane { display: grid; grid-template-columns: 40px 1fr; gap: 6px; font-size: 10px; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
