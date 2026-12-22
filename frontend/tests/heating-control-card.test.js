@@ -1659,6 +1659,37 @@ const WARM_UPS = [
   },
   { start: todayAt(14), area: "Office", valid: true, start_temp: 20.7, target: 21, rise_min: 9, overshoot: -0.1 },
 ];
+// The switch from the firmware PID to Flow from the integration (#455): Ki 0.0075 at a flow limit of 40
+// and Ki 0.3 at an output scale of 1 are the same effective gain, so no PID change.
+const SWITCH_UPS = [
+  {
+    start: daysAgo(3),
+    area: "Living Room",
+    valid: true,
+    overshoot: 0.2,
+    params: { kp: 1.9, ki: 0.0075 },
+    schema: 3,
+    max_ch: 40,
+  },
+  {
+    start: daysAgo(2),
+    area: "Living Room",
+    valid: true,
+    overshoot: 0.2,
+    params: { kp: 76, ki: 0.3 },
+    schema: 4,
+    max_ch: 40,
+  },
+  {
+    start: daysAgo(1),
+    area: "Living Room",
+    valid: true,
+    overshoot: 0.1,
+    params: { kp: 76, ki: 0.5 },
+    schema: 4,
+    max_ch: 40,
+  },
+];
 const HEAT_UP = [
   { start: daysAgo(3), band: "0_8", prediction: { reach_min: 58 } },
   { start: daysAgo(1), band: "8_15", prediction: { reach_min: 34 } },
@@ -1706,6 +1737,28 @@ test("learning view: a tab only with the learning features, next to Rooms withou
   c._view = "week"; // not offered without schedules
   c.hass = c._hass;
   assert.strictEqual(c._view, "rooms");
+});
+
+test("learning view: the switch from firmware PID to Flow is no PID change, a real change is (#455)", async () => {
+  const show = async (records) => {
+    const c = render(learnHass({ records }));
+    c.shadowRoot.querySelector('.tab[data-v="learning"]').click();
+    await new Promise((r) => setTimeout(r, 0));
+    return c._el.learnv;
+  };
+  // Ki 0.0075 at a flow limit of 40 -> Ki 0.3 in Flow: the same effective gain, nothing marked
+  const same2 = await show(SWITCH_UPS.slice(0, 2));
+  assert.strictEqual(same2.querySelectorAll(".obar").length, 2);
+  assert.strictEqual(same2.querySelectorAll(".mark").length, 0);
+  assert(!same2.textContent.includes("Since Ki"), same2.textContent);
+  // Ki 0.3 -> 0.5 afterwards is a real change: marked, and the average splits there
+  const real = await show(SWITCH_UPS);
+  same([...real.querySelectorAll(".mark")].length, 1);
+  assert.strictEqual(real.querySelector(".mark small").textContent, "Ki 0.30 → 0.50");
+  assert(
+    real.textContent.includes("Since Ki 0.30 → 0.50: 1 warm-up, average overshoot 0.1° (before: 0.2°)."),
+    real.textContent,
+  );
 });
 
 test("learning view: now, progress bars, graphs with a caption, what it learned", async () => {
