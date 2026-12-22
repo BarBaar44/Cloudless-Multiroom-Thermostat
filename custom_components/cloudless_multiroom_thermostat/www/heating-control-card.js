@@ -432,7 +432,7 @@
   var trPlural = (n, one, many, params) => tr(n === 1 ? one : many, { ...params, n });
 
   // src/util.js
-  var VERSION = "2.4.1";
+  var VERSION = "2.5.0";
   var INTEGRATION = "cloudless_multiroom_thermostat";
   var LEARN_KEYS = {
     learn_progress: "progress",

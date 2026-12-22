@@ -174,14 +174,14 @@ Released 2026-12-19. Try the integration next to your current heating before it 
 
 ### v2.5: heat pump ready, fewer boiler starts
 
-Milestone [v2.5.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/13).
+Released 2026-12-22. Milestone [v2.5.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/13).
 
 - **Heat pump readiness** ([#288](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/288)): find out if your house is heat pump ready, without changing anything. Per room, the lowest flow temperature that still kept it warm and which radiators are too small for low temperature heating, from your own data. Works in shadow mode too.
 - **Excess heat to opt-in rooms** ([#344](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/344)): when a small room drives the boiler alone and it short cycles, rooms marked **May take excess heat** (off by default) open up to take the heat the boiler can't modulate down. Takes over the buffer rooms of [#80](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/80). Moved from v2.3 to keep that release small.
 - **Card in your language** ([#332](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/332)) and a **graph-first Learning tab** ([#331](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/331)): progress, warm-up times against outdoor temperature, overshoot over time with PID changes marked.
 - **Under the hood: the card is built from modules** ([#374](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/374)): one source file per part, same single file and address, nothing changes for you. Planned as v2.4.2, shipped with v2.5.0.
 - **HACS zip release** ([#441](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/441)): each release ships as a zip file, so GitHub counts HACS downloads.
-- **Add rooms from Home Assistant areas** ([#362](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/362)): pick an area, or several at once, and get a room per area with its sensor and TRVs suggested; *Drives the heat source* is always your choice.
+- **Add rooms from Home Assistant areas** ([#362](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/362)): pick an area and get a room with its sensor, TRVs and their inputs filled in; *Drives the heat source* is always your choice.
 
 ### v2.6: system overview, forecast, upkeep
 
