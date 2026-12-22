@@ -384,7 +384,11 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
         """
         records = store.read_episodes(self.f_curve)
         if curve_core.upgrade(records):
-            store.rewrite_episodes(self.f_curve, records)
+            try:
+                store.rewrite_episodes(self.f_curve, records)
+            except OSError:
+                # The old file is untouched (atomic rewrite); the values are right in memory and it is tried again later
+                _LOGGER.warning("Could not rewrite %s; will retry", self.f_curve, exc_info=True)
         done = {r["start"] for r in records}
         holds = {r["start"]: r for r in store.read_episodes(self.f_hold)}
         for first, second in curve_core.pairs(store.read_episodes(self.f_episodes)):
