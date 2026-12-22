@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **The card is translated, Dutch first** ([#332](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/332)). The card follows the language of Home Assistant: tabs, status lines, rows, dialogs, the schedule editor and the Learning, Shadow and Boiler views, with the terms of the glossary (ruimte, CV, schema, doeltemperatuur, schakelmoment, Schaduwmode). Any other language keeps showing English. Texts you typed yourself (a card title, preset names) stay as you wrote them. New texts are added with `tr()`, see [Translating](docs/translating.md#card). The card's texts are a Weblate component, so translators can work on them like the integration's.
 - **Under the hood: the card's code is split into modules** ([#374](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/374)). The card is built from one source file per part (rows, boiler view, learning view, schedule editor, dialogs) into the same single file as before, at the same address. Nothing changes in how it looks or works.
 - **Under the hood: every release carries a zip file for HACS** ([#441](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/441)). HACS now downloads the zip attached to a release instead of the source, so GitHub counts installs and updates per version. Nothing is sent from your Home Assistant. Nothing changes for you: updating works as before.
 

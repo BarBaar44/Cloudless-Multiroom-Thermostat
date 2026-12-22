@@ -45,9 +45,16 @@ The project is [cloudless-multiroom-thermostat](https://hosted.weblate.org/proje
    - *Settings → Files → File format parameters*: JSON indentation **2**, do not sort keys
    - *Settings → Translation → Translation flags*: `placeholders:r"\{[a-z_]+\}", check-glossary`
    - Add-on *Squash Git commits*: one commit per Weblate PR
-3. **Component *Terms*** (*From an existing component*: Integration, so it shares the clone): *Use as a glossary* on, file format **TermBase eXchange file**, file mask `glossary/*.tbx`. Weblate's own empty project glossary stays alongside it; add terms to *Terms*, which is the file in this repository.
-4. **Webhook** in GitHub (*Settings → Webhooks*): `https://hosted.weblate.org/hooks/github/`, `application/json`, push events only.
-5. **Optional**: machine translation suggestions via DeepL (free API key) under the project's *Automatic suggestions*.
+3. **Component *Card*** (*From an existing component*: Integration, so it shares the clone; added for [#332](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/332)):
+   - File format **JSON file** (flat, not nested), file mask `frontend/translations/*.json`
+   - Monolingual base language file and template for new translations: `frontend/translations/en.json`; *Edit base file* off
+   - *File format parameters*: JSON indentation **2**, do not sort keys
+   - *Translation flags*: `placeholders:r"\{\w+\}", check-glossary`
+   - Add-on *Squash Git commits* like *Integration*
+   - After Weblate's pull request merges, the card file is rebuilt by hand: `cd frontend && npm run build`, commit (CI's `build:check` fails until then). Add a translation to `LANGS` as above for a new language.
+4. **Component *Terms*** (*From an existing component*: Integration, so it shares the clone): *Use as a glossary* on, file format **TermBase eXchange file**, file mask `glossary/*.tbx`. Weblate's own empty project glossary stays alongside it; add terms to *Terms*, which is the file in this repository.
+5. **Webhook** in GitHub (*Settings → Webhooks*): `https://hosted.weblate.org/hooks/github/`, `application/json`, push events only.
+6. **Optional**: machine translation suggestions via DeepL (free API key) under the project's *Automatic suggestions*.
 
 ### Working with Weblate pull requests
 
@@ -55,4 +62,11 @@ Weblate's pull request runs the same CI. Merge it before a pull request that cha
 
 ## Card
 
-The card is English only for now. When the card gets translations ([#332](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/332)), its files become a third Weblate component in the same project, using the same glossary, and the CI checks cover them too.
+The card follows the language of Home Assistant (`hass.language`): English, and Dutch since [#332](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/332). Any other language shows English.
+
+The card's texts are the third Weblate component, *Card*. The English source is [`frontend/translations/en.json`](../frontend/translations/en.json) and the Dutch is [`nl.json`](../frontend/translations/nl.json) beside it: a flat file, each line the English text of the card and its translation. Translate in Weblate, or edit `nl.json` in a pull request.
+
+- **A new text in the card:** write `tr("English text")` (with `{room}`-style placeholders for values: `tr("{room} waiting", { room })`) run `npm run i18n:en` in `frontend/` (it adds the text to `en.json`) and add the line `"English text": "Nederlandse tekst"` to `nl.json`, all in the same pull request. A table of texts uses `trMark("English text")` and translates when it shows them. `npm test` fails on a text missing from `en.json` or without Dutch, on a line nothing uses, on different `{placeholders}` and on a forbidden glossary term.
+- **Always wrap `tr()` in `esc()`** inside HTML that is built from strings: `${esc(tr("Close"))}`. The lint rule checks it.
+- **Another language:** add the language in Weblate (it creates `frontend/translations/xx.json`), then import it and add one line to `LANGS` in [`i18n.js`](../frontend/src/i18n.js), and rebuild the card.
+- Numbers keep a decimal point in every language; dates and weekdays follow the language.

@@ -1,4 +1,5 @@
 import { isBad } from "./boiler-model.js";
+import { dateLocale, tr } from "./i18n.js";
 import { decisionLine, isBelow, presetLine, rowRole, settlePending, sunLine, tempRange } from "./room-model.js";
 import { degrees, todayBlocks } from "./schedule-model.js";
 import { INTEGRATION, esc, fmt, hhmm, holdRepeat, num, presetMap } from "./util.js";
@@ -45,7 +46,7 @@ export const RowsMixin = {
         this._rows.delete(id);
       }
     });
-    box.innerHTML = rooms.length ? "" : `<div class="empty">No rooms found</div>`;
+    box.innerHTML = rooms.length ? "" : `<div class="empty">${esc(tr("No rooms found"))}</div>`;
     rooms.forEach((room) => {
       const row = document.createElement("div");
       row.className = "row";
@@ -56,18 +57,18 @@ export const RowsMixin = {
             <div class="rrole"><ha-icon class="ricon" icon="mdi:fire"></ha-icon><span class="rtext"></span></div>
             <div class="rsched"><ha-icon class="sicon" icon="mdi:clock-outline"></ha-icon><span class="stext"></span></div>
           </div>
-          <div class="rcur" title="Room temperature"><ha-icon icon="mdi:thermometer"></ha-icon><span class="rcurv"></span></div>
+          <div class="rcur" title="${esc(tr("Room temperature"))}"><ha-icon icon="mdi:thermometer"></ha-icon><span class="rcurv"></span></div>
           <div class="set">
-            <button class="adj down" title="Lower"><ha-icon icon="mdi:minus"></ha-icon></button>
+            <button class="adj down" title="${esc(tr("Lower"))}"><ha-icon icon="mdi:minus"></ha-icon></button>
             <div class="rtgt"></div>
-            <button class="adj up" title="Raise"><ha-icon icon="mdi:plus"></ha-icon></button>
+            <button class="adj up" title="${esc(tr("Raise"))}"><ha-icon icon="mdi:plus"></ha-icon></button>
           </div>
           <button class="mode"><ha-icon class="micon" icon="mdi:radiator-off"></ha-icon></button>
         </div>
         <div class="strip"></div>
         <div class="nsbox">
-          <p>Targets can't be changed until this room has a schedule, or you take it over yourself.</p>
-          <div class="nsbtns"><button class="btn primary make">Make schedule</button><button class="btn mine">Scheduling off</button></div>
+          <p>${esc(tr("Targets can't be changed until this room has a schedule, or you take it over yourself."))}</p>
+          <div class="nsbtns"><button class="btn primary make">${esc(tr("Make schedule"))}</button><button class="btn mine">${esc(tr("Scheduling off"))}</button></div>
         </div>`;
       const q = (s) => row.querySelector(s);
       const refs = {
@@ -121,7 +122,7 @@ export const RowsMixin = {
     const { role, icon, along } = rowRole(st, ctx);
     // Heats along only: on, but it never starts the boiler itself
     const shown = st.follows && role === "Reached" ? "Reached · heats along only" : role;
-    this._rowText(r.refs, st, shown, icon);
+    this._rowText(r.refs, st, tr(shown), icon);
     this._rowSchedule(r.refs, st);
     this._rowButtons(r.refs, st);
     this._rowClasses(r, st, { along, waiting: role === "Waiting for heat" });
@@ -166,10 +167,10 @@ export const RowsMixin = {
     f.tgt.textContent = `${fmt(st.target)}°`;
     f.micon.setAttribute("icon", st.isOff ? "mdi:radiator-off" : "mdi:radiator");
     f.mode.title = st.isOff
-      ? "Turn heating on"
+      ? tr("Turn heating on")
       : st.follows
-        ? "Heats along only: never starts the boiler. Tap to turn heating off"
-        : "Turn heating off";
+        ? tr("Heats along only: never starts the boiler. Tap to turn heating off")
+        : tr("Turn heating off");
   },
 
   _rowSchedule(f, st) {
@@ -183,7 +184,7 @@ export const RowsMixin = {
     const noSchedule = ["none", "blocked"].includes(a.schedule_state);
     const scheduledRoom = a.schedule_state === "active" || a.schedule_state === "suspended";
     f.tgt.classList.toggle("tap", !noSchedule && !st.unavailable);
-    f.tgt.title = noSchedule ? "" : scheduledRoom ? "Keep this until…" : "Set the temperature and for how long";
+    f.tgt.title = noSchedule ? "" : scheduledRoom ? tr("Keep this until…") : tr("Set the temperature and for how long");
   },
 
   // An off room can always be raised: above the room temperature turns it on
@@ -218,12 +219,21 @@ export const RowsMixin = {
     if (st === undefined) return null;
     const P = presetMap(a);
     const name = (id) => (P[id] ? P[id].name : id);
-    if (st === "none") return { text: `No schedule · holds ${degrees(a.temperature)}`, icon: "mdi:alert", cls: "none" };
+    if (st === "none")
+      return {
+        text: tr("No schedule · holds {temp}", { temp: degrees(a.temperature) }),
+        icon: "mdi:alert",
+        cls: "none",
+      };
     if (st === "blocked")
-      return { text: `Schedules can't be read · holds ${degrees(a.temperature)}`, icon: "mdi:alert", cls: "none" };
+      return {
+        text: tr("Schedules can't be read · holds {temp}", { temp: degrees(a.temperature) }),
+        icon: "mdi:alert",
+        cls: "none",
+      };
     if (st === "off") return this._manualLine(a.manual, on, name);
     if (st === "suspended")
-      return { text: `Suspended · holds ${degrees(a.temperature)}`, icon: "mdi:pause", cls: "susp" };
+      return { text: tr("Suspended · holds {temp}", { temp: degrees(a.temperature) }), icon: "mdi:pause", cls: "susp" };
     if (a.override) return this._overrideLine(a.override, name);
     if (a.sun_assist) return sunLine(a, name);
     return presetLine(a, P, name);
@@ -231,21 +241,25 @@ export const RowsMixin = {
 
   // Scheduling off: the room is the user's, maybe with a change by hand that ends.
   _manualLine(m, on, name) {
-    if (!m) return { text: "Scheduling off · you control it", icon: "mdi:account-cog-outline", cls: "mine" };
+    if (!m) return { text: tr("Scheduling off · you control it"), icon: "mdi:account-cog-outline", cls: "mine" };
     // A change by hand ends and the room goes back to how it was
     // Short enough for a phone row: the hand icon says by hand, the target shows the value
-    const back = m.restore.on ? (m.restore.preset ? name(m.restore.preset) : degrees(m.restore.target)) : "Off";
+    const back = m.restore.on ? (m.restore.preset ? name(m.restore.preset) : degrees(m.restore.target)) : tr("Off");
     const text = m.until
-      ? `${on ? "Until" : "Off until"} ${this._when(m.until)}, then ${back}`
-      : `${on ? "By hand" : "Off"} until you change it`;
+      ? on
+        ? tr("Until {time}, then {back}", { time: this._when(m.until), back })
+        : tr("Off until {time}, then {back}", { time: this._when(m.until), back })
+      : on
+        ? tr("By hand until you change it")
+        : tr("Off until you change it");
     return { text, icon: "mdi:hand-back-right-outline", cls: "manual" };
   },
 
   _overrideLine(o, name) {
-    const what = o.preset ? name(o.preset) : `Manual ${degrees(o.target)}`;
-    const until = o.until ? `until ${this._when(o.until)}` : "until you change it";
+    const what = o.preset ? name(o.preset) : tr("Manual {temp}", { temp: degrees(o.target) });
+    const until = o.until ? tr("until {time}", { time: this._when(o.until) }) : tr("until you change it");
     return {
-      text: `${what} ${until}${o.keep_when_away ? " · stays when away" : ""}`,
+      text: `${what} ${until}${o.keep_when_away ? ` · ${tr("stays when away")}` : ""}`,
       icon: "mdi:hand-back-right-outline",
       cls: "manual",
     };
@@ -289,7 +303,7 @@ export const RowsMixin = {
     if (isNaN(d.getTime())) return "";
     const today = new Date();
     if (d.toDateString() === today.toDateString()) return hhmm(iso);
-    return `${d.toLocaleDateString(undefined, { weekday: "short" })} ${hhmm(iso)}`;
+    return `${d.toLocaleDateString(dateLocale(), { weekday: "short" })} ${hhmm(iso)}`;
   },
 
   // The integration's guest mode switch (only there with the Guest mode feature on).

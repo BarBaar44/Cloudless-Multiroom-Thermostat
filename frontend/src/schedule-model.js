@@ -1,10 +1,32 @@
+import { tr, trMark } from "./i18n.js";
 import { fmt, minutes, pad } from "./util.js";
 
 // A room with Drives the heat source off: its schedule only sets what it heats along to
-export const ALONG_TEXT =
-  "Heats along only: never starts the boiler. The schedule sets what it heats to while another room heats.";
+export const ALONG_TEXT = trMark(
+  "Heats along only: never starts the boiler. The schedule sets what it heats to while another room heats.",
+);
 
-export const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const DAY_NAMES = [
+  trMark("Mon"),
+  trMark("Tue"),
+  trMark("Wed"),
+  trMark("Thu"),
+  trMark("Fri"),
+  trMark("Sat"),
+  trMark("Sun"),
+];
+const DAYS_FULL = [
+  trMark("Monday"),
+  trMark("Tuesday"),
+  trMark("Wednesday"),
+  trMark("Thursday"),
+  trMark("Friday"),
+  trMark("Saturday"),
+  trMark("Sunday"),
+];
+// Monday first, in the card's language.
+export const dayNames = () => DAY_NAMES.map((n) => tr(n));
+export const daysFull = () => DAYS_FULL.map((n) => tr(n));
 export const MAX_POINTS = 12; // switch points per day, as the integration allows
 export const SNAP = 15;
 export const hm = (m) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
