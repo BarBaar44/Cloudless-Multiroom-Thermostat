@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 2.5.1
+
+Fixes after v2.5.0, mostly in the learning data. **The heating curve and heat pump numbers change once after this update:** the learned flow temperature that holds a room is higher than before, and your stored history is recalculated one time at startup, so those numbers look different afterwards. The graphs on the Learning tab are clearer too.
+
 - **Learning graphs are clearer** ([#462](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/462)). A progress bar that is full but not proven (the night model with its 30 nights but an average error above 0.3 °C) is amber and says why. The warm-up caption explains the dashed line and names the most common reason warm-ups weren't used. The overshoot graph names the room (a colour per room when there are several) and has a line at 0. The night graph shows dates instead of 1 to 30 and says what above and below 0 mean. The heating curve's fitted line is drawn over the dots and its title no longer wraps. The coast under *What it learned* is a small table per room instead of one long line.
 
 - **Fix: the heating curve and the heat pump check no longer read far too low** ([#465](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/465)). The flow that holds a room was worked out as if the radiators were cold between burns, so houses showed "22° holds the room at 5° outside", barely above room temperature, and the heat pump readiness looked too good. The radiators keep heating while they cool, so the learned flow (shown as an estimate) now includes that cooling, with one default time constant of 25 minutes; it is never lower than before. Stored history is recalculated once after the update. The readiness line in the evening report says "estimate" and, without data below 0 °C, "would be ready ... in this weather, not tested below 0 °C yet" instead of ready. If you use the heating curve (flow limit per outdoor band), its suggested limits rise accordingly.
