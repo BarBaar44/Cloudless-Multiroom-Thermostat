@@ -654,6 +654,9 @@
       "learn_recommendation": {
         "name": "PID advice"
       },
+      "learn_heat_pump_readiness": {
+        "name": "Heat pump readiness"
+      },
       "learn_flow_limit_curve": {
         "name": "Heating curve flow limit"
       },

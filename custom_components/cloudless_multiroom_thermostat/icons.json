@@ -63,6 +63,9 @@
       "learn_boiler_min_power": {
         "default": "mdi:fire-circle"
       },
+      "learn_heat_pump_readiness": {
+        "default": "mdi:heat-pump-outline"
+      },
       "learn_flow_limit_curve": {
         "default": "mdi:chart-bell-curve-cumulative"
       },

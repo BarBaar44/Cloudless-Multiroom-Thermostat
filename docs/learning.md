@@ -234,6 +234,17 @@ With a DIYLess on its stock firmware as the heat source, **Read boiler telemetry
 - **Required:** no, purely informational.
 - **Where from:** an integration for a dynamic energy contract, such as Frank Energie, Zonneplan, Tibber or EnergyZero. These usually give the current price or a list of prices; you may need a template sensor to pick tomorrow's price before and after 06:00.
 
+## Heat pump readiness
+
+`sensor.<system>_heat_pump_readiness` answers "would this house stay warm on a heat pump?" without changing anything. It reads the steady water temperature the [heating curve](#warm-up-episodes-and-pid-advice) learned for each room, which is the water temperature that holds the room at its target, and compares it with the 35 to 45 °C a heat pump runs well at.
+
+- **State**: the water temperature the limiting room needs, in the coldest outdoor band that has data. The limiting room is the one that needs the warmest water: it sets what the whole house can go down to.
+- **Attributes**: `ready_at` (the lowest standard step, 35 to 70 °C in steps of 5, that holds the house), `limiting`, `undersized` (rooms whose radiator is too small) and `rooms`. Each room has its `verdict` (`ready`, `ready_at_higher_flow`, `radiator_too_small` or `no_data`), its `hold_flow`, its `radiator_factor` (how many times its current radiator output it needs at 45 °C) and `advice`.
+- **Cold weather**: without data below 0 °C outdoors `cold_tested` is false: the verdict is "not tested in cold weather yet", not a guess. It only reports weather it has seen; it does not extrapolate to a design temperature.
+- A radiator factor above 1.25 counts as too small. The factor uses the usual rule of thumb that a radiator's output follows (water minus room temperature) to the power 1.3.
+
+It needs the heating curve learning and a few weeks of data per outdoor band.
+
 ## Gas per degree-day
 
 **Question it answers:** did a change (a new setpoint, PID values, a schedule) save gas?

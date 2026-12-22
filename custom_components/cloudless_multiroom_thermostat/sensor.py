@@ -277,6 +277,16 @@ LEARNING_SENSORS: tuple[LearningSensorDescription, ...] = (
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
     LearningSensorDescription(
+        # The water temperature the limiting room needs (#288)
+        key="heat_pump_readiness",
+        translation_key="learn_heat_pump_readiness",
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        device_class=SensorDeviceClass.TEMPERATURE,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=1,
+        entity_category=EntityCategory.DIAGNOSTIC,
+    ),
+    LearningSensorDescription(
         key="boiler_min_power",
         translation_key="learn_boiler_min_power",
         device_class=SensorDeviceClass.POWER,
