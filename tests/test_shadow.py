@@ -35,6 +35,10 @@ WRITES = (
 
 _tmp_config_dir = test_learning._tmp_config_dir
 
+# Noon in the tests' time zone (US/Pacific). Without it the date these tests count minutes under depends on when they
+# run: within four minutes of local midnight a test would split its minutes over two days (#460).
+pytestmark = pytest.mark.freeze_time("2026-12-22 20:00:00+00:00")
+
 
 @pytest.fixture
 async def shadow(hass: HomeAssistant):
