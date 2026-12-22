@@ -719,6 +719,9 @@
       "learn_heating_curve": {
         "name": "Geleerde stooklijn"
       },
+      "learn_heat_pump_readiness": {
+        "name": "Warmtepompgereedheid"
+      },
       "learn_boiler_min_power": {
         "name": "Minimale vermogen van de ketel"
       },
