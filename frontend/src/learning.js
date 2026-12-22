@@ -2,12 +2,14 @@ import { dayTime } from "./boiler-model.js";
 import { dateLocale, tr, trPlural } from "./i18n.js";
 import {
   BAND_LABELS,
+  INDEX_MIN_ZOOM,
   barState,
   MODEL_DAYS,
   NIGHTS_PROVEN,
   NIGHT_DAYS,
   NIGHT_TARGET,
   OUTDOOR_BANDS,
+  OUTDOOR_MIN_ZOOM,
   PROGRESS_PATTERNS,
   STEADY_BAND,
   curvePoints,
@@ -35,6 +37,7 @@ import {
   num,
   skipText,
 } from "./util.js";
+import { bindDragZoom, clampRange, zoomBarHtml, zoomStep } from "./zoom.js";
 
 /** @import { HeatingControlCard } from "./card.js" */
 
@@ -110,12 +113,15 @@ export const LearningMixin = {
     this._learnKey = key;
     const box = this._el.learnv;
     this._learnDetail = {};
+    this._learnRanges = {};
+    this._learnZoom = this._learnZoom || {};
     box.innerHTML = `
       <div class="lsec"><h4>${esc(tr("Now"))}</h4>${this._learnNow(L)}</div>
       <div class="lsec"><h4>${esc(tr("Progress to proven"))}</h4>${this._learnProgress(L)}</div>
       ${this._learnGraphsHtml()}
       ${this._learnModels(L)}`;
     box.querySelectorAll("[data-e]").forEach((el) => el.addEventListener("click", () => this._moreInfo(el.dataset.e)));
+    this._bindLearnZoom(box);
     // A dot or bar: its details under the graph
     box.querySelectorAll("[data-g]").forEach((el) =>
       el.addEventListener("click", () => {
@@ -196,8 +202,12 @@ export const LearningMixin = {
     const h = this._history;
     if (!h) return `<div class="hint">${esc(tr("Loading…"))}</div>`;
     if (h.error) return `<div class="hint">${esc(tr("Couldn't load the warm-ups: {error}", { error: h.error }))}</div>`;
-    if (!h.records.length) return `<div class="hint">${esc(tr("No warm-ups recorded yet."))}</div>`;
+    if (!h.records.length) {
+      this._learnZoom = {};
+      return `<div class="hint">${esc(tr("No warm-ups recorded yet."))}</div>`;
+    }
     return [
+      `<div class="hint">${esc(tr("Drag across the chart to zoom in, or ctrl + scroll."))}</div>`,
       this._warmUpGraphHtml(h),
       this._overshootGraphHtml(h),
       this._nightGraphHtml(h),
@@ -211,7 +221,7 @@ export const LearningMixin = {
 
   // A plot: y axis left, the area with its parts, x ticks under it.
   // `rest`: percent of the width left empty at the right, so the last tick stands under the last dot.
-  _lplotHtml(yLabels, area, ticks, rest = 0) {
+  _lplotHtml(yLabels, area, ticks, rest = 0, g = "") {
     const axis = yLabels.map((t) => `<span>${esc(t)}</span>`).join("");
     const last = ticks.length - 1;
     const spans = ticks
@@ -220,7 +230,62 @@ export const LearningMixin = {
           `<span${i === last && i > 0 && rest ? ` style="margin-right:${rest.toFixed(2)}%"` : ""}>${esc(t)}</span>`,
       )
       .join("");
-    return `<div class="blane"><div class="baxis">${axis}</div><div class="bchart lplot">${area}</div></div><div class="ticks">${spans}</div>`;
+    return `<div class="blane"><div class="baxis">${axis}</div><div class="bchart lplot" data-zg="${esc(g)}">${area}</div></div><div class="ticks">${spans}</div>`;
+  },
+
+  // The window of graph `g` inside its whole range `full`, at least `min` wide (`whole`: whole numbers).
+  // Remembers the range for the zoom bar, drag and buttons.
+  _learnWin(g, full, min, whole) {
+    const z = this._learnZoom[g];
+    const win = (z && clampRange(z[0], z[1], full[0], full[1], min)) || null;
+    this._learnRanges[g] = { full, min, whole, win };
+    if (!win) delete this._learnZoom[g];
+    return win || full;
+  },
+
+  // Zoomed: the window as text with pan, zoom out and reset buttons. `names`: the two pan buttons.
+  _learnZoomBar(g, text, names) {
+    const r = this._learnRanges[g];
+    return r.win ? `<div data-zb="${esc(g)}">${zoomBarHtml(text, names, tr("Whole range"))}</div>` : "";
+  },
+
+  _setLearnZoom(g, win) {
+    const r = this._learnRanges[g];
+    if (win && r.whole) win = [Math.floor(win[0]), Math.ceil(win[1])];
+    const z = win && clampRange(win[0], win[1], r.full[0], r.full[1], r.min);
+    if (z) this._learnZoom[g] = z;
+    else delete this._learnZoom[g];
+    this._learnKey = null;
+    this._renderLearning(this._learningEntities());
+  },
+
+  // Drag across a graph to zoom to that stretch, ctrl + scroll around the pointer, the bar's buttons.
+  // A tap on a dot or bar still shows its details: the drag only takes over from 8 px.
+  _bindLearnZoom(box) {
+    box.querySelectorAll(".lplot[data-zg]").forEach((el) => {
+      const g = el.dataset.zg;
+      const r = this._learnRanges[g];
+      if (!r) return;
+      bindDragZoom(el, { span: () => r.win || r.full, onZoom: (win) => this._setLearnZoom(g, win) });
+    });
+    box.querySelectorAll("[data-zb] [data-z]").forEach((el) =>
+      el.addEventListener("click", () => {
+        const g = el.closest("[data-zb]").dataset.zb;
+        const r = this._learnRanges[g];
+        this._setLearnZoom(g, zoomStep(r.win, r.full, el.dataset.z));
+      }),
+    );
+  },
+
+  // Tick labels along an outdoor temperature axis: every 5° for the whole range, else five along the window.
+  _outdoorTicks(x0, x1, zoomed) {
+    const ticks = [];
+    if (!zoomed) {
+      for (let x = x0; x <= x1; x += 5) ticks.push(String(x));
+      return ticks;
+    }
+    for (let i = 0; i < 5; i++) ticks.push(fmt(x0 + ((x1 - x0) * i) / 4, x1 - x0 < 8 ? 1 : 0));
+    return ticks;
   },
 
   _shortDate(iso) {
@@ -232,7 +297,9 @@ export const LearningMixin = {
     const pts = warmUpPoints(h.records.filter((r) => Date.now() - new Date(r.start).getTime() < HISTORY_DAYS * 864e5));
     if (!pts.length)
       return `<div class="lsec"><h4>${esc(tr("Minutes to target vs outdoor °C"))}</h4><div class="hint">${esc(tr("No warm-ups with an outdoor temperature yet."))}</div></div>`;
-    const [x0, x1] = outdoorScale(pts.map((p) => p.x));
+    const full = outdoorScale(pts.map((p) => p.x));
+    const [x0, x1] = this._learnWin("warm", full, OUTDOOR_MIN_ZOOM);
+    const zoomed = x0 !== full[0] || x1 !== full[1];
     const y1 = niceMax(
       pts.map((p) => p.y),
       30,
@@ -251,6 +318,7 @@ export const LearningMixin = {
       })
       .join("");
     const lines = models
+      .filter((m) => m.to > x0 && m.from < x1)
       .map(
         (m) =>
           `<path class="mdl" d="M${px(m.from).toFixed(2)} ${py(m.y).toFixed(2)}H${px(m.to).toFixed(2)}" vector-effect="non-scaling-stroke"></path>`,
@@ -267,14 +335,15 @@ export const LearningMixin = {
         text += ` · ${tr("{n}° outside", { n: fmt(p.x) })}`;
         if (!p.used) text += `. ${skipText(r.invalid_reasons || [])}`;
         this._learnDetail.warm.push(text);
+        if (p.x < x0 || p.x > x1) return "";
         return `<button class="dot${p.used ? "" : " hollow"}" data-g="warm" data-i="${esc(i)}" style="left:${px(p.x).toFixed(2)}%;top:${py(p.y).toFixed(2)}%;--c:${esc(color(r.area || ""))}" aria-label="${esc(text)}"></button>`;
       })
       .join("");
     const area = `${bands}<svg viewBox="0 0 100 100" preserveAspectRatio="none">${lines}</svg>${dots}`;
-    const ticks = [];
-    for (let x = x0; x <= x1; x += 5) ticks.push(String(x));
+    const ticks = this._outdoorTicks(x0, x1, zoomed);
     const legend = `<div class="blegend">${rooms.map((a) => `<span class="lg"><i class="dotkey" style="--c:${esc(color(a))}"></i>${esc(a)}</span>`).join("")}<span class="lg"><i class="dotkey hollow"></i>${esc(tr("Not used"))}</span>${models.length ? `<span class="lg"><i class="set"></i>${esc(tr("Model"))}</span>` : ""}</div>`;
-    const body = this._lplotHtml([y1, Math.round(y1 / 2), 0], area, ticks) + legend;
+    const bar = this._learnZoomBar("warm", `${fmt(x0, 1)}° – ${fmt(x1, 1)}°`, [tr("Colder"), tr("Warmer")]);
+    const body = bar + this._lplotHtml([y1, Math.round(y1 / 2), 0], area, ticks, 0, "warm") + legend;
     // Hollow dots only say why on a tap: name the most common reason here
     const skipped = pts.filter((p) => !p.used).map((p) => mainSkip(p.r.invalid_reasons || []));
     const counts = {};
@@ -310,7 +379,8 @@ export const LearningMixin = {
     const hi = niceMax(vals, 0.2, 0.4);
     const lo = Math.min(-0.2, Math.floor(Math.min(...vals) / 0.2) * 0.2);
     const py = (v) => ((hi - v) / (hi - lo)) * 100;
-    const slot = 100 / bars.length;
+    const [a, b] = this._learnWin("over", [0, bars.length], INDEX_MIN_ZOOM, true);
+    const slot = 100 / (b - a);
     const color = (area) => PALETTE[rooms.indexOf(area) % PALETTE.length];
     this._learnDetail.over = [];
     const cols = bars
@@ -321,20 +391,21 @@ export const LearningMixin = {
         const ki = num(r.params && r.params.ki);
         const text = `${dayTime(r.start)} · ${r.area || ""}: ${tr("overshoot")} ${v >= 0 ? "+" : ""}${fmt(v)}°${ki !== null ? ` · Ki ${fmt(ki, 2)}` : ""}`;
         this._learnDetail.over.push(text);
-        return `<button class="obar" data-g="over" data-i="${esc(i)}" style="left:${(i * slot + slot * 0.2).toFixed(2)}%;width:${(slot * 0.6).toFixed(2)}%;top:${top.toFixed(2)}%;height:${height.toFixed(2)}%;--c:${esc(color(r.area || ""))}" aria-label="${esc(text)}"></button>`;
+        if (i < a || i >= b) return "";
+        return `<button class="obar" data-g="over" data-i="${esc(i)}" style="left:${((i - a) * slot + slot * 0.2).toFixed(2)}%;width:${(slot * 0.6).toFixed(2)}%;top:${top.toFixed(2)}%;height:${height.toFixed(2)}%;--c:${esc(color(r.area || ""))}" aria-label="${esc(text)}"></button>`;
       })
       .join("");
     const zero = `<b class="zero" style="top:${py(0).toFixed(2)}%"></b>`;
     const steady = `<i class="steady" style="top:${py(STEADY_BAND).toFixed(2)}%;height:${(Number(py(-STEADY_BAND)) - Number(py(STEADY_BAND))).toFixed(2)}%"><small>${esc(tr("steady ±{n}°", { n: STEADY_BAND }))}</small></i>`;
     const marks = changes
       .map((c, i) => {
+        if (c.at < a || c.at > b) return "";
         const label =
           i === changes.length - 1 ? `<small>${esc(`${c.name} ${fmt(c.from, 2)} → ${fmt(c.to, 2)}`)}</small>` : "";
-        return `<b class="mark" style="left:${(c.at * slot).toFixed(2)}%">${label}</b>`;
+        return `<b class="mark" style="left:${((c.at - a) * slot).toFixed(2)}%">${label}</b>`;
       })
       .join("");
-    const last = bars[bars.length - 1];
-    const ticks = [this._shortDate(bars[0].start), this._shortDate(last.start)];
+    const ticks = [this._shortDate(bars[a].start), this._shortDate(bars[b - 1].start)];
     const labels = [hi, (hi + lo) / 2, lo].map((v) => fmt(v));
     // Several rooms: a colour per room, as in the warm-up graph
     const legend =
@@ -360,7 +431,9 @@ export const LearningMixin = {
     return this._lsecHtml(
       title,
       tr("PID check"),
-      this._lplotHtml(labels, `${steady}${zero}${cols}${marks}`, ticks) + legend,
+      this._learnZoomBar("over", ticks.join(" – "), [tr("Older"), tr("Newer")]) +
+        this._lplotHtml(labels, `${steady}${zero}${cols}${marks}`, ticks, 0, "over") +
+        legend,
       caption,
       "over",
     );
@@ -376,19 +449,21 @@ export const LearningMixin = {
       Math.ceil(Math.max(...nights.map((n) => Math.abs(Number(n.prediction_error)))) / 0.3) * 0.3,
     );
     const py = (v) => ((m - v) / (2 * m)) * 100;
+    const [a, b] = this._learnWin("night", [0, NIGHTS_PROVEN], INDEX_MIN_ZOOM, true);
     this._learnDetail.night = [];
     const dots = nights
       .map((n, i) => {
         const e = Number(n.prediction_error);
         const text = `${this._shortDate(n.start)}: ${e >= 0 ? tr("ended {n}° above the prediction", { n: fmt(Math.abs(e)) }) : tr("ended {n}° below the prediction", { n: fmt(Math.abs(e)) })}`;
         this._learnDetail.night.push(text);
-        return `<button class="dot night" data-g="night" data-i="${esc(i)}" style="left:${(((i + 0.5) / NIGHTS_PROVEN) * 100).toFixed(2)}%;top:${py(e).toFixed(2)}%" aria-label="${esc(text)}"></button>`;
+        if (i < a || i >= b) return "";
+        return `<button class="dot night" data-g="night" data-i="${esc(i)}" style="left:${(((i + 0.5 - a) / (b - a)) * 100).toFixed(2)}%;top:${py(e).toFixed(2)}%" aria-label="${esc(text)}"></button>`;
       })
       .join("");
     const band = `<i class="steady" style="top:${py(NIGHT_TARGET).toFixed(2)}%;height:${(Number(py(-NIGHT_TARGET)) - Number(py(NIGHT_TARGET))).toFixed(2)}%"></i><b class="zero" style="top:${py(0).toFixed(2)}%"></b>`;
     const rest =
-      nights.length < NIGHTS_PROVEN
-        ? `<i class="tocome" style="left:${((nights.length / NIGHTS_PROVEN) * 100).toFixed(2)}%"><small>${esc(tr("to come"))}</small></i>`
+      nights.length < b
+        ? `<i class="tocome" style="left:${((Math.max(0, nights.length - a) / (b - a)) * 100).toFixed(2)}%"><small>${esc(tr("to come"))}</small></i>`
         : "";
     const st = nightStats(nights);
     const stats = tr("Average error {avg}°, {where} the {target}° target. Worst night {worst}°.", {
@@ -398,17 +473,20 @@ export const LearningMixin = {
       worst: fmt(st.worst),
     });
     const caption = `${stats} ${tr("Above 0: ended warmer than predicted; below 0: colder.")}`;
+    const shown = nights.slice(a, b);
+    const dates = shown.map((n) => this._shortDate(n.start));
+    const ticks = dates.length > 1 ? [dates[0], dates[dates.length - 1]] : dates;
     return this._lsecHtml(
       title,
       tr("{n} of {total} nights", { n: nights.length, total: NIGHTS_PROVEN }),
-      this._lplotHtml(
-        [m, 0, -m].map((v) => fmt(v)),
-        `${band}${rest}${dots}`,
-        nights.length > 1
-          ? [this._shortDate(nights[0].start), this._shortDate(nights[nights.length - 1].start)]
-          : [this._shortDate(nights[0].start)],
-        (1 - (nights.length - 0.5) / NIGHTS_PROVEN) * 100,
-      ),
+      this._learnZoomBar("night", ticks.length ? ticks.join(" – ") : `${a + 1} – ${b}`, [tr("Older"), tr("Newer")]) +
+        this._lplotHtml(
+          [m, 0, -m].map((v) => fmt(v)),
+          `${band}${rest}${dots}`,
+          ticks,
+          shown.length ? (1 - (Math.min(nights.length, b) - a - 0.5) / (b - a)) * 100 : 0,
+          "night",
+        ),
       caption,
       "night",
     );
@@ -419,7 +497,9 @@ export const LearningMixin = {
     const title = tr("Heating curve: flow °C");
     if (pts.length < 2)
       return `<div class="lsec"><h4>${esc(title)}</h4><div class="hint">${esc(tr("Not enough measurements of the flow yet."))}</div></div>`;
-    const [x0, x1] = outdoorScale(pts.map((p) => p.x));
+    const full = outdoorScale(pts.map((p) => p.x));
+    const [x0, x1] = this._learnWin("curve", full, OUTDOOR_MIN_ZOOM);
+    const zoomed = x0 !== full[0] || x1 !== full[1];
     const xs = pts.map((p) => p.x);
     const from = Math.min(...xs);
     const to = Math.max(...xs);
@@ -433,14 +513,18 @@ export const LearningMixin = {
       .map((p, i) => {
         const text = `${this._shortDate(p.r.start)}: ${tr("flow {n}° at {out}° outside", { n: fmt(p.y), out: fmt(p.x) })}`;
         this._learnDetail.curve.push(text);
+        if (p.x < x0 || p.x > x1) return "";
         return `<button class="dot curve" data-g="curve" data-i="${esc(i)}" style="left:${px(p.x).toFixed(2)}%;top:${py(p.y).toFixed(2)}%" aria-label="${esc(text)}"></button>`;
       })
       .join("");
-    const fit = line
-      ? `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path class="fit" d="M${px(from).toFixed(2)} ${py(line.at(from)).toFixed(2)}L${px(to).toFixed(2)} ${py(line.at(to)).toFixed(2)}" vector-effect="non-scaling-stroke"></path></svg>`
-      : "";
-    const ticks = [];
-    for (let x = x0; x <= x1; x += 5) ticks.push(String(x));
+    // The fitted line, cut to the window
+    const f0 = Math.max(from, x0);
+    const f1 = Math.min(to, x1);
+    const fit =
+      line && f0 < f1
+        ? `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path class="fit" d="M${px(f0).toFixed(2)} ${py(line.at(f0)).toFixed(2)}L${px(f1).toFixed(2)} ${py(line.at(f1)).toFixed(2)}" vector-effect="non-scaling-stroke"></path></svg>`
+        : "";
+    const ticks = this._outdoorTicks(x0, x1, zoomed);
     let caption = tr("Not enough measurements for a line yet.");
     if (line) {
       const at = Math.min(to, Math.max(from, 5));
@@ -452,7 +536,8 @@ export const LearningMixin = {
     return this._lsecHtml(
       title,
       tr("{n} measurements", { n: pts.length }),
-      this._lplotHtml([y1, Math.round((y0 + y1) / 2), y0], `${dots}${fit}`, ticks),
+      this._learnZoomBar("curve", `${fmt(x0, 1)}° – ${fmt(x1, 1)}°`, [tr("Colder"), tr("Warmer")]) +
+        this._lplotHtml([y1, Math.round((y0 + y1) / 2), y0], `${dots}${fit}`, ticks, 0, "curve"),
       caption,
       "curve",
     );

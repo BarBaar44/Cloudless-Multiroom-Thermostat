@@ -24,6 +24,9 @@ export const STEADY_BAND = 0.1;
 // The night model's target: the average error stays within this (NIGHT_MEAN_ERROR)
 export const NIGHT_TARGET = 0.3;
 export const NIGHTS_PROVEN = 30;
+// Zoom: the narrowest window, in outdoor °C (warm-ups, heating curve) and in warm-ups or nights (the bar graphs)
+export const OUTDOOR_MIN_ZOOM = 2;
+export const INDEX_MIN_ZOOM = 5;
 // Days asked for the models behind the graphs
 export const MODEL_DAYS = 60;
 export const NIGHT_DAYS = 120;

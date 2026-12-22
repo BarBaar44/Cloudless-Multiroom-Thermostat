@@ -2,7 +2,6 @@ import {
   BOILER_PERIODS,
   BOILER_REFRESH_MS,
   BOILER_SERIES,
-  BOILER_WHEEL_ZOOM,
   CONDENSING_RETURN,
   ROOM_LANES,
   SHORT_BURN_MIN,
@@ -18,6 +17,7 @@ import {
   spansByValue,
 } from "./boiler-model.js";
 import { tr, trMark, trPlural } from "./i18n.js";
+import { bindDragZoom, zoomBarHtml, zoomStep } from "./zoom.js";
 import { BOILER_FROM_INTEGRATION, DEFAULTS, INTEGRATION, esc, fmt, hhmm, num } from "./util.js";
 
 /** @import { HeatingControlCard } from "./card.js" */
@@ -198,22 +198,14 @@ export const BoilerMixin = {
     if (!this._boilerView)
       return `<div class="hint">${esc(tr("Drag across the chart to zoom in, or ctrl + scroll."))}</div>`;
     const at = (t) => (p1 - t0 > 86400000 ? dayTime(new Date(t).toISOString()) : hhmm(new Date(t).toISOString()));
-    const btn = (z, icon, label) =>
-      `<button class="zb" data-z="${esc(z)}" title="${esc(label)}" aria-label="${esc(label)}"><ha-icon icon="${esc(icon)}"></ha-icon></button>`;
-    return `<div class="bzoom"><span>${esc(at(t0))} – ${esc(t1 >= p1 ? tr("now") : at(t1))}</span>${btn("left", "mdi:chevron-left", tr("Earlier"))}${btn("right", "mdi:chevron-right", tr("Later"))}${btn("out", "mdi:magnify-minus-outline", tr("Zoom out"))}${btn("reset", "mdi:arrow-expand-horizontal", tr("Whole period"))}</div>`;
+    const names = [tr("Earlier"), tr("Later")];
+    return zoomBarHtml(`${at(t0)} – ${t1 >= p1 ? tr("now") : at(t1)}`, names, tr("Whole period"));
   },
 
   // Zoom and pan over the fetched period; no new fetch, the numbers follow the window.
   _boilerZoom(z) {
     const h = this._boilerHist;
-    const [a, b] = this._boilerView || [h.start, h.end];
-    const w = b - a;
-    const moves = {
-      left: [a - w / 2, b - w / 2],
-      right: [a + w / 2, b + w / 2],
-      out: [a - w / 2, b + w / 2],
-    };
-    this._setBoilerView(z === "reset" ? null : moves[z]);
+    this._setBoilerView(zoomStep(this._boilerView, [h.start, h.end], z));
   },
 
   _setBoilerView(win) {
@@ -228,46 +220,13 @@ export const BoilerMixin = {
   _bindBoilerCharts(box) {
     const h = this._boilerHist;
     if (!h || !h.end) return;
-    const [t0, t1] = this._boilerView || [h.start, h.end];
-    const timeAt = (el, x) => {
-      const r = el.getBoundingClientRect();
-      return t0 + (r.width ? Math.min(1, Math.max(0, (x - r.left) / r.width)) : 0) * (t1 - t0);
-    };
-    box.querySelectorAll(".bchart").forEach((el) => {
-      let start = null;
-      const sel = document.createElement("div");
-      sel.className = "bsel";
-      el.addEventListener("pointerdown", (ev) => {
-        start = ev.clientX;
-        if (el.setPointerCapture && ev.pointerId !== undefined) el.setPointerCapture(ev.pointerId);
-      });
-      el.addEventListener("pointermove", (ev) => {
-        if (start === null) return;
-        const r = el.getBoundingClientRect();
-        sel.style.left = `${Math.min(start, ev.clientX) - r.left}px`;
-        sel.style.width = `${Math.abs(ev.clientX - start)}px`;
-        if (!sel.parentNode) el.appendChild(sel);
-      });
-      el.addEventListener("pointerup", (ev) => {
-        if (start === null) return;
-        const x0 = start;
-        start = null;
-        sel.remove();
-        if (Math.abs(ev.clientX - x0) < 8) this._moreInfo(el.dataset.e);
-        else this._setBoilerView([timeAt(el, Math.min(x0, ev.clientX)), timeAt(el, Math.max(x0, ev.clientX))]);
-      });
-      el.addEventListener("pointercancel", () => {
-        start = null;
-        sel.remove();
-      });
-      el.addEventListener("wheel", (ev) => {
-        if (!ev.ctrlKey && !ev.metaKey) return;
-        ev.preventDefault();
-        const at = timeAt(el, ev.clientX);
-        const f = ev.deltaY > 0 ? BOILER_WHEEL_ZOOM : 1 / BOILER_WHEEL_ZOOM;
-        this._setBoilerView([at - (at - t0) * f, at + (t1 - at) * f]);
-      });
-    });
+    box.querySelectorAll(".bchart").forEach((el) =>
+      bindDragZoom(el, {
+        span: () => this._boilerView || [h.start, h.end],
+        onZoom: (win) => this._setBoilerView(win),
+        onTap: () => this._moreInfo(el.dataset.e),
+      }),
+    );
   },
 
   // The numbers that say how the boiler runs: burner time and starts (short cycling), the time it

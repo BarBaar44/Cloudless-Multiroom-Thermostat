@@ -417,5 +417,10 @@
   "Rooms in heat": "Rooms in heat",
   "Water flow": "Water flow",
   "Accent (buttons, selection)": "Accent (buttons, selection)",
-  "Change by hand": "Change by hand"
+  "Change by hand": "Change by hand",
+  "Colder": "Colder",
+  "Warmer": "Warmer",
+  "Older": "Older",
+  "Newer": "Newer",
+  "Whole range": "Whole range"
 }
