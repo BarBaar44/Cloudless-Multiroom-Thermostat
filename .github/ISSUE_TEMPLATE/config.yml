@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Troubleshooting and diagnostics
+    url: https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/docs/troubleshooting.md
+    about: Check here first. It also shows how to download the diagnostics file.

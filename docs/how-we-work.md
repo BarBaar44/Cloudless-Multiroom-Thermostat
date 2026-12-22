@@ -36,7 +36,7 @@ The principle above makes sure I stay in charge of everything that happens withi
 
 ## Releases
 
-Releases are small and frequent. A feature release holds at most five issues and a patch release holds fixes only, so each one is easy to test and easy to roll back. I tag and publish every release myself. The [changelog](../CHANGELOG.md) says what changed, and the [roadmap](../ROADMAP.md) says what comes next.
+Releases are small and frequent. A feature release holds at most five issues and a patch release holds fixes only, so each one is easy to test and easy to roll back. I tag and publish every release myself; publishing attaches the zip file that HACS downloads (the [Release zip](../.github/workflows/release-zip.yaml) workflow). The [changelog](../CHANGELOG.md) says what changed, and the [roadmap](../ROADMAP.md) says what comes next.
 
 ## Where you can see it
 
