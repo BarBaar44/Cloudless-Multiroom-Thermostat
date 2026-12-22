@@ -1,0 +1,28 @@
+name: Feature request
+description: Suggest an improvement or a new feature
+title: "Feature: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Tell us the problem you want solved, not only the solution. That helps us pick the right fix.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to do, and what stops you?
+      description: Describe your situation. Name the exact thing you mean, for example which pump, room or screen.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to see?
+      description: Your idea of how it could work. A screenshot or sketch helps.
+    validations:
+      required: true
+  - type: textarea
+    id: house
+    attributes:
+      label: About your heating
+      description: Optional. Radiators or floor heating, boiler type, number of rooms.

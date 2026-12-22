@@ -1,5 +1,6 @@
 import { listPointsHtml, setBy } from "./room-model.js";
-import { DAY_NAMES, SNAP, merge, paint, snap, toWeek, weekBlocks } from "./schedule-model.js";
+import { SNAP, dayNames, daysFull, merge, paint, snap, toWeek, weekBlocks } from "./schedule-model.js";
+import { tr } from "./i18n.js";
 import { INTEGRATION, esc, minutes, presetMap } from "./util.js";
 
 /** @import { HeatingControlCard } from "./card.js" */
@@ -17,21 +18,29 @@ export const ScheduleListMixin = {
       .filter((k) => k !== "off")
       .concat(["off"]);
     const tooMany = this._tooMany();
-    const html = `${this._head(ed.label, ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][day])}
+    const html = `${this._head(ed.label, daysFull()[day])}
       <div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1">${this._roomChipsHtml()}</div>${this._undoHtml()}</div>
-      <div class="chips">${DAY_NAMES.map((n, d) => `<button class="chip${d === day ? " on" : ""}" data-day="${d}">${n}</button>`).join("")}</div>
+      <div class="chips">${dayNames()
+        .map((n, d) => `<button class="chip${d === day ? " on" : ""}" data-day="${esc(d)}">${esc(n)}</button>`)
+        .join("")}</div>
       <div><div class="bar" style="height:22px;cursor:default">${this._bars(blocks, P, false)}</div>
         <div class="ticks" style="margin-left:0"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div></div>
-      <fieldset><legend>Switch points</legend><div class="pts">
+      <fieldset><legend>${esc(tr("Switch points"))}</legend><div class="pts">
         ${listPointsHtml(blocks, options, P)}
-      </div><button class="btn addpt" style="margin-top:6px">+ Add switch point</button></fieldset>
-      <fieldset><legend>Also use for</legend><div class="chips">${DAY_NAMES.map((n, d) => (d === day ? "" : `<button class="chip${ed.also.has(d) ? " pick" : ""}" data-also="${d}">${n}</button>`)).join("")}</div></fieldset>
+      </div><button class="btn addpt" style="margin-top:6px">${esc(tr("+ Add switch point"))}</button></fieldset>
+      <fieldset><legend>${esc(tr("Also use for"))}</legend><div class="chips">${dayNames()
+        .map((n, d) =>
+          d === day
+            ? ""
+            : `<button class="chip${ed.also.has(d) ? " pick" : ""}" data-also="${esc(d)}">${esc(n)}</button>`,
+        )
+        .join("")}</div></fieldset>
       ${tooMany ? `<div class="warnline">${esc(tooMany)}</div>` : ""}
-      <div class="dbtns"><button class="btn cancel">Cancel</button><button class="btn primary save"${tooMany ? " disabled" : ""}>Save${
+      <div class="dbtns"><button class="btn cancel">${esc(tr("Cancel"))}</button><button class="btn primary save"${tooMany ? " disabled" : ""}>${esc(tr("Save"))}${
         ed.also.size
           ? ` ${[day, ...ed.also]
               .sort()
-              .map((d) => DAY_NAMES[d])
+              .map((d) => dayNames()[d])
               .join(" + ")}`
           : ""
       }</button></div>`;
@@ -155,14 +164,19 @@ export const ScheduleListMixin = {
             .filter((p) => tp[p] && tp[p].temperature === null)
             .map((p) => (P[p] ? P[p].name : p));
           const name = targets.find((r) => r.entity === id).label;
-          return missing.length ? `${name} doesn't use ${missing.join(", ")}: that becomes Off there.` : null;
+          return missing.length
+            ? tr("{room} doesn't use {presets}: that becomes Off there.", { room: name, presets: missing.join(", ") })
+            : null;
         })
         .filter(Boolean);
-      const html = `${this._head("Copy schedule", `From ${(this._rows.get(entityId) || { room: { label: entityId } }).room.label} to`)}
+      const html = `${this._head(
+        tr("Copy schedule"),
+        tr("From {room} to", { room: (this._rows.get(entityId) || { room: { label: entityId } }).room.label }),
+      )}
         <div class="chips">${targets.map((r) => `<button class="chip${picked.has(r.entity) ? " pick" : ""}" data-e="${esc(r.entity)}">${esc(r.label)}</button>`).join("")}</div>
         ${warn.map((w) => `<div class="warnline">${esc(w)}</div>`).join("")}
-        <div class="hint">The rooms you pick get this week; their changes by hand end.</div>
-        <div class="dbtns"><button class="btn cancel">Cancel</button><button class="btn primary go"${picked.size ? "" : " disabled"}>${warn.length ? "Copy anyway" : "Copy"}</button></div>`;
+        <div class="hint">${esc(tr("The rooms you pick get this week; their changes by hand end."))}</div>
+        <div class="dbtns"><button class="btn cancel">${esc(tr("Cancel"))}</button><button class="btn primary go"${picked.size ? "" : " disabled"}>${esc(warn.length ? tr("Copy anyway") : tr("Copy"))}</button></div>`;
       this._openDialog(html, (d) => {
         d.querySelectorAll("[data-e]").forEach((c) =>
           c.addEventListener("click", () => {

@@ -1,5 +1,7 @@
 import { capturePointer, laneIndexAt, nearestPoint, wireBy } from "./room-model.js";
 import { SNAP, hm, merge, moveBlock, moveBoundary, paint, snap, splitAt } from "./schedule-model.js";
+import { tr } from "./i18n.js";
+import { esc } from "./util.js";
 
 /** @import { HeatingControlCard } from "./card.js" */
 
@@ -123,11 +125,11 @@ export const ScheduleDragMixin = {
     const ed = this._ed;
     const sel = ed.sel[0] === day ? ed.sel[1] : -1;
     const bars = this._bars(blocks, ed.P).replace(/<b data-i="(\d+)"/g, (all, i) =>
-      Number(i) === sel ? `<b class="sel" data-i="${i}"` : all,
+      Number(i) === sel ? `<b class="sel" data-i="${esc(i)}"` : all,
     );
     const grips = blocks
       .slice(1)
-      .map(([a], k) => `<i class="g" data-k="${k + 1}" style="left:${(a / 1440) * 100}%"></i>`)
+      .map(([a], k) => `<i class="g" data-k="${esc(k + 1)}" style="left:${(a / 1440) * 100}%"></i>`)
       .join("");
     return bars + grips;
   },
@@ -291,7 +293,7 @@ export const ScheduleDragMixin = {
         const bubble = document.createElement("div");
         bubble.className = "bubble";
         bubble.style.left = `${(from / 1440) * 100}%`;
-        bubble.textContent = `${hm(from)} to ${hm(from + 60)}`;
+        bubble.textContent = tr("{from} to {to}", { from: hm(from), to: hm(from + 60) });
         bars[d].appendChild(bubble);
       }
     };

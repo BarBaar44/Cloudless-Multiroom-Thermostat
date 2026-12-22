@@ -1,3 +1,4 @@
+import { tr, trMark } from "./i18n.js";
 import { degrees, hm, pick } from "./schedule-model.js";
 import { esc, fmt, hhmm, num, pad } from "./util.js";
 
@@ -5,13 +6,17 @@ import { esc, fmt, hhmm, num, pad } from "./util.js";
 export function stoppedRole(st) {
   return pick(
     [
-      { when: st.unavailable, role: "Unavailable", icon: "mdi:help-circle-outline" },
-      { when: st.paused && st.reason === "window", role: "Paused · window open", icon: "mdi:window-open-variant" },
+      { when: st.unavailable, role: trMark("Unavailable"), icon: "mdi:help-circle-outline" },
+      {
+        when: st.paused && st.reason === "window",
+        role: trMark("Paused · window open"),
+        icon: "mdi:window-open-variant",
+      },
       // Away is the normal state of an empty house, not something to act on:
       // a calm "Away", the header says "nobody home" for the whole house.
-      { when: st.paused && st.reason === "away", role: "Away", icon: "mdi:home-export-outline" },
-      { when: st.paused, role: "Paused", icon: "mdi:pause" },
-      { when: st.isOff, role: "Off", icon: "mdi:power" },
+      { when: st.paused && st.reason === "away", role: trMark("Away"), icon: "mdi:home-export-outline" },
+      { when: st.paused, role: trMark("Paused"), icon: "mdi:pause" },
+      { when: st.isOff, role: trMark("Off"), icon: "mdi:power" },
     ],
     null,
   );
@@ -20,18 +25,18 @@ export function stoppedRole(st) {
 // A heating room's role: from the winner, the integration's role, or worked out here.
 export function heatingRole(st, ctx) {
   const winner = [
-    { when: st.isWinner && ctx.heating, role: "Heating", icon: "mdi:fire" },
-    { when: st.isWinner && ctx.pumping, role: "Pumping", icon: "mdi:pump" },
-    { when: st.isWinner, role: "Calls for heat", icon: "mdi:fire" },
+    { when: st.isWinner && ctx.heating, role: trMark("Heating"), icon: "mdi:fire" },
+    { when: st.isWinner && ctx.pumping, role: trMark("Pumping"), icon: "mdi:pump" },
+    { when: st.isWinner, role: trMark("Calls for heat"), icon: "mdi:fire" },
   ];
   const own = [
-    { when: st.own === "waiting", role: "Waiting for heat", icon: "mdi:timer-sand" },
-    { when: st.own === "calls_for_heat", role: "Calls for heat", icon: "mdi:thermometer-chevron-up" },
-    { when: st.own === "reached", role: "Reached", icon: "mdi:check" },
+    { when: st.own === "waiting", role: trMark("Waiting for heat"), icon: "mdi:timer-sand" },
+    { when: st.own === "calls_for_heat", role: trMark("Calls for heat"), icon: "mdi:thermometer-chevron-up" },
+    { when: st.own === "reached", role: trMark("Reached"), icon: "mdi:check" },
     // The heat source runs for another room; the boiler entities only say
     // whether it fires or pumps (a switch heat source has neither: heating).
-    { when: st.own === "passenger" && ctx.pumping, role: "Pumping along", icon: "mdi:pump" },
-    { when: st.own === "passenger", role: "Heating along", icon: "mdi:radiator", along: true },
+    { when: st.own === "passenger" && ctx.pumping, role: trMark("Pumping along"), icon: "mdi:pump" },
+    { when: st.own === "passenger", role: trMark("Heating along"), icon: "mdi:radiator", along: true },
   ];
   return pick([...winner, ...own], null) || belowRole(st, ctx);
 }
@@ -40,11 +45,11 @@ export function heatingRole(st, ctx) {
 export function belowRole(st, ctx) {
   return pick(
     [
-      { when: st.below && ctx.heating, role: "Heating along", icon: "mdi:radiator", along: true },
-      { when: st.below && ctx.pumping, role: "Pumping along", icon: "mdi:pump" },
-      { when: st.below, role: "Calls for heat", icon: "mdi:thermometer-chevron-up" },
+      { when: st.below && ctx.heating, role: trMark("Heating along"), icon: "mdi:radiator", along: true },
+      { when: st.below && ctx.pumping, role: trMark("Pumping along"), icon: "mdi:pump" },
+      { when: st.below, role: trMark("Calls for heat"), icon: "mdi:thermometer-chevron-up" },
     ],
-    { role: "Reached", icon: "mdi:check" },
+    { role: trMark("Reached"), icon: "mdi:check" },
   );
 }
 
@@ -60,9 +65,9 @@ export function exerciseLine(d) {
   const adj = d.adjustments || [];
   const valves = adj.includes("valve_exercise");
   const floor = adj.includes("pump_run");
-  if (valves && floor) return { text: "Weekly run · valves and floor heating", icon: "mdi:valve", cls: "exercise" };
-  if (valves) return { text: "Valve exercise · open a few minutes", icon: "mdi:valve", cls: "exercise" };
-  if (floor) return { text: "Floor heating weekly run · a few minutes", icon: "mdi:heating-coil", cls: "exercise" };
+  if (valves && floor) return { text: tr("Weekly run · valves and floor heating"), icon: "mdi:valve", cls: "exercise" };
+  if (valves) return { text: tr("Valve exercise · open a few minutes"), icon: "mdi:valve", cls: "exercise" };
+  if (floor) return { text: tr("Floor heating weekly run · a few minutes"), icon: "mdi:heating-coil", cls: "exercise" };
   return null;
 }
 
@@ -75,20 +80,31 @@ export function decisionLine(a) {
   if (!d) return null;
   const exercise = exerciseLine(d);
   if (exercise) return exercise;
-  if (d.reason === "bypass") return { text: "Bypass · always open", icon: "mdi:valve-open", cls: "bypass" };
+  if (d.reason === "bypass") return { text: tr("Bypass · always open"), icon: "mdi:valve-open", cls: "bypass" };
   if (d.reason === "away_eco")
-    return { text: `Away · lowered to ${degrees(d.target)}`, icon: "mdi:home-export-outline", cls: "away" };
+    return {
+      text: tr("Away · lowered to {temp}", { temp: degrees(d.target) }),
+      icon: "mdi:home-export-outline",
+      cls: "away",
+    };
   if (d.reason === "frost_guard")
-    return { text: `Frost guard · heats to ${degrees(d.target)}`, icon: "mdi:snowflake-thermometer", cls: "frost" };
+    return {
+      text: tr("Frost guard · heats to {temp}", { temp: degrees(d.target) }),
+      icon: "mdi:snowflake-thermometer",
+      cls: "frost",
+    };
   return null;
 }
 
 // Sun assist waits for the forecast or holds the preset back.
 export function sunLine(a, name) {
   const pending = a.sun_assist.status === "pending";
-  const check = a.sun_assist.check_at ? `, checks ${hhmm(a.sun_assist.check_at)}` : "";
+  const preset = name(a.preset_mode);
+  const waits = a.sun_assist.check_at
+    ? tr("Sun assist · {preset} waits, checks {time}", { preset, time: hhmm(a.sun_assist.check_at) })
+    : tr("Sun assist · {preset} waits", { preset });
   return {
-    text: pending ? "Sun assist · reading the forecast" : `Sun assist · ${name(a.preset_mode)} waits${check}`,
+    text: pending ? tr("Sun assist · reading the forecast") : waits,
     icon: "mdi:white-balance-sunny",
     cls: "sun",
   };
@@ -98,7 +114,8 @@ export function sunLine(a, name) {
 export function currentPresetText(a, P, name) {
   const now = a.preset_mode && a.preset_mode !== "none" ? a.preset_mode : null;
   if (!now) return "";
-  if (now !== "off" && P[now] && P[now].temperature === null) return `${name(now)} → Off (not used here)`;
+  if (now !== "off" && P[now] && P[now].temperature === null)
+    return tr("{preset} → Off (not used here)", { preset: name(now) });
   return name(now);
 }
 
@@ -107,21 +124,27 @@ export function presetLine(a, P, name) {
   const c = a.comfort;
   if (c && c.started)
     return {
-      text: `${name(c.preset)} by ${hhmm(c.at)} · warming up since ${hhmm(c.starts)}`,
+      text: tr("{preset} by {time} · warming up since {since}", {
+        preset: name(c.preset),
+        time: hhmm(c.at),
+        since: hhmm(c.starts),
+      }),
       icon: "mdi:clock-check-outline",
       cls: "comfort",
     };
   let text = currentPresetText(a, P, name);
   const n = a.next_change;
   if (n) {
-    let next = `${name(n.preset)} ${n.mode === "by" ? "by" : "at"} ${hhmm(n.at)}`;
-    if (c && c.at === n.at) next += ` · starts ${hhmm(c.starts)}${c.learned ? "" : " (not learned yet)"}`;
+    const when = { preset: name(n.preset), time: hhmm(n.at) };
+    let next = n.mode === "by" ? tr("{preset} by {time}", when) : tr("{preset} at {time}", when);
+    if (c && c.at === n.at)
+      next += ` · ${tr("starts {time}", { time: hhmm(c.starts) })}${c.learned ? "" : ` (${tr("not learned yet")})`}`;
     text = `${text ? `${text} · ` : ""}${next}`;
   }
-  return { text: text || "Schedule", icon: "mdi:clock-outline", cls: "" };
+  return { text: text || tr("Schedule"), icon: "mdi:clock-outline", cls: "" };
 }
 
-export const waterKind = (b) => (b.offline ? "Water" : b.dhw ? "Hot water" : "Cold water");
+export const waterKind = (b) => (b.offline ? tr("Water") : b.dhw ? tr("Hot water") : tr("Cold water"));
 
 // The integration reached the value set from the card: stop showing it as pending.
 export function settlePending(r, a) {
@@ -147,7 +170,7 @@ export function presetCell(st, r, p) {
   const v = st.temps[r.entity][pid];
   const unused = v === null || v === undefined;
   const sel = st.cell && st.cell[0] === r.entity && st.cell[1] === pid;
-  return `<button class="cell${unused ? " nu" : ""}${sel ? " sel" : ""}" data-e="${esc(r.entity)}" data-p="${esc(pid)}" aria-label="${esc(r.label)} ${esc(p.name)}">${unused ? "not used" : `${fmt(v)}°`}</button>`;
+  return `<button class="cell${unused ? " nu" : ""}${sel ? " sel" : ""}" data-e="${esc(r.entity)}" data-p="${esc(pid)}" aria-label="${esc(r.label)} ${esc(p.name)}">${unused ? esc(tr("not used")) : `${fmt(v)}°`}</button>`;
 }
 
 // The editor of the selected cell: step, type or set not used.
@@ -160,20 +183,20 @@ export function presetCellEditor(st) {
   const value =
     v === null
       ? "<b>--</b>"
-      : `<label class="cval"><input type="text" inputmode="decimal" enterkeyhint="done" value="${fmt(v)}" aria-label="Temperature"><span>°</span></label>`;
+      : `<label class="cval"><input type="text" inputmode="decimal" enterkeyhint="done" value="${fmt(v)}" aria-label="${esc(tr("Temperature"))}"><span>°</span></label>`;
   return `<div class="cedit"><div><b style="font-size:13px;min-width:0;text-align:left">${esc(label)} · ${esc(p.name)}</b></div>
-          ${builtinPreset(pid) ? "" : `<button class="btn nu" style="flex:none">${v === null ? "Use here" : "Not used"}</button>`}
-          <button class="adj cdown" aria-label="Lower"${off}>−</button>${value}<button class="adj cup" aria-label="Raise"${off}>+</button></div>`;
+          ${builtinPreset(pid) ? "" : `<button class="btn nu" style="flex:none">${esc(v === null ? tr("Use here") : tr("Not used"))}</button>`}
+          <button class="adj cdown" aria-label="${esc(tr("Lower"))}"${esc(off)}>−</button>${value}<button class="adj cup" aria-label="${esc(tr("Raise"))}"${esc(off)}>+</button></div>`;
 }
 
 // The editor of the selected preset: name, colour, remove.
 export function presetHeadEditor(p) {
   const fixed = builtinPreset(p.id);
   return `<div class="cedit" style="flex-direction:column;align-items:stretch"><div class="pform">
-          <input type="text" class="pname" value="${esc(p.name)}" aria-label="Preset name">
-          <input type="color" class="pcolor" value="${esc(p.color)}" aria-label="Preset colour">
-          ${fixed ? "" : `<button class="btn premove" style="flex:none">Remove</button>`}</div>
-          <div class="hint">${fixed ? "Eco and Warm are built in: rename or recolour them, they can't be removed." : "A preset still used in a schedule can't be removed."}</div></div>`;
+          <input type="text" class="pname" value="${esc(p.name)}" aria-label="${esc(tr("Preset name"))}">
+          <input type="color" class="pcolor" value="${esc(p.color)}" aria-label="${esc(tr("Preset colour"))}">
+          ${fixed ? "" : `<button class="btn premove" style="flex:none">${esc(tr("Remove"))}</button>`}</div>
+          <div class="hint">${esc(fixed ? tr("Eco and Warm are built in: rename or recolour them, they can't be removed.") : tr("A preset still used in a schedule can't be removed."))}</div></div>`;
 }
 
 // Ids for new presets from their names, as the integration makes them: { key: id }.
@@ -204,18 +227,19 @@ export function newPresetIds(presets) {
 
 // From and To of the selected block, with 15-minute steps; a whole-day block has none.
 export function blockTimesHtml(b, firstBlock, lastBlock, whole) {
-  if (whole) return `<div class="hint">One block for the whole day: split it to get a switch point you can move.</div>`;
+  if (whole)
+    return `<div class="hint">${esc(tr("One block for the whole day: split it to get a switch point you can move."))}</div>`;
   const from = firstBlock ? " disabled" : "";
   const to = lastBlock ? " disabled" : "";
-  return `<div class="trow"><span class="hint">From</span><button class="adj" data-t="0" data-d="-1" aria-label="Start 15 minutes earlier"${from}>−</button><b>${hm(b[0])}</b><button class="adj" data-t="0" data-d="1" aria-label="Start 15 minutes later"${from}>+</button></div>
-          <div class="trow"><span class="hint">To</span><button class="adj" data-t="1" data-d="-1" aria-label="End 15 minutes earlier"${to}>−</button><b>${hm(b[1])}</b><button class="adj" data-t="1" data-d="1" aria-label="End 15 minutes later"${to}>+</button></div>`;
+  return `<div class="trow"><span class="hint">${esc(tr("From"))}</span><button class="adj" data-t="0" data-d="-1" aria-label="${esc(tr("Start 15 minutes earlier"))}"${esc(from)}>−</button><b>${hm(b[0])}</b><button class="adj" data-t="0" data-d="1" aria-label="${esc(tr("Start 15 minutes later"))}"${esc(from)}>+</button></div>
+          <div class="trow"><span class="hint">${esc(tr("To"))}</span><button class="adj" data-t="1" data-d="-1" aria-label="${esc(tr("End 15 minutes earlier"))}"${esc(to)}>−</button><b>${hm(b[1])}</b><button class="adj" data-t="1" data-d="1" aria-label="${esc(tr("End 15 minutes later"))}"${esc(to)}>+</button></div>`;
 }
 
 // Warm by: the block's preset is reached by its start time (a comfort time),
 // so the room starts early. Not for Off, which has nothing to warm up to.
 export function byHtml(b) {
   if (b[2] === "off") return "";
-  return `<label class="opt bytoggle"><input type="checkbox" class="bychk"${b[3] ? " checked" : ""}><span><b>Warm by ${hm(b[0])}</b><br><span class="hint">Starts early, as late as the room's learned warm-up allows</span></span></label>`;
+  return `<label class="opt bytoggle"><input type="checkbox" class="bychk"${b[3] ? " checked" : ""}><span><b>${esc(tr("Warm by {time}", { time: hm(b[0]) }))}</b><br><span class="hint">${esc(tr("Starts early, as late as the room's learned warm-up allows"))}</span></span></label>`;
 }
 
 export function setBy(b, on) {
@@ -276,12 +300,15 @@ export function laterTime(h) {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-export const hoursText = (h) => `${fmt(h, 1).replace(/\.0$/, "")} ${h === 1 ? "hour" : "hours"}`;
+export const hoursText = (h) => {
+  const n = fmt(h, 1).replace(/\.0$/, "");
+  return h === 1 ? tr("{n} hour", { n }) : tr("{n} hours", { n });
+};
 
 // What a room with scheduling off goes back to after a change by hand.
 export function manualBack(m, P, isOff, a) {
-  if (!m) return isOff ? "off" : `${fmt(a.temperature)}°`;
-  if (!m.restore.on) return "off";
+  if (!m) return isOff ? tr("off") : `${fmt(a.temperature)}°`;
+  if (!m.restore.on) return tr("off");
   return m.restore.preset ? (P[m.restore.preset]?.name ?? m.restore.preset) : `${fmt(m.restore.target)}°`;
 }
 
@@ -289,11 +316,11 @@ export function manualBack(m, P, isOff, a) {
 export function listPointsHtml(blocks, options, P) {
   return blocks
     .map(
-      ([a, , p, by], i) => `<div class="pt" data-i="${i}">
-          <input type="time" step="900" aria-label="Time" value="${hm(a)}"${i === 0 ? " disabled" : ""}>
-          <select aria-label="Preset">${options.map((k) => `<option value="${esc(k)}"${k === p ? " selected" : ""}>${esc(P[k].name)}${k !== "off" && P[k].temperature === null ? " (not used: Off)" : ""}</option>`).join("")}</select>
-          <label class="by" title="Warm by this time: the room starts early"><input type="checkbox" class="bychk"${by ? " checked" : ""}${p === "off" ? " disabled" : ""}>by</label>
-          <button class="rm" aria-label="Remove switch point"${i === 0 ? " disabled" : ""}><ha-icon icon="mdi:close"></ha-icon></button></div>`,
+      ([a, , p, by], i) => `<div class="pt" data-i="${esc(i)}">
+          <input type="time" step="900" aria-label="${esc(tr("Time"))}" value="${hm(a)}"${i === 0 ? " disabled" : ""}>
+          <select aria-label="${esc(tr("Preset"))}">${options.map((k) => `<option value="${esc(k)}"${k === p ? " selected" : ""}>${esc(P[k].name)}${k !== "off" && P[k].temperature === null ? esc(` (${tr("not used: Off")})`) : ""}</option>`).join("")}</select>
+          <label class="by" title="${esc(tr("Warm by this time: the room starts early"))}"><input type="checkbox" class="bychk"${by ? " checked" : ""}${p === "off" ? " disabled" : ""}>${esc(tr("by"))}</label>
+          <button class="rm" aria-label="${esc(tr("Remove switch point"))}"${i === 0 ? " disabled" : ""}><ha-icon icon="mdi:close"></ha-icon></button></div>`,
     )
     .join("");
 }
@@ -304,6 +331,3 @@ export const editable = (s) =>
 
 // Position in a day bar: minutes as a percentage of the day, clamped.
 export const dayPct = (m) => `${(Math.max(0, Math.min(1440, m)) / 1440) * 100}%`;
-
-// The Coming up list: rooms that change at the same time to the same preset share one line.
-export const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;

@@ -1,3 +1,4 @@
+import { tr } from "./i18n.js";
 import { newPresetIds, presetCell, presetCellEditor, presetHeadEditor } from "./room-model.js";
 import { INTEGRATION, PALETTE, PRESET_COLORS, esc, fmt, holdRepeat, num, typedTemp } from "./util.js";
 
@@ -39,15 +40,15 @@ export const PresetsMixin = {
     const st = this._pd;
     const rooms = st.rooms;
     const editor = st.head !== null ? presetHeadEditor(st.presets[st.head]) : st.cell ? presetCellEditor(st) : "";
-    const html = `${this._head("Presets", "Heating system")}
+    const html = `${this._head(tr("Presets"), tr("Heating system"))}
         <div class="pgrid" style="grid-template-columns: minmax(90px,1.4fr) repeat(${st.presets.length}, minmax(64px,1fr))">
-          <span></span>${st.presets.map((p, i) => `<button class="ph" data-h="${i}"><i style="background:${esc(p.color)}"></i>${esc(p.name)}</button>`).join("")}
+          <span></span>${st.presets.map((p, i) => `<button class="ph" data-h="${esc(i)}"><i style="background:${esc(p.color)}"></i>${esc(p.name)}</button>`).join("")}
           ${rooms.map((r) => `<span class="rn">${esc(r.label)}</span>${st.presets.map((p) => presetCell(st, r, p)).join("")}`).join("")}
         </div>
-        <div class="hint">Tap a temperature to change it, or a preset to rename it, pick its colour or remove it. Not used means Off in that room.</div>
+        <div class="hint">${esc(tr("Tap a temperature to change it, or a preset to rename it, pick its colour or remove it. Not used means Off in that room."))}</div>
         ${editor}
-        <div class="opt" style="cursor:default"><span><b>Off</b><small>uses the system off temperature for every room</small></span></div>
-        <div class="dbtns"><button class="btn addp"${st.presets.length >= 10 ? " disabled" : ""}>+ Add preset</button><button class="btn primary save">Save</button></div>`;
+        <div class="opt" style="cursor:default"><span><b>${esc(tr("Off"))}</b><small>${esc(tr("uses the system off temperature for every room"))}</small></span></div>
+        <div class="dbtns"><button class="btn addp"${st.presets.length >= 10 ? " disabled" : ""}>${esc(tr("+ Add preset"))}</button><button class="btn primary save">${esc(tr("Save"))}</button></div>`;
     this._openDialog(html, (d) => this._wirePresets(d));
   },
 
@@ -157,7 +158,7 @@ export const PresetsMixin = {
     const key = `new${Date.now()}`;
     st.presets.push({
       key,
-      name: `Preset ${st.presets.length + 1}`,
+      name: tr("Preset {n}", { n: st.presets.length + 1 }),
       color: PALETTE[st.presets.length % PALETTE.length],
     });
     Object.values(st.temps).forEach((t) => {

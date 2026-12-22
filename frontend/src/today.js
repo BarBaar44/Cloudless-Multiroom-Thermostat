@@ -1,6 +1,7 @@
 import { comingHtml } from "./boiler-model.js";
 import { dayPct } from "./room-model.js";
-import { ALONG_TEXT, DAY_NAMES, todayBlocks, weekBlocks } from "./schedule-model.js";
+import { ALONG_TEXT, dayNames, daysFull, todayBlocks, weekBlocks } from "./schedule-model.js";
+import { tr } from "./i18n.js";
 import { INTEGRATION, esc, fmt, presetMap } from "./util.js";
 
 /** @import { HeatingControlCard } from "./card.js" */
@@ -17,7 +18,7 @@ export const TodayMixin = {
     return blocks
       .map(([a, e, p], i) => {
         const lab = label && e - a >= 120 && P[p] ? esc(P[p].name) : "";
-        return `<b data-i="${i}" style="left:${(a / 1440) * 100}%;width:${((e - a) / 1440) * 100}%;background:${esc(this._presetColor(P, p))};color:${p === "off" ? "#c8c8c8" : "#1c1c1c"}">${lab}</b>`;
+        return `<b data-i="${esc(i)}" style="left:${(a / 1440) * 100}%;width:${((e - a) / 1440) * 100}%;background:${esc(this._presetColor(P, p))};color:${p === "off" ? "#c8c8c8" : "#1c1c1c"}">${lab}</b>`;
       })
       .join("");
   },
@@ -28,7 +29,7 @@ export const TodayMixin = {
     if (!withWeek.some((r) => r.entity === this._weekRoom))
       this._weekRoom = withWeek.length ? withWeek[0].entity : null;
     if (!this._weekRoom) {
-      box.innerHTML = `<div class="empty">No room has a schedule yet: Make schedule on a room first.</div>`;
+      box.innerHTML = `<div class="empty">${esc(tr("No room has a schedule yet: Make schedule on a room first."))}</div>`;
       return;
     }
     const a = this._state(this._weekRoom).attributes;
@@ -51,13 +52,13 @@ export const TodayMixin = {
       <div class="chips">${withWeek.map((r) => `<button class="chip${r.entity === this._weekRoom ? " on" : ""}" data-e="${esc(r.entity)}">${esc(r.label)}</button>`).join("")}</div>
       <div class="legend">${[...used].map((p) => `<span><i style="background:${esc(this._presetColor(P, p))}"></i>${esc(P[p] ? P[p].name : p)}${P[p] && P[p].temperature !== null && p !== "off" ? ` ${fmt(P[p].temperature)}°` : ""}</span>`).join("")}</div>
       <div class="ticks"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
-      <div class="lanes">${days.map((b, d) => `<div class="lane${d === today ? " today" : ""}" data-d="${d}"><span>${DAY_NAMES[d]}</span><div class="bar" role="button" aria-label="Edit ${DAY_NAMES[d]}">${this._bars(b, P)}</div></div>`).join("")}</div>
-      ${a.drives_heat_source === false ? `<div class="hint along"><ha-icon icon="mdi:radiator" style="--mdc-icon-size:14px;vertical-align:-2px"></ha-icon> ${esc(ALONG_TEXT)}</div>` : ""}
-      <div class="hint">Tap a day to edit it. Away and open windows still win over the schedule.</div>
-      <div class="dbtns"><button class="btn presets">Presets</button><button class="btn copy">Copy to room…</button>${
+      <div class="lanes">${days.map((b, d) => `<div class="lane${d === today ? " today" : ""}" data-d="${esc(d)}"><span>${esc(dayNames()[d])}</span><div class="bar" role="button" aria-label="${esc(tr("Edit {name}", { name: dayNames()[d] }))}">${this._bars(b, P)}</div></div>`).join("")}</div>
+      ${a.drives_heat_source === false ? `<div class="hint along"><ha-icon icon="mdi:radiator" style="--mdc-icon-size:14px;vertical-align:-2px"></ha-icon> ${esc(tr(ALONG_TEXT))}</div>` : ""}
+      <div class="hint">${esc(tr("Tap a day to edit it. Away and open windows still win over the schedule."))}</div>
+      <div class="dbtns"><button class="btn presets">${esc(tr("Presets"))}</button><button class="btn copy">${esc(tr("Copy to room…"))}</button>${
         a.schedule_state === "off"
-          ? `<button class="btn on">Turn schedule on</button>`
-          : `<button class="btn off">Turn off schedule</button>`
+          ? `<button class="btn on">${esc(tr("Turn schedule on"))}</button>`
+          : `<button class="btn off">${esc(tr("Turn off schedule"))}</button>`
       }</div>`;
     box.querySelectorAll(".chip").forEach((c) =>
       c.addEventListener("click", () => {
@@ -102,12 +103,11 @@ export const TodayMixin = {
     this._todayKey = key;
     const coming = [];
     const lanes = rooms.map((r) => this._todayLane(r, now, coming));
-    const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
     box.innerHTML = `
-      <div class="dsub">Today · ${days[now.getDay()]}</div>
+      <div class="dsub">${esc(tr("Today · {day}", { day: daysFull()[(now.getDay() + 6) % 7] }))}</div>
       <div class="ticks tticks"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
       <div class="lanes">${lanes.join("")}</div>
-      <div class="coming"><h4>Coming up</h4>${comingHtml(coming)}</div>`;
+      <div class="coming"><h4>${esc(tr("Coming up"))}</h4>${comingHtml(coming)}</div>`;
     // Tap a room: its schedule opens on today
     box.querySelectorAll(".tlane[data-e]").forEach((l) =>
       l.addEventListener("click", () => {
@@ -121,10 +121,10 @@ export const TodayMixin = {
   _todayLane(r, now, coming) {
     const a = this._state(r.entity).attributes;
     if (a.schedule_state === "none" || a.schedule_state === "blocked") {
-      return `<div class="tlane" role="button" data-e="${esc(r.entity)}" data-act="make"><span>${esc(r.label)}</span><div class="tbar"><div class="nosch">No schedule · holds ${fmt(a.temperature)}°</div></div></div>`;
+      return `<div class="tlane" role="button" data-e="${esc(r.entity)}" data-act="make"><span>${esc(r.label)}</span><div class="tbar"><div class="nosch">${esc(tr("No schedule · holds {temp}°", { temp: fmt(a.temperature) }))}</div></div></div>`;
     }
     if (a.schedule_state === "off" || !Array.isArray(a.schedule)) {
-      return `<div class="tlane"><span>${esc(r.label)}</span><div class="tbar"><div class="nosch" style="color:var(--secondary-text-color);background:none">Scheduling off</div></div></div>`;
+      return `<div class="tlane"><span>${esc(r.label)}</span><div class="tbar"><div class="nosch" style="color:var(--secondary-text-color);background:none">${esc(tr("Scheduling off"))}</div></div></div>`;
     }
     const nowMin = now.getHours() * 60 + now.getMinutes();
     const P = presetMap(a);
@@ -137,7 +137,7 @@ export const TodayMixin = {
           `<b style="left:${dayPct(a1)};width:${dayPct(e1 - a1)};background:${esc(this._presetColor(P, p))}"></b>`,
       )
       .join("");
-    return `<div class="tlane" role="button" aria-label="Edit ${esc(r.label)}" data-e="${esc(r.entity)}" data-act="edit"><span>${esc(r.label)}</span><div class="tbar">${bars}${over}<div class="now" style="left:${dayPct(nowMin)}"></div></div></div>`;
+    return `<div class="tlane" role="button" aria-label="${esc(tr("Edit {name}", { name: r.label }))}" data-e="${esc(r.entity)}" data-act="edit"><span>${esc(r.label)}</span><div class="tbar">${bars}${over}<div class="now" style="left:${dayPct(nowMin)}"></div></div></div>`;
   },
 
   // The switches still to come today.
@@ -162,7 +162,8 @@ export const TodayMixin = {
     const until = override.until ? new Date(override.until) : null;
     const today = until && until.toDateString() === now.toDateString();
     const end = today ? until.getHours() * 60 + until.getMinutes() : 1440;
-    if (until && end < 1440) coming.push({ at: end, room, text: "Change by hand ends", color: "var(--hc-override)" });
+    if (until && end < 1440)
+      coming.push({ at: end, room, text: tr("Change by hand ends"), color: "var(--hc-override)" });
     return `<div class="over" style="left:${dayPct(nowMin)};width:${dayPct(end - nowMin)}"></div>`;
   },
 };

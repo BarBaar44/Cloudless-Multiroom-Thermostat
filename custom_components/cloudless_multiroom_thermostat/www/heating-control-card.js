@@ -3,6 +3,434 @@
  * Built file, do not edit. The sources are in frontend/src/; build with `npm run build` in frontend/.
  */
 (() => {
+  // translations/nl.json
+  var nl_default = {
+    "Drives the boiler": "Stuurt de ketel aan",
+    "Calls for heat": "Vraagt warmte",
+    "Heats along": "Verwarmt mee",
+    "{h} h {m} min": "{h} u {m} min",
+    "{m} min": "{m} min",
+    Today: "Vandaag",
+    "Nothing more changes today.": "Er verandert vandaag niets meer.",
+    "{room} waiting": "{room} wacht",
+    "{n} rooms waiting": "{n} ruimtes wachten",
+    "Hot water": "Warm water",
+    "Heating off": "Verwarming uit",
+    "Heating off · nobody home": "Verwarming uit · niemand thuis",
+    "Heating paused": "Verwarming gepauzeerd",
+    "{room} calls for heat": "{room} vraagt warmte",
+    "{n} rooms call for heat": "{n} ruimtes vragen warmte",
+    "Not heating": "Verwarmt niet",
+    "All rooms at target": "Alle ruimtes op doeltemperatuur",
+    "{n} days": "{n} dagen",
+    "{n} h": "{n} u",
+    "Loading…": "Laden…",
+    "Couldn't load the boiler history: {error}": "Kon de geschiedenis van de ketel niet laden: {error}",
+    now: "nu",
+    "Drag across the chart to zoom in, or ctrl + scroll.": "Sleep over de grafiek om in te zoomen, of gebruik ctrl + scrollen.",
+    Earlier: "Eerder",
+    Later: "Later",
+    "Zoom out": "Uitzoomen",
+    "Whole period": "Hele periode",
+    "No burner history in the recorder.": "Geen brandergeschiedenis in de recorder.",
+    "Drove the boiler: {rooms}": "Stuurde de ketel aan: {rooms}",
+    "No room drove the boiler": "Geen ruimte stuurde de ketel aan",
+    "Heated along: {rooms}": "Verwarmde mee: {rooms}",
+    "On average {n} min a burn": "Gemiddeld {n} min per brandperiode",
+    "Burner on": "Brander aan",
+    "Central heating on": "Centrale verwarming aan",
+    "{sub}: short cycling. A lower flow limit can help.": "{sub}: korte stookcycli. Een lagere maximale aanvoertemperatuur kan helpen.",
+    "Condensing {share} % of the heating time": "Condenserend gedurende {share} % van de stooktijd",
+    "Return below {temp}°: cooler water saves gas": "Retour onder {temp}°: koeler water bespaart gas",
+    "Return below {temp}°": "Retour onder {temp}°",
+    "Flow {n}° above return while heating": "Aanvoer {n}° boven retour tijdens het stoken",
+    "A small spread: the water flows fast or the radiators take little heat": "Klein verschil: het water stroomt snel of de radiatoren nemen weinig warmte op",
+    Flow: "Aanvoer",
+    Return: "Retour",
+    "Flow asked": "Gevraagde aanvoer",
+    Flame: "Vlam",
+    Demand: "Warmtevraag",
+    Modulation: "Modulatie",
+    "Condensing below {temp}°": "Condenserend onder {temp}°",
+    "{n} start": "{n} start",
+    "{n} starts": "{n} starts",
+    "Boiler fault": "Storing ketel",
+    "The boiler reports a fault. Check its display; heating may not work.": "De ketel meldt een storing. Kijk op het display; de verwarming werkt mogelijk niet.",
+    Boiler: "Ketel",
+    Schedule: "Schema",
+    "Guest mode": "Gastmode",
+    "Central heating switch is off": "Schakelaar centrale verwarming staat uit",
+    "thermostat offline": "thermostaat offline",
+    "boiler heating": "ketel verwarmt",
+    "boiler pumping": "ketel pompt",
+    "boiler on for hot water": "ketel aan voor warm water",
+    "boiler idle": "ketel in rust",
+    "Heating for {room} may not work": "Verwarming voor {room} werkt mogelijk niet",
+    "Heating may not work": "Verwarming werkt mogelijk niet",
+    "Thermostat offline": "Thermostaat offline",
+    "{room} calls for heat · boiler status unknown": "{room} vraagt warmte · status ketel onbekend",
+    "Boiler status unknown": "Status ketel onbekend",
+    "{kind} at {flow} L/min": "{kind}: {flow} L/min",
+    Suspended: "Opgeschort",
+    "Schedules suspended, tap to resume": "Schema's opgeschort, tik om te hervatten",
+    "Schedules on, tap to suspend": "Schema's aan, tik om op te schorten",
+    "Guest · until {time}": "Gast · tot {time}",
+    "Guest · on": "Gast · aan",
+    "Low CH pressure: {p} bar (min {min})": "Lage CV-druk: {p} bar (min. {min})",
+    "High CH pressure: {p} bar (max {max})": "Hoge CV-druk: {p} bar (max. {max})",
+    "1 room without a schedule · holds {temp}°": "1 ruimte zonder schema · houdt {temp}° aan",
+    "{n} rooms without a schedule · holds {temp}°": "{n} ruimtes zonder schema · houden {temp}° aan",
+    Close: "Sluiten",
+    "past the {time} change": "voorbij de wijziging van {time}",
+    "Schedule says {preset} until {time}": "Schema zegt {preset} tot {time}",
+    "Follows its schedule": "Volgt het schema",
+    "{preset} at {time}": "{preset} om {time}",
+    "until {time}": "tot {time}",
+    "Keep this until": "Aanhouden tot",
+    "Next schedule change": "Volgende schemawijziging",
+    "{n} hour": "{n} uur",
+    "{n} hours": "{n} uur",
+    "Until I change it": "Tot ik het wijzig",
+    "schedule off for this room until Back to schedule": "schema uit voor deze ruimte tot Terug naar het schema",
+    "Keep when everyone is away": "Behouden als iedereen weg is",
+    "Off: this change ends when the house goes away. On: for a visitor Home Assistant doesn't track.": "Uit: deze wijziging eindigt als het huis op afwezig gaat. Aan: voor een bezoeker die Home Assistant niet volgt.",
+    "Back to schedule": "Terug naar het schema",
+    "Changed by hand until {time}, then {back}": "Met de hand gewijzigd tot {time}, daarna {back}",
+    "Scheduling off · you control it": "Schema uit · jij bepaalt",
+    "the room setting": "de instelling van de ruimte",
+    "Keep this for": "Aanhouden voor",
+    "no end: the room keeps this": "geen einde: de ruimte houdt dit aan",
+    "Then the room goes back to {back}. Above the room temperature turns the room on.": "Daarna gaat de ruimte terug naar {back}. Boven de kamertemperatuur zet de ruimte aan.",
+    "Back now": "Nu terug",
+    "Heat to {temp}°": "Verwarm naar {temp}°",
+    "Set {temp}°": "Stel in op {temp}°",
+    "Lower target": "Doeltemperatuur verlagen",
+    "Target temperature": "Doeltemperatuur",
+    "now {temp}°": "nu {temp}°",
+    "Raise target": "Doeltemperatuur verhogen",
+    "Rooms without a schedule": "Ruimtes zonder schema",
+    "Each holds the Temperature without schedule until you choose": "Elke ruimte houdt de Temperatuur zonder schema aan tot je kiest",
+    "Make schedule": "Schema maken",
+    "Scheduling off": "Schema uit",
+    "Make schedule starts with Eco, Warm 07:00 to 22:00, Eco, every day. Scheduling off: the room is yours, with presets and targets set by hand.": "Schema maken begint met Eco, Warm van 07:00 tot 22:00, Eco, elke dag. Schema uit: de ruimte is van jou, met voorinstellingen en doeltemperaturen die je zelf instelt.",
+    "Start with this day, every day; change it in the Week view later.": "Begin met deze dag, elke dag; wijzig dit later in de weekweergave.",
+    "{eco} until 07:00, {warm} until 22:00, then {eco2} again.": "{eco} tot 07:00, {warm} tot 22:00, daarna weer {eco2}.",
+    Cancel: "Annuleren",
+    "Save schedule": "Schema opslaan",
+    "Someone is home": "Er is iemand thuis",
+    "For visitors Home Assistant doesn't track. Presence is ignored and every room follows its schedule, as if you were home.": "Voor bezoekers die Home Assistant niet volgt. Aanwezigheid wordt genegeerd en elke ruimte volgt haar schema, alsof je thuis bent.",
+    Ends: "Eindigt",
+    "Until I turn it off": "Tot ik het uitzet",
+    "stays on when you come home and leave again": "blijft aan als je thuiskomt en weer weggaat",
+    "At a set time": "Op een vast tijdstip",
+    "Turn off": "Uitzetten",
+    Save: "Opslaan",
+    "Start guest mode": "Gastmode starten",
+    Colors: "Kleuren",
+    Title: "Titel",
+    "Rooms (empty: all rooms of Cloudless Multiroom Thermostat)": "Ruimtes (leeg: alle ruimtes van Cloudless Multiroom Thermostat)",
+    "Show rooms that are off": "Toon ruimtes die uit staan",
+    "Central heating active": "Centrale verwarming aan",
+    "Hot water active": "Warm water aan",
+    "Flame on": "Vlam aan",
+    "Relative modulation level": "Relatief modulatieniveau",
+    "Central heating enabled": "Centrale verwarming ingeschakeld",
+    "CH water pressure": "Waterdruk CV",
+    "Boiler fault indication": "Storingsmelding ketel",
+    "Water flow (L/min, optional)": "Waterdebiet (L/min, optioneel)",
+    "Flow water temperature (Boiler view)": "Aanvoertemperatuur (ketelweergave)",
+    "Return water temperature (Boiler view)": "Retourtemperatuur (ketelweergave)",
+    "Flow setpoint (Boiler view, optional)": "Gewenste aanvoertemperatuur (ketelweergave, optioneel)",
+    "Boiler view: hours of history (0: no Boiler view)": "Ketelweergave: uren geschiedenis (0: geen ketelweergave)",
+    "Low pressure threshold": "Drempel lage druk",
+    "High pressure threshold": "Drempel hoge druk",
+    "Setpoint step": "Stapgrootte doeltemperatuur",
+    Now: "Nu",
+    "No warm-up right now": "Op dit moment geen opwarming",
+    "{room} warming up from {from}° to {to}° since {time}": "{room} warmt op van {from}° naar {to}° sinds {time}",
+    "{room} on target, watching the overshoot": "{room} op doeltemperatuur, bewaakt het doorschieten",
+    "PID advice: {advice}": "PID-advies: {advice}",
+    "Last night ended {n}° above the prediction": "De afgelopen nacht eindigde {n}° boven de voorspelling",
+    "Last night ended {n}° below the prediction": "De afgelopen nacht eindigde {n}° onder de voorspelling",
+    "Night model: start the morning warm-up at {time}": "Nachtmodel: start de ochtendopwarming om {time}",
+    "Night model: {state}": "Nachtmodel: {state}",
+    proven: "bewezen",
+    learning: "leert",
+    "Couldn't load the warm-ups: {error}": "Kon de opwarmingen niet laden: {error}",
+    "No warm-ups recorded yet.": "Nog geen opwarmingen vastgelegd.",
+    "{from}° to {to}° in {min} min": "{from}° naar {to}° in {min} min",
+    overshoot: "doorschieten",
+    "What it learned": "Wat het geleerd heeft",
+    Presets: "Voorinstellingen",
+    "Heating system": "Verwarmingssysteem",
+    "Tap a temperature to change it, or a preset to rename it, pick its colour or remove it. Not used means Off in that room.": "Tik op een temperatuur om die te wijzigen, of op een voorinstelling om die te hernoemen, een kleur te kiezen of te verwijderen. Niet gebruikt betekent Uit in die ruimte.",
+    Off: "Uit",
+    "uses the system off temperature for every room": "gebruikt de uit-temperatuur van het systeem voor elke ruimte",
+    "+ Add preset": "+ Voorinstelling toevoegen",
+    "Preset {n}": "Voorinstelling {n}",
+    Unavailable: "Niet beschikbaar",
+    "Paused · window open": "Gepauzeerd · raam open",
+    Away: "Afwezig",
+    Paused: "Gepauzeerd",
+    Heating: "Verwarming",
+    Pumping: "Pompt",
+    "Waiting for heat": "Wacht op warmte",
+    Reached: "Bereikt",
+    "Pumping along": "Pompt mee",
+    "Heating along": "Verwarmt mee",
+    "Weekly run · valves and floor heating": "Wekelijkse ronde · kranen en vloerverwarming",
+    "Valve exercise · open a few minutes": "Kranen oefenen · een paar minuten open",
+    "Floor heating weekly run · a few minutes": "Vloerverwarming wekelijkse ronde · een paar minuten",
+    "Bypass · always open": "Bypass · altijd open",
+    "Away · lowered to {temp}": "Afwezig · verlaagd naar {temp}",
+    "Frost guard · heats to {temp}": "Vorstbeveiliging · verwarmt naar {temp}",
+    "Sun assist · {preset} waits, checks {time}": "Zonhulp · {preset} wacht, controleert om {time}",
+    "Sun assist · {preset} waits": "Zonhulp · {preset} wacht",
+    "Sun assist · reading the forecast": "Zonhulp · leest de voorspelling",
+    "{preset} → Off (not used here)": "{preset} → Uit (niet gebruikt hier)",
+    "{preset} by {time} · warming up since {since}": "{preset} om {time} · warmt op sinds {since}",
+    "{preset} by {time}": "{preset} om {time}",
+    "starts {time}": "start om {time}",
+    "not learned yet": "nog niet geleerd",
+    Water: "Water",
+    "Cold water": "Koud water",
+    "not used": "niet gebruikt",
+    Temperature: "Temperatuur",
+    "Use here": "Hier gebruiken",
+    "Not used": "Niet gebruikt",
+    Lower: "Lager",
+    Raise: "Hoger",
+    "Preset name": "Naam voorinstelling",
+    "Preset colour": "Kleur voorinstelling",
+    Remove: "Verwijderen",
+    "Eco and Warm are built in: rename or recolour them, they can't be removed.": "Eco en Warm zijn vast: je kunt ze hernoemen of een andere kleur geven, maar niet verwijderen.",
+    "A preset still used in a schedule can't be removed.": "Een voorinstelling die nog in een schema staat, kan niet worden verwijderd.",
+    "One block for the whole day: split it to get a switch point you can move.": "Eén blok voor de hele dag: splits het om een schakelmoment te krijgen dat je kunt verplaatsen.",
+    From: "Van",
+    "Start 15 minutes earlier": "Start 15 minuten eerder",
+    "Start 15 minutes later": "Start 15 minuten later",
+    To: "Tot",
+    "End 15 minutes earlier": "Einde 15 minuten eerder",
+    "End 15 minutes later": "Einde 15 minuten later",
+    "Warm by {time}": "Warm om {time}",
+    "Starts early, as late as the room's learned warm-up allows": "Begint eerder, zo laat als de geleerde opwarming van de ruimte toelaat",
+    off: "uit",
+    Time: "Tijd",
+    Preset: "Voorinstelling",
+    "not used: Off": "niet gebruikt: Uit",
+    "Warm by this time: the room starts early": "Warm op dit tijdstip: de ruimte begint eerder",
+    by: "om",
+    "Remove switch point": "Schakelmoment verwijderen",
+    "No rooms found": "Geen ruimtes gevonden",
+    "Room temperature": "Kamertemperatuur",
+    "Targets can't be changed until this room has a schedule, or you take it over yourself.": "Doeltemperaturen zijn pas te wijzigen als deze ruimte een schema heeft, of als je het zelf overneemt.",
+    "Turn heating on": "Verwarming aanzetten",
+    "Heats along only: never starts the boiler. Tap to turn heating off": "Verwarmt alleen mee: start de ketel nooit. Tik om de verwarming uit te zetten",
+    "Turn heating off": "Verwarming uitzetten",
+    "Keep this until…": "Aanhouden tot…",
+    "Set the temperature and for how long": "Stel de temperatuur in en hoe lang",
+    "No schedule · holds {temp}": "Geen schema · houdt {temp} aan",
+    "Schedules can't be read · holds {temp}": "Schema's kunnen niet worden gelezen · houdt {temp} aan",
+    "Suspended · holds {temp}": "Opgeschort · houdt {temp} aan",
+    "Until {time}, then {back}": "Tot {time}, daarna {back}",
+    "Off until {time}, then {back}": "Uit tot {time}, daarna {back}",
+    "By hand until you change it": "Met de hand tot je het wijzigt",
+    "Off until you change it": "Uit tot je het wijzigt",
+    "Manual {temp}": "Handmatig {temp}",
+    "until you change it": "tot je het wijzigt",
+    "stays when away": "blijft bij afwezigheid",
+    "{from} to {to}": "{from} tot {to}",
+    "Undo (Ctrl+Z)": "Ongedaan maken (Ctrl+Z)",
+    Undo: "Ongedaan maken",
+    "Redo (Ctrl+Y)": "Opnieuw (Ctrl+Y)",
+    Redo: "Opnieuw",
+    "Edit schedule": "Schema bewerken",
+    "{room} has no schedule": "{room} heeft geen schema",
+    "Scheduling is off: the room keeps the temperature you set. Its last week is kept; turn scheduling on with it, or start over from the default week.": "Schema is uit: de ruimte houdt de temperatuur aan die je instelde. Het laatste schema is bewaard; zet het schema ermee weer aan, of begin opnieuw met de standaardweek.",
+    "The room keeps the temperature you set. Make a schedule to start from the default week (Warm 07:00 to 22:00, Eco the rest of the day).": "De ruimte houdt de temperatuur aan die je instelde. Maak een schema om te beginnen met de standaardweek (Warm van 07:00 tot 22:00, Eco de rest van de dag).",
+    "Nothing changes until you save.": "Er verandert niets tot je opslaat.",
+    "Use its last week": "Laatste schema gebruiken",
+    "Start from the default week": "Beginnen met de standaardweek",
+    "heats along only": "verwarmt alleen mee",
+    "scheduling off": "schema uit",
+    "no schedule": "geen schema",
+    "{room} has no schedule yet: this is the default week. Save starts it.": "{room} heeft nog geen schema: dit is de standaardweek. Opslaan start het schema.",
+    "Scheduling is off for {room}: Save turns it on with this week.": "Schema is uit voor {room}: Opslaan zet het aan met deze week.",
+    "Unsaved changes in {room}.": "Niet-opgeslagen wijzigingen in {room}.",
+    "Save and switch": "Opslaan en wisselen",
+    Discard: "Verwerpen",
+    Stay: "Blijven",
+    Room: "Ruimte",
+    "not used · Off": "niet gebruikt · Uit",
+    "At most {max} switch points per day: {days}": "Maximaal {max} schakelmomenten per dag: {days}",
+    "Painting {preset}: drag over a day, or down over more days": "{preset} schilderen: sleep over een dag, of omlaag over meer dagen",
+    "Drag a preset onto a day, or tap it and drag over the days": "Sleep een voorinstelling op een dag, of tik erop en sleep over de dagen",
+    "Drag onto other days to copy": "Sleep naar andere dagen om te kopiëren",
+    "Drag a white switch point to change its time, or drag a block to move it. Tap a block to select it; tap it again to split it there. Drag a day's name onto other days to copy it. Everything snaps to 15 minutes.": "Sleep een wit schakelmoment om de tijd te wijzigen, of sleep een blok om het te verplaatsen. Tik op een blok om het te selecteren; tik nogmaals om het daar te splitsen. Sleep de naam van een dag naar andere dagen om die te kopiëren. Alles springt naar stappen van 15 minuten.",
+    "Selected block": "Geselecteerd blok",
+    "Split block": "Blok splitsen",
+    "Remove block": "Blok verwijderen",
+    "Copy day to…": "Dag kopiëren naar…",
+    "Switch points": "Schakelmomenten",
+    "+ Add switch point": "+ Schakelmoment toevoegen",
+    "Also use for": "Ook gebruiken voor",
+    "{room} doesn't use {presets}: that becomes Off there.": "{room} gebruikt {presets} niet: dat wordt daar Uit.",
+    "Copy schedule": "Schema kopiëren",
+    "From {room} to": "Van {room} naar",
+    "The rooms you pick get this week; their changes by hand end.": "De ruimtes die je kiest krijgen deze week; hun wijzigingen met de hand eindigen.",
+    "Copy anyway": "Toch kopiëren",
+    Copy: "Kopiëren",
+    "Heats along only: never starts the boiler. The schedule sets what it heats to while another room heats.": "Verwarmt alleen mee: start de ketel nooit. Het schema bepaalt waarop de ruimte verwarmt terwijl een andere ruimte verwarmt.",
+    Mon: "ma",
+    Tue: "di",
+    Wed: "wo",
+    Thu: "do",
+    Fri: "vr",
+    Sat: "za",
+    Sun: "zo",
+    Monday: "Maandag",
+    Tuesday: "Dinsdag",
+    Wednesday: "Woensdag",
+    Thursday: "Donderdag",
+    Friday: "Vrijdag",
+    Saturday: "Zaterdag",
+    Sunday: "Zondag",
+    "Shadow mode, day {day} of your trial: nothing is controlled. Tap for the report.": "Schaduwmode, dag {day} van je proef: er wordt niets geregeld. Tik voor het rapport.",
+    "would start at the same time": "zou op hetzelfde moment starten",
+    "would stop at the same time": "zou op hetzelfde moment stoppen",
+    "would start {t} earlier": "zou {t} eerder starten",
+    "would start {t} later": "zou {t} later starten",
+    "would stop {t} earlier": "zou {t} eerder stoppen",
+    "would stop {t} later": "zou {t} later stoppen",
+    "{t} below target": "{t} onder de doeltemperatuur",
+    "{t} over target, up to {max}°": "{t} boven de doeltemperatuur, tot {max}°",
+    "{t} heated while off": "{t} verwarmd terwijl uit",
+    "TRV target different for {t}": "Doeltemperatuur radiatorkraan {t} anders",
+    "TRV targets as it would set them": "Doeltemperaturen radiatorkranen zoals het ze zou instellen",
+    "No comfort misses or overshoot": "Geen gemiste comfort of doorschieten",
+    House: "Huis",
+    "No sensor says when your heating is on, so only room temperatures are compared.": "Geen sensor meldt wanneer je verwarming aan is, dus alleen de kamertemperaturen worden vergeleken.",
+    "Add a flame or CH active sensor on the learning page, or use a thermostat that reports when it heats.": "Voeg op de leerpagina een vlam- of CV-aan-sensor toe, of gebruik een thermostaat die meldt wanneer hij verwarmt.",
+    "Heating on {actual}, it would have asked for {shadow}": "Verwarming aan {actual}, het zou {shadow} gevraagd hebben",
+    "{n} burner starts, {rate} an hour": "{n} branderstarts, {rate} per uur",
+    "{t} into closed valves": "{t} tegen dichte kranen in",
+    "{t} with nobody home": "{t} terwijl niemand thuis was",
+    "On average it {timing}": "Gemiddeld {timing}",
+    " and ": " en ",
+    "Gas estimate once gas per degree-day is proven": "Gasschatting zodra gas per graaddag bewezen is",
+    "Gas estimate after an hour of heating with a gas meter": "Gasschatting na een uur verwarmen met een gasmeter",
+    "the same gas": "evenveel gas",
+    "{n} m³ less gas": "{n} m³ minder gas",
+    "{n} m³ more gas": "{n} m³ meer gas",
+    "Estimate: about {what}, from your {rate} m³ per hour of heating": "Schatting: ongeveer {what}, uitgaand van je {rate} m³ per uur verwarmen",
+    "would heat": "zou verwarmen",
+    "your heating heated": "je verwarming verwarmde",
+    "Nothing yet": "Nog niets",
+    "Nothing says when your heating is on: add a CH active or burner flame sensor on the learning page": "Niets meldt wanneer je verwarming aan is: voeg op de leerpagina een CV-aan- of brandervlam-sensor toe",
+    "The learning features are off: switch them on, so warm-ups are learned": "De leerfuncties staan uit: zet ze aan, zodat opwarmingen worden geleerd",
+    "Ready for Control": "Klaar voor Regelen",
+    "Every room has learned its warm-up. Switch to Control in the Repairs of Home Assistant, or in the system's options.": "Elke ruimte heeft haar opwarming geleerd. Schakel over naar Regelen in de Reparaties van Home Assistant, of in de opties van het systeem.",
+    "{n} of {needed} warm-ups learned": "{n} van {needed} opwarmingen geleerd",
+    "Before Control": "Voor Regelen",
+    Flags: "Meldingen",
+    "What it would have sent": "Wat het zou hebben gestuurd",
+    "Measured: what your current heating did. Nothing is sent while in shadow mode; switch to Control in the system's options.": "Gemeten: wat je huidige verwarming deed. In schaduwmode wordt niets verstuurd; schakel over naar Regelen in de opties van het systeem.",
+    "Last {n} day, measured": "Laatste {n} dag, gemeten",
+    "Last {n} days, measured": "Laatste {n} dagen, gemeten",
+    "No room has a schedule yet: Make schedule on a room first.": "Nog geen ruimte heeft een schema: maak eerst een schema voor een ruimte.",
+    "Edit {name}": "{name} bewerken",
+    "Tap a day to edit it. Away and open windows still win over the schedule.": "Tik op een dag om die te bewerken. Afwezig en open ramen gaan nog steeds voor het schema.",
+    "Copy to room…": "Kopiëren naar ruimte…",
+    "Turn schedule on": "Schema aanzetten",
+    "Turn off schedule": "Schema uitzetten",
+    "Today · {day}": "Vandaag · {day}",
+    "Coming up": "Straks",
+    "No schedule · holds {temp}°": "Geen schema · houdt {temp}° aan",
+    "Change by hand ends": "Wijziging met de hand eindigt",
+    "Gas per degree-day": "Gas per graaddag",
+    "Night cooldown model": "Nachtkoelingsmodel",
+    "PID advice": "PID-advies",
+    "too short": "te kort",
+    "not the room to follow": "niet de ruimte om te volgen",
+    "another room took over": "een andere ruimte nam het over",
+    "target changed by hand": "doeltemperatuur met de hand gewijzigd",
+    "schedule changed": "schema gewijzigd",
+    "window open": "raam open",
+    "long hot water run": "lange warmwaterronde",
+    "target not reached": "doeltemperatuur niet bereikt",
+    "flow limit changed": "maximale aanvoertemperatuur gewijzigd",
+    "heating stopped": "verwarming gestopt",
+    "Not used: {reason}": "Niet gebruikt: {reason}",
+    unknown: "onbekend",
+    "Not used: {reason} and {n} more": "Niet gebruikt: {reason} en {n} meer",
+    Rooms: "Ruimtes",
+    Shadow: "Schaduw",
+    Week: "Week",
+    Learning: "Leren",
+    "heating on while every valve was closed": "verwarming aan terwijl alle kranen dicht waren",
+    "heating on with nobody home": "verwarming aan terwijl niemand thuis was",
+    Idle: "Rust",
+    Offline: "Offline",
+    Fault: "Storing",
+    "Pressure warning": "Drukwaarschuwing",
+    "Rooms in heat": "Ruimtes die verwarmen",
+    "Water flow": "Waterstroom",
+    "Accent (buttons, selection)": "Accent (knoppen, selectie)",
+    "Change by hand": "Wijziging met de hand",
+    "below 0°": "onder 0°",
+    "0–8°": "0–8°",
+    "8–15°": "8–15°",
+    "above 15°": "boven 15°",
+    "Progress to proven": "Voortgang naar bewezen",
+    "Minutes to target vs outdoor °C": "Minuten tot doel tegen buiten °C",
+    "No warm-ups with an outdoor temperature yet.": "Nog geen opwarmingen met een buitentemperatuur.",
+    "{n}° outside": "{n}° buiten",
+    Model: "Model",
+    "Colder outside, longer warm-ups. Tap a dot for that warm-up.": "Kouder buiten, langere opwarmingen. Tik op een stip voor die opwarming.",
+    "Overshoot per warm-up": "Doorschieten per opwarming",
+    "No warm-ups with an overshoot yet.": "Nog geen opwarmingen met doorschieten.",
+    "steady ±{n}°": "stabiel ±{n}°",
+    "PID check": "PID-controle",
+    "Night model: forecast vs morning": "Nachtmodel: voorspelling tegen ochtend",
+    "No predicted nights yet.": "Nog geen voorspelde nachten.",
+    "ended {n}° above the prediction": "eindigde {n}° boven de voorspelling",
+    "ended {n}° below the prediction": "eindigde {n}° onder de voorspelling",
+    "to come": "nog te komen",
+    "Average error {avg}°, {where} the {target}° target. Worst night {worst}°.": "Gemiddelde afwijking {avg}°, {where} het doel van {target}°. Slechtste nacht {worst}°.",
+    inside: "binnen",
+    outside: "buiten",
+    "{n} of {total} nights": "{n} van {total} nachten",
+    "Heating curve: flow °C vs outdoor °C": "Stooklijn: aanvoer °C tegen buiten °C",
+    "Not enough measurements of the flow yet.": "Nog te weinig metingen van de aanvoer.",
+    "flow {n}° at {out}° outside": "aanvoer {n}° bij {out}° buiten",
+    "Not enough measurements for a line yet.": "Nog te weinig metingen voor een lijn.",
+    "Flow temperature the room holds at {out}° outside: {n}°.": "Aanvoertemperatuur die de ruimte op temperatuur houdt bij {out}° buiten: {n}°.",
+    "{n} measurements": "{n} metingen",
+    "Since {name} {from} → {to}: {count}, average overshoot {avg}° (before: {before}°).": "Sinds {name} {from} → {to}: {count}, gemiddeld doorschieten {avg}° (daarvoor: {before}°).",
+    "Average overshoot {avg}° over {count}; steady is within ±{band}°.": "Gemiddeld doorschieten {avg}° over {count}; stabiel is binnen ±{band}°.",
+    "{n} warm-up": "{n} opwarming",
+    "{n} warm-ups": "{n} opwarmingen"
+  };
+
+  // src/i18n.js
+  var LANGS = { nl: nl_default };
+  var lang = "en";
+  function setLanguage(code) {
+    const base = String(code || "en").toLowerCase().split(/[-_]/)[0];
+    const next = LANGS[base] ? base : "en";
+    const changed = next !== lang;
+    lang = next;
+    return changed;
+  }
+  var dateLocale = () => lang === "en" ? void 0 : lang;
+  function tr(text, params) {
+    const found = LANGS[lang] && LANGS[lang][text];
+    const s = found === void 0 ? text : found;
+    return params ? s.replace(/\{(\w+)\}/g, (m, k) => k in params ? String(params[k]) : m) : s;
+  }
+  var trMark = (text) => text;
+  var trPlural = (n, one, many, params) => tr(n === 1 ? one : many, { ...params, n });
+
   // src/util.js
   var VERSION = "2.4.1";
   var INTEGRATION = "cloudless_multiroom_thermostat";
@@ -18,21 +446,21 @@
     learning: "events"
   };
   var LEARN_FEATURES = [
-    ["gas", "Gas per degree-day"],
-    ["night", "Night cooldown model"],
-    ["pid", "PID advice"]
+    ["gas", trMark("Gas per degree-day")],
+    ["night", trMark("Night cooldown model")],
+    ["pid", trMark("PID advice")]
   ];
   var SKIP_TEXT = {
-    too_short: "too short",
-    other_room: "not the room to follow",
-    winner_changed: "another room took over",
-    target_changed: "target changed by hand",
-    schedule_changed: "schedule changed",
-    garden_doors: "window open",
-    hot_water: "long hot water run",
-    target_not_reached: "target not reached",
-    max_ch_changed: "flow limit changed",
-    heating_stopped: "heating stopped"
+    too_short: trMark("too short"),
+    other_room: trMark("not the room to follow"),
+    winner_changed: trMark("another room took over"),
+    target_changed: trMark("target changed by hand"),
+    schedule_changed: trMark("schedule changed"),
+    garden_doors: trMark("window open"),
+    hot_water: trMark("long hot water run"),
+    target_not_reached: trMark("target not reached"),
+    max_ch_changed: trMark("flow limit changed"),
+    heating_stopped: trMark("heating stopped")
   };
   var SKIP_ORDER = [
     "heating_stopped",
@@ -47,32 +475,30 @@
     "too_short"
   ];
   var HISTORY_DAYS = 14;
-  var skipDetail = (reasons) => {
+  var skipText = (reasons) => {
     const rank = (x) => {
       const i = SKIP_ORDER.indexOf(x);
       return i < 0 ? SKIP_ORDER.length : i;
     };
-    const texts = [...reasons].sort((a, b) => rank(a) - rank(b)).map((x) => SKIP_TEXT[x] || String(x).replace(/_/g, " "));
-    if (texts.length < 2) return `<small>${esc(`Not used: ${texts[0] || "unknown"}`)}</small>`;
-    const main = `Not used: ${texts[0]} and ${texts.length - 1} more`;
-    return `<details class="why"><summary><small>${esc(main)}</small></summary><small>${esc(texts.join(", "))}</small></details>`;
+    const texts = [...reasons].sort((a, b) => rank(a) - rank(b)).map((x) => SKIP_TEXT[x] ? tr(SKIP_TEXT[x]) : String(x).replace(/_/g, " "));
+    if (texts.length < 2) return tr("Not used: {reason}", { reason: texts[0] || tr("unknown") });
+    return `${tr("Not used: {reason} and {n} more", { reason: texts[0], n: texts.length - 1 })} (${texts.join(", ")})`;
   };
   var TABS = [
-    ["rooms", "Rooms"],
-    ["shadow", "Shadow"],
-    ["today", "Today"],
-    ["week", "Week"],
-    ["learning", "Learning"],
-    ["boiler", "Boiler"]
+    ["rooms", trMark("Rooms")],
+    ["shadow", trMark("Shadow")],
+    ["today", trMark("Today")],
+    ["week", trMark("Week")],
+    ["learning", trMark("Learning")],
+    ["boiler", trMark("Boiler")]
   ];
-  var HISTORY_ROWS = 12;
   var SHADOW_FLAGS = {
-    closed_valves: "heating on while every valve was closed",
-    nobody_home: "heating on with nobody home"
+    closed_valves: trMark("heating on while every valve was closed"),
+    nobody_home: trMark("heating on with nobody home")
   };
   var ROLES = ["winner", "passenger", "calls_for_heat", "waiting", "reached", "paused", "off"];
   var DEFAULTS = {
-    title: "Heating",
+    title: trMark("Heating"),
     // null: every room climate of the integration, sorted by name.
     thermostats: null,
     boiler: "binary_sensor.main_thermostat_central_heating_active",
@@ -116,17 +542,17 @@
     override: ["--hc-override", "#ffb26b"]
   };
   var COLOR_LABELS = {
-    heating: "Heating",
-    hot_water: "Hot water",
-    pumping: "Pumping",
-    idle: "Idle",
-    offline: "Offline",
-    fault: "Fault",
-    warning: "Pressure warning",
-    room: "Rooms in heat",
-    water: "Water flow",
-    accent: "Accent (buttons, selection)",
-    override: "Change by hand"
+    heating: trMark("Heating"),
+    hot_water: trMark("Hot water"),
+    pumping: trMark("Pumping"),
+    idle: trMark("Idle"),
+    offline: trMark("Offline"),
+    fault: trMark("Fault"),
+    warning: trMark("Pressure warning"),
+    room: trMark("Rooms in heat"),
+    water: trMark("Water flow"),
+    accent: trMark("Accent (buttons, selection)"),
+    override: trMark("Change by hand")
   };
   var PRESET_COLORS = { eco: "#2f8f83", warm: "#ff8100", off: "#3d3d3d" };
   var PALETTE = ["#9b8bd6", "#5c9ded", "#d6a23a", "#c76fa8", "#6fbf73", "#e07a5f", "#8d99ae", "#4db6ac"];
@@ -182,7 +608,7 @@
     });
   }
   function presetMap(a) {
-    const out = { off: { name: "Off", color: PRESET_COLORS.off, temperature: null } };
+    const out = { off: { name: tr("Off"), color: PRESET_COLORS.off, temperature: null } };
     (a.presets || []).forEach((p, i) => {
       out[p.id] = {
         name: p.name,
@@ -194,8 +620,29 @@
   }
 
   // src/schedule-model.js
-  var ALONG_TEXT = "Heats along only: never starts the boiler. The schedule sets what it heats to while another room heats.";
-  var DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  var ALONG_TEXT = trMark(
+    "Heats along only: never starts the boiler. The schedule sets what it heats to while another room heats."
+  );
+  var DAY_NAMES = [
+    trMark("Mon"),
+    trMark("Tue"),
+    trMark("Wed"),
+    trMark("Thu"),
+    trMark("Fri"),
+    trMark("Sat"),
+    trMark("Sun")
+  ];
+  var DAYS_FULL = [
+    trMark("Monday"),
+    trMark("Tuesday"),
+    trMark("Wednesday"),
+    trMark("Thursday"),
+    trMark("Friday"),
+    trMark("Saturday"),
+    trMark("Sunday")
+  ];
+  var dayNames = () => DAY_NAMES.map((n) => tr(n));
+  var daysFull = () => DAYS_FULL.map((n) => tr(n));
   var MAX_POINTS = 12;
   var SNAP = 15;
   var hm = (m) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
@@ -296,9 +743,9 @@
   var SHORT_BURN_MIN = 10;
   var SHORT_CYCLE_STARTS = 6;
   var ROOM_LANES = [
-    ["winner", "Drives the boiler"],
-    ["calls_for_heat", "Calls for heat"],
-    ["passenger", "Heats along"]
+    ["winner", trMark("Drives the boiler")],
+    ["calls_for_heat", trMark("Calls for heat")],
+    ["passenger", trMark("Heats along")]
   ];
   var BOILER_SERIES = [
     "flow",
@@ -351,7 +798,7 @@
   }
   function duration(ms) {
     const m = Math.round(ms / 6e4);
-    return m >= 60 ? `${Math.floor(m / 60)} h ${pad(m % 60)} min` : `${m} min`;
+    return m >= 60 ? tr("{h} h {m} min", { h: Math.floor(m / 60), m: pad(m % 60) }) : tr("{m} min", { m });
   }
   function addHeating(st, ms, flow, ret) {
     st.heatMs += ms;
@@ -407,7 +854,7 @@
   function dayTime(iso) {
     const d = new Date(iso);
     if (isNaN(d.getTime())) return "";
-    const day = d.toDateString() === (/* @__PURE__ */ new Date()).toDateString() ? "Today" : `${d.toLocaleDateString(void 0, { weekday: "short" })} ${d.getDate()}`;
+    const day = d.toDateString() === (/* @__PURE__ */ new Date()).toDateString() ? tr("Today") : `${d.toLocaleDateString(dateLocale(), { weekday: "short" })} ${d.getDate()}`;
     return `${day} ${hhmm(iso)}`;
   }
   function comingHtml(coming) {
@@ -418,7 +865,7 @@
       if (same) same.room += `, ${c.room}`;
       else grouped.push({ ...c });
     });
-    if (!grouped.length) return `<div class="hint">Nothing more changes today.</div>`;
+    if (!grouped.length) return `<div class="hint">${esc(tr("Nothing more changes today."))}</div>`;
     return grouped.slice(0, 6).map(
       (c) => `<div class="citem"><b>${hm(c.at)}</b><i style="background:${esc(c.color)}"></i><span>${esc(c.room)}<small>${esc(c.text)}</small></span></div>`
     ).join("");
@@ -426,249 +873,19 @@
   var isOnState = (state) => !!state && state.state === "on";
   var isOffState = (state) => !!state && state.state === "off";
   var isBad = (state) => !!state && BAD.includes(state.state);
-  var roomsText = (list, one, many) => list.length === 1 ? `${list[0].label} ${one}` : `${list.length} rooms ${many}`;
+  var roomsText = (list, one, many) => list.length === 1 ? tr(one, { room: list[0].label }) : tr(many, { n: list.length });
   function idleSub(h, activity) {
-    const note = !h.chOff && !h.calling.length && h.waiting.length ? roomsText(h.waiting, "waiting", "waiting") : "";
+    const note = !h.chOff && !h.calling.length && h.waiting.length ? roomsText(h.waiting, trMark("{room} waiting"), trMark("{n} rooms waiting")) : "";
     return [activity.charAt(0).toUpperCase() + activity.slice(1), note].filter(Boolean).join(" · ");
   }
   function idleHeadline(b, h) {
-    if (b.dhw) return "Hot water";
-    if (!h.anyHeat || h.chOff) return "Heating off";
-    if (h.awayAll) return "Heating off · nobody home";
-    if (h.allPaused) return "Heating paused";
-    if (h.calling.length) return roomsText(h.calling, "calls for heat", "call for heat");
-    return h.waiting.length ? "Not heating" : "All rooms at target";
+    if (b.dhw) return tr("Hot water");
+    if (!h.anyHeat || h.chOff) return tr("Heating off");
+    if (h.awayAll) return tr("Heating off · nobody home");
+    if (h.allPaused) return tr("Heating paused");
+    if (h.calling.length) return roomsText(h.calling, trMark("{room} calls for heat"), trMark("{n} rooms call for heat"));
+    return h.waiting.length ? tr("Not heating") : tr("All rooms at target");
   }
-
-  // src/room-model.js
-  function stoppedRole(st) {
-    return pick(
-      [
-        { when: st.unavailable, role: "Unavailable", icon: "mdi:help-circle-outline" },
-        { when: st.paused && st.reason === "window", role: "Paused · window open", icon: "mdi:window-open-variant" },
-        // Away is the normal state of an empty house, not something to act on:
-        // a calm "Away", the header says "nobody home" for the whole house.
-        { when: st.paused && st.reason === "away", role: "Away", icon: "mdi:home-export-outline" },
-        { when: st.paused, role: "Paused", icon: "mdi:pause" },
-        { when: st.isOff, role: "Off", icon: "mdi:power" }
-      ],
-      null
-    );
-  }
-  function heatingRole(st, ctx) {
-    const winner = [
-      { when: st.isWinner && ctx.heating, role: "Heating", icon: "mdi:fire" },
-      { when: st.isWinner && ctx.pumping, role: "Pumping", icon: "mdi:pump" },
-      { when: st.isWinner, role: "Calls for heat", icon: "mdi:fire" }
-    ];
-    const own = [
-      { when: st.own === "waiting", role: "Waiting for heat", icon: "mdi:timer-sand" },
-      { when: st.own === "calls_for_heat", role: "Calls for heat", icon: "mdi:thermometer-chevron-up" },
-      { when: st.own === "reached", role: "Reached", icon: "mdi:check" },
-      // The heat source runs for another room; the boiler entities only say
-      // whether it fires or pumps (a switch heat source has neither: heating).
-      { when: st.own === "passenger" && ctx.pumping, role: "Pumping along", icon: "mdi:pump" },
-      { when: st.own === "passenger", role: "Heating along", icon: "mdi:radiator", along: true }
-    ];
-    return pick([...winner, ...own], null) || belowRole(st, ctx);
-  }
-  function belowRole(st, ctx) {
-    return pick(
-      [
-        { when: st.below && ctx.heating, role: "Heating along", icon: "mdi:radiator", along: true },
-        { when: st.below && ctx.pumping, role: "Pumping along", icon: "mdi:pump" },
-        { when: st.below, role: "Calls for heat", icon: "mdi:thermometer-chevron-up" }
-      ],
-      { role: "Reached", icon: "mdi:check" }
-    );
-  }
-  function rowRole(st, ctx) {
-    const r = stoppedRole(st) || heatingRole(st, ctx);
-    return { role: r.role, icon: r.icon, along: !!r.along };
-  }
-  function exerciseLine(d) {
-    const adj = d.adjustments || [];
-    const valves = adj.includes("valve_exercise");
-    const floor = adj.includes("pump_run");
-    if (valves && floor) return { text: "Weekly run · valves and floor heating", icon: "mdi:valve", cls: "exercise" };
-    if (valves) return { text: "Valve exercise · open a few minutes", icon: "mdi:valve", cls: "exercise" };
-    if (floor) return { text: "Floor heating weekly run · a few minutes", icon: "mdi:heating-coil", cls: "exercise" };
-    return null;
-  }
-  function decisionLine(a) {
-    const d = a.decision;
-    if (!d) return null;
-    const exercise = exerciseLine(d);
-    if (exercise) return exercise;
-    if (d.reason === "bypass") return { text: "Bypass · always open", icon: "mdi:valve-open", cls: "bypass" };
-    if (d.reason === "away_eco")
-      return { text: `Away · lowered to ${degrees(d.target)}`, icon: "mdi:home-export-outline", cls: "away" };
-    if (d.reason === "frost_guard")
-      return { text: `Frost guard · heats to ${degrees(d.target)}`, icon: "mdi:snowflake-thermometer", cls: "frost" };
-    return null;
-  }
-  function sunLine(a, name) {
-    const pending = a.sun_assist.status === "pending";
-    const check = a.sun_assist.check_at ? `, checks ${hhmm(a.sun_assist.check_at)}` : "";
-    return {
-      text: pending ? "Sun assist · reading the forecast" : `Sun assist · ${name(a.preset_mode)} waits${check}`,
-      icon: "mdi:white-balance-sunny",
-      cls: "sun"
-    };
-  }
-  function currentPresetText(a, P, name) {
-    const now = a.preset_mode && a.preset_mode !== "none" ? a.preset_mode : null;
-    if (!now) return "";
-    if (now !== "off" && P[now] && P[now].temperature === null) return `${name(now)} → Off (not used here)`;
-    return name(now);
-  }
-  function presetLine(a, P, name) {
-    const c = a.comfort;
-    if (c && c.started)
-      return {
-        text: `${name(c.preset)} by ${hhmm(c.at)} · warming up since ${hhmm(c.starts)}`,
-        icon: "mdi:clock-check-outline",
-        cls: "comfort"
-      };
-    let text = currentPresetText(a, P, name);
-    const n = a.next_change;
-    if (n) {
-      let next = `${name(n.preset)} ${n.mode === "by" ? "by" : "at"} ${hhmm(n.at)}`;
-      if (c && c.at === n.at) next += ` · starts ${hhmm(c.starts)}${c.learned ? "" : " (not learned yet)"}`;
-      text = `${text ? `${text} · ` : ""}${next}`;
-    }
-    return { text: text || "Schedule", icon: "mdi:clock-outline", cls: "" };
-  }
-  var waterKind = (b) => b.offline ? "Water" : b.dhw ? "Hot water" : "Cold water";
-  function settlePending(r, a) {
-    if (r.pending !== null && !r.timer && num(a.temperature) === r.pending) {
-      r.pending = null;
-      clearTimeout(r.clear);
-    }
-  }
-  var isBelow = (a) => {
-    const temp = num(a.temperature);
-    const current = num(a.current_temperature);
-    return temp !== null && current !== null && current < temp;
-  };
-  var tempRange = (a) => ({ min: a.min_temp ?? 5, max: a.max_temp ?? 30 });
-  var builtinPreset = (id) => id === "eco" || id === "warm";
-  function presetCell(st, r, p) {
-    const pid = p.key || p.id;
-    const v = st.temps[r.entity][pid];
-    const unused = v === null || v === void 0;
-    const sel = st.cell && st.cell[0] === r.entity && st.cell[1] === pid;
-    return `<button class="cell${unused ? " nu" : ""}${sel ? " sel" : ""}" data-e="${esc(r.entity)}" data-p="${esc(pid)}" aria-label="${esc(r.label)} ${esc(p.name)}">${unused ? "not used" : `${fmt(v)}°`}</button>`;
-  }
-  function presetCellEditor(st) {
-    const [e, pid] = st.cell;
-    const p = st.presets.find((x) => (x.key || x.id) === pid);
-    const v = st.temps[e][pid];
-    const label = st.rooms.find((r) => r.entity === e).label;
-    const off = v === null ? " disabled" : "";
-    const value = v === null ? "<b>--</b>" : `<label class="cval"><input type="text" inputmode="decimal" enterkeyhint="done" value="${fmt(v)}" aria-label="Temperature"><span>°</span></label>`;
-    return `<div class="cedit"><div><b style="font-size:13px;min-width:0;text-align:left">${esc(label)} · ${esc(p.name)}</b></div>
-          ${builtinPreset(pid) ? "" : `<button class="btn nu" style="flex:none">${v === null ? "Use here" : "Not used"}</button>`}
-          <button class="adj cdown" aria-label="Lower"${off}>−</button>${value}<button class="adj cup" aria-label="Raise"${off}>+</button></div>`;
-  }
-  function presetHeadEditor(p) {
-    const fixed = builtinPreset(p.id);
-    return `<div class="cedit" style="flex-direction:column;align-items:stretch"><div class="pform">
-          <input type="text" class="pname" value="${esc(p.name)}" aria-label="Preset name">
-          <input type="color" class="pcolor" value="${esc(p.color)}" aria-label="Preset colour">
-          ${fixed ? "" : `<button class="btn premove" style="flex:none">Remove</button>`}</div>
-          <div class="hint">${fixed ? "Eco and Warm are built in: rename or recolour them, they can't be removed." : "A preset still used in a schedule can't be removed."}</div></div>`;
-  }
-  function newPresetIds(presets) {
-    const taken = new Set(
-      presets.filter((p) => !p.key).map((p) => p.id).concat(["off"])
-    );
-    const ids = {};
-    presets.filter((p) => p.key).forEach((p) => {
-      const base = p.name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 28) || "preset";
-      let id = base;
-      for (let n = 2; taken.has(id); n++) id = `${base}_${n}`;
-      taken.add(id);
-      ids[p.key] = id;
-    });
-    return ids;
-  }
-  function blockTimesHtml(b, firstBlock, lastBlock, whole) {
-    if (whole) return `<div class="hint">One block for the whole day: split it to get a switch point you can move.</div>`;
-    const from = firstBlock ? " disabled" : "";
-    const to = lastBlock ? " disabled" : "";
-    return `<div class="trow"><span class="hint">From</span><button class="adj" data-t="0" data-d="-1" aria-label="Start 15 minutes earlier"${from}>−</button><b>${hm(b[0])}</b><button class="adj" data-t="0" data-d="1" aria-label="Start 15 minutes later"${from}>+</button></div>
-          <div class="trow"><span class="hint">To</span><button class="adj" data-t="1" data-d="-1" aria-label="End 15 minutes earlier"${to}>−</button><b>${hm(b[1])}</b><button class="adj" data-t="1" data-d="1" aria-label="End 15 minutes later"${to}>+</button></div>`;
-  }
-  function byHtml(b) {
-    if (b[2] === "off") return "";
-    return `<label class="opt bytoggle"><input type="checkbox" class="bychk"${b[3] ? " checked" : ""}><span><b>Warm by ${hm(b[0])}</b><br><span class="hint">Starts early, as late as the room's learned warm-up allows</span></span></label>`;
-  }
-  function setBy(b, on) {
-    if (on && b[2] !== "off") b[3] = true;
-    else b.length = 3;
-  }
-  function wireBy(d, b, render) {
-    const chk = d.querySelector(".bytoggle .bychk");
-    if (chk)
-      chk.addEventListener("change", () => {
-        setBy(b, chk.checked);
-        render();
-      });
-  }
-  function nearestPoint(blocks, m0, reach) {
-    let k = -1;
-    let best = reach;
-    blocks.forEach(([a], i) => {
-      if (i > 0 && Math.abs(a - m0) <= best) {
-        best = Math.abs(a - m0);
-        k = i;
-      }
-    });
-    return k;
-  }
-  function laneIndexAt(lanes, y, fallback) {
-    let best = fallback;
-    let dist = Infinity;
-    lanes.forEach((l, i) => {
-      const r = l.getBoundingClientRect();
-      const dd = y < r.top ? r.top - y : y > r.top + r.height ? y - r.top - r.height : 0;
-      if (dd < dist) {
-        dist = dd;
-        best = i;
-      }
-    });
-    return best;
-  }
-  function capturePointer(el, ev) {
-    if (!el.setPointerCapture || ev.pointerId === void 0) return;
-    try {
-      el.setPointerCapture(ev.pointerId);
-    } catch {
-    }
-  }
-  function laterTime(h) {
-    const d = new Date(Date.now() + h * 36e5);
-    return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  }
-  var hoursText = (h) => `${fmt(h, 1).replace(/\.0$/, "")} ${h === 1 ? "hour" : "hours"}`;
-  function manualBack(m, P, isOff, a) {
-    if (!m) return isOff ? "off" : `${fmt(a.temperature)}°`;
-    if (!m.restore.on) return "off";
-    return m.restore.preset ? P[m.restore.preset]?.name ?? m.restore.preset : `${fmt(m.restore.target)}°`;
-  }
-  function listPointsHtml(blocks, options, P) {
-    return blocks.map(
-      ([a, , p, by], i) => `<div class="pt" data-i="${i}">
-          <input type="time" step="900" aria-label="Time" value="${hm(a)}"${i === 0 ? " disabled" : ""}>
-          <select aria-label="Preset">${options.map((k) => `<option value="${esc(k)}"${k === p ? " selected" : ""}>${esc(P[k].name)}${k !== "off" && P[k].temperature === null ? " (not used: Off)" : ""}</option>`).join("")}</select>
-          <label class="by" title="Warm by this time: the room starts early"><input type="checkbox" class="bychk"${by ? " checked" : ""}${p === "off" ? " disabled" : ""}>by</label>
-          <button class="rm" aria-label="Remove switch point"${i === 0 ? " disabled" : ""}><ha-icon icon="mdi:close"></ha-icon></button></div>`
-    ).join("");
-  }
-  var editable = (s) => !!s && s.attributes.schedule_state !== void 0 && s.attributes.schedule_state !== "blocked";
-  var dayPct = (m) => `${Math.max(0, Math.min(1440, m)) / 1440 * 100}%`;
-  var plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
   // src/boiler.js
   var BoilerMixin = {
@@ -765,13 +982,14 @@
     _boilerPeriods() {
       const cur = this._boilerHours();
       const hours = [.../* @__PURE__ */ new Set([...BOILER_PERIODS, num(this._config.history_hours)])].sort((a, b) => a - b);
-      const name = (h) => h % 24 === 0 && h > 24 ? `${h / 24} days` : `${h} h`;
-      return `<div class="chips">${hours.map((h) => `<button class="chip${h === cur ? " on" : ""}" data-h="${h}">${name(h)}</button>`).join("")}</div>`;
+      const name = (h) => h % 24 === 0 && h > 24 ? tr("{n} days", { n: h / 24 }) : tr("{n} h", { n: h });
+      return `<div class="chips">${hours.map((h) => `<button class="chip${h === cur ? " on" : ""}" data-h="${esc(h)}">${name(h)}</button>`).join("")}</div>`;
     },
     _boilerHtml() {
       const h = this._boilerHist;
-      if (!h) return `<div class="hint">Loading…</div>`;
-      if (h.error) return `<div class="hint">Couldn't load the boiler history: ${esc(h.error)}</div>`;
+      if (!h) return `<div class="hint">${esc(tr("Loading…"))}</div>`;
+      if (h.error)
+        return `<div class="hint">${esc(tr("Couldn't load the boiler history: {error}", { error: h.error }))}</div>`;
       const c = this._config;
       const { start: p0, end: p1, data } = h;
       const [t0, t1] = this._boilerView || [p0, p1];
@@ -818,14 +1036,15 @@
         const iso = new Date(t).toISOString();
         return t1 - t0 > 864e5 ? dayTime(iso) : hhmm(iso);
       };
-      return `<div class="ticks"><span>${at(t0)}</span><span>${at(t0 + (t1 - t0) / 2)}</span><span>${t1 >= p1 ? "now" : at(t1)}</span></div>`;
+      return `<div class="ticks"><span>${at(t0)}</span><span>${at(t0 + (t1 - t0) / 2)}</span><span>${esc(t1 >= p1 ? tr("now") : at(t1))}</span></div>`;
     },
     // Zoomed: the window shown, pan left and right, zoom out, back to the whole period. Else how to zoom.
     _boilerZoomBar(t0, t1, p1) {
-      if (!this._boilerView) return `<div class="hint">Drag across the chart to zoom in, or ctrl + scroll.</div>`;
+      if (!this._boilerView)
+        return `<div class="hint">${esc(tr("Drag across the chart to zoom in, or ctrl + scroll."))}</div>`;
       const at = (t) => p1 - t0 > 864e5 ? dayTime(new Date(t).toISOString()) : hhmm(new Date(t).toISOString());
-      const btn = (z, icon, label) => `<button class="zb" data-z="${z}" title="${label}" aria-label="${label}"><ha-icon icon="${icon}"></ha-icon></button>`;
-      return `<div class="bzoom"><span>${esc(at(t0))} – ${esc(t1 >= p1 ? "now" : at(t1))}</span>${btn("left", "mdi:chevron-left", "Earlier")}${btn("right", "mdi:chevron-right", "Later")}${btn("out", "mdi:magnify-minus-outline", "Zoom out")}${btn("reset", "mdi:arrow-expand-horizontal", "Whole period")}</div>`;
+      const btn = (z, icon, label) => `<button class="zb" data-z="${esc(z)}" title="${esc(label)}" aria-label="${esc(label)}"><ha-icon icon="${esc(icon)}"></ha-icon></button>`;
+      return `<div class="bzoom"><span>${esc(at(t0))} – ${esc(t1 >= p1 ? tr("now") : at(t1))}</span>${btn("left", "mdi:chevron-left", tr("Earlier"))}${btn("right", "mdi:chevron-right", tr("Later"))}${btn("out", "mdi:magnify-minus-outline", tr("Zoom out"))}${btn("reset", "mdi:arrow-expand-horizontal", tr("Whole period"))}</div>`;
     },
     // Zoom and pan over the fetched period; no new fetch, the numbers follow the window.
     _boilerZoom(z) {
@@ -897,7 +1116,7 @@
       const flame = pts.flame.length > 0;
       const rooms = this._roomFacts(lanes);
       if (!flame && !pts.boiler.length)
-        return `<div class="lsec"><div class="hint">No burner history in the recorder.</div>${rooms}</div>`;
+        return `<div class="lsec"><div class="hint">${esc(tr("No burner history in the recorder."))}</div>${rooms}</div>`;
       return `<div class="lsec">${this._burnFact(st, flame)}${this._condFact(st)}${this._spreadFact(st)}${rooms}</div>`;
     },
     // Per room, over the period: its role as merged spans, from the room climate's role attribute.
@@ -917,8 +1136,8 @@
       return this._learnLine(
         first,
         "mdi:home-thermometer",
-        drove ? `Drove the boiler: ${drove}` : "No room drove the boiler",
-        along ? `Heated along: ${along}` : ""
+        drove ? tr("Drove the boiler: {rooms}", { rooms: drove }) : tr("No room drove the boiler"),
+        along ? tr("Heated along: {rooms}", { rooms: along }) : ""
       );
     },
     // A lane per room under the chart: driving the boiler, calling for heat, heating along.
@@ -928,7 +1147,7 @@
       const rows = lanes.map((l) => {
         const bars = ROOM_LANES.flatMap(
           ([role]) => (l.roles[role] || []).map(
-            ([a, b]) => `<i class="${role}" data-s="${role}" style="left:${pct(a).toFixed(2)}%;width:${(pct(b) - pct(a)).toFixed(2)}%"></i>`
+            ([a, b]) => `<i class="${esc(role)}" data-s="${esc(role)}" style="left:${pct(a).toFixed(2)}%;width:${(pct(b) - pct(a)).toFixed(2)}%"></i>`
           )
         ).join("");
         return `<div class="rlane" role="button" data-e="${esc(l.entity)}">${bars}<span>${esc(l.label)}</span></div>`;
@@ -938,13 +1157,13 @@
     _burnFact(st, flame) {
       const c = this._config;
       const avg = st.starts ? st.burnMs / st.starts / 6e4 : null;
-      const sub = avg === null ? "" : `On average ${fmt(avg, 0)} min a burn`;
+      const sub = avg === null ? "" : tr("On average {n} min a burn", { n: fmt(avg, 0) });
       const short = st.starts >= SHORT_CYCLE_STARTS && avg !== null && avg < SHORT_BURN_MIN;
       return this._learnLine(
         flame ? c.flame : c.boiler,
         short ? "mdi:alert" : "mdi:fire",
-        `${flame ? "Burner on" : "Central heating on"} ${duration(st.burnMs)} · ${plural(st.starts, "start")}`,
-        short ? `${sub}: short cycling. A lower flow limit can help.` : sub
+        `${flame ? tr("Burner on") : tr("Central heating on")} ${duration(st.burnMs)} · ${trPlural(st.starts, "{n} start", "{n} starts")}`,
+        short ? tr("{sub}: short cycling. A lower flow limit can help.", { sub }) : sub
       );
     },
     _condFact(st) {
@@ -953,8 +1172,8 @@
       return this._learnLine(
         this._config.return_temp,
         "mdi:water-thermometer",
-        `Condensing ${share} % of the heating time`,
-        `Return below ${CONDENSING_RETURN}°${share < 100 ? ": cooler water saves gas" : ""}`
+        tr("Condensing {share} % of the heating time", { share }),
+        share < 100 ? tr("Return below {temp}°: cooler water saves gas", { temp: CONDENSING_RETURN }) : tr("Return below {temp}°", { temp: CONDENSING_RETURN })
       );
     },
     _spreadFact(st) {
@@ -963,8 +1182,8 @@
       return this._learnLine(
         this._config.flow_temp,
         "mdi:thermometer-lines",
-        `Flow ${fmt(dt)}° above return while heating`,
-        dt < 5 ? "A small spread: the water flows fast or the radiators take little heat" : ""
+        tr("Flow {n}° above return while heating", { n: fmt(dt) }),
+        dt < 5 ? tr("A small spread: the water flows fast or the radiators take little heat") : ""
       );
     },
     // Behind the lines: demand (central heating active) shaded, and along the bottom the flame,
@@ -972,7 +1191,7 @@
     _boilerBands(st, t0, t1) {
       const pct = (t) => (t - t0) / (t1 - t0) * 100;
       const bars = (cls, spans) => spans.map(
-        ([a, b]) => `<i class="${cls}" data-s="${cls}" style="left:${pct(a).toFixed(2)}%;width:${(pct(b) - pct(a)).toFixed(2)}%"></i>`
+        ([a, b]) => `<i class="${esc(cls)}" data-s="${esc(cls)}" style="left:${pct(a).toFixed(2)}%;width:${(pct(b) - pct(a)).toFixed(2)}%"></i>`
       );
       return [...bars("dem", st.dem), ...bars("fire", st.burn), ...bars("dhw", st.dhw)].join("");
     },
@@ -984,26 +1203,26 @@
     _chart(series, t0, t1, lo, hi, unit, bands, entity, small = false) {
       const H = 100;
       const paths = series.filter(([, p]) => p.length).map(
-        ([cls, p]) => `<path class="${cls}" data-s="${cls}" d="${linePath(p, t0, t1, lo, hi, H, cls === "set")}"></path>`
+        ([cls, p]) => `<path class="${esc(cls)}" data-s="${esc(cls)}" d="${linePath(p, t0, t1, lo, hi, H, cls === "set")}"></path>`
       ).join("");
       const mid = Math.round((lo + hi) / 2);
-      return `<div class="blane"${small ? ` data-s="${series[0][0]}"` : ""}><div class="baxis"><span>${hi}${unit}</span><span>${mid}${unit}</span><span>${lo}${unit}</span></div><div class="bchart${small ? " small" : ""}" role="button" data-e="${esc(entity || "")}">${bands}<svg viewBox="0 0 100 ${H}" preserveAspectRatio="none">${paths}</svg></div></div>`;
+      return `<div class="blane"${small ? ` data-s="${esc(series[0][0])}"` : ""}><div class="baxis"><span>${esc(hi)}${esc(unit)}</span><span>${esc(mid)}${esc(unit)}</span><span>${esc(lo)}${esc(unit)}</span></div><div class="bchart${small ? " small" : ""}" role="button" data-e="${esc(entity || "")}">${bands}<svg viewBox="0 0 100 ${esc(H)}" preserveAspectRatio="none">${paths}</svg></div></div>`;
     },
     // The legend, each item a toggle: one tap hides or shows that line, band or room role.
     _boilerLegend(pts, rooms) {
       const rows = [
-        ["flow", "Flow", "flow_temp"],
-        ["ret", "Return", "return_temp"],
-        ["set", "Flow asked", "flow_setpoint"],
-        ["fire", "Flame", pts.flame.length ? "flame" : "boiler"],
-        ["dhw", "Hot water", "hot_water"],
-        ["dem", "Demand", "boiler"],
-        ["mod", "Modulation", "modulation"],
-        ["cond", `Condensing below ${CONDENSING_RETURN}°`, "return_temp"]
+        ["flow", trMark("Flow"), "flow_temp"],
+        ["ret", trMark("Return"), "return_temp"],
+        ["set", trMark("Flow asked"), "flow_setpoint"],
+        ["fire", trMark("Flame"), pts.flame.length ? "flame" : "boiler"],
+        ["dhw", trMark("Hot water"), "hot_water"],
+        ["dem", trMark("Demand"), "boiler"],
+        ["mod", trMark("Modulation"), "modulation"],
+        ["cond", "", "return_temp"]
       ].filter(([, , k]) => pts[k].length).concat(rooms ? ROOM_LANES.map(([role, text]) => [role, text]) : []);
       const hide = this._boilerHide;
       const items = rows.map(
-        ([k, text]) => `<button class="lg${hide.has(k) ? " off" : ""}" data-k="${k}" aria-pressed="${!hide.has(k)}"><i class="${k}"></i>${esc(text)}</button>`
+        ([k, text]) => `<button class="lg${hide.has(k) ? " off" : ""}" data-k="${esc(k)}" aria-pressed="${!hide.has(k)}"><i class="${esc(k)}"></i>${esc(k === "cond" ? tr("Condensing below {temp}°", { temp: CONDENSING_RETURN }) : tr(text))}</button>`
       );
       return `<div class="blegend">${items.join("")}</div>`;
     },
@@ -1017,6 +1236,259 @@
       });
     }
   };
+
+  // src/room-model.js
+  function stoppedRole(st) {
+    return pick(
+      [
+        { when: st.unavailable, role: trMark("Unavailable"), icon: "mdi:help-circle-outline" },
+        {
+          when: st.paused && st.reason === "window",
+          role: trMark("Paused · window open"),
+          icon: "mdi:window-open-variant"
+        },
+        // Away is the normal state of an empty house, not something to act on:
+        // a calm "Away", the header says "nobody home" for the whole house.
+        { when: st.paused && st.reason === "away", role: trMark("Away"), icon: "mdi:home-export-outline" },
+        { when: st.paused, role: trMark("Paused"), icon: "mdi:pause" },
+        { when: st.isOff, role: trMark("Off"), icon: "mdi:power" }
+      ],
+      null
+    );
+  }
+  function heatingRole(st, ctx) {
+    const winner = [
+      { when: st.isWinner && ctx.heating, role: trMark("Heating"), icon: "mdi:fire" },
+      { when: st.isWinner && ctx.pumping, role: trMark("Pumping"), icon: "mdi:pump" },
+      { when: st.isWinner, role: trMark("Calls for heat"), icon: "mdi:fire" }
+    ];
+    const own = [
+      { when: st.own === "waiting", role: trMark("Waiting for heat"), icon: "mdi:timer-sand" },
+      { when: st.own === "calls_for_heat", role: trMark("Calls for heat"), icon: "mdi:thermometer-chevron-up" },
+      { when: st.own === "reached", role: trMark("Reached"), icon: "mdi:check" },
+      // The heat source runs for another room; the boiler entities only say
+      // whether it fires or pumps (a switch heat source has neither: heating).
+      { when: st.own === "passenger" && ctx.pumping, role: trMark("Pumping along"), icon: "mdi:pump" },
+      { when: st.own === "passenger", role: trMark("Heating along"), icon: "mdi:radiator", along: true }
+    ];
+    return pick([...winner, ...own], null) || belowRole(st, ctx);
+  }
+  function belowRole(st, ctx) {
+    return pick(
+      [
+        { when: st.below && ctx.heating, role: trMark("Heating along"), icon: "mdi:radiator", along: true },
+        { when: st.below && ctx.pumping, role: trMark("Pumping along"), icon: "mdi:pump" },
+        { when: st.below, role: trMark("Calls for heat"), icon: "mdi:thermometer-chevron-up" }
+      ],
+      { role: trMark("Reached"), icon: "mdi:check" }
+    );
+  }
+  function rowRole(st, ctx) {
+    const r = stoppedRole(st) || heatingRole(st, ctx);
+    return { role: r.role, icon: r.icon, along: !!r.along };
+  }
+  function exerciseLine(d) {
+    const adj = d.adjustments || [];
+    const valves = adj.includes("valve_exercise");
+    const floor = adj.includes("pump_run");
+    if (valves && floor) return { text: tr("Weekly run · valves and floor heating"), icon: "mdi:valve", cls: "exercise" };
+    if (valves) return { text: tr("Valve exercise · open a few minutes"), icon: "mdi:valve", cls: "exercise" };
+    if (floor) return { text: tr("Floor heating weekly run · a few minutes"), icon: "mdi:heating-coil", cls: "exercise" };
+    return null;
+  }
+  function decisionLine(a) {
+    const d = a.decision;
+    if (!d) return null;
+    const exercise = exerciseLine(d);
+    if (exercise) return exercise;
+    if (d.reason === "bypass") return { text: tr("Bypass · always open"), icon: "mdi:valve-open", cls: "bypass" };
+    if (d.reason === "away_eco")
+      return {
+        text: tr("Away · lowered to {temp}", { temp: degrees(d.target) }),
+        icon: "mdi:home-export-outline",
+        cls: "away"
+      };
+    if (d.reason === "frost_guard")
+      return {
+        text: tr("Frost guard · heats to {temp}", { temp: degrees(d.target) }),
+        icon: "mdi:snowflake-thermometer",
+        cls: "frost"
+      };
+    return null;
+  }
+  function sunLine(a, name) {
+    const pending = a.sun_assist.status === "pending";
+    const preset = name(a.preset_mode);
+    const waits = a.sun_assist.check_at ? tr("Sun assist · {preset} waits, checks {time}", { preset, time: hhmm(a.sun_assist.check_at) }) : tr("Sun assist · {preset} waits", { preset });
+    return {
+      text: pending ? tr("Sun assist · reading the forecast") : waits,
+      icon: "mdi:white-balance-sunny",
+      cls: "sun"
+    };
+  }
+  function currentPresetText(a, P, name) {
+    const now = a.preset_mode && a.preset_mode !== "none" ? a.preset_mode : null;
+    if (!now) return "";
+    if (now !== "off" && P[now] && P[now].temperature === null)
+      return tr("{preset} → Off (not used here)", { preset: name(now) });
+    return name(now);
+  }
+  function presetLine(a, P, name) {
+    const c = a.comfort;
+    if (c && c.started)
+      return {
+        text: tr("{preset} by {time} · warming up since {since}", {
+          preset: name(c.preset),
+          time: hhmm(c.at),
+          since: hhmm(c.starts)
+        }),
+        icon: "mdi:clock-check-outline",
+        cls: "comfort"
+      };
+    let text = currentPresetText(a, P, name);
+    const n = a.next_change;
+    if (n) {
+      const when = { preset: name(n.preset), time: hhmm(n.at) };
+      let next = n.mode === "by" ? tr("{preset} by {time}", when) : tr("{preset} at {time}", when);
+      if (c && c.at === n.at)
+        next += ` · ${tr("starts {time}", { time: hhmm(c.starts) })}${c.learned ? "" : ` (${tr("not learned yet")})`}`;
+      text = `${text ? `${text} · ` : ""}${next}`;
+    }
+    return { text: text || tr("Schedule"), icon: "mdi:clock-outline", cls: "" };
+  }
+  var waterKind = (b) => b.offline ? tr("Water") : b.dhw ? tr("Hot water") : tr("Cold water");
+  function settlePending(r, a) {
+    if (r.pending !== null && !r.timer && num(a.temperature) === r.pending) {
+      r.pending = null;
+      clearTimeout(r.clear);
+    }
+  }
+  var isBelow = (a) => {
+    const temp = num(a.temperature);
+    const current = num(a.current_temperature);
+    return temp !== null && current !== null && current < temp;
+  };
+  var tempRange = (a) => ({ min: a.min_temp ?? 5, max: a.max_temp ?? 30 });
+  var builtinPreset = (id) => id === "eco" || id === "warm";
+  function presetCell(st, r, p) {
+    const pid = p.key || p.id;
+    const v = st.temps[r.entity][pid];
+    const unused = v === null || v === void 0;
+    const sel = st.cell && st.cell[0] === r.entity && st.cell[1] === pid;
+    return `<button class="cell${unused ? " nu" : ""}${sel ? " sel" : ""}" data-e="${esc(r.entity)}" data-p="${esc(pid)}" aria-label="${esc(r.label)} ${esc(p.name)}">${unused ? esc(tr("not used")) : `${fmt(v)}°`}</button>`;
+  }
+  function presetCellEditor(st) {
+    const [e, pid] = st.cell;
+    const p = st.presets.find((x) => (x.key || x.id) === pid);
+    const v = st.temps[e][pid];
+    const label = st.rooms.find((r) => r.entity === e).label;
+    const off = v === null ? " disabled" : "";
+    const value = v === null ? "<b>--</b>" : `<label class="cval"><input type="text" inputmode="decimal" enterkeyhint="done" value="${fmt(v)}" aria-label="${esc(tr("Temperature"))}"><span>°</span></label>`;
+    return `<div class="cedit"><div><b style="font-size:13px;min-width:0;text-align:left">${esc(label)} · ${esc(p.name)}</b></div>
+          ${builtinPreset(pid) ? "" : `<button class="btn nu" style="flex:none">${esc(v === null ? tr("Use here") : tr("Not used"))}</button>`}
+          <button class="adj cdown" aria-label="${esc(tr("Lower"))}"${esc(off)}>−</button>${value}<button class="adj cup" aria-label="${esc(tr("Raise"))}"${esc(off)}>+</button></div>`;
+  }
+  function presetHeadEditor(p) {
+    const fixed = builtinPreset(p.id);
+    return `<div class="cedit" style="flex-direction:column;align-items:stretch"><div class="pform">
+          <input type="text" class="pname" value="${esc(p.name)}" aria-label="${esc(tr("Preset name"))}">
+          <input type="color" class="pcolor" value="${esc(p.color)}" aria-label="${esc(tr("Preset colour"))}">
+          ${fixed ? "" : `<button class="btn premove" style="flex:none">${esc(tr("Remove"))}</button>`}</div>
+          <div class="hint">${esc(fixed ? tr("Eco and Warm are built in: rename or recolour them, they can't be removed.") : tr("A preset still used in a schedule can't be removed."))}</div></div>`;
+  }
+  function newPresetIds(presets) {
+    const taken = new Set(
+      presets.filter((p) => !p.key).map((p) => p.id).concat(["off"])
+    );
+    const ids = {};
+    presets.filter((p) => p.key).forEach((p) => {
+      const base = p.name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 28) || "preset";
+      let id = base;
+      for (let n = 2; taken.has(id); n++) id = `${base}_${n}`;
+      taken.add(id);
+      ids[p.key] = id;
+    });
+    return ids;
+  }
+  function blockTimesHtml(b, firstBlock, lastBlock, whole) {
+    if (whole)
+      return `<div class="hint">${esc(tr("One block for the whole day: split it to get a switch point you can move."))}</div>`;
+    const from = firstBlock ? " disabled" : "";
+    const to = lastBlock ? " disabled" : "";
+    return `<div class="trow"><span class="hint">${esc(tr("From"))}</span><button class="adj" data-t="0" data-d="-1" aria-label="${esc(tr("Start 15 minutes earlier"))}"${esc(from)}>−</button><b>${hm(b[0])}</b><button class="adj" data-t="0" data-d="1" aria-label="${esc(tr("Start 15 minutes later"))}"${esc(from)}>+</button></div>
+          <div class="trow"><span class="hint">${esc(tr("To"))}</span><button class="adj" data-t="1" data-d="-1" aria-label="${esc(tr("End 15 minutes earlier"))}"${esc(to)}>−</button><b>${hm(b[1])}</b><button class="adj" data-t="1" data-d="1" aria-label="${esc(tr("End 15 minutes later"))}"${esc(to)}>+</button></div>`;
+  }
+  function byHtml(b) {
+    if (b[2] === "off") return "";
+    return `<label class="opt bytoggle"><input type="checkbox" class="bychk"${b[3] ? " checked" : ""}><span><b>${esc(tr("Warm by {time}", { time: hm(b[0]) }))}</b><br><span class="hint">${esc(tr("Starts early, as late as the room's learned warm-up allows"))}</span></span></label>`;
+  }
+  function setBy(b, on) {
+    if (on && b[2] !== "off") b[3] = true;
+    else b.length = 3;
+  }
+  function wireBy(d, b, render) {
+    const chk = d.querySelector(".bytoggle .bychk");
+    if (chk)
+      chk.addEventListener("change", () => {
+        setBy(b, chk.checked);
+        render();
+      });
+  }
+  function nearestPoint(blocks, m0, reach) {
+    let k = -1;
+    let best = reach;
+    blocks.forEach(([a], i) => {
+      if (i > 0 && Math.abs(a - m0) <= best) {
+        best = Math.abs(a - m0);
+        k = i;
+      }
+    });
+    return k;
+  }
+  function laneIndexAt(lanes, y, fallback) {
+    let best = fallback;
+    let dist = Infinity;
+    lanes.forEach((l, i) => {
+      const r = l.getBoundingClientRect();
+      const dd = y < r.top ? r.top - y : y > r.top + r.height ? y - r.top - r.height : 0;
+      if (dd < dist) {
+        dist = dd;
+        best = i;
+      }
+    });
+    return best;
+  }
+  function capturePointer(el, ev) {
+    if (!el.setPointerCapture || ev.pointerId === void 0) return;
+    try {
+      el.setPointerCapture(ev.pointerId);
+    } catch {
+    }
+  }
+  function laterTime(h) {
+    const d = new Date(Date.now() + h * 36e5);
+    return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+  var hoursText = (h) => {
+    const n = fmt(h, 1).replace(/\.0$/, "");
+    return h === 1 ? tr("{n} hour", { n }) : tr("{n} hours", { n });
+  };
+  function manualBack(m, P, isOff, a) {
+    if (!m) return isOff ? tr("off") : `${fmt(a.temperature)}°`;
+    if (!m.restore.on) return tr("off");
+    return m.restore.preset ? P[m.restore.preset]?.name ?? m.restore.preset : `${fmt(m.restore.target)}°`;
+  }
+  function listPointsHtml(blocks, options, P) {
+    return blocks.map(
+      ([a, , p, by], i) => `<div class="pt" data-i="${esc(i)}">
+          <input type="time" step="900" aria-label="${esc(tr("Time"))}" value="${hm(a)}"${i === 0 ? " disabled" : ""}>
+          <select aria-label="${esc(tr("Preset"))}">${options.map((k) => `<option value="${esc(k)}"${k === p ? " selected" : ""}>${esc(P[k].name)}${k !== "off" && P[k].temperature === null ? esc(` (${tr("not used: Off")})`) : ""}</option>`).join("")}</select>
+          <label class="by" title="${esc(tr("Warm by this time: the room starts early"))}"><input type="checkbox" class="bychk"${by ? " checked" : ""}${p === "off" ? " disabled" : ""}>${esc(tr("by"))}</label>
+          <button class="rm" aria-label="${esc(tr("Remove switch point"))}"${i === 0 ? " disabled" : ""}><ha-icon icon="mdi:close"></ha-icon></button></div>`
+    ).join("");
+  }
+  var editable = (s) => !!s && s.attributes.schedule_state !== void 0 && s.attributes.schedule_state !== "blocked";
+  var dayPct = (m) => `${Math.max(0, Math.min(1440, m)) / 1440 * 100}%`;
 
   // src/dialogs.js
   var DialogsMixin = {
@@ -1043,10 +1515,10 @@
     },
     _head(title, sub) {
       return `<div class="dhead"><div><div class="dtitle">${esc(title)}</div><div class="dsub">${esc(sub || "")}</div></div>
-      <button class="dclose" aria-label="Close"><ha-icon icon="mdi:close"></ha-icon></button></div>`;
+      <button class="dclose" aria-label="${esc(tr("Close"))}"><ha-icon icon="mdi:close"></ha-icon></button></div>`;
     },
     _opt(name, value, title, small, checked) {
-      return `<label class="opt"><input type="radio" name="${name}" value="${esc(value)}"${checked ? " checked" : ""}><span><b>${esc(title)}</b>${small ? `<small>${esc(small)}</small>` : ""}</span></label>`;
+      return `<label class="opt"><input type="radio" name="${esc(name)}" value="${esc(value)}"${checked ? " checked" : ""}><span><b>${esc(title)}</b>${small ? `<small>${esc(small)}</small>` : ""}</span></label>`;
     },
     // "Keep this until" (set_override): on a room with a schedule until a
     // schedule change, with scheduling off for the room's own time.
@@ -1076,44 +1548,49 @@
     _keepUntilHtml(r, a) {
       const P = presetMap(a);
       const nc = a.next_change;
-      const past = (h) => nc && new Date(nc.at) < new Date(Date.now() + h * 36e5) ? `, past the ${hhmm(nc.at)} change` : "";
+      const past = (h) => nc && new Date(nc.at) < new Date(Date.now() + h * 36e5) ? `, ${tr("past the {time} change", { time: hhmm(nc.at) })}` : "";
       const o = a.override;
-      const says = nc ? `Schedule says ${P[a.preset_mode] ? P[a.preset_mode].name : ""} until ${hhmm(nc.at)}` : "Follows its schedule";
-      const next = nc ? `${P[nc.preset] ? P[nc.preset].name : nc.preset} at ${hhmm(nc.at)}` : "";
+      const says = nc ? tr("Schedule says {preset} until {time}", {
+        preset: P[a.preset_mode] ? P[a.preset_mode].name : "",
+        time: hhmm(nc.at)
+      }) : tr("Follows its schedule");
+      const next = nc ? tr("{preset} at {time}", { preset: P[nc.preset] ? P[nc.preset].name : nc.preset, time: hhmm(nc.at) }) : "";
+      const until = (h) => tr("until {time}", { time: laterTime(h) }) + past(h);
       return `${this._head(r.room.label, says)}${this._dset(a)}
-        <fieldset><legend>Keep this until</legend>
-          ${this._opt("until", "next_change", "Next schedule change", next, !o || !!o.until)}
-          ${this._opt("until", "1", "1 hour", `until ${laterTime(1)}${past(1)}`, false)}
-          ${this._opt("until", "3", "3 hours", `until ${laterTime(3)}${past(3)}`, false)}
-          ${this._opt("until", "permanent", "Until I change it", "schedule off for this room until Back to schedule", !!o && !o.until)}
+        <fieldset><legend>${esc(tr("Keep this until"))}</legend>
+          ${this._opt("until", "next_change", tr("Next schedule change"), next, !o || !!o.until)}
+          ${this._opt("until", "1", tr("{n} hour", { n: 1 }), until(1), false)}
+          ${this._opt("until", "3", tr("{n} hours", { n: 3 }), until(3), false)}
+          ${this._opt("until", "permanent", tr("Until I change it"), tr("schedule off for this room until Back to schedule"), !!o && !o.until)}
         </fieldset>
-        <label class="opt"><input type="checkbox" class="keep"${o && o.keep_when_away ? " checked" : ""}><span><b>Keep when everyone is away</b>
-          <small>Off: this change ends when the house goes away. On: for a visitor Home Assistant doesn't track.</small></span></label>
-        <div class="dbtns"><button class="btn back">Back to schedule</button><button class="btn primary set"></button></div>`;
+        <label class="opt"><input type="checkbox" class="keep"${o && o.keep_when_away ? " checked" : ""}><span><b>${esc(tr("Keep when everyone is away"))}</b>
+          <small>${esc(tr("Off: this change ends when the house goes away. On: for a visitor Home Assistant doesn't track."))}</small></span></label>
+        <div class="dbtns"><button class="btn back">${esc(tr("Back to schedule"))}</button><button class="btn primary set"></button></div>`;
     },
     // Scheduling off: the change ends after the room's own time, then the room goes back
     _keepForHtml(r, a, isOff) {
       const m = a.manual;
       const own = num(a.manual_change_hours) ?? 3;
       const back = manualBack(m, presetMap(a), isOff, a);
-      const sub = m && m.until ? `Changed by hand until ${this._when(m.until)}, then ${back}` : "Scheduling off · you control it";
-      const choices = own > 0 ? [["next_change", `${hoursText(own)}`, `the room setting · until ${laterTime(own)}`]] : [];
-      [1, 3].filter((h) => h !== own).forEach((h) => choices.push([String(h), hoursText(h), `until ${laterTime(h)}`]));
+      const sub = m && m.until ? tr("Changed by hand until {time}, then {back}", { time: this._when(m.until), back }) : tr("Scheduling off · you control it");
+      const until = (h) => tr("until {time}", { time: laterTime(h) });
+      const choices = own > 0 ? [["next_change", hoursText(own), `${tr("the room setting")} · ${until(own)}`]] : [];
+      [1, 3].filter((h) => h !== own).forEach((h) => choices.push([String(h), hoursText(h), until(h)]));
       const untilChanged = !!m && !m.until;
       return `${this._head(r.room.label, sub)}${this._dset(a)}
-        <fieldset><legend>Keep this for</legend>
+        <fieldset><legend>${esc(tr("Keep this for"))}</legend>
           ${choices.map(([v, t, small], i) => this._opt("until", v, t, small, i === 0 && !untilChanged)).join("")}
-          ${this._opt("until", "permanent", "Until I change it", "no end: the room keeps this", own <= 0 || untilChanged)}
+          ${this._opt("until", "permanent", tr("Until I change it"), tr("no end: the room keeps this"), own <= 0 || untilChanged)}
         </fieldset>
-        <div class="hint">Then the room goes back to ${esc(back)}. Above the room temperature turns the room on.</div>
-        <div class="dbtns">${m ? '<button class="btn back">Back now</button>' : ""}<button class="btn primary set"></button></div>`;
+        <div class="hint">${esc(tr("Then the room goes back to {back}. Above the room temperature turns the room on.", { back }))}</div>
+        <div class="dbtns">${m ? `<button class="btn back">${esc(tr("Back now"))}</button>` : ""}<button class="btn primary set"></button></div>`;
     },
     _wireTarget(d, t) {
       const input = d.querySelector(".dv input");
       const clamp = (v) => Math.round(Math.min(t.max, Math.max(t.min, Math.round(v / t.step) * t.step)) * 100) / 100;
       const show = () => {
         if (document.activeElement !== input) input.value = fmt(t.value);
-        d.querySelector(".set").textContent = t.isOff && t.value > num(t.a.current_temperature) ? `Heat to ${fmt(t.value)}°` : `Set ${fmt(t.value)}°`;
+        d.querySelector(".set").textContent = t.isOff && t.value > num(t.a.current_temperature) ? tr("Heat to {temp}°", { temp: fmt(t.value) }) : tr("Set {temp}°", { temp: fmt(t.value) });
       };
       const move = (dir) => {
         t.value = clamp(t.value + dir * t.step);
@@ -1157,9 +1634,9 @@
     },
     // The value of the target dialog: − or + (hold repeats) around a value you can type
     _dset(a) {
-      return `<div class="dset"><button class="adj ddown" aria-label="Lower target"><ha-icon icon="mdi:minus"></ha-icon></button>
-      <div class="dval"><label class="dv"><input type="text" inputmode="decimal" enterkeyhint="done" aria-label="Target temperature"><span>°</span></label><small>now ${fmt(a.current_temperature)}°</small></div>
-      <button class="adj dup" aria-label="Raise target"><ha-icon icon="mdi:plus"></ha-icon></button></div>`;
+      return `<div class="dset"><button class="adj ddown" aria-label="${esc(tr("Lower target"))}"><ha-icon icon="mdi:minus"></ha-icon></button>
+      <div class="dval"><label class="dv"><input type="text" inputmode="decimal" enterkeyhint="done" aria-label="${esc(tr("Target temperature"))}"><span>°</span></label><small>${esc(tr("now {temp}°", { temp: fmt(a.current_temperature) }))}</small></div>
+      <button class="adj dup" aria-label="${esc(tr("Raise target"))}"><ha-icon icon="mdi:plus"></ha-icon></button></div>`;
     },
     // Every room without a schedule, also the ones this card doesn't list
     // (a card with `thermostats`), each with Make schedule and Scheduling off.
@@ -1169,12 +1646,12 @@
         return t && t.attributes.schedule_state === "none";
       });
       if (!rooms.length) return this._closeDialog();
-      const html = `${this._head("Rooms without a schedule", "Each holds the Temperature without schedule until you choose")}
+      const html = `${this._head(tr("Rooms without a schedule"), tr("Each holds the Temperature without schedule until you choose"))}
       <div class="lanes">${rooms.map(
         (r) => `<div class="dbtns" style="align-items:center"><span style="flex:1;font-weight:500">${esc(r.label)}</span>
-        <button class="btn primary make" data-e="${esc(r.entity)}" style="flex:none">Make schedule</button><button class="btn mine" data-e="${esc(r.entity)}" style="flex:none">Scheduling off</button></div>`
+        <button class="btn primary make" data-e="${esc(r.entity)}" style="flex:none">${esc(tr("Make schedule"))}</button><button class="btn mine" data-e="${esc(r.entity)}" style="flex:none">${esc(tr("Scheduling off"))}</button></div>`
       ).join("")}</div>
-      <div class="hint">Make schedule starts with Eco, Warm 07:00 to 22:00, Eco, every day. Scheduling off: the room is yours, with presets and targets set by hand.</div>`;
+      <div class="hint">${esc(tr("Make schedule starts with Eco, Warm 07:00 to 22:00, Eco, every day. Scheduling off: the room is yours, with presets and targets set by hand."))}</div>`;
       this._openDialog(html, (d) => {
         d.querySelectorAll(".make").forEach(
           (b) => b.addEventListener("click", () => this._makeDialog(b.dataset.e, () => this._noSchedDialog()))
@@ -1200,11 +1677,17 @@
       const P = presetMap(s.attributes);
       const blocks = weekBlocks(defaultWeek())[0];
       const t = (p) => P[p] && P[p].temperature !== null ? ` ${fmt(P[p].temperature)}°` : "";
-      const html = `${this._head(r.room.label, "Start with this day, every day; change it in the Week view later.")}
+      const html = `${this._head(r.room.label, tr("Start with this day, every day; change it in the Week view later."))}
       <div><div class="bar" style="height:22px;cursor:default">${this._bars(blocks, P)}</div>
         <div class="ticks" style="margin-left:0"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div></div>
-      <div class="hint">${esc(P.eco ? P.eco.name : "Eco")}${t("eco")} until 07:00, ${esc(P.warm ? P.warm.name : "Warm")}${t("warm")} until 22:00, then ${esc(P.eco ? P.eco.name : "Eco")} again.</div>
-      <div class="dbtns"><button class="btn cancel">Cancel</button><button class="btn primary save">Save schedule</button></div>`;
+      <div class="hint">${esc(
+        tr("{eco} until 07:00, {warm} until 22:00, then {eco2} again.", {
+          eco: `${P.eco ? P.eco.name : "Eco"}${t("eco")}`,
+          warm: `${P.warm ? P.warm.name : "Warm"}${t("warm")}`,
+          eco2: P.eco ? P.eco.name : "Eco"
+        })
+      )}</div>
+      <div class="dbtns"><button class="btn cancel">${esc(tr("Cancel"))}</button><button class="btn primary save">${esc(tr("Save schedule"))}</button></div>`;
       this._openDialog(html, (d) => {
         d.querySelector(".cancel").addEventListener("click", () => this._closeDialog());
         d.querySelector(".save").addEventListener("click", async () => {
@@ -1222,12 +1705,12 @@
       const on = gs.state === "on";
       const end = new Date(Date.now() + 24 * 36e5);
       const local = `${end.getFullYear()}-${pad(end.getMonth() + 1)}-${pad(end.getDate())}T${pad(end.getHours())}:00`;
-      const html = `${this._head("Someone is home", "For visitors Home Assistant doesn't track. Presence is ignored and every room follows its schedule, as if you were home.")}
-      <fieldset><legend>Ends</legend>
-        ${this._opt("ends", "off", "Until I turn it off", "stays on when you come home and leave again", true)}
-        <label class="opt"><input type="radio" name="ends" value="at"><span><b>At a set time</b><input type="datetime-local" class="at" value="${local}"></span></label>
+      const html = `${this._head(tr("Someone is home"), tr("For visitors Home Assistant doesn't track. Presence is ignored and every room follows its schedule, as if you were home."))}
+      <fieldset><legend>${esc(tr("Ends"))}</legend>
+        ${this._opt("ends", "off", tr("Until I turn it off"), tr("stays on when you come home and leave again"), true)}
+        <label class="opt"><input type="radio" name="ends" value="at"><span><b>${esc(tr("At a set time"))}</b><input type="datetime-local" class="at" value="${esc(local)}"></span></label>
       </fieldset>
-      <div class="dbtns">${on ? `<button class="btn stop">Turn off</button>` : ""}<button class="btn primary start">${on ? "Save" : "Start guest mode"}</button></div>`;
+      <div class="dbtns">${on ? `<button class="btn stop">${esc(tr("Turn off"))}</button>` : ""}<button class="btn primary start">${esc(on ? tr("Save") : tr("Start guest mode"))}</button></div>`;
       this._openDialog(html, (d) => {
         const stop = d.querySelector(".stop");
         if (stop)
@@ -1305,6 +1788,113 @@
     }
   };
 
+  // src/learning-model.js
+  var OUTDOOR_BANDS = [
+    ["below_0", -Infinity, 0],
+    ["0_8", 0, 8],
+    ["8_15", 8, 15],
+    ["above_15", 15, Infinity]
+  ];
+  var BAND_LABELS = {
+    below_0: trMark("below 0°"),
+    "0_8": trMark("0–8°"),
+    "8_15": trMark("8–15°"),
+    above_15: trMark("above 15°")
+  };
+  var STEADY_BAND = 0.1;
+  var NIGHT_TARGET = 0.3;
+  var NIGHTS_PROVEN = 30;
+  var MODEL_DAYS = 60;
+  var NIGHT_DAYS = 120;
+  var median = (list) => {
+    const s = [...list].sort((a, b) => a - b);
+    const m = s.length >> 1;
+    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  };
+  function outdoorScale(values) {
+    const v = values.filter((x) => x !== null);
+    const lo = Math.min(-5, ...v.map((x) => Math.floor(x / 5) * 5));
+    const hi = Math.max(15, ...v.map((x) => Math.ceil(x / 5) * 5));
+    return [lo, hi];
+  }
+  function niceMax(values, step, min) {
+    return Math.max(min, Math.ceil(Math.max(0, ...values) / step) * step);
+  }
+  function warmUpPoints(records) {
+    return records.filter((r) => !isTopUp(r) && num(r.rise_min) !== null && num(r.outdoor_avg) !== null).map((r) => ({ r, x: Number(r.outdoor_avg), y: Number(r.rise_min), used: !!r.valid }));
+  }
+  function modelLines(heatUp) {
+    const by = {};
+    heatUp.forEach((rec) => {
+      const m = num(rec.prediction && rec.prediction.reach_min);
+      if (m !== null && rec.band) (by[rec.band] = by[rec.band] || []).push(m);
+    });
+    return OUTDOOR_BANDS.filter(([k]) => by[k]).map(([k, from, to]) => ({ band: k, from, to, y: median(by[k]) }));
+  }
+  function overshootBars(records) {
+    const bars = records.filter((r) => r.valid && !isTopUp(r) && !r.shadow && num(r.overshoot) !== null).sort((a, b) => String(a.start).localeCompare(String(b.start)));
+    const changes = [];
+    bars.forEach((r, i) => {
+      const p = bars[i - 1];
+      if (!p) return;
+      for (const [key, name] of [
+        ["ki", "Ki"],
+        ["kp", "Kp"]
+      ]) {
+        const a = num(p.params && p.params[key]);
+        const b = num(r.params && r.params[key]);
+        if (a !== null && b !== null && a !== b) {
+          changes.push({ at: i, name, from: a, to: b });
+          return;
+        }
+      }
+    });
+    return { bars, changes };
+  }
+  function sinceChange(bars, changes) {
+    if (!changes.length) return null;
+    const at = changes[changes.length - 1].at;
+    const avg = (list) => list.length ? list.reduce((s, r) => s + Number(r.overshoot), 0) / list.length : null;
+    const after = bars.slice(at);
+    const before = bars.slice(0, at);
+    return { n: after.length, avg: avg(after), before: avg(before) };
+  }
+  function nightErrors(nights) {
+    return nights.filter((n) => n.valid && num(n.prediction_error) !== null).sort((a, b) => String(a.start).localeCompare(String(b.start))).slice(-NIGHTS_PROVEN);
+  }
+  function nightStats(nights) {
+    if (!nights.length) return null;
+    const abs = nights.map((n) => Math.abs(Number(n.prediction_error)));
+    return { avg: abs.reduce((s, v) => s + v, 0) / abs.length, worst: Math.max(...abs) };
+  }
+  function curvePoints(curve, warmUps) {
+    const outdoor = {};
+    warmUps.forEach((r) => {
+      if (num(r.outdoor_avg) !== null) outdoor[r.start] = Number(r.outdoor_avg);
+    });
+    const pts = curve.filter((r) => num(r.hold_flow) !== null && outdoor[r.start] !== void 0).map((r) => ({ r, x: outdoor[r.start], y: Number(r.hold_flow) }));
+    return { pts, line: fitLine(pts) };
+  }
+  function fitLine(pts) {
+    const n = pts.length;
+    if (n < 3) return null;
+    const mx = pts.reduce((s, p) => s + p.x, 0) / n;
+    const my = pts.reduce((s, p) => s + p.y, 0) / n;
+    const sxx = pts.reduce((s, p) => s + (p.x - mx) ** 2, 0);
+    if (sxx < 1) return null;
+    const slope = pts.reduce((s, p) => s + (p.x - mx) * (p.y - my), 0) / sxx;
+    return { slope, at: (x) => my + slope * (x - mx) };
+  }
+  function progressOf(text, pattern) {
+    const m = String(text || "").match(pattern);
+    return m ? [Number(m[1]), Number(m[2])] : null;
+  }
+  var PROGRESS_PATTERNS = {
+    gas: /(\d+) of (\d+) days/,
+    night: /(\d+) of (\d+) predicted nights/,
+    pid: /(\d+) of (\d+) outdoor bands/
+  };
+
   // src/learning.js
   var LearningMixin = {
     _learningEntities() {
@@ -1323,13 +1913,14 @@
       const entries = dev && dev.config_entries || [];
       return entries.length === 1 ? entries[0] : null;
     },
-    // The warm-ups of the last days, through get_learning_history. Fetched again after every learning
-    // event and every change of the warm-up sensor, so a finished warm-up shows up.
+    // The records behind the graphs, through get_learning_history: the warm-ups of the last days (without
+    // them there is nothing to show), and the heat-up model, nights and heating curve over longer. Fetched
+    // again after every learning event and every change of the warm-up sensor, so a finished warm-up shows up.
     async _fetchHistory(L) {
-      const data = { kind: "warm_ups", days: HISTORY_DAYS };
       const entry = this._entryOf(L.progress);
-      if (entry) data.config_entry_id = entry;
-      try {
+      const ask = async (kind, days) => {
+        const data = { kind, days };
+        if (entry) data.config_entry_id = entry;
         const res = await this._hass.callWS({
           type: "call_service",
           domain: INTEGRATION,
@@ -1337,7 +1928,17 @@
           service_data: data,
           return_response: true
         });
-        this._history = { records: res && res.response && res.response.records || [] };
+        return res && res.response && res.response.records || [];
+      };
+      const soft = (kind, days) => ask(kind, days).catch(() => []);
+      try {
+        const [records, heatUp, nights, curve] = await Promise.all([
+          ask("warm_ups", Math.max(HISTORY_DAYS, MODEL_DAYS)),
+          soft("heat_up", MODEL_DAYS),
+          soft("nights", NIGHT_DAYS),
+          soft("heating_curve", MODEL_DAYS)
+        ]);
+        this._history = { records, heatUp, nights, curve };
       } catch (err) {
         this._history = { error: err && err.message || String(err) };
       }
@@ -1361,84 +1962,285 @@
       if (key === this._learnKey) return;
       this._learnKey = key;
       const box = this._el.learnv;
+      this._learnDetail = {};
       box.innerHTML = `
-      <div class="lsec"><h4>Now</h4>${this._learnNow(L)}</div>
-      <div class="lsec"><h4>Progress</h4>${this._learnProgress(L)}</div>
-      <div class="lsec"><h4>Warm-ups, last ${HISTORY_DAYS} days</h4>${this._learnHistory()}</div>
+      <div class="lsec"><h4>${esc(tr("Now"))}</h4>${this._learnNow(L)}</div>
+      <div class="lsec"><h4>${esc(tr("Progress to proven"))}</h4>${this._learnProgress(L)}</div>
+      ${this._learnGraphsHtml()}
       ${this._learnModels(L)}`;
       box.querySelectorAll("[data-e]").forEach((el) => el.addEventListener("click", () => this._moreInfo(el.dataset.e)));
+      box.querySelectorAll("[data-g]").forEach(
+        (el) => el.addEventListener("click", () => {
+          const out = box.querySelector(`.ldetail[data-g="${el.dataset.g}"]`);
+          if (out) out.textContent = this._learnDetail[el.dataset.g][Number(el.dataset.i)] || "";
+        })
+      );
     },
     _learnLine(entityId, icon, main, sub) {
-      return `<div class="litem" role="button" data-e="${esc(entityId)}"><ha-icon icon="${icon}"></ha-icon><span>${esc(main)}${sub ? `<small>${esc(sub)}</small>` : ""}</span></div>`;
+      return `<div class="litem" role="button" data-e="${esc(entityId)}"><ha-icon icon="${esc(icon)}"></ha-icon><span>${esc(main)}${sub ? `<small>${esc(sub)}</small>` : ""}</span></div>`;
     },
     _learnNow(L) {
       const lines = [];
       const wu = this._state(L.warm_up);
       if (wu) {
         const a = wu.attributes;
-        let text = "No warm-up right now";
+        let text = tr("No warm-up right now");
         if (wu.state === "warming_up")
-          text = `${a.room} warming up from ${fmt(a.start_temperature)}° to ${fmt(a.target)}° since ${hhmm(a.start)}`;
-        else if (wu.state === "watching") text = `${a.room} on target, watching the overshoot`;
+          text = tr("{room} warming up from {from}° to {to}° since {time}", {
+            room: a.room,
+            from: fmt(a.start_temperature),
+            to: fmt(a.target),
+            time: hhmm(a.start)
+          });
+        else if (wu.state === "watching") text = tr("{room} on target, watching the overshoot", { room: a.room });
         lines.push(this._learnLine(L.warm_up, "mdi:radiator", text));
       }
       const adv = this._state(L.advice);
       if (adv) {
         const check = adv.attributes.check;
-        lines.push(this._learnLine(L.advice, "mdi:tune-variant", `PID advice: ${adv.state}`, check ? String(check) : ""));
+        lines.push(
+          this._learnLine(
+            L.advice,
+            "mdi:tune-variant",
+            tr("PID advice: {advice}", { advice: adv.state }),
+            check ? String(check) : ""
+          )
+        );
       }
       const night = this._state(L.night);
       if (night) {
         const err = num(night.attributes.last_error);
-        const sub = err === null ? "" : `Last night ended ${fmt(Math.abs(err))}° ${err >= 0 ? "above" : "below"} the prediction`;
-        const main = /^\d\d:\d\d$/.test(night.state) ? `Night model: start the morning warm-up at ${night.state}` : `Night model: ${night.state}`;
+        const sub = err === null ? "" : err >= 0 ? tr("Last night ended {n}° above the prediction", { n: fmt(Math.abs(err)) }) : tr("Last night ended {n}° below the prediction", { n: fmt(Math.abs(err)) });
+        const main = /^\d\d:\d\d$/.test(night.state) ? tr("Night model: start the morning warm-up at {time}", { time: night.state }) : tr("Night model: {state}", { state: night.state });
         lines.push(this._learnLine(L.night, "mdi:weather-night", main, sub));
       }
       return lines.join("");
     },
+    // Progress to proven: a bar per feature, the count from its text; tap for the text itself.
     _learnProgress(L) {
       const pr = this._state(L.progress);
       const a = pr ? pr.attributes : {};
       return LEARN_FEATURES.filter(([k]) => a[k]).map(([k, name]) => {
         const f = a[k];
-        return `<div class="litem${f.proven ? " proven" : ""}" role="button" data-e="${esc(L.progress)}"><ha-icon icon="${f.proven ? "mdi:check-circle" : "mdi:progress-clock"}"></ha-icon><span>${esc(name)} · ${f.proven ? "proven" : "learning"}${f.text ? `<small>${esc(f.text)}</small>` : ""}</span></div>`;
+        const n = progressOf(f.text, PROGRESS_PATTERNS[k]);
+        const done = n ? Math.min(100, n[1] ? n[0] / n[1] * 100 : 0) : f.proven ? 100 : 0;
+        const value = f.proven ? tr("proven") : n ? `${n[0]}/${n[1]}` : tr("learning");
+        return `<div class="lbar${f.proven ? " proven" : ""}" role="button" data-e="${esc(L.progress)}" title="${esc(f.text || "")}"><span>${esc(tr(name))}</span><i class="trk"><b style="width:${done.toFixed(1)}%"></b></i><small>${esc(value)}</small></div>`;
       }).join("");
     },
-    _learnHistory() {
+    // The graphs: each with a heading, the chart and a one-line caption.
+    _learnGraphsHtml() {
       const h = this._history;
-      if (!h) return `<div class="hint">Loading…</div>`;
-      if (h.error) return `<div class="hint">Couldn't load the warm-ups: ${esc(h.error)}</div>`;
-      if (!h.records.length) return `<div class="hint">No warm-ups recorded yet.</div>`;
-      const recs = h.records;
-      const topUps = recs.filter(isTopUp).length;
-      const used = recs.filter((r) => r.valid && !isTopUp(r)).length;
-      const head = `<div class="dsub">${plural(recs.length - topUps, "warm-up")} (${used} used for the advice), ${plural(topUps, "top-up")}</div>`;
-      const rows = recs.slice(-HISTORY_ROWS).reverse().map((r) => {
-        const kind = isTopUp(r) ? "Top-up" : "Warm-up";
-        let detail;
-        if (!r.valid) detail = skipDetail(r.invalid_reasons || []);
-        else {
-          const over = num(r.overshoot);
-          let text = `${fmt(r.start_temp)}° to ${fmt(r.target)}° in ${r.rise_min} min`;
-          if (over !== null) text += ` · overshoot ${over >= 0 ? "+" : ""}${fmt(over)}°`;
-          detail = `<small>${esc(text)}</small>`;
-        }
-        return `<div class="wrow${r.valid ? "" : " skip"}"><b>${esc(dayTime(r.start))}</b><span>${esc(r.area || "")} · ${kind}${detail}</span></div>`;
-      }).join("");
-      return head + rows;
+      if (!h) return `<div class="hint">${esc(tr("Loading…"))}</div>`;
+      if (h.error) return `<div class="hint">${esc(tr("Couldn't load the warm-ups: {error}", { error: h.error }))}</div>`;
+      if (!h.records.length) return `<div class="hint">${esc(tr("No warm-ups recorded yet."))}</div>`;
+      return [
+        this._warmUpGraphHtml(h),
+        this._overshootGraphHtml(h),
+        this._nightGraphHtml(h),
+        this._curveGraphHtml(h)
+      ].join("");
     },
+    _lsecHtml(title, right, body, caption, g) {
+      return `<div class="lsec"><h4 class="lh"><span>${esc(title)}</span><em>${esc(right)}</em></h4>${body}<div class="dsub">${esc(caption)}</div>${g ? `<div class="dsub ldetail" data-g="${esc(g)}" aria-live="polite"></div>` : ""}</div>`;
+    },
+    // A plot: y axis left, the area with its parts, x ticks under it.
+    _lplotHtml(yLabels, area, ticks) {
+      const axis = yLabels.map((t) => `<span>${esc(t)}</span>`).join("");
+      return `<div class="blane"><div class="baxis">${axis}</div><div class="bchart lplot">${area}</div></div><div class="ticks">${ticks.map((t) => `<span>${esc(t)}</span>`).join("")}</div>`;
+    },
+    _shortDate(iso) {
+      const d = new Date(iso);
+      return isNaN(d.getTime()) ? "" : d.toLocaleDateString(dateLocale(), { day: "numeric", month: "short" });
+    },
+    _warmUpGraphHtml(h) {
+      const pts = warmUpPoints(h.records.filter((r) => Date.now() - new Date(r.start).getTime() < HISTORY_DAYS * 864e5));
+      if (!pts.length)
+        return `<div class="lsec"><h4>${esc(tr("Minutes to target vs outdoor °C"))}</h4><div class="hint">${esc(tr("No warm-ups with an outdoor temperature yet."))}</div></div>`;
+      const [x0, x1] = outdoorScale(pts.map((p) => p.x));
+      const y1 = niceMax(
+        pts.map((p) => p.y),
+        30,
+        60
+      );
+      const px = (x) => (Math.min(x1, Math.max(x0, x)) - x0) / (x1 - x0) * 100;
+      const py = (y) => (y1 - y) / y1 * 100;
+      const rooms = [...new Set(pts.map((p) => p.r.area || ""))].sort();
+      const color = (area2) => PALETTE[rooms.indexOf(area2) % PALETTE.length];
+      const models = modelLines(h.heatUp);
+      const bands = OUTDOOR_BANDS.filter(([, a, b]) => b > x0 && a < x1).map(([k, a, b], i) => {
+        const l = px(a === -Infinity ? x0 : a);
+        const w = px(b === Infinity ? x1 : b) - l;
+        return `<i class="band${i % 2 ? " alt" : ""}" style="left:${l.toFixed(2)}%;width:${w.toFixed(2)}%"><small>${esc(tr(BAND_LABELS[k]))}</small></i>`;
+      }).join("");
+      const lines = models.map(
+        (m) => `<path class="mdl" d="M${px(m.from).toFixed(2)} ${py(m.y).toFixed(2)}H${px(m.to).toFixed(2)}" vector-effect="non-scaling-stroke"></path>`
+      ).join("");
+      this._learnDetail.warm = [];
+      const dots = pts.map((p, i) => {
+        const r = p.r;
+        const when = dayTime(r.start);
+        let text = `${when} · ${r.area || ""}: ${tr("{from}° to {to}° in {min} min", { from: fmt(r.start_temp), to: fmt(r.target), min: r.rise_min })}`;
+        const over = num(r.overshoot);
+        if (over !== null) text += ` · ${tr("overshoot")} ${over >= 0 ? "+" : ""}${fmt(over)}°`;
+        text += ` · ${tr("{n}° outside", { n: fmt(p.x) })}`;
+        if (!p.used) text += `. ${skipText(r.invalid_reasons || [])}`;
+        this._learnDetail.warm.push(text);
+        return `<button class="dot${p.used ? "" : " hollow"}" data-g="warm" data-i="${esc(i)}" style="left:${px(p.x).toFixed(2)}%;top:${py(p.y).toFixed(2)}%;--c:${esc(color(r.area || ""))}" aria-label="${esc(text)}"></button>`;
+      }).join("");
+      const area = `${bands}<svg viewBox="0 0 100 100" preserveAspectRatio="none">${lines}</svg>${dots}`;
+      const ticks = [];
+      for (let x = x0; x <= x1; x += 5) ticks.push(String(x));
+      const legend = `<div class="blegend">${rooms.map((a) => `<span class="lg"><i class="dotkey" style="--c:${esc(color(a))}"></i>${esc(a)}</span>`).join("")}<span class="lg"><i class="dotkey hollow"></i>${esc(tr("Not used"))}</span>${models.length ? `<span class="lg"><i class="set"></i>${esc(tr("Model"))}</span>` : ""}</div>`;
+      const body = this._lplotHtml([y1, Math.round(y1 / 2), 0], area, ticks) + legend;
+      return this._lsecHtml(
+        tr("Minutes to target vs outdoor °C"),
+        tr("{n} days", { n: HISTORY_DAYS }),
+        body,
+        tr("Colder outside, longer warm-ups. Tap a dot for that warm-up."),
+        "warm"
+      );
+    },
+    _overshootGraphHtml(h) {
+      const { bars, changes } = overshootBars(
+        h.records.filter((r) => Date.now() - new Date(r.start).getTime() < HISTORY_DAYS * 864e5)
+      );
+      const title = tr("Overshoot per warm-up");
+      if (!bars.length)
+        return `<div class="lsec"><h4>${esc(title)}</h4><div class="hint">${esc(tr("No warm-ups with an overshoot yet."))}</div></div>`;
+      const vals = bars.map((r) => Number(r.overshoot));
+      const hi = niceMax(vals, 0.2, 0.4);
+      const lo = Math.min(-0.2, Math.floor(Math.min(...vals) / 0.2) * 0.2);
+      const py = (v) => (hi - v) / (hi - lo) * 100;
+      const slot = 100 / bars.length;
+      this._learnDetail.over = [];
+      const cols = bars.map((r, i) => {
+        const v = Number(r.overshoot);
+        const top = v >= 0 ? py(v) : py(0);
+        const height = Math.abs(py(v) - py(0));
+        const ki = num(r.params && r.params.ki);
+        const text = `${dayTime(r.start)} · ${r.area || ""}: ${tr("overshoot")} ${v >= 0 ? "+" : ""}${fmt(v)}°${ki !== null ? ` · Ki ${fmt(ki, 2)}` : ""}`;
+        this._learnDetail.over.push(text);
+        return `<button class="obar" data-g="over" data-i="${esc(i)}" style="left:${(i * slot + slot * 0.2).toFixed(2)}%;width:${(slot * 0.6).toFixed(2)}%;top:${top.toFixed(2)}%;height:${height.toFixed(2)}%" aria-label="${esc(text)}"></button>`;
+      }).join("");
+      const steady = `<i class="steady" style="top:${py(STEADY_BAND).toFixed(2)}%;height:${(Number(py(-STEADY_BAND)) - Number(py(STEADY_BAND))).toFixed(2)}%"><small>${esc(tr("steady ±{n}°", { n: STEADY_BAND }))}</small></i>`;
+      const marks = changes.map((c2, i) => {
+        const label = i === changes.length - 1 ? `<small>${esc(`${c2.name} ${fmt(c2.from, 2)} → ${fmt(c2.to, 2)}`)}</small>` : "";
+        return `<b class="mark" style="left:${(c2.at * slot).toFixed(2)}%">${label}</b>`;
+      }).join("");
+      const last = bars[bars.length - 1];
+      const ticks = [this._shortDate(bars[0].start), this._shortDate(last.start)];
+      const labels = [hi, (hi + lo) / 2, lo].map((v) => fmt(v));
+      const since = sinceChange(bars, changes);
+      const c = changes[changes.length - 1];
+      const caption = since ? tr("Since {name} {from} → {to}: {count}, average overshoot {avg}° (before: {before}°).", {
+        name: c.name,
+        from: fmt(c.from, 2),
+        to: fmt(c.to, 2),
+        count: trPlural(since.n, "{n} warm-up", "{n} warm-ups"),
+        avg: fmt(since.avg),
+        before: fmt(since.before)
+      }) : tr("Average overshoot {avg}° over {count}; steady is within ±{band}°.", {
+        avg: fmt(vals.reduce((s, v) => s + v, 0) / vals.length),
+        count: trPlural(bars.length, "{n} warm-up", "{n} warm-ups"),
+        band: STEADY_BAND
+      });
+      return this._lsecHtml(
+        title,
+        tr("PID check"),
+        this._lplotHtml(labels, `${steady}${cols}${marks}`, ticks),
+        caption,
+        "over"
+      );
+    },
+    _nightGraphHtml(h) {
+      const nights = nightErrors(h.nights);
+      const title = tr("Night model: forecast vs morning");
+      if (!nights.length)
+        return `<div class="lsec"><h4>${esc(title)}</h4><div class="hint">${esc(tr("No predicted nights yet."))}</div></div>`;
+      const m = Math.max(
+        0.6,
+        Math.ceil(Math.max(...nights.map((n) => Math.abs(Number(n.prediction_error)))) / 0.3) * 0.3
+      );
+      const py = (v) => (m - v) / (2 * m) * 100;
+      this._learnDetail.night = [];
+      const dots = nights.map((n, i) => {
+        const e = Number(n.prediction_error);
+        const text = `${this._shortDate(n.start)}: ${e >= 0 ? tr("ended {n}° above the prediction", { n: fmt(Math.abs(e)) }) : tr("ended {n}° below the prediction", { n: fmt(Math.abs(e)) })}`;
+        this._learnDetail.night.push(text);
+        return `<button class="dot night" data-g="night" data-i="${esc(i)}" style="left:${((i + 0.5) / NIGHTS_PROVEN * 100).toFixed(2)}%;top:${py(e).toFixed(2)}%" aria-label="${esc(text)}"></button>`;
+      }).join("");
+      const band = `<i class="steady" style="top:${py(NIGHT_TARGET).toFixed(2)}%;height:${(Number(py(-NIGHT_TARGET)) - Number(py(NIGHT_TARGET))).toFixed(2)}%"></i><b class="zero" style="top:${py(0).toFixed(2)}%"></b>`;
+      const rest = nights.length < NIGHTS_PROVEN ? `<i class="tocome" style="left:${(nights.length / NIGHTS_PROVEN * 100).toFixed(2)}%"><small>${esc(tr("to come"))}</small></i>` : "";
+      const st = nightStats(nights);
+      const caption = tr("Average error {avg}°, {where} the {target}° target. Worst night {worst}°.", {
+        avg: fmt(st.avg),
+        where: Math.round(st.avg * 100) / 100 <= NIGHT_TARGET ? tr("inside") : tr("outside"),
+        target: NIGHT_TARGET,
+        worst: fmt(st.worst)
+      });
+      return this._lsecHtml(
+        title,
+        tr("{n} of {total} nights", { n: nights.length, total: NIGHTS_PROVEN }),
+        this._lplotHtml(
+          [m, 0, -m].map((v) => fmt(v)),
+          `${band}${rest}${dots}`,
+          ["1", String(NIGHTS_PROVEN)]
+        ),
+        caption,
+        "night"
+      );
+    },
+    _curveGraphHtml(h) {
+      const { pts, line } = curvePoints(h.curve, h.records);
+      const title = tr("Heating curve: flow °C vs outdoor °C");
+      if (pts.length < 2)
+        return `<div class="lsec"><h4>${esc(title)}</h4><div class="hint">${esc(tr("Not enough measurements of the flow yet."))}</div></div>`;
+      const [x0, x1] = outdoorScale(pts.map((p) => p.x));
+      const xs = pts.map((p) => p.x);
+      const from = Math.min(...xs);
+      const to = Math.max(...xs);
+      const ys = pts.map((p) => p.y).concat(line ? [line.at(from), line.at(to)] : []);
+      const y0 = Math.floor(Math.min(...ys) / 10) * 10;
+      const y1 = Math.max(Math.ceil(Math.max(...ys) / 10) * 10, y0 + 20);
+      const px = (x) => (x - x0) / (x1 - x0) * 100;
+      const py = (y) => (y1 - y) / (y1 - y0) * 100;
+      this._learnDetail.curve = [];
+      const dots = pts.map((p, i) => {
+        const text = `${this._shortDate(p.r.start)}: ${tr("flow {n}° at {out}° outside", { n: fmt(p.y), out: fmt(p.x) })}`;
+        this._learnDetail.curve.push(text);
+        return `<button class="dot curve" data-g="curve" data-i="${esc(i)}" style="left:${px(p.x).toFixed(2)}%;top:${py(p.y).toFixed(2)}%" aria-label="${esc(text)}"></button>`;
+      }).join("");
+      const fit = line ? `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path class="fit" d="M${px(from).toFixed(2)} ${py(line.at(from)).toFixed(2)}L${px(to).toFixed(2)} ${py(line.at(to)).toFixed(2)}" vector-effect="non-scaling-stroke"></path></svg>` : "";
+      const ticks = [];
+      for (let x = x0; x <= x1; x += 5) ticks.push(String(x));
+      let caption = tr("Not enough measurements for a line yet.");
+      if (line) {
+        const at = Math.min(to, Math.max(from, 5));
+        caption = tr("Flow temperature the room holds at {out}° outside: {n}°.", {
+          out: fmt(at, 0),
+          n: fmt(line.at(at), 0)
+        });
+      }
+      return this._lsecHtml(
+        title,
+        tr("{n} measurements", { n: pts.length }),
+        this._lplotHtml([y1, Math.round((y0 + y1) / 2), y0], `${fit}${dots}`, ticks),
+        caption,
+        "curve"
+      );
+    },
+    // What the other models learned, as one line each: the hold profile and the boiler's minimum power.
     _learnModels(L) {
       const lines = [
-        ["heatup", "mdi:chart-bell-curve-cumulative", "text"],
         ["hold", "mdi:chart-timeline-variant", "text"],
-        ["curve", "mdi:chart-line", "text"],
         ["minpower", "mdi:fire-circle", "text"]
       ].map(([k, icon, attr]) => {
         const s = this._state(L[k]);
         const text = s && s.attributes[attr];
         return text ? this._learnLine(L[k], icon, String(text).replace(/^- /, "")) : "";
       }).join("");
-      return lines ? `<div class="lsec"><h4>What it learned</h4>${lines}</div>` : "";
+      return lines ? `<div class="lsec"><h4>${esc(tr("What it learned"))}</h4>${lines}</div>` : "";
     }
   };
 
@@ -1477,15 +2279,15 @@
       const st = this._pd;
       const rooms = st.rooms;
       const editor = st.head !== null ? presetHeadEditor(st.presets[st.head]) : st.cell ? presetCellEditor(st) : "";
-      const html = `${this._head("Presets", "Heating system")}
+      const html = `${this._head(tr("Presets"), tr("Heating system"))}
         <div class="pgrid" style="grid-template-columns: minmax(90px,1.4fr) repeat(${st.presets.length}, minmax(64px,1fr))">
-          <span></span>${st.presets.map((p, i) => `<button class="ph" data-h="${i}"><i style="background:${esc(p.color)}"></i>${esc(p.name)}</button>`).join("")}
+          <span></span>${st.presets.map((p, i) => `<button class="ph" data-h="${esc(i)}"><i style="background:${esc(p.color)}"></i>${esc(p.name)}</button>`).join("")}
           ${rooms.map((r) => `<span class="rn">${esc(r.label)}</span>${st.presets.map((p) => presetCell(st, r, p)).join("")}`).join("")}
         </div>
-        <div class="hint">Tap a temperature to change it, or a preset to rename it, pick its colour or remove it. Not used means Off in that room.</div>
+        <div class="hint">${esc(tr("Tap a temperature to change it, or a preset to rename it, pick its colour or remove it. Not used means Off in that room."))}</div>
         ${editor}
-        <div class="opt" style="cursor:default"><span><b>Off</b><small>uses the system off temperature for every room</small></span></div>
-        <div class="dbtns"><button class="btn addp"${st.presets.length >= 10 ? " disabled" : ""}>+ Add preset</button><button class="btn primary save">Save</button></div>`;
+        <div class="opt" style="cursor:default"><span><b>${esc(tr("Off"))}</b><small>${esc(tr("uses the system off temperature for every room"))}</small></span></div>
+        <div class="dbtns"><button class="btn addp"${st.presets.length >= 10 ? " disabled" : ""}>${esc(tr("+ Add preset"))}</button><button class="btn primary save">${esc(tr("Save"))}</button></div>`;
       this._openDialog(html, (d) => this._wirePresets(d));
     },
     _wirePresets(d) {
@@ -1586,7 +2388,7 @@
       const key = `new${Date.now()}`;
       st.presets.push({
         key,
-        name: `Preset ${st.presets.length + 1}`,
+        name: tr("Preset {n}", { n: st.presets.length + 1 }),
         color: PALETTE[st.presets.length % PALETTE.length]
       });
       Object.values(st.temps).forEach((t) => {
@@ -1649,7 +2451,7 @@
           this._rows.delete(id);
         }
       });
-      box.innerHTML = rooms.length ? "" : `<div class="empty">No rooms found</div>`;
+      box.innerHTML = rooms.length ? "" : `<div class="empty">${esc(tr("No rooms found"))}</div>`;
       rooms.forEach((room) => {
         const row = document.createElement("div");
         row.className = "row";
@@ -1660,18 +2462,18 @@
             <div class="rrole"><ha-icon class="ricon" icon="mdi:fire"></ha-icon><span class="rtext"></span></div>
             <div class="rsched"><ha-icon class="sicon" icon="mdi:clock-outline"></ha-icon><span class="stext"></span></div>
           </div>
-          <div class="rcur" title="Room temperature"><ha-icon icon="mdi:thermometer"></ha-icon><span class="rcurv"></span></div>
+          <div class="rcur" title="${esc(tr("Room temperature"))}"><ha-icon icon="mdi:thermometer"></ha-icon><span class="rcurv"></span></div>
           <div class="set">
-            <button class="adj down" title="Lower"><ha-icon icon="mdi:minus"></ha-icon></button>
+            <button class="adj down" title="${esc(tr("Lower"))}"><ha-icon icon="mdi:minus"></ha-icon></button>
             <div class="rtgt"></div>
-            <button class="adj up" title="Raise"><ha-icon icon="mdi:plus"></ha-icon></button>
+            <button class="adj up" title="${esc(tr("Raise"))}"><ha-icon icon="mdi:plus"></ha-icon></button>
           </div>
           <button class="mode"><ha-icon class="micon" icon="mdi:radiator-off"></ha-icon></button>
         </div>
         <div class="strip"></div>
         <div class="nsbox">
-          <p>Targets can't be changed until this room has a schedule, or you take it over yourself.</p>
-          <div class="nsbtns"><button class="btn primary make">Make schedule</button><button class="btn mine">Scheduling off</button></div>
+          <p>${esc(tr("Targets can't be changed until this room has a schedule, or you take it over yourself."))}</p>
+          <div class="nsbtns"><button class="btn primary make">${esc(tr("Make schedule"))}</button><button class="btn mine">${esc(tr("Scheduling off"))}</button></div>
         </div>`;
         const q = (s) => row.querySelector(s);
         const refs = {
@@ -1724,7 +2526,7 @@
       const st = this._rowState(r, room, ctx);
       const { role, icon, along } = rowRole(st, ctx);
       const shown = st.follows && role === "Reached" ? "Reached · heats along only" : role;
-      this._rowText(r.refs, st, shown, icon);
+      this._rowText(r.refs, st, tr(shown), icon);
       this._rowSchedule(r.refs, st);
       this._rowButtons(r.refs, st);
       this._rowClasses(r, st, { along, waiting: role === "Waiting for heat" });
@@ -1764,7 +2566,7 @@
       f.cur.textContent = `${fmt(st.a.current_temperature)}°`;
       f.tgt.textContent = `${fmt(st.target)}°`;
       f.micon.setAttribute("icon", st.isOff ? "mdi:radiator-off" : "mdi:radiator");
-      f.mode.title = st.isOff ? "Turn heating on" : st.follows ? "Heats along only: never starts the boiler. Tap to turn heating off" : "Turn heating off";
+      f.mode.title = st.isOff ? tr("Turn heating on") : st.follows ? tr("Heats along only: never starts the boiler. Tap to turn heating off") : tr("Turn heating off");
     },
     _rowSchedule(f, st) {
       const a = st.a;
@@ -1777,7 +2579,7 @@
       const noSchedule = ["none", "blocked"].includes(a.schedule_state);
       const scheduledRoom = a.schedule_state === "active" || a.schedule_state === "suspended";
       f.tgt.classList.toggle("tap", !noSchedule && !st.unavailable);
-      f.tgt.title = noSchedule ? "" : scheduledRoom ? "Keep this until…" : "Set the temperature and for how long";
+      f.tgt.title = noSchedule ? "" : scheduledRoom ? tr("Keep this until…") : tr("Set the temperature and for how long");
     },
     // An off room can always be raised: above the room temperature turns it on
     _rowButtons(f, st) {
@@ -1809,28 +2611,37 @@
       if (st === void 0) return null;
       const P = presetMap(a);
       const name = (id) => P[id] ? P[id].name : id;
-      if (st === "none") return { text: `No schedule · holds ${degrees(a.temperature)}`, icon: "mdi:alert", cls: "none" };
+      if (st === "none")
+        return {
+          text: tr("No schedule · holds {temp}", { temp: degrees(a.temperature) }),
+          icon: "mdi:alert",
+          cls: "none"
+        };
       if (st === "blocked")
-        return { text: `Schedules can't be read · holds ${degrees(a.temperature)}`, icon: "mdi:alert", cls: "none" };
+        return {
+          text: tr("Schedules can't be read · holds {temp}", { temp: degrees(a.temperature) }),
+          icon: "mdi:alert",
+          cls: "none"
+        };
       if (st === "off") return this._manualLine(a.manual, on, name);
       if (st === "suspended")
-        return { text: `Suspended · holds ${degrees(a.temperature)}`, icon: "mdi:pause", cls: "susp" };
+        return { text: tr("Suspended · holds {temp}", { temp: degrees(a.temperature) }), icon: "mdi:pause", cls: "susp" };
       if (a.override) return this._overrideLine(a.override, name);
       if (a.sun_assist) return sunLine(a, name);
       return presetLine(a, P, name);
     },
     // Scheduling off: the room is the user's, maybe with a change by hand that ends.
     _manualLine(m, on, name) {
-      if (!m) return { text: "Scheduling off · you control it", icon: "mdi:account-cog-outline", cls: "mine" };
-      const back = m.restore.on ? m.restore.preset ? name(m.restore.preset) : degrees(m.restore.target) : "Off";
-      const text = m.until ? `${on ? "Until" : "Off until"} ${this._when(m.until)}, then ${back}` : `${on ? "By hand" : "Off"} until you change it`;
+      if (!m) return { text: tr("Scheduling off · you control it"), icon: "mdi:account-cog-outline", cls: "mine" };
+      const back = m.restore.on ? m.restore.preset ? name(m.restore.preset) : degrees(m.restore.target) : tr("Off");
+      const text = m.until ? on ? tr("Until {time}, then {back}", { time: this._when(m.until), back }) : tr("Off until {time}, then {back}", { time: this._when(m.until), back }) : on ? tr("By hand until you change it") : tr("Off until you change it");
       return { text, icon: "mdi:hand-back-right-outline", cls: "manual" };
     },
     _overrideLine(o, name) {
-      const what = o.preset ? name(o.preset) : `Manual ${degrees(o.target)}`;
-      const until = o.until ? `until ${this._when(o.until)}` : "until you change it";
+      const what = o.preset ? name(o.preset) : tr("Manual {temp}", { temp: degrees(o.target) });
+      const until = o.until ? tr("until {time}", { time: this._when(o.until) }) : tr("until you change it");
       return {
-        text: `${what} ${until}${o.keep_when_away ? " · stays when away" : ""}`,
+        text: `${what} ${until}${o.keep_when_away ? ` · ${tr("stays when away")}` : ""}`,
         icon: "mdi:hand-back-right-outline",
         cls: "manual"
       };
@@ -1848,7 +2659,7 @@
       const now = /* @__PURE__ */ new Date();
       const nowMin = now.getHours() * 60 + now.getMinutes();
       const pct = (m) => `${Math.max(0, Math.min(1440, m)) / 1440 * 100}%`;
-      const box = (from, to, cls, bg = "") => `<i class="${cls}" style="left:${pct(from)};width:${pct(to - from)}${bg ? `;background:${bg}` : ""}"></i>`;
+      const box = (from, to, cls, bg = "") => `<i class="${esc(cls)}" style="left:${pct(from)};width:${pct(to - from)}${bg ? `;background:${esc(bg)}` : ""}"></i>`;
       let html = blocks.map(([from, to, p]) => {
         const notUsed = p !== "off" && P[p] && P[p].temperature === null;
         return box(from, to, "blk", esc(notUsed ? P.off.color : (P[p] || P.off).color));
@@ -1868,7 +2679,7 @@
       if (isNaN(d.getTime())) return "";
       const today = /* @__PURE__ */ new Date();
       if (d.toDateString() === today.toDateString()) return hhmm(iso);
-      return `${d.toLocaleDateString(void 0, { weekday: "short" })} ${hhmm(iso)}`;
+      return `${d.toLocaleDateString(dateLocale(), { weekday: "short" })} ${hhmm(iso)}`;
     },
     // The integration's guest mode switch (only there with the Guest mode feature on).
     _guestEntity() {
@@ -2017,9 +2828,9 @@
       const sel = ed.sel[0] === day ? ed.sel[1] : -1;
       const bars = this._bars(blocks, ed.P).replace(
         /<b data-i="(\d+)"/g,
-        (all, i) => Number(i) === sel ? `<b class="sel" data-i="${i}"` : all
+        (all, i) => Number(i) === sel ? `<b class="sel" data-i="${esc(i)}"` : all
       );
-      const grips = blocks.slice(1).map(([a], k) => `<i class="g" data-k="${k + 1}" style="left:${a / 1440 * 100}%"></i>`).join("");
+      const grips = blocks.slice(1).map(([a], k) => `<i class="g" data-k="${esc(k + 1)}" style="left:${a / 1440 * 100}%"></i>`).join("");
       return bars + grips;
     },
     // One pointer model for the week grid: press near a switch point drags it,
@@ -2172,7 +2983,7 @@
           const bubble = document.createElement("div");
           bubble.className = "bubble";
           bubble.style.left = `${from / 1440 * 100}%`;
-          bubble.textContent = `${hm(from)} to ${hm(from + 60)}`;
+          bubble.textContent = tr("{from} to {to}", { from: hm(from), to: hm(from + 60) });
           bars[d].appendChild(bubble);
         }
       };
@@ -2330,7 +3141,7 @@
     },
     _undoHtml() {
       const ed = this._ed;
-      return `<button class="btn undo" style="flex:none" aria-label="Undo (Ctrl+Z)"${ed.hpos > 0 ? "" : " disabled"}><ha-icon icon="mdi:undo"></ha-icon> Undo</button><button class="btn redo" style="flex:none" aria-label="Redo (Ctrl+Y)"${ed.hist && ed.hpos < ed.hist.length - 1 ? "" : " disabled"}><ha-icon icon="mdi:redo"></ha-icon> Redo</button>`;
+      return `<button class="btn undo" style="flex:none" aria-label="${esc(tr("Undo (Ctrl+Z)"))}"${ed.hpos > 0 ? "" : " disabled"}><ha-icon icon="mdi:undo"></ha-icon> ${esc(tr("Undo"))}</button><button class="btn redo" style="flex:none" aria-label="${esc(tr("Redo (Ctrl+Y)"))}"${ed.hist && ed.hpos < ed.hist.length - 1 ? "" : " disabled"}><ha-icon icon="mdi:redo"></ha-icon> ${esc(tr("Redo"))}</button>`;
     },
     _wireUndo(d) {
       d.querySelector(".undo").addEventListener("click", () => this._undo(-1));
@@ -2353,14 +3164,14 @@
     _renderEmpty() {
       const ed = this._ed;
       const kept = !ed.fresh;
-      const html = `${this._head("Edit schedule", ed.label)}
+      const html = `${this._head(tr("Edit schedule"), ed.label)}
       <div>${this._roomChipsHtml()}</div>
       <div class="panel" style="align-items:flex-start">
-        <div class="dtitle" style="font-size:16px">${esc(ed.label)} has no schedule</div>
-        <div class="hint">${kept ? "Scheduling is off: the room keeps the temperature you set. Its last week is kept; turn scheduling on with it, or start over from the default week." : "The room keeps the temperature you set. Make a schedule to start from the default week (Warm 07:00 to 22:00, Eco the rest of the day)."} Nothing changes until you save.</div>
-        <div class="dbtns" style="flex-wrap:wrap">${kept ? `<button class="btn primary mklast">Use its last week</button><button class="btn mkdef">Start from the default week</button>` : `<button class="btn primary mkdef">Make schedule</button>`}</div>
+        <div class="dtitle" style="font-size:16px">${esc(tr("{room} has no schedule", { room: ed.label }))}</div>
+        <div class="hint">${esc(kept ? tr("Scheduling is off: the room keeps the temperature you set. Its last week is kept; turn scheduling on with it, or start over from the default week.") : tr("The room keeps the temperature you set. Make a schedule to start from the default week (Warm 07:00 to 22:00, Eco the rest of the day)."))} ${esc(tr("Nothing changes until you save."))}</div>
+        <div class="dbtns" style="flex-wrap:wrap">${kept ? `<button class="btn primary mklast">${esc(tr("Use its last week"))}</button><button class="btn mkdef">${esc(tr("Start from the default week"))}</button>` : `<button class="btn primary mkdef">${esc(tr("Make schedule"))}</button>`}</div>
       </div>
-      <div class="dbtns"><button class="btn cancel">Close</button></div>`;
+      <div class="dbtns"><button class="btn cancel">${esc(tr("Close"))}</button></div>`;
       this._openDialog(html, (d) => {
         if (ed.wide) d.querySelector(".dbox").classList.add("wide");
         this._wireRoomChips(d);
@@ -2396,15 +3207,15 @@
       const why = (id) => {
         const at = this._state(id).attributes;
         const st = at.schedule_state;
-        const along2 = at.drives_heat_source === false ? " · heats along only" : "";
-        return (st === "off" ? " · scheduling off" : st === "none" ? " · no schedule" : "") + along2;
+        const along2 = at.drives_heat_source === false ? ` · ${tr("heats along only")}` : "";
+        return (st === "off" ? ` · ${tr("scheduling off")}` : st === "none" ? ` · ${tr("no schedule")}` : "") + along2;
       };
       const cur = this._state(ed.entity);
-      const along = cur && cur.attributes.drives_heat_source === false ? `<div class="hint along" style="margin-top:6px"><ha-icon icon="mdi:radiator" style="--mdc-icon-size:14px;vertical-align:-2px"></ha-icon> ${esc(ALONG_TEXT)}</div>` : "";
-      const note = along + (ed.fresh ? `<div class="hint" style="margin-top:6px">${esc(ed.label)} has no schedule yet: this is the default week. Save starts it.</div>` : ed.wasOff ? `<div class="hint" style="margin-top:6px">Scheduling is off for ${esc(ed.label)}: Save turns it on with this week.</div>` : "");
-      const ask = ed.switchTo ? `<div class="warnline" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px">Unsaved changes in ${esc(ed.label)}.
-        <button class="btn swsave" style="flex:none">Save and switch</button><button class="btn swdrop" style="flex:none">Discard</button><button class="btn swstay" style="flex:none">Stay</button></div>` : "";
-      const pick2 = rooms.length < 2 ? "" : `<select class="edroom" aria-label="Room">${rooms.map((r) => `<option value="${esc(r.entity)}"${r.entity === ed.entity ? " selected" : ""}>${esc(r.label)}${why(r.entity)}</option>`).join("")}</select>`;
+      const along = cur && cur.attributes.drives_heat_source === false ? `<div class="hint along" style="margin-top:6px"><ha-icon icon="mdi:radiator" style="--mdc-icon-size:14px;vertical-align:-2px"></ha-icon> ${esc(tr(ALONG_TEXT))}</div>` : "";
+      const note = along + (ed.fresh ? `<div class="hint" style="margin-top:6px">${esc(tr("{room} has no schedule yet: this is the default week. Save starts it.", { room: ed.label }))}</div>` : ed.wasOff ? `<div class="hint" style="margin-top:6px">${esc(tr("Scheduling is off for {room}: Save turns it on with this week.", { room: ed.label }))}</div>` : "");
+      const ask = ed.switchTo ? `<div class="warnline" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px">${esc(tr("Unsaved changes in {room}.", { room: ed.label }))}
+        <button class="btn swsave" style="flex:none">${esc(tr("Save and switch"))}</button><button class="btn swdrop" style="flex:none">${esc(tr("Discard"))}</button><button class="btn swstay" style="flex:none">${esc(tr("Stay"))}</button></div>` : "";
+      const pick2 = rooms.length < 2 ? "" : `<select class="edroom" aria-label="${esc(tr("Room"))}">${rooms.map((r) => `<option value="${esc(r.entity)}"${r.entity === ed.entity ? " selected" : ""}>${esc(r.label)}${why(r.entity)}</option>`).join("")}</select>`;
       return `${pick2}${ask}${note}`;
     },
     _wireRoomChips(d) {
@@ -2457,14 +3268,14 @@
       const P = this._ed.P;
       return Object.entries(P).filter(([id]) => id !== "off").concat([["off", P.off]]).map(([id, p]) => {
         const notUsed = id !== "off" && p.temperature === null;
-        const t = id === "off" ? "Off" : notUsed ? "not used · Off" : `${fmt(p.temperature)}°`;
+        const t = id === "off" ? tr("Off") : notUsed ? tr("not used · Off") : `${fmt(p.temperature)}°`;
         const bg = id === current ? `background:${esc(this._presetColor(P, id))};color:${id === "off" ? "#c8c8c8" : "#1c1c1c"}` : "";
-        return `<button class="choice" data-p="${esc(id)}" style="${bg}">${esc(p.name)}<small>${t}</small></button>`;
+        return `<button class="choice" data-p="${esc(id)}" style="${esc(bg)}">${esc(p.name)}<small>${esc(t)}</small></button>`;
       }).join("");
     },
     _tooMany() {
-      const bad = this._ed.days.map((b, d) => merge(b).length > MAX_POINTS ? DAY_NAMES[d] : null).filter(Boolean);
-      return bad.length ? `At most ${MAX_POINTS} switch points per day: ${bad.join(", ")}` : "";
+      const bad = this._ed.days.map((b, d) => merge(b).length > MAX_POINTS ? dayNames()[d] : null).filter(Boolean);
+      return bad.length ? tr("At most {max} switch points per day: {days}", { max: MAX_POINTS, days: bad.join(", ") }) : "";
     },
     _renderWide() {
       const ed = this._ed;
@@ -2477,8 +3288,8 @@
       }
       const [sd, si] = ed.sel;
       const palette = Object.keys(ed.P).filter((k) => k !== "off").concat(["off"]);
-      const html = `${this._head("Edit schedule", ed.label)}
-      <div style="display:flex;gap:10px;align-items:flex-start;margin-top:-6px"><div style="flex:1">${this._roomChipsHtml()}</div>${this._undoHtml()}<button class="btn openpresets" style="flex:none">Presets</button></div>
+      const html = `${this._head(tr("Edit schedule"), ed.label)}
+      <div style="display:flex;gap:10px;align-items:flex-start;margin-top:-6px"><div style="flex:1">${this._roomChipsHtml()}</div>${this._undoHtml()}<button class="btn openpresets" style="flex:none">${esc(tr("Presets"))}</button></div>
       <div class="edgrid">
         ${this._wideWeekHtml(palette)}
         ${this._widePanelHtml(sd, si)}
@@ -2501,13 +3312,13 @@
     _wideWeekHtml(palette) {
       const ed = this._ed;
       const P = ed.P;
-      const hint = ed.tool ? `Painting ${esc(P[ed.tool].name)}: drag over a day, or down over more days` : "Drag a preset onto a day, or tap it and drag over the days";
+      const hint = ed.tool ? tr("Painting {preset}: drag over a day, or down over more days", { preset: P[ed.tool].name }) : tr("Drag a preset onto a day, or tap it and drag over the days");
       return `<div>
-          <div class="chips" style="margin-bottom:10px"><span class="hint" style="align-self:center">${hint}</span>
+          <div class="chips" style="margin-bottom:10px"><span class="hint" style="align-self:center">${esc(hint)}</span>
             ${palette.map((k) => `<button class="chip${ed.tool === k ? " pick" : ""}" data-tool="${esc(k)}" aria-pressed="${ed.tool === k}"><i style="display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;background:${esc(this._presetColor(P, k))}"></i>${esc(P[k].name)}</button>`).join("")}</div>
           <div class="ticks"><span>00</span><span>03</span><span>06</span><span>09</span><span>12</span><span>15</span><span>18</span><span>21</span><span>24</span></div>
-          <div class="lanes">${ed.days.map((blocks, d) => `<div class="lane" data-d="${d}"><span class="dl" data-d="${d}" title="Drag onto other days to copy">${DAY_NAMES[d]}</span><div class="bar ed" data-d="${d}">${this._edBar(blocks, d)}</div></div>`).join("")}</div>
-          <div class="hint" style="margin-top:8px">Drag a white switch point to change its time, or drag a block to move it. Tap a block to select it; tap it again to split it there. Drag a day's name onto other days to copy it. Everything snaps to 15 minutes.</div>
+          <div class="lanes">${ed.days.map((blocks, d) => `<div class="lane" data-d="${esc(d)}"><span class="dl" data-d="${esc(d)}" title="${esc(tr("Drag onto other days to copy"))}">${esc(dayNames()[d])}</span><div class="bar ed" data-d="${esc(d)}">${this._edBar(blocks, d)}</div></div>`).join("")}</div>
+          <div class="hint" style="margin-top:8px">${esc(tr("Drag a white switch point to change its time, or drag a block to move it. Tap a block to select it; tap it again to split it there. Drag a day's name onto other days to copy it. Everything snaps to 15 minutes."))}</div>
         </div>`;
     },
     // The side panel of the selected block.
@@ -2517,16 +3328,18 @@
       const b = day[si] || day[0];
       const tooMany = this._tooMany();
       return `<div class="panel">
-          <div class="dsub">Selected block</div>
-          <div class="dtitle" style="font-size:16px">${DAY_NAMES[sd]} · ${hm(b[0])} to ${hm(b[1])}</div>
+          <div class="dsub">${esc(tr("Selected block"))}</div>
+          <div class="dtitle" style="font-size:16px">${esc(dayNames()[sd])} · ${esc(tr("{from} to {to}", { from: hm(b[0]), to: hm(b[1]) }))}</div>
           ${blockTimesHtml(b, si === 0, si === day.length - 1, day.length === 1)}
           <div class="choices">${this._choicesHtml(b[2])}</div>
           ${byHtml(b)}
-          <div class="dbtns"><button class="btn split"${b[1] - b[0] < 2 * SNAP ? " disabled" : ""}>Split block</button><button class="btn rmblock"${day.length < 2 ? " disabled" : ""}>Remove block</button></div>
-          <div class="dbtns"><button class="btn copyday">Copy day to…</button></div>
-          <div class="chips copyto" style="display:none">${DAY_NAMES.map((n, d) => d === sd ? "" : `<button class="chip${ed.also.has(d) ? " pick" : ""}" data-also="${d}">${n}</button>`).join("")}</div>
+          <div class="dbtns"><button class="btn split"${b[1] - b[0] < 2 * SNAP ? " disabled" : ""}>${esc(tr("Split block"))}</button><button class="btn rmblock"${day.length < 2 ? " disabled" : ""}>${esc(tr("Remove block"))}</button></div>
+          <div class="dbtns"><button class="btn copyday">${esc(tr("Copy day to…"))}</button></div>
+          <div class="chips copyto" style="display:none">${dayNames().map(
+        (n, d) => d === sd ? "" : `<button class="chip${ed.also.has(d) ? " pick" : ""}" data-also="${esc(d)}">${esc(n)}</button>`
+      ).join("")}</div>
           ${tooMany ? `<div class="warnline">${esc(tooMany)}</div>` : ""}
-          <div class="dbtns" style="margin-top:auto"><button class="btn cancel">Cancel</button><button class="btn primary save"${tooMany ? " disabled" : ""}>Save</button></div>
+          <div class="dbtns" style="margin-top:auto"><button class="btn cancel">${esc(tr("Cancel"))}</button><button class="btn primary save"${tooMany ? " disabled" : ""}>${esc(tr("Save"))}</button></div>
         </div>`;
     }
   };
@@ -2542,17 +3355,19 @@
       const blocks = ed.days[day];
       const options = Object.keys(P).filter((k) => k !== "off").concat(["off"]);
       const tooMany = this._tooMany();
-      const html = `${this._head(ed.label, ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][day])}
+      const html = `${this._head(ed.label, daysFull()[day])}
       <div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1">${this._roomChipsHtml()}</div>${this._undoHtml()}</div>
-      <div class="chips">${DAY_NAMES.map((n, d) => `<button class="chip${d === day ? " on" : ""}" data-day="${d}">${n}</button>`).join("")}</div>
+      <div class="chips">${dayNames().map((n, d) => `<button class="chip${d === day ? " on" : ""}" data-day="${esc(d)}">${esc(n)}</button>`).join("")}</div>
       <div><div class="bar" style="height:22px;cursor:default">${this._bars(blocks, P, false)}</div>
         <div class="ticks" style="margin-left:0"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div></div>
-      <fieldset><legend>Switch points</legend><div class="pts">
+      <fieldset><legend>${esc(tr("Switch points"))}</legend><div class="pts">
         ${listPointsHtml(blocks, options, P)}
-      </div><button class="btn addpt" style="margin-top:6px">+ Add switch point</button></fieldset>
-      <fieldset><legend>Also use for</legend><div class="chips">${DAY_NAMES.map((n, d) => d === day ? "" : `<button class="chip${ed.also.has(d) ? " pick" : ""}" data-also="${d}">${n}</button>`).join("")}</div></fieldset>
+      </div><button class="btn addpt" style="margin-top:6px">${esc(tr("+ Add switch point"))}</button></fieldset>
+      <fieldset><legend>${esc(tr("Also use for"))}</legend><div class="chips">${dayNames().map(
+        (n, d) => d === day ? "" : `<button class="chip${ed.also.has(d) ? " pick" : ""}" data-also="${esc(d)}">${esc(n)}</button>`
+      ).join("")}</div></fieldset>
       ${tooMany ? `<div class="warnline">${esc(tooMany)}</div>` : ""}
-      <div class="dbtns"><button class="btn cancel">Cancel</button><button class="btn primary save"${tooMany ? " disabled" : ""}>Save${ed.also.size ? ` ${[day, ...ed.also].sort().map((d) => DAY_NAMES[d]).join(" + ")}` : ""}</button></div>`;
+      <div class="dbtns"><button class="btn cancel">${esc(tr("Cancel"))}</button><button class="btn primary save"${tooMany ? " disabled" : ""}>${esc(tr("Save"))}${ed.also.size ? ` ${[day, ...ed.also].sort().map((d) => dayNames()[d]).join(" + ")}` : ""}</button></div>`;
       this._openDialog(html, (d) => {
         const copyAlso = () => this._copyAlso(day);
         this._wireUndo(d);
@@ -2663,13 +3478,16 @@
           const tp = presetMap(this._state(id).attributes);
           const missing = [...usedIds].filter((p) => tp[p] && tp[p].temperature === null).map((p) => P[p] ? P[p].name : p);
           const name = targets.find((r) => r.entity === id).label;
-          return missing.length ? `${name} doesn't use ${missing.join(", ")}: that becomes Off there.` : null;
+          return missing.length ? tr("{room} doesn't use {presets}: that becomes Off there.", { room: name, presets: missing.join(", ") }) : null;
         }).filter(Boolean);
-        const html = `${this._head("Copy schedule", `From ${(this._rows.get(entityId) || { room: { label: entityId } }).room.label} to`)}
+        const html = `${this._head(
+          tr("Copy schedule"),
+          tr("From {room} to", { room: (this._rows.get(entityId) || { room: { label: entityId } }).room.label })
+        )}
         <div class="chips">${targets.map((r) => `<button class="chip${picked.has(r.entity) ? " pick" : ""}" data-e="${esc(r.entity)}">${esc(r.label)}</button>`).join("")}</div>
         ${warn.map((w) => `<div class="warnline">${esc(w)}</div>`).join("")}
-        <div class="hint">The rooms you pick get this week; their changes by hand end.</div>
-        <div class="dbtns"><button class="btn cancel">Cancel</button><button class="btn primary go"${picked.size ? "" : " disabled"}>${warn.length ? "Copy anyway" : "Copy"}</button></div>`;
+        <div class="hint">${esc(tr("The rooms you pick get this week; their changes by hand end."))}</div>
+        <div class="dbtns"><button class="btn cancel">${esc(tr("Cancel"))}</button><button class="btn primary go"${picked.size ? "" : " disabled"}>${esc(warn.length ? tr("Copy anyway") : tr("Copy"))}</button></div>`;
         this._openDialog(html, (d) => {
           d.querySelectorAll("[data-e]").forEach(
             (c) => c.addEventListener("click", () => {
@@ -2704,7 +3522,7 @@
       const s = entityId && this._state(entityId);
       const e = this._el;
       e.shadown.classList.toggle("show", !!s);
-      e.shadownText.textContent = s ? `Shadow mode, day ${s.state} of your trial: nothing is controlled. Tap for the report.` : "";
+      e.shadownText.textContent = s ? tr("Shadow mode, day {day} of your trial: nothing is controlled. Tap for the report.", { day: s.state }) : "";
     },
     _renderShadow(entityId) {
       const s = this._state(entityId);
@@ -2717,50 +3535,62 @@
     // Minutes as "1 h 05 min".
     _dur(m) {
       const v = Math.round(num(m) || 0);
-      return v >= 60 ? `${Math.floor(v / 60)} h ${pad(v % 60)} min` : `${v} min`;
+      return v >= 60 ? tr("{h} h {m} min", { h: Math.floor(v / 60), m: pad(v % 60) }) : tr("{m} min", { m: v });
     },
     // A difference in minutes as "would start 40 min earlier".
     _diffText(m, verb) {
       if (m === null || m === void 0) return null;
-      if (m === 0) return `would ${verb} at the same time`;
-      return `would ${verb} ${this._dur(Math.abs(m))} ${m < 0 ? "earlier" : "later"}`;
+      const t = this._dur(Math.abs(m));
+      if (m === 0) return verb === "start" ? tr("would start at the same time") : tr("would stop at the same time");
+      if (verb === "start") return m < 0 ? tr("would start {t} earlier", { t }) : tr("would start {t} later", { t });
+      return m < 0 ? tr("would stop {t} earlier", { t }) : tr("would stop {t} later", { t });
     },
     _whenRange(f) {
       const d = new Date(f.start);
-      const day = isNaN(d.getTime()) ? "" : d.toLocaleDateString(void 0, { weekday: "short", day: "numeric", month: "short" });
-      return `${day} ${f.start.slice(11, 16)} to ${f.end.slice(11, 16)}`;
+      const day = isNaN(d.getTime()) ? "" : d.toLocaleDateString(dateLocale(), { weekday: "short", day: "numeric", month: "short" });
+      return `${day} ${tr("{from} to {to}", { from: f.start.slice(11, 16), to: f.end.slice(11, 16) })}`;
     },
     _shadowRoom(r) {
       const measured = [];
-      if (r.miss_min) measured.push(`${this._dur(r.miss_min)} below target`);
-      if (r.over_min) measured.push(`${this._dur(r.over_min)} over target, up to ${fmt(r.over_max)}°`);
-      if (r.off_heat_min) measured.push(`${this._dur(r.off_heat_min)} heated while off`);
-      const compared = r.trv_diff_min ? `TRV target different for ${this._dur(r.trv_diff_min)}` : "TRV targets as it would set them";
-      return `<div class="srow"><b>${esc(r.name)}</b><span>${esc(measured.join(" · ") || "No comfort misses or overshoot")}<small>${esc(compared)}</small></span></div>`;
+      if (r.miss_min) measured.push(tr("{t} below target", { t: this._dur(r.miss_min) }));
+      if (r.over_min)
+        measured.push(tr("{t} over target, up to {max}°", { t: this._dur(r.over_min), max: fmt(r.over_max) }));
+      if (r.off_heat_min) measured.push(tr("{t} heated while off", { t: this._dur(r.off_heat_min) }));
+      const compared = r.trv_diff_min ? tr("TRV target different for {t}", { t: this._dur(r.trv_diff_min) }) : tr("TRV targets as it would set them");
+      return `<div class="srow"><b>${esc(r.name)}</b><span>${esc(measured.join(" · ") || tr("No comfort misses or overshoot"))}<small>${esc(compared)}</small></span></div>`;
     },
     _shadowHouse(house, from, estimates) {
       if (!from)
-        return `<div class="srow"><b>House</b><span>No sensor says when your heating is on, so only room temperatures are compared.<small>Add a flame or CH active sensor on the learning page, or use a thermostat that reports when it heats.</small></span></div>`;
-      const parts = [`Heating on ${this._dur(house.actual_min)}, it would have asked for ${this._dur(house.shadow_min)}`];
+        return `<div class="srow"><b>${esc(tr("House"))}</b><span>${esc(tr("No sensor says when your heating is on, so only room temperatures are compared."))}<small>${esc(tr("Add a flame or CH active sensor on the learning page, or use a thermostat that reports when it heats."))}</small></span></div>`;
+      const parts = [
+        tr("Heating on {actual}, it would have asked for {shadow}", {
+          actual: this._dur(house.actual_min),
+          shadow: this._dur(house.shadow_min)
+        })
+      ];
       if (house.starts_per_hour !== null && house.starts_per_hour !== void 0)
-        parts.push(`${house.starts} burner starts, ${fmt(house.starts_per_hour)} an hour`);
+        parts.push(tr("{n} burner starts, {rate} an hour", { n: house.starts, rate: fmt(house.starts_per_hour) }));
       const sub = [];
-      if (house.closed_valves_min) sub.push(`${this._dur(house.closed_valves_min)} into closed valves`);
-      if (house.nobody_home_min) sub.push(`${this._dur(house.nobody_home_min)} with nobody home`);
+      if (house.closed_valves_min) sub.push(tr("{t} into closed valves", { t: this._dur(house.closed_valves_min) }));
+      if (house.nobody_home_min) sub.push(tr("{t} with nobody home", { t: this._dur(house.nobody_home_min) }));
       const timing = [this._diffText(house.start_diff_min, "start"), this._diffText(house.stop_diff_min, "stop")].filter(
         Boolean
       );
-      if (timing.length) sub.push(`On average it ${timing.join(" and ")}`);
+      if (timing.length) sub.push(tr("On average it {timing}", { timing: timing.join(tr(" and ")) }));
       sub.push(this._shadowEstimate(house.estimate, estimates));
-      return `<div class="srow"><b>House</b><span>${esc(parts.join(" · "))}${sub.length ? `<small>${esc(sub.join(" · "))}</small>` : ""}</span></div>`;
+      return `<div class="srow"><b>${esc(tr("House"))}</b><span>${esc(parts.join(" · "))}${sub.length ? `<small>${esc(sub.join(" · "))}</small>` : ""}</span></div>`;
     },
     // Level 3, always called an estimate: only once gas per degree-day is proven.
     _shadowEstimate(est, ready) {
-      if (!ready) return "Gas estimate once gas per degree-day is proven";
-      if (!est) return "Gas estimate after an hour of heating with a gas meter";
+      if (!ready) return tr("Gas estimate once gas per degree-day is proven");
+      if (!est) return tr("Gas estimate after an hour of heating with a gas meter");
       const d = num(est.difference_m3) || 0;
-      const what = d === 0 ? "the same gas" : `${fmt(Math.abs(d))} m³ ${d < 0 ? "less" : "more"} gas`;
-      return `Estimate: about ${what}, from your ${fmt(est.m3_per_hour, 2)} m³ per hour of heating`;
+      const n = fmt(Math.abs(d));
+      const what = d === 0 ? tr("the same gas") : d < 0 ? tr("{n} m³ less gas", { n }) : tr("{n} m³ more gas", { n });
+      return tr("Estimate: about {what}, from your {rate} m³ per hour of heating", {
+        what,
+        rate: fmt(est.m3_per_hour, 2)
+      });
     },
     // Today per quarter of an hour: what it would heat on top, what your heating heated below.
     _shadowToday(today, names) {
@@ -2770,18 +3600,18 @@
       const row = (k) => {
         const cells = today[k].map(
           ([would, did], i) => [
-            would ? `<rect class="sw" x="${i}" y="0" width="1" height="4" opacity="${fmt(Math.min(would / 15, 1), 2)}"/>` : "",
-            did ? `<rect class="sd" x="${i}" y="5" width="1" height="4" opacity="${fmt(Math.min(did / 15, 1), 2)}"/>` : ""
+            would ? `<rect class="sw" x="${esc(i)}" y="0" width="1" height="4" opacity="${fmt(Math.min(would / 15, 1), 2)}"/>` : "",
+            did ? `<rect class="sd" x="${esc(i)}" y="5" width="1" height="4" opacity="${fmt(Math.min(did / 15, 1), 2)}"/>` : ""
           ].join("")
         ).join("");
-        const name = k === "_house" ? "House" : names[k] || k;
+        const name = k === "_house" ? tr("House") : names[k] || k;
         return `<div class="srow"><b>${esc(name)}</b><svg class="sstrip" viewBox="0 0 96 9" preserveAspectRatio="none">${cells}</svg></div>`;
       };
-      return `<div class="lsec"><h4>Today</h4>${order.map(row).join("")}<div class="srow"><b></b><small class="snote"><span class="skey sw"></span>would heat <span class="skey sd"></span>your heating heated</small></div></div>`;
+      return `<div class="lsec"><h4>${esc(tr("Today"))}</h4>${order.map(row).join("")}<div class="srow"><b></b><small class="snote"><span class="skey sw"></span>${esc(tr("would heat"))} <span class="skey sd"></span>${esc(tr("your heating heated"))}</small></div></div>`;
     },
     _shadowWould(list) {
       const would = (list || []).slice(-8).reverse();
-      if (!would.length) return `<div class="srow"><b></b><span>Nothing yet</span></div>`;
+      if (!would.length) return `<div class="srow"><b></b><span>${esc(tr("Nothing yet"))}</span></div>`;
       return would.map(
         (x) => `<div class="srow" role="button" data-e="${esc(x.entity_id)}"><b>${esc(hhmm(x.at))}</b><span>${esc(x.entity_id)} · ${esc(String(x.value))}</span></div>`
       ).join("");
@@ -2790,19 +3620,23 @@
     _shadowReadiness(r) {
       if (!r) return "";
       const texts = {
-        no_heating_sensor: "Nothing says when your heating is on: add a CH active or burner flame sensor on the learning page",
-        learning_off: "The learning features are off: switch them on, so warm-ups are learned"
+        no_heating_sensor: trMark(
+          "Nothing says when your heating is on: add a CH active or burner flame sensor on the learning page"
+        ),
+        learning_off: trMark("The learning features are off: switch them on, so warm-ups are learned")
       };
       if (r.ready) {
-        return `<div class="lsec"><h4>Ready for Control</h4><div class="srow"><b></b><span>Every room has learned its warm-up. Switch to Control in the Repairs of Home Assistant, or in the system's options.</span></div></div>`;
+        return `<div class="lsec"><h4>${esc(tr("Ready for Control"))}</h4><div class="srow"><b></b><span>${esc(tr("Every room has learned its warm-up. Switch to Control in the Repairs of Home Assistant, or in the system's options."))}</span></div></div>`;
       }
       const rows = [
-        ...(r.missing || []).map((k) => `<div class="srow"><b></b><span>${esc(texts[k] || k)}</span></div>`),
+        ...(r.missing || []).map(
+          (k) => `<div class="srow"><b></b><span>${esc(texts[k] ? tr(texts[k]) : k)}</span></div>`
+        ),
         ...(r.rooms || []).map(
-          (x) => `<div class="srow"><b>${esc(x.room)}</b><span>${x.warm_ups} of ${r.needed} warm-ups learned</span></div>`
+          (x) => `<div class="srow"><b>${esc(x.room)}</b><span>${esc(tr("{n} of {needed} warm-ups learned", { n: x.warm_ups, needed: r.needed }))}</span></div>`
         )
       ].join("");
-      return `<div class="lsec"><h4>Before Control</h4>${rows}</div>`;
+      return `<div class="lsec"><h4>${esc(tr("Before Control"))}</h4>${rows}</div>`;
     },
     _shadowReport(a) {
       const week = a.week || { house: {}, rooms: {} };
@@ -2810,18 +3644,18 @@
       const rooms = Object.values(week.rooms || {});
       const flags = (a.flags || []).slice(-5).reverse();
       const flagRows = flags.map(
-        (f) => `<div class="srow"><b>${esc(this._whenRange(f))}</b><span>${esc(SHADOW_FLAGS[f.kind] || f.kind)}</span></div>`
+        (f) => `<div class="srow"><b>${esc(this._whenRange(f))}</b><span>${esc(SHADOW_FLAGS[f.kind] ? tr(SHADOW_FLAGS[f.kind]) : f.kind)}</span></div>`
       ).join("");
       const wouldRows = this._shadowWould(a.would);
       const names = Object.fromEntries(Object.entries(week.rooms || {}).map(([k, r]) => [k, r.name]));
       return `
-      <div class="lsec"><h4>Last ${house.days || 0} ${house.days === 1 ? "day" : "days"}, measured</h4>
+      <div class="lsec"><h4>${esc(trPlural(house.days || 0, "Last {n} day, measured", "Last {n} days, measured"))}</h4>
         ${this._shadowHouse(house, a.heating_from, a.estimates)}${rooms.map((r) => this._shadowRoom(r)).join("")}</div>
       ${this._shadowReadiness(a.readiness)}
       ${this._shadowToday(a.today, names)}
-      ${flags.length ? `<div class="lsec"><h4>Flags</h4>${flagRows}</div>` : ""}
-      <div class="lsec"><h4>What it would have sent</h4>${wouldRows}</div>
-      <div class="lsec"><small class="snote">Measured: what your current heating did. Nothing is sent while in shadow mode; switch to Control in the system's options.</small></div>`;
+      ${flags.length ? `<div class="lsec"><h4>${esc(tr("Flags"))}</h4>${flagRows}</div>` : ""}
+      <div class="lsec"><h4>${esc(tr("What it would have sent"))}</h4>${wouldRows}</div>
+      <div class="lsec"><small class="snote">${esc(tr("Measured: what your current heating did. Nothing is sent while in shadow mode; switch to Control in the system's options."))}</small></div>`;
     }
   };
 
@@ -3014,12 +3848,38 @@ ${Object.values(COLORS).map(([v, d]) => `    ${v}: ${d};`).join("\n")}
   .litem { display: grid; grid-template-columns: 22px 1fr; gap: 8px; align-items: start; font-size: 13px; cursor: pointer; }
   .litem ha-icon { --mdc-icon-size: 18px; color: var(--secondary-text-color); }
   .litem.proven ha-icon { color: var(--success-color, #43a047); }
-  .litem small, .wrow small { display: block; color: var(--secondary-text-color); font-size: 12px; }
-  .wrow { display: grid; grid-template-columns: 96px 1fr; gap: 8px; font-size: 13px; }
-  .wrow b { font-weight: 500; font-variant-numeric: tabular-nums; }
-  .wrow.skip span { color: var(--secondary-text-color); }
-  .wrow details.why summary { cursor: pointer; list-style: none; }
-  .wrow details.why summary::-webkit-details-marker { display: none; }
+  .litem small { display: block; color: var(--secondary-text-color); font-size: 12px; }
+  .lsec h4.lh { display: flex; justify-content: space-between; }
+  .lsec h4.lh em { font-style: normal; text-transform: none; letter-spacing: 0; }
+  .lbar { display: grid; grid-template-columns: 130px 1fr 64px; gap: 10px; align-items: center; font-size: 13px; cursor: pointer; }
+  .lbar small { text-align: right; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
+  .lbar .trk { height: 8px; border-radius: 4px; background: var(--hc-soft); overflow: hidden; }
+  .lbar .trk b { display: block; height: 100%; border-radius: 4px; background: var(--hc-accent); }
+  .lbar.proven .trk b { background: var(--success-color, #43a047); }
+  .lplot { cursor: default; }
+  .lplot svg { pointer-events: none; }
+  .lplot .band { position: absolute; top: 0; bottom: 0; }
+  .lplot .band.alt { background: color-mix(in srgb, var(--primary-text-color) 6%, transparent); }
+  .lplot small { position: absolute; font-size: 10px; color: var(--secondary-text-color); white-space: nowrap; }
+  .lplot .band small { top: 4px; left: 0; right: 0; text-align: center; }
+  .lplot .dot { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; padding: 0; border-radius: 50%; border: 2px solid var(--c, var(--hc-accent)); background: var(--c, var(--hc-accent)); cursor: pointer; }
+  .lplot .dot.hollow, .dotkey.hollow { background: transparent; }
+  .lplot .dot.night { --c: ${PALETTE[0]}; }
+  .lplot .dot.curve { --c: var(--hc-fire); }
+  .lplot path.mdl { stroke: var(--primary-text-color); stroke-width: 2; stroke-dasharray: 5 4; }
+  .lplot path.fit { stroke: var(--hc-fire); stroke-width: 2; }
+  .lplot .steady { position: absolute; left: 0; right: 0; background: color-mix(in srgb, var(--success-color, #43a047) 16%, transparent); }
+  .lplot .steady small { left: 6px; bottom: 2px; color: var(--success-color, #43a047); }
+  .lplot .zero { position: absolute; left: 0; right: 0; border-top: 1px solid var(--divider-color, rgba(127,127,127,.4)); }
+  .lplot .obar { position: absolute; padding: 0; border: 0; border-radius: 2px; background: var(--hc-accent); opacity: .75; cursor: pointer; }
+  .lplot .mark { position: absolute; top: 0; bottom: 0; border-left: 1px dashed var(--hc-accent); }
+  .lplot .mark small { top: 2px; right: 4px; color: var(--hc-accent); }
+  .lplot .tocome { position: absolute; top: 0; bottom: 0; right: 0; }
+  .lplot .tocome small { top: 4px; left: 0; right: 0; text-align: center; }
+  .dotkey { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 50%; border: 2px solid var(--c, var(--secondary-text-color)); background: var(--c, transparent); vertical-align: -1px; box-sizing: content-box; }
+  .blegend i.set { width: 14px; }
+  .ldetail:empty { display: none; }
+  .ldetail { color: var(--primary-text-color); }
   .boilv { display: flex; flex-direction: column; gap: 8px; }
 ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }`).join("\n")}
   .blane { display: grid; grid-template-columns: 40px 1fr; gap: 6px; font-size: 10px; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
@@ -3190,7 +4050,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
     _bars(blocks, P, label = true) {
       return blocks.map(([a, e, p], i) => {
         const lab = label && e - a >= 120 && P[p] ? esc(P[p].name) : "";
-        return `<b data-i="${i}" style="left:${a / 1440 * 100}%;width:${(e - a) / 1440 * 100}%;background:${esc(this._presetColor(P, p))};color:${p === "off" ? "#c8c8c8" : "#1c1c1c"}">${lab}</b>`;
+        return `<b data-i="${esc(i)}" style="left:${a / 1440 * 100}%;width:${(e - a) / 1440 * 100}%;background:${esc(this._presetColor(P, p))};color:${p === "off" ? "#c8c8c8" : "#1c1c1c"}">${lab}</b>`;
       }).join("");
     },
     _renderWeek(scheduled) {
@@ -3199,7 +4059,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       if (!withWeek.some((r) => r.entity === this._weekRoom))
         this._weekRoom = withWeek.length ? withWeek[0].entity : null;
       if (!this._weekRoom) {
-        box.innerHTML = `<div class="empty">No room has a schedule yet: Make schedule on a room first.</div>`;
+        box.innerHTML = `<div class="empty">${esc(tr("No room has a schedule yet: Make schedule on a room first."))}</div>`;
         return;
       }
       const a = this._state(this._weekRoom).attributes;
@@ -3222,10 +4082,10 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       <div class="chips">${withWeek.map((r) => `<button class="chip${r.entity === this._weekRoom ? " on" : ""}" data-e="${esc(r.entity)}">${esc(r.label)}</button>`).join("")}</div>
       <div class="legend">${[...used].map((p) => `<span><i style="background:${esc(this._presetColor(P, p))}"></i>${esc(P[p] ? P[p].name : p)}${P[p] && P[p].temperature !== null && p !== "off" ? ` ${fmt(P[p].temperature)}°` : ""}</span>`).join("")}</div>
       <div class="ticks"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
-      <div class="lanes">${days.map((b, d) => `<div class="lane${d === today ? " today" : ""}" data-d="${d}"><span>${DAY_NAMES[d]}</span><div class="bar" role="button" aria-label="Edit ${DAY_NAMES[d]}">${this._bars(b, P)}</div></div>`).join("")}</div>
-      ${a.drives_heat_source === false ? `<div class="hint along"><ha-icon icon="mdi:radiator" style="--mdc-icon-size:14px;vertical-align:-2px"></ha-icon> ${esc(ALONG_TEXT)}</div>` : ""}
-      <div class="hint">Tap a day to edit it. Away and open windows still win over the schedule.</div>
-      <div class="dbtns"><button class="btn presets">Presets</button><button class="btn copy">Copy to room…</button>${a.schedule_state === "off" ? `<button class="btn on">Turn schedule on</button>` : `<button class="btn off">Turn off schedule</button>`}</div>`;
+      <div class="lanes">${days.map((b, d) => `<div class="lane${d === today ? " today" : ""}" data-d="${esc(d)}"><span>${esc(dayNames()[d])}</span><div class="bar" role="button" aria-label="${esc(tr("Edit {name}", { name: dayNames()[d] }))}">${this._bars(b, P)}</div></div>`).join("")}</div>
+      ${a.drives_heat_source === false ? `<div class="hint along"><ha-icon icon="mdi:radiator" style="--mdc-icon-size:14px;vertical-align:-2px"></ha-icon> ${esc(tr(ALONG_TEXT))}</div>` : ""}
+      <div class="hint">${esc(tr("Tap a day to edit it. Away and open windows still win over the schedule."))}</div>
+      <div class="dbtns"><button class="btn presets">${esc(tr("Presets"))}</button><button class="btn copy">${esc(tr("Copy to room…"))}</button>${a.schedule_state === "off" ? `<button class="btn on">${esc(tr("Turn schedule on"))}</button>` : `<button class="btn off">${esc(tr("Turn off schedule"))}</button>`}</div>`;
       box.querySelectorAll(".chip").forEach(
         (c) => c.addEventListener("click", () => {
           this._weekRoom = c.dataset.e;
@@ -3268,12 +4128,11 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       this._todayKey = key;
       const coming = [];
       const lanes = rooms.map((r) => this._todayLane(r, now, coming));
-      const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
       box.innerHTML = `
-      <div class="dsub">Today · ${days[now.getDay()]}</div>
+      <div class="dsub">${esc(tr("Today · {day}", { day: daysFull()[(now.getDay() + 6) % 7] }))}</div>
       <div class="ticks tticks"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
       <div class="lanes">${lanes.join("")}</div>
-      <div class="coming"><h4>Coming up</h4>${comingHtml(coming)}</div>`;
+      <div class="coming"><h4>${esc(tr("Coming up"))}</h4>${comingHtml(coming)}</div>`;
       box.querySelectorAll(".tlane[data-e]").forEach(
         (l) => l.addEventListener("click", () => {
           if (l.dataset.act === "make") this._makeDialog(l.dataset.e);
@@ -3285,10 +4144,10 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
     _todayLane(r, now, coming) {
       const a = this._state(r.entity).attributes;
       if (a.schedule_state === "none" || a.schedule_state === "blocked") {
-        return `<div class="tlane" role="button" data-e="${esc(r.entity)}" data-act="make"><span>${esc(r.label)}</span><div class="tbar"><div class="nosch">No schedule · holds ${fmt(a.temperature)}°</div></div></div>`;
+        return `<div class="tlane" role="button" data-e="${esc(r.entity)}" data-act="make"><span>${esc(r.label)}</span><div class="tbar"><div class="nosch">${esc(tr("No schedule · holds {temp}°", { temp: fmt(a.temperature) }))}</div></div></div>`;
       }
       if (a.schedule_state === "off" || !Array.isArray(a.schedule)) {
-        return `<div class="tlane"><span>${esc(r.label)}</span><div class="tbar"><div class="nosch" style="color:var(--secondary-text-color);background:none">Scheduling off</div></div></div>`;
+        return `<div class="tlane"><span>${esc(r.label)}</span><div class="tbar"><div class="nosch" style="color:var(--secondary-text-color);background:none">${esc(tr("Scheduling off"))}</div></div></div>`;
       }
       const nowMin = now.getHours() * 60 + now.getMinutes();
       const P = presetMap(a);
@@ -3298,7 +4157,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       const bars = blocks.map(
         ([a1, e1, p]) => `<b style="left:${dayPct(a1)};width:${dayPct(e1 - a1)};background:${esc(this._presetColor(P, p))}"></b>`
       ).join("");
-      return `<div class="tlane" role="button" aria-label="Edit ${esc(r.label)}" data-e="${esc(r.entity)}" data-act="edit"><span>${esc(r.label)}</span><div class="tbar">${bars}${over}<div class="now" style="left:${dayPct(nowMin)}"></div></div></div>`;
+      return `<div class="tlane" role="button" aria-label="${esc(tr("Edit {name}", { name: r.label }))}" data-e="${esc(r.entity)}" data-act="edit"><span>${esc(r.label)}</span><div class="tbar">${bars}${over}<div class="now" style="left:${dayPct(nowMin)}"></div></div></div>`;
     },
     // The switches still to come today.
     _todayChanges(blocks, nowMin, room, P) {
@@ -3317,7 +4176,8 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       const until = override.until ? new Date(override.until) : null;
       const today = until && until.toDateString() === now.toDateString();
       const end = today ? until.getHours() * 60 + until.getMinutes() : 1440;
-      if (until && end < 1440) coming.push({ at: end, room, text: "Change by hand ends", color: "var(--hc-override)" });
+      if (until && end < 1440)
+        coming.push({ at: end, room, text: tr("Change by hand ends"), color: "var(--hc-override)" });
       return `<div class="over" style="left:${dayPct(nowMin)};width:${dayPct(end - nowMin)}"></div>`;
     }
   };
@@ -3349,17 +4209,27 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       this._config = c;
       this._own = { ...config };
       this._applyColors(c.colors || {});
+      this._rebuild();
+      if (this._hass) this._update();
+    }
+    // The card's own HTML again: rows, views and their caches start over.
+    _rebuild() {
       this._rows.forEach((r) => {
         clearTimeout(r.timer);
         clearTimeout(r.clear);
       });
       this._rows.clear();
       this._rowKey = "";
+      this._learnKey = this._histKey = this._shadowKey = this._boilerKey = this._weekKey = this._todayKey = null;
       this._build();
-      if (this._hass) this._update();
     }
     set hass(hass) {
       this._hass = hass;
+      if (setLanguage(hass && hass.language) && this._config) {
+        const view = this._view;
+        this._rebuild();
+        this._view = view;
+      }
       this._boilerFromIntegration();
       this._update();
     }
@@ -3385,9 +4255,9 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       this.shadowRoot.innerHTML = `
       <style>${STYLE}</style>
       <ha-card>
-        <div id="fault"><ha-icon icon="mdi:alert-octagon"></ha-icon><div>Boiler fault<small>The boiler reports a fault. Check its display; heating may not work.</small></div></div>
+        <div id="fault"><ha-icon icon="mdi:alert-octagon"></ha-icon><div>${esc(tr("Boiler fault"))}<small>${esc(tr("The boiler reports a fault. Check its display; heating may not work."))}</small></div></div>
         <div class="head">
-          <button class="icon" id="icon" title="Boiler"><ha-icon id="flame" icon="mdi:fire-off"></ha-icon><span id="drip"></span></button>
+          <button class="icon" id="icon" title="${esc(tr("Boiler"))}"><ha-icon id="flame" icon="mdi:fire-off"></ha-icon><span id="drip"></span></button>
           <div class="htext" id="htext">
             <div class="title" id="title"></div>
             <div class="winner" id="winner"></div>
@@ -3397,15 +4267,15 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
           <button class="mode" id="hmode"><ha-icon id="hmicon" icon="mdi:radiator-off"></ha-icon></button>
         </div>
         <div class="pills" id="pills">
-          <button class="pill" id="spill"><ha-icon icon="mdi:clock-outline"></ha-icon><span id="spillText">Schedule</span></button>
-          <button class="pill" id="gpill"><ha-icon icon="mdi:account-plus-outline"></ha-icon><span id="gpillText">Guest mode</span></button>
+          <button class="pill" id="spill"><ha-icon icon="mdi:clock-outline"></ha-icon><span id="spillText">${esc(tr("Schedule"))}</span></button>
+          <button class="pill" id="gpill"><ha-icon icon="mdi:account-plus-outline"></ha-icon><span id="gpillText">${esc(tr("Guest mode"))}</span></button>
         </div>
         <div class="note shadown" id="shadown" role="button"><ha-icon icon="mdi:eye-outline"></ha-icon><span id="shadownText"></span></div>
         <div class="note" id="nosched"><ha-icon icon="mdi:alert"></ha-icon><span id="noschedText"></span></div>
-        <div class="note" id="sched"><ha-icon icon="mdi:calendar-clock"></ha-icon><span>Central heating switch is off</span></div>
+        <div class="note" id="sched"><ha-icon icon="mdi:calendar-clock"></ha-icon><span>${esc(tr("Central heating switch is off"))}</span></div>
         <div class="note" id="warn"><ha-icon icon="mdi:alert"></ha-icon><span id="warnText"></span></div>
         <div class="tabs" id="tabs" role="tablist">
-          ${TABS.map(([v, name]) => `<button role="tab" class="tab${v === "rooms" ? " on" : ""}" data-v="${v}">${name}</button>`).join("")}
+          ${TABS.map(([v, name]) => `<button role="tab" class="tab${v === "rooms" ? " on" : ""}" data-v="${esc(v)}">${esc(tr(name))}</button>`).join("")}
         </div>
         <div class="rooms" id="rooms"></div>
         <div class="todayv" id="todayv"></div>
@@ -3557,7 +4427,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       const w = this._winnerInfo(house);
       this._winnerEntity = w.entity;
       const h = this._houseStatus(house, b.chDisabled);
-      this._el.title.textContent = this._config.title || "";
+      this._el.title.textContent = this._own.title === void 0 ? tr(this._config.title || "") : this._config.title || "";
       this._headline(b, h, w);
       const flowing = this._flowStatus(b, w);
       const icon = this._headerIcon(b, flowing);
@@ -3642,22 +4512,22 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
     // What the boiler is doing, for the status line.
     _activity(b) {
       const modText = b.mod !== null ? ` · ${Math.round(b.mod)}%` : "";
-      if (b.offline) return "thermostat offline";
-      if (b.heating) return `boiler heating${modText}`;
-      if (b.pumping) return "boiler pumping";
-      if (b.dhw) return `boiler on for hot water${b.firing ? modText : ""}`;
-      return "boiler idle";
+      if (b.offline) return tr("thermostat offline");
+      if (b.heating) return `${tr("boiler heating")}${modText}`;
+      if (b.pumping) return tr("boiler pumping");
+      if (b.dhw) return `${tr("boiler on for hot water")}${b.firing ? modText : ""}`;
+      return tr("boiler idle");
     }
     // The header's two lines: who calls for heat and what the boiler does.
     _headline(b, h, w) {
       const e = this._el;
       const activity = this._activity(b);
       if (b.fault) {
-        e.winner.textContent = "Boiler fault";
-        e.sub.textContent = w.area ? `Heating for ${w.area} may not work` : "Heating may not work";
+        e.winner.textContent = tr("Boiler fault");
+        e.sub.textContent = w.area ? tr("Heating for {room} may not work", { room: w.area }) : tr("Heating may not work");
       } else if (b.offline) {
-        e.winner.textContent = "Thermostat offline";
-        e.sub.textContent = w.area ? `${w.area} calls for heat · boiler status unknown` : "Boiler status unknown";
+        e.winner.textContent = tr("Thermostat offline");
+        e.sub.textContent = w.area ? tr("{room} calls for heat · boiler status unknown", { room: w.area }) : tr("Boiler status unknown");
       } else if (w.area) {
         e.winner.textContent = w.area;
         const temps = w.curr !== null && w.target !== null ? `${fmt(w.curr)}° → ${fmt(w.target)}°` : "";
@@ -3673,7 +4543,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       const flowState = this._state(this._config.water_flow);
       const flow = flowState ? num(flowState.state) : null;
       const flowing = flow !== null && flow > 0;
-      const flowText = flowing ? `${waterKind(b)} at ${flow.toFixed(1)} L/min` : "";
+      const flowText = flowing ? tr("{kind} at {flow} L/min", { kind: waterKind(b), flow: flow.toFixed(1) }) : "";
       this._flowHead = flowing && !(b.offline || b.fault || w.area);
       if (this._flowHead) e.winner.textContent = flowText;
       this._flowLine(flowing && !this._flowHead, b.dhw, flowText);
@@ -3716,10 +4586,10 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       e.spill.style.display = scheduled.length ? "" : "none";
       e.spill.classList.toggle("susp", suspended);
       e.spill.querySelector("ha-icon").setAttribute("icon", suspended ? "mdi:pause" : "mdi:clock-outline");
-      e.spillText.textContent = suspended ? "Suspended" : "Schedule";
+      e.spillText.textContent = suspended ? tr("Suspended") : tr("Schedule");
       e.spill.setAttribute(
         "aria-label",
-        suspended ? "Schedules suspended, tap to resume" : "Schedules on, tap to suspend"
+        suspended ? tr("Schedules suspended, tap to resume") : tr("Schedules on, tap to suspend")
       );
       this._guest = this._guestEntity();
       const gs = this._state(this._guest);
@@ -3731,8 +4601,8 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       return scheduled;
     }
     _guestText(gs, guestOn) {
-      if (!guestOn) return "Guest mode";
-      return gs.attributes.until ? `Guest · until ${this._when(gs.attributes.until)}` : "Guest · on";
+      if (!guestOn) return tr("Guest mode");
+      return gs.attributes.until ? tr("Guest · until {time}", { time: this._when(gs.attributes.until) }) : tr("Guest · on");
     }
     // Views: Rooms, Week and Today once a room has schedules, Learning with the learning features on.
     _updateViews(house, scheduled) {
@@ -3779,14 +4649,19 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       const e = this._el;
       const none = scheduled.filter((r) => this._state(r.entity).attributes.schedule_state === "none");
       e.nosched.classList.toggle("show", none.length > 0);
-      e.noschedText.textContent = none.length ? `${none.length === 1 ? "1 room" : `${none.length} rooms`} without a schedule · holds ${fmt(num(this._state(none[0].entity).attributes.temperature) ?? 15, 0)}°` : "";
+      e.noschedText.textContent = none.length ? trPlural(
+        none.length,
+        "1 room without a schedule · holds {temp}°",
+        "{n} rooms without a schedule · holds {temp}°",
+        { temp: fmt(num(this._state(none[0].entity).attributes.temperature) ?? 15, 0) }
+      ) : "";
     }
     _updateWarnings(b, chOff) {
       const e = this._el;
       const c = this._config;
       e.sched.classList.toggle("show", chOff);
       e.warn.classList.toggle("show", b.lowP || b.highP);
-      e.warnText.textContent = b.lowP ? `Low CH pressure: ${fmt(b.p)} bar (min ${fmt(c.pressure_min)})` : b.highP ? `High CH pressure: ${fmt(b.p)} bar (max ${fmt(c.pressure_max)})` : "";
+      e.warnText.textContent = b.lowP ? tr("Low CH pressure: {p} bar (min {min})", { p: fmt(b.p), min: fmt(c.pressure_min) }) : b.highP ? tr("High CH pressure: {p} bar (max {max})", { p: fmt(b.p), max: fmt(c.pressure_max) }) : "";
     }
     _updateCardClasses(b, coldIcon) {
       const cls = this._el.card.classList;
@@ -3837,7 +4712,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
     {
       type: "expandable",
       name: "colors",
-      title: "Colors",
+      title: trMark("Colors"),
       schema: [
         {
           type: "grid",
@@ -3863,24 +4738,24 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
     }
   ];
   var LABELS = {
-    title: "Title",
-    thermostats: "Rooms (empty: all rooms of Cloudless Multiroom Thermostat)",
-    show_off: "Show rooms that are off",
-    boiler: "Central heating active",
-    hot_water: "Hot water active",
-    flame: "Flame on",
-    modulation: "Relative modulation level",
-    ch_enabled: "Central heating enabled",
-    pressure: "CH water pressure",
-    fault: "Boiler fault indication",
-    water_flow: "Water flow (L/min, optional)",
-    flow_temp: "Flow water temperature (Boiler view)",
-    return_temp: "Return water temperature (Boiler view)",
-    flow_setpoint: "Flow setpoint (Boiler view, optional)",
-    history_hours: "Boiler view: hours of history (0: no Boiler view)",
-    pressure_min: "Low pressure threshold",
-    pressure_max: "High pressure threshold",
-    step: "Setpoint step"
+    title: trMark("Title"),
+    thermostats: trMark("Rooms (empty: all rooms of Cloudless Multiroom Thermostat)"),
+    show_off: trMark("Show rooms that are off"),
+    boiler: trMark("Central heating active"),
+    hot_water: trMark("Hot water active"),
+    flame: trMark("Flame on"),
+    modulation: trMark("Relative modulation level"),
+    ch_enabled: trMark("Central heating enabled"),
+    pressure: trMark("CH water pressure"),
+    fault: trMark("Boiler fault indication"),
+    water_flow: trMark("Water flow (L/min, optional)"),
+    flow_temp: trMark("Flow water temperature (Boiler view)"),
+    return_temp: trMark("Return water temperature (Boiler view)"),
+    flow_setpoint: trMark("Flow setpoint (Boiler view, optional)"),
+    history_hours: trMark("Boiler view: hours of history (0: no Boiler view)"),
+    pressure_min: trMark("Low pressure threshold"),
+    pressure_max: trMark("High pressure threshold"),
+    step: trMark("Setpoint step")
   };
   async function loadHaForm() {
     if (customElements.get("ha-form")) return;
@@ -3896,18 +4771,23 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
     }
     set hass(hass) {
       this._hass = hass;
+      if (setLanguage(hass && hass.language) && this._form) this._form.schema = this._schema();
       this._render();
     }
     async connectedCallback() {
       await loadHaForm();
       this._render();
     }
+    // The form's schema with the section titles in the card's language.
+    _schema() {
+      return SCHEMA.map((item) => item.title ? { ...item, title: tr(item.title) } : item);
+    }
     _render() {
       if (!this._hass || !this._config || !customElements.get("ha-form")) return;
       if (!this._form) {
         this._form = document.createElement("ha-form");
-        this._form.schema = SCHEMA;
-        this._form.computeLabel = (s) => s.label || LABELS[s.name] || s.name;
+        this._form.schema = this._schema();
+        this._form.computeLabel = (s) => tr(s.label || LABELS[s.name] || s.name);
         this._form.addEventListener("value-changed", (ev) => {
           ev.stopPropagation();
           const cfg = { ...ev.detail.value };

@@ -211,6 +211,7 @@ def create_heating(api: Api, source: str) -> str:
     first, *rest = ROOMS
     for step in room_steps(first, windows=False):
         result = api.step(flow, fid, step)
+    result = api.step(flow, fid, {"mode": "control"})  # the last question: control now, or shadow mode (#312)
     if result.get("type") != "create_entry":
         sys.exit(f"Config flow did not finish: {result}")
     entry_id = result["result"]["entry_id"]

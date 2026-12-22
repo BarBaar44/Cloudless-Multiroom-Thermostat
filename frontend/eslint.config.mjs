@@ -3,6 +3,7 @@
 import js from "@eslint/js";
 import { defineConfig } from "eslint/config";
 import globals from "globals";
+import escapedHtml from "./eslint-rules/escaped-html.mjs";
 
 export default defineConfig([
   {
@@ -11,13 +12,15 @@ export default defineConfig([
     languageOptions: { ecmaVersion: 2022, sourceType: "module", globals: { ...globals.browser } },
     // Keep every function small enough to read in one go, like the integration (ruff C90).
     // Split a function rather than raise these.
+    plugins: { card: { rules: { "escaped-html": escapedHtml } } },
     rules: {
+      "card/escaped-html": "error",
       complexity: ["error", 10],
       "max-lines-per-function": ["error", { max: 80, skipBlankLines: true, skipComments: true }],
     },
   },
   {
-    files: ["frontend/build.mjs"],
+    files: ["frontend/build.mjs", "frontend/eslint-rules/*.mjs"],
     extends: [js.configs.recommended],
     languageOptions: { ecmaVersion: 2022, sourceType: "module", globals: { ...globals.node } },
   },
