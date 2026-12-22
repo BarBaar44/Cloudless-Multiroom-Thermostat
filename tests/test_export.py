@@ -53,6 +53,7 @@ def _seed(runner, room_id: str, other_id: str) -> None:
                         "room": 18.0,
                         "target": 20.0,
                         "people": 2,
+                        "ch_active": True,
                         "rooms": {room_id: [18.0, 20.0], other_id: [17.0, 15.0]},
                     }
                 ],
@@ -97,6 +98,7 @@ async def test_export_is_scrubbed(hass: HomeAssistant) -> None:
     sample = data["samples"][0]["samples"][0]
     assert set(sample["rooms"]) == {"room_1", "room_2"}
     assert sample["room"] == 18.0  # a temperature, not a room
+    assert sample["ch_active"] is True  # the boiler circulation (#466) goes along
     assert data["house"] == {"house_type": "terraced house", "build_year": 1975}
     assert data["settings"]["rooms"] == len(entry.runtime_data.rooms)
     assert data["settings"]["drives_heat_source"]["room_1"] is True

@@ -42,6 +42,7 @@ from homeassistant.util import dt as dt_util
 from ..const import (
     CONF_HEAT_SOURCE_TYPE,
     CONF_LEARN_AUTO_APPLY,
+    CONF_LEARN_CH_ACTIVE,
     CONF_LEARN_DHW,
     CONF_LEARN_DHW_SETPOINT,
     CONF_LEARN_EARLY_STOP,
@@ -473,7 +474,7 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
         winner = self.ctl.winner
         room = self.room
         leader = self.ctl.rooms.get(room_id or winner.room_id or "")
-        return {
+        sample = {
             "t": dt_util.now().isoformat(timespec="seconds"),
             "target": self.ctl.effective_target(leader) if leader else winner.target,
             # The target comes from a schedule switch point (a change then is "schedule_changed")
@@ -501,6 +502,11 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
             # Every room, for a model of rooms that heat along; not used by analyse()
             "rooms": {rid: [r.current, self.ctl.effective_target(r)] for rid, r in self.ctl.rooms.items()},
         }
+        if self._entity(CONF_LEARN_CH_ACTIVE):
+            # The boiler's circulation: the radiators only cool while it stands still (#466).
+            # Left out without a CH active sensor, and absent from older samples.
+            sample["ch_active"] = self._is_on(CONF_LEARN_CH_ACTIVE)
+        return sample
 
     def _night_sample(self) -> dict[str, Any]:
         room = self.room

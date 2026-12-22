@@ -447,3 +447,21 @@ async def test_the_room_that_sets_the_flow_is_shown_driving(hass: HomeAssistant)
     office = hass.states.get("climate.office").attributes
     assert office["is_winner"] is False
     assert office["role"] != "winner"
+
+
+async def test_learning_samples_ch_active_only_with_a_sensor(hass: HomeAssistant, tmp_path) -> None:
+    """#466: the boiler's circulation is recorded when a CH active sensor is set, else the field is absent."""
+    entry, _living = await _advised_house(hass, tmp_path)
+    runner = entry.runtime_data.learning
+    hass.states.async_set("binary_sensor.ch_active", "on")
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, "learn_ch_active": "binary_sensor.ch_active"}
+    )
+    await hass.async_block_till_done()
+    runner = entry.runtime_data.learning
+    assert runner._sample()["ch_active"] is True
+    hass.states.async_set("binary_sensor.ch_active", "off")
+    assert runner._sample()["ch_active"] is False
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "learn_ch_active": None})
+    await hass.async_block_till_done()
+    assert "ch_active" not in entry.runtime_data.learning._sample()
