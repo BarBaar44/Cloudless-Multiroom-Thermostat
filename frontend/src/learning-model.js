@@ -64,9 +64,33 @@ export function modelLines(heatUp) {
   return OUTDOOR_BANDS.filter(([k]) => by[k]).map(([k, from, to]) => ({ band: k, from, to, y: median(by[k]) }));
 }
 
+// The record schema of the integration's own PID (SCHEMA_FLOW in learning/tuner_core.py): its output is the flow itself.
+const SCHEMA_FLOW = 4;
+
+/**
+ * What the PID output (0 to 1) is multiplied by to give the flow request in °C: the same rule as
+ * output_scale in learning/progress.py. Flow from the integration: 1; thermostat.yaml (schema 3 on): the
+ * flow limit max_ch; otherwise the 0 to 100 range.
+ */
+export function outputScale(r) {
+  const schema = num(r.schema) ?? 1;
+  const cap = num(r.max_ch);
+  if (schema === SCHEMA_FLOW) return 1;
+  return schema >= 3 && cap !== null && cap > 0 ? cap : 100;
+}
+
+/** A gain times the output scale: °C of flow request per °C of error. Null when the record has no such gain. */
+function effectiveGain(r, key) {
+  const v = num(r.params && r.params[key]);
+  return v === null ? null : Math.round(v * outputScale(r) * 1e6) / 1e6;
+}
+
 /**
  * The overshoot bars: valid warm-ups (not top-ups, not shadow) with an overshoot, oldest first, and
- * the places where the PID values changed from one bar to the next: [{at: index, from, to}] (Ki, else Kp).
+ * the places where the PID changed from one bar to the next: [{at: index, name, from, to}] (Ki, else Kp).
+ * A change is a change of effective gains, like pid_changes in the integration: rescaling Kp and Ki along
+ * with the PID output (firmware to Flow from the integration) is the same controller. from and to are the
+ * stored values.
  */
 export function overshootBars(records) {
   const bars = records
@@ -80,10 +104,10 @@ export function overshootBars(records) {
       ["ki", "Ki"],
       ["kp", "Kp"],
     ]) {
-      const a = num(p.params && p.params[key]);
-      const b = num(r.params && r.params[key]);
+      const a = effectiveGain(p, key);
+      const b = effectiveGain(r, key);
       if (a !== null && b !== null && a !== b) {
-        changes.push({ at: i, name, from: a, to: b });
+        changes.push({ at: i, name, from: num(p.params[key]), to: num(r.params[key]) });
         return;
       }
     }
