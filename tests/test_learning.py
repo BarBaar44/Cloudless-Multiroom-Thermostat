@@ -575,12 +575,77 @@ async def test_live_learned_heating_curve(hass: HomeAssistant) -> None:
     records = store.read_episodes(runner.f_curve)
     holds = [r for r in records if "hold_flow" in r]
     assert len(holds) == 8
-    assert holds[0]["hold_flow"] == 20.0
+    # 6 min at 38 degC water, then 54 min of the radiators cooling toward the 18 degC room
+    assert holds[0]["hold_flow"] == 27.4
     assert holds[-1]["prediction"]["error"] == 0.0
     state = hass.states.get("sensor.heating_heating_curve_learned")
     assert state.state == "1"
     assert "Heating curve (learned, never applied): Living" in state.attributes["text"]
-    assert state.attributes["bands"]["0_8"]["suggested"] == 25.0  # 20 + 5 headroom, at the bottom of the range
+    assert state.attributes["bands"]["0_8"]["suggested"] == 32.5  # 27.4 + 5 headroom, up to the step
+
+
+async def test_old_curve_records_are_recalculated_once(hass: HomeAssistant) -> None:
+    """Schema 1 hold flows (radiators assumed cold between burns, #465) are recalculated on the first refresh only."""
+    entry = await _setup(hass, {**EXP, "learn_gas": None})
+    runner = entry.runtime_data.learning
+    room_id = _living_id(entry)
+    old = {
+        "schema": 1,
+        "room_id": room_id,
+        "band": "0_8",
+        "target": 18.0,
+        "water": 38.0,
+        "burn_min": 6,
+        "gap_min": 60,
+        "duty": 0.1,
+        "hold_flow": 20.0,
+        "max_ch": 40.0,
+        "prediction": None,
+    }
+    for day in (17, 18):
+        store.append_episode(runner.f_curve, {**old, "start": f"2026-11-{day}T10:00:00+01:00"})
+    await runner.async_refresh_live()
+    await hass.async_block_till_done()
+    records = store.read_episodes(runner.f_curve)
+    assert [r["hold_flow"] for r in records[:2]] == [27.4, 27.4]
+    assert all(r["schema"] == 2 for r in records[:2])
+    with open(runner.f_curve, "rb") as f:
+        first = f.read()
+    with patch.object(store, "rewrite_episodes", side_effect=AssertionError("recalculated twice")):
+        await runner.async_refresh_live()
+        await hass.async_block_till_done()
+    with open(runner.f_curve, "rb") as f:
+        assert f.read() == first
+
+
+async def test_failed_recalculation_leaves_the_old_curve_file(hass: HomeAssistant) -> None:
+    """If rewriting fails, the old file stays as it was and is tried again next time."""
+    entry = await _setup(hass, {**EXP, "learn_gas": None})
+    runner = entry.runtime_data.learning
+    old = {
+        "schema": 1,
+        "start": "2026-11-17T10:00:00+01:00",
+        "room_id": "x",
+        "band": "0_8",
+        "target": 18.0,
+        "water": 38.0,
+        "burn_min": 6,
+        "gap_min": 60,
+        "hold_flow": 20.0,
+        "prediction": None,
+    }
+    store.append_episode(runner.f_curve, old)
+    with open(runner.f_curve, "rb") as f:
+        before = f.read()
+    with patch.object(store, "rewrite_episodes", side_effect=OSError("disk full")):
+        await runner.async_refresh_live()
+        await hass.async_block_till_done()
+    with open(runner.f_curve, "rb") as f:
+        assert f.read() == before
+    assert store.read_episodes(runner.f_curve)[0]["hold_flow"] == 20.0
+    await runner.async_refresh_live()
+    await hass.async_block_till_done()
+    assert store.read_episodes(runner.f_curve)[0]["hold_flow"] == 27.4
 
 
 async def test_evening_prediction_uses_forecast(hass: HomeAssistant) -> None:
