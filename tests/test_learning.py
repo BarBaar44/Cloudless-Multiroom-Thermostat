@@ -2228,12 +2228,17 @@ def test_advice_only_on_warm_ups_of_the_pid_that_runs_now() -> None:
     assert out[0]["other_pid"] == 0
 
 
+def _proven_all_day(room_id: str) -> list[dict]:
+    """Proven coast records in every time of day block, enough for the evening too (15 predictions)."""
+    return [r for block in ("0_10", "10_13", "13_15", "15_24") for r in _proven(room_id, block, n=15)]
+
+
 async def _top_up_minutes(hass: HomeAssistant, early_stop: bool) -> tuple[MockConfigEntry, list[dict]]:
     """A warm living room at 18.3 dips to 18.0 and the burner reheats it, with a proven coast model (#164)."""
     entry = await _setup(hass, {**EXP, "learn_gas": None, "learn_early_stop": early_stop})
     runner = entry.runtime_data.learning
     room_id = _living_id(entry)
-    runner.hold_records = [r for block in ("0_10", "10_13", "13_15", "15_24") for r in _proven(room_id, block)]
+    runner.hold_records = _proven_all_day(room_id)
     sent: list[dict] = []
 
     async def _record(self, domain, service, data, key=None):
@@ -2282,7 +2287,7 @@ async def test_no_early_stop_on_a_warm_up(hass: HomeAssistant) -> None:
     entry = await _setup(hass, {**EXP, "learn_gas": None, "learn_early_stop": True})
     runner = entry.runtime_data.learning
     room_id = _living_id(entry)
-    runner.hold_records = [r for block in ("0_10", "10_13", "13_15", "15_24") for r in _proven(room_id, block)]
+    runner.hold_records = _proven_all_day(room_id)
     await hass.services.async_call(
         "climate",
         "set_temperature",
