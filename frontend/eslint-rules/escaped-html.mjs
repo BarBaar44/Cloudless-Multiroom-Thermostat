@@ -24,7 +24,6 @@ const SAFE_CALLS = new Set([
   "byHtml",
   "listPointsHtml",
   "comingHtml",
-  "skipDetail",
   "at",
   "btn",
   "name",
@@ -52,6 +51,11 @@ const SAFE_NAMES = new Set([
   "rooms",
   "lab",
   "editor",
+  "body",
+  "axis",
+  "area",
+  "dots",
+  "label",
   "value",
 ]);
 // Methods that return finished, already escaped HTML (or a number or fixed string).
@@ -66,7 +70,6 @@ const SAFE_METHODS = new Set([
   "_spreadFact",
   "_learnNow",
   "_learnProgress",
-  "_learnHistory",
   "_learnModels",
   "_learnLine",
   "_shadowHouse",

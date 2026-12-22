@@ -3,12 +3,11 @@
 ## Unreleased
 
 - **Heat pump readiness** ([#288](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/288)). A new sensor, "Heat pump readiness", tells you how low the water temperature can go before the coldest room no longer stays warm, built from what the heating curve learned in your own house. Its attributes list every room: the water temperature it needs, the lowest standard step it is ready at (35 to 70 °C) and whether its radiator is too small for 45 °C, with plain advice. Observe only; it changes nothing.
-
-## 2.4.2
-
-A tidy-up release: the card's code is split into modules, nothing changes for you.
-
+- **Short cycling: opt-in rooms take the excess heat** ([#344](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/344)). When a small room alone asks for heat, the boiler fires at its minimum output, overshoots and restarts every few minutes. Two new room settings (Advanced): **Radiator output** and **May take excess heat**. When the room that drives the boiler can't take the learned minimum power, opted-in rooms below their warm temperature open along; if none can help, the small room waits (at most 30 minutes, never when a degree or more below target). Off by default; see [Rooms](docs/rooms.md#may-take-excess-heat).
+- **The Learning tab is graph-first** ([#331](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/331)). Progress to proven is three bars. The warm-up list is now a graph of minutes to target against outdoor temperature (a colour per room, hollow dots for warm-ups that weren't used, the heat-up model as a dashed line per outdoor band, tap a dot for its details or why it was skipped). New graphs: overshoot per warm-up with the PID changes marked, the night model's forecast error against its target band, and the heating curve with its fitted line. Every graph has a one-line caption. The card only reads what `get_learning_history` already returns.
+- **The card is translated, Dutch first** ([#332](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/332)). The card follows the language of Home Assistant: tabs, status lines, rows, dialogs, the schedule editor and the Learning, Shadow and Boiler views, with the terms of the glossary (ruimte, CV, schema, doeltemperatuur, schakelmoment, Schaduwmode). Any other language keeps showing English. Texts you typed yourself (a card title, preset names) stay as you wrote them. New texts are added with `tr()`, see [Translating](docs/translating.md#card). The card's texts are a Weblate component, so translators can work on them like the integration's.
 - **Under the hood: the card's code is split into modules** ([#374](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/374)). The card is built from one source file per part (rows, boiler view, learning view, schedule editor, dialogs) into the same single file as before, at the same address. Nothing changes in how it looks or works.
+- **Under the hood: every release carries a zip file for HACS** ([#441](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/441)). HACS now downloads the zip attached to a release instead of the source, so GitHub counts installs and updates per version. Nothing is sent from your Home Assistant. Nothing changes for you: updating works as before.
 
 ## 2.4.1
 

@@ -423,6 +423,10 @@ async def test_setup_can_start_in_shadow_mode(hass: HomeAssistant) -> None:
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["options"]["mode"] == "shadow"
     assert result["data"]["guided_start"] is True
+    # The entry sets up in the background: let it finish, then unload it so no timer outlives the test (#449)
+    await hass.async_block_till_done()
+    await hass.config_entries.async_unload(result["result"].entry_id)
+    await hass.async_block_till_done()
 
 
 def _fits(room_id: str, count: int, band: str = "mild") -> list[dict]:
