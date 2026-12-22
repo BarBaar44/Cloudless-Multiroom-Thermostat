@@ -168,6 +168,8 @@ async def test_export_download_link(hass: HomeAssistant, hass_client) -> None:
     name = os.path.basename(result["path"])
     message = _notification(hass)["message"]
     assert f"{export.DOWNLOAD_URL}/{name}?authSig=" in message
+    # target=_blank keeps the frontend from treating a click as in-app navigation (#457)
+    assert 'target="_blank"' in message
     client = await hass_client()
     response = await client.get(f"{export.DOWNLOAD_URL}/{name}")
     assert response.status == 200
