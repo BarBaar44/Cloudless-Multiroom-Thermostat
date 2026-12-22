@@ -74,6 +74,19 @@ Turn it off for a room that may be heated but must never make the heat source ru
 - shows as **waiting** while it is below target and nothing else needs heat;
 - still has a schedule: it sets what the room heats to while another room heats. The card labels it **Heats along only** in the Week view and the schedule editor.
 
+### May take excess heat
+
+For the short cycling of a small room (#344). A room with a little radiator (a bedroom with 1 kW) can ask for heat while the rest of the house is closed. The boiler then fires at its minimum output (say 8 kW), the water gets too hot, the boiler stops on its own limit and starts again six minutes later.
+
+Two settings in the room's **Advanced** section stop that:
+
+- **Radiator output** (kW): what the room's radiators give at your usual flow temperature. Empty: the room is never held back and never counted.
+- **May take excess heat**: off by default. On for a room that may heat along, such as a hallway.
+
+When the room that drives the boiler has less output than the learned [Boiler minimum power](learning.md#boiler-minimum-power) (together with the other rooms that ask for heat), the integration opens the valves of rooms with **May take excess heat** that are below their warm temperature, the coldest first, until their output reaches the minimum. When the small room is warm, they go back to their own target. When no such room can help, the small room waits instead of starting the boiler: at most 30 minutes, and never when it is a degree or more below its target. Nothing changes until the boiler minimum power is known and every room that asks for heat has a radiator output.
+
+The room's `decision` shows `takes_excess_heat` or `waits_for_excess_heat`.
+
 ### TRV external temperature inputs
 
 A TRV's own sensor sits on the radiator and reads warm. The integration sends the room sensor's reading to the TRVs' external temperature inputs, so the room, the winner choice and the TRV all work from the same number. It resends the value every heartbeat (heating system settings, 60 minutes by default), because some TRVs, like the Sonoff TRVZB, fall back to their own sensor after 2 hours without an update.
