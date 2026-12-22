@@ -1016,8 +1016,11 @@
     "export_ready": {
       "message": "Your anonymized learning data is in `{path}` ({warm_ups} warm-ups). Nothing was sent anywhere: open the file and check it first if you like.\n\nTo share it, [open a new Learning data issue]({issue_url}) and drag the file into it. One issue per export."
     },
+    "export_download_label": {
+      "message": "Download the file"
+    },
     "export_download": {
-      "message": "<a href=\"{url}\" target=\"_blank\">Download the file</a> (link valid for a day)."
+      "message": "{link} (link valid for a day)."
     },
     "invalid_schedule_data": {
       "message": "The schedule data is not valid"
