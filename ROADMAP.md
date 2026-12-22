@@ -182,6 +182,7 @@ Released 2026-12-22. Milestone [v2.5.0](https://github.com/BarBaar44/Cloudless-M
 - **Under the hood: the card is built from modules** ([#374](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/374)): one source file per part, same single file and address, nothing changes for you. Planned as v2.4.2, shipped with v2.5.0.
 - **HACS zip release** ([#441](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/441)): each release ships as a zip file, so GitHub counts HACS downloads.
 - **Add rooms from Home Assistant areas** ([#362](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/362)): pick an area and get a room with its sensor, TRVs and their inputs filled in; *Drives the heat source* is always your choice.
+- **v2.5.1, 2026-12-22:** the heating curve and heat pump check no longer read far too low ([#465](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/465)), clearer Learning graphs ([#462](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/462)), and fixes for a false PID marker ([#455](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/455)), the learning data download link ([#457](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/457)) and a stopped scheduler restarting ([#461](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/461))
 
 ### v2.6: system overview, forecast, upkeep
 
