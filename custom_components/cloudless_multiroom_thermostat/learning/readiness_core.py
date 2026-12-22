@@ -19,7 +19,9 @@ The house is as ready as its limiting room, the one that needs the warmest
 water. Rooms are only compared inside one outdoor band. Without data in a
 band below 0 degC the verdict says it was not tested in cold weather yet.
 Only weather actually seen is reported; extrapolating to a design
-temperature is a possible follow-up.
+temperature is a possible follow-up. The water temperature is an estimate
+(curve_core.hold_flow: burn plus the radiators cooling between burns), and
+without data below 0 degC the text says so instead of calling the house ready.
 """
 
 from __future__ import annotations
@@ -139,11 +141,13 @@ def summary_line(rep: dict[str, Any]) -> str | None:
         return None
     where = tuner_core.BAND_NAMES[rep["band"]]
     ready = f"ready at {rep['ready_at']:g} °C" if rep["ready_at"] is not None else "needs more than 70 °C"
-    line = (
-        f"- Heat pump readiness: {ready}, limited by {rep['limiting']} (water {rep['flow']:g} °C, outdoor {where} °C)"
-    )
+    # Without cold weather in the data this is a mild-weather estimate: don't call the house ready outright
+    lead = "Heat pump readiness" if rep["cold_tested"] else "Heat pump readiness (estimate)"
+    if not rep["cold_tested"] and rep["ready_at"] is not None:
+        ready = f"would be {ready} in this weather"
+    line = f"- {lead}: {ready}, limited by {rep['limiting']} (water about {rep['flow']:g} °C, outdoor {where} °C)"
     if rep["undersized"]:
         line += f"; radiator too small: {', '.join(rep['undersized'])}"
     if not rep["cold_tested"]:
-        line += "; not tested in cold weather yet"
+        line += "; not tested below 0 °C yet, so not a verdict for the coldest days"
     return line + "."

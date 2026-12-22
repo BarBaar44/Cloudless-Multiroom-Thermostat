@@ -69,3 +69,21 @@ def test_remove_file_that_is_not_there(tmp_path) -> None:
         f.write("x")
     store.remove_file(str(tmp_path / "x.gz"))
     assert not (tmp_path / "x.gz").exists()
+
+
+def test_rewrite_episodes_replaces_the_file_and_leaves_no_temp_file(tmp_path) -> None:
+    path = str(tmp_path / "curve.jsonl")
+    store.append_episode(path, {"n": 1})
+    store.rewrite_episodes(path, [{"n": 2}, {"n": 3}])
+    assert store.read_episodes(path) == [{"n": 2}, {"n": 3}]
+    assert os.listdir(tmp_path) == ["curve.jsonl"]
+
+
+def test_failed_rewrite_keeps_the_old_file(tmp_path) -> None:
+    path = str(tmp_path / "curve.jsonl")
+    store.append_episode(path, {"n": 1})
+    replace = "custom_components.cloudless_multiroom_thermostat.learning.store.os.replace"
+    with patch(replace, side_effect=OSError("disk full")), pytest.raises(OSError, match="disk full"):
+        store.rewrite_episodes(path, [{"n": 2}])
+    assert store.read_episodes(path) == [{"n": 1}]
+    assert os.listdir(tmp_path) == ["curve.jsonl"]

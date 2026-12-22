@@ -383,6 +383,8 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
         the hold records, so it runs after _update_hold. Runs in the executor.
         """
         records = store.read_episodes(self.f_curve)
+        if curve_core.upgrade(records):
+            store.rewrite_episodes(self.f_curve, records)
         done = {r["start"] for r in records}
         holds = {r["start"]: r for r in store.read_episodes(self.f_hold)}
         for first, second in curve_core.pairs(store.read_episodes(self.f_episodes)):
