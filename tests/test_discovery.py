@@ -191,6 +191,10 @@ async def test_new_room_suggested_from_area(hass: HomeAssistant, setup) -> None:
 
     flows = hass.config_entries.subentries
     result = await flows.async_init((entry.entry_id, "room"), context={"source": config_entries.SOURCE_USER})
+    assert result["step_id"] == "area"
+    result = await flows.async_configure(result["flow_id"], {})  # empty room: no area
+    assert result["step_id"] == "user"
+    assert _suggested(result["data_schema"]) == {}
     result = await flows.async_configure(result["flow_id"], _room_step("attic"))
     assert _suggested(result["data_schema"]) == {
         "temperature_sensor": "sensor.attic_temperature",
@@ -206,3 +210,22 @@ async def test_room_without_area_gets_no_suggestions(hass: HomeAssistant, setup)
     result = await flows.async_init((entry.entry_id, "room"), context={"source": config_entries.SOURCE_USER})
     result = await flows.async_configure(result["flow_id"], _room_step("Shed"))
     assert _suggested(result["data_schema"]) == {}
+
+
+async def test_add_room_from_picked_area(hass: HomeAssistant, setup) -> None:  # noqa: F811
+    """#362: the picked area fills the name and the suggestions, even when the room is renamed."""
+    entry, _ = setup
+    areas = ar.async_get(hass)
+    attic = areas.async_create("Attic")
+    areas.async_create("Cellar")
+    _device(hass, "aqara", [("sensor", "attic_temperature", {"original_device_class": "temperature"})], area=attic.id)
+
+    flows = hass.config_entries.subentries
+    result = await flows.async_init((entry.entry_id, "room"), context={"source": config_entries.SOURCE_USER})
+    assert result["step_id"] == "area"
+    result = await flows.async_configure(result["flow_id"], {"area_choice": attic.id})
+    assert result["step_id"] == "user"
+    assert _suggested(result["data_schema"])["name"] == "Attic"
+    result = await flows.async_configure(result["flow_id"], _room_step("Zolder"))
+    assert result["step_id"] == "sensors"
+    assert _suggested(result["data_schema"]) == {"temperature_sensor": "sensor.attic_temperature"}

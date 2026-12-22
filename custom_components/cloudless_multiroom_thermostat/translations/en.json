@@ -395,6 +395,16 @@
       },
       "entry_type": "Room",
       "step": {
+        "area": {
+          "title": "Add room",
+          "description": "Start from a Home Assistant area, or leave it empty to start with an empty room. The next pages come filled in from the area (name, temperature sensor, TRVs). Nothing is saved until the last step.",
+          "data": {
+            "area_choice": "Area"
+          },
+          "data_description": {
+            "area_choice": "Only areas that no room is named after yet. Empty: an empty room."
+          }
+        },
         "user": {
           "title": "Add room",
           "description": "Step 1 of 3: name and temperatures.",

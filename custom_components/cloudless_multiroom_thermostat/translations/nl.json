@@ -395,6 +395,16 @@
       },
       "entry_type": "Ruimte",
       "step": {
+        "area": {
+          "title": "Ruimte toevoegen",
+          "description": "Begin met een gebied uit Home Assistant, of laat leeg voor een lege ruimte. De volgende pagina's komen ingevuld vanuit het gebied (naam, temperatuursensor, TRV's). Er wordt niets opgeslagen tot de laatste stap.",
+          "data": {
+            "area_choice": "Gebied"
+          },
+          "data_description": {
+            "area_choice": "Alleen gebieden waar nog geen ruimte naar vernoemd is. Leeg: een lege ruimte."
+          }
+        },
         "user": {
           "title": "Ruimte toevoegen",
           "description": "Stap 1 van 3: naam en temperaturen.",
