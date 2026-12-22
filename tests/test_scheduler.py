@@ -12,6 +12,7 @@ from homeassistant.config_entries import ConfigSubentryData
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.cloudless_multiroom_thermostat.const import DOMAIN
@@ -734,3 +735,15 @@ async def test_new_preset_with_its_own_id_and_temperatures_in_one_call(hass: Hom
         "color": None,
         "temperature": 20.5,
     }
+
+
+async def test_a_stopped_scheduler_arms_nothing(hass: HomeAssistant, house) -> None:
+    """A learning task that ends after the unload must not start the old scheduler's timer again (#461)."""
+    await _schedule(hass, "climate.living", _every_day(_pt("07:00", "warm"), _pt("22:00", "eco")))
+    scheduler = house.runtime_data.scheduler
+    assert scheduler._timer is not None  # a change is waiting
+    assert await hass.config_entries.async_unload(house.entry_id)
+    assert scheduler._timer is None
+    scheduler.apply()  # what the heat-up loader does when it finishes late
+    scheduler._arm(dt_util.utcnow())
+    assert scheduler._timer is None

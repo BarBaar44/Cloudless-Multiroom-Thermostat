@@ -110,6 +110,7 @@ class Scheduler:
         self.hass = hass
         self.controller = controller
         self._timer: CALLBACK_TYPE | None = None
+        self._stopped = False  # after async_stop nothing arms a timer or applies again (#461)
         from .comfort import ComfortTimes
         from .sun import SunAssist
 
@@ -332,10 +333,12 @@ class Scheduler:
     # ------------------------------------------------------------ applying
     @callback
     def async_start(self) -> None:
+        self._stopped = False
         self.apply()
 
     @callback
     def async_stop(self) -> None:
+        self._stopped = True
         if self._timer is not None:
             self._timer()
             self._timer = None
@@ -343,6 +346,8 @@ class Scheduler:
     @callback
     def apply(self) -> None:
         """Set every scheduled room's target and preset for now, then wait for the next change."""
+        if self._stopped:  # a background task of the learning runner can get here after unload
+            return
         now = dt_util.utcnow()
         self._drop_expired(now)
         for room in self.controller.rooms.values():
@@ -397,6 +402,8 @@ class Scheduler:
             self.loaded_store.async_delay_save()
 
     def _arm(self, now: datetime) -> None:
+        if self._stopped:
+            return
         if self._timer is not None:
             self._timer()
             self._timer = None
