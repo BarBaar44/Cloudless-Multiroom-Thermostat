@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Fix: the learning data download link works on a normal click** ([#457](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/457)). In the notification after **Export learning data**, clicking **Download the file** did nothing in Chrome, because Home Assistant treated the click as navigation inside the app. The link now opens in a new tab, which starts the download.
+
 ## 2.5.0
 
 Fewer boiler starts, a heat pump check, a graph-first Learning tab, and a card in your language. It is also the first release with a zip file for HACS, and the card is now built from modules (the planned v2.4.2 was never published, so this release carries it).
