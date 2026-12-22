@@ -1,5 +1,5 @@
 import { BOILER_SERIES } from "./boiler-model.js";
-import { COLORS, SUN } from "./util.js";
+import { COLORS, PALETTE, SUN } from "./util.js";
 
 export const STYLE = `
   :host {
@@ -191,12 +191,38 @@ ${Object.values(COLORS)
   .litem { display: grid; grid-template-columns: 22px 1fr; gap: 8px; align-items: start; font-size: 13px; cursor: pointer; }
   .litem ha-icon { --mdc-icon-size: 18px; color: var(--secondary-text-color); }
   .litem.proven ha-icon { color: var(--success-color, #43a047); }
-  .litem small, .wrow small { display: block; color: var(--secondary-text-color); font-size: 12px; }
-  .wrow { display: grid; grid-template-columns: 96px 1fr; gap: 8px; font-size: 13px; }
-  .wrow b { font-weight: 500; font-variant-numeric: tabular-nums; }
-  .wrow.skip span { color: var(--secondary-text-color); }
-  .wrow details.why summary { cursor: pointer; list-style: none; }
-  .wrow details.why summary::-webkit-details-marker { display: none; }
+  .litem small { display: block; color: var(--secondary-text-color); font-size: 12px; }
+  .lsec h4.lh { display: flex; justify-content: space-between; }
+  .lsec h4.lh em { font-style: normal; text-transform: none; letter-spacing: 0; }
+  .lbar { display: grid; grid-template-columns: 130px 1fr 64px; gap: 10px; align-items: center; font-size: 13px; cursor: pointer; }
+  .lbar small { text-align: right; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
+  .lbar .trk { height: 8px; border-radius: 4px; background: var(--hc-soft); overflow: hidden; }
+  .lbar .trk b { display: block; height: 100%; border-radius: 4px; background: var(--hc-accent); }
+  .lbar.proven .trk b { background: var(--success-color, #43a047); }
+  .lplot { cursor: default; }
+  .lplot svg { pointer-events: none; }
+  .lplot .band { position: absolute; top: 0; bottom: 0; }
+  .lplot .band.alt { background: color-mix(in srgb, var(--primary-text-color) 6%, transparent); }
+  .lplot small { position: absolute; font-size: 10px; color: var(--secondary-text-color); white-space: nowrap; }
+  .lplot .band small { top: 4px; left: 0; right: 0; text-align: center; }
+  .lplot .dot { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; padding: 0; border-radius: 50%; border: 2px solid var(--c, var(--hc-accent)); background: var(--c, var(--hc-accent)); cursor: pointer; }
+  .lplot .dot.hollow, .dotkey.hollow { background: transparent; }
+  .lplot .dot.night { --c: ${PALETTE[0]}; }
+  .lplot .dot.curve { --c: var(--hc-fire); }
+  .lplot path.mdl { stroke: var(--primary-text-color); stroke-width: 2; stroke-dasharray: 5 4; }
+  .lplot path.fit { stroke: var(--hc-fire); stroke-width: 2; }
+  .lplot .steady { position: absolute; left: 0; right: 0; background: color-mix(in srgb, var(--success-color, #43a047) 16%, transparent); }
+  .lplot .steady small { left: 6px; bottom: 2px; color: var(--success-color, #43a047); }
+  .lplot .zero { position: absolute; left: 0; right: 0; border-top: 1px solid var(--divider-color, rgba(127,127,127,.4)); }
+  .lplot .obar { position: absolute; padding: 0; border: 0; border-radius: 2px; background: var(--hc-accent); opacity: .75; cursor: pointer; }
+  .lplot .mark { position: absolute; top: 0; bottom: 0; border-left: 1px dashed var(--hc-accent); }
+  .lplot .mark small { top: 2px; right: 4px; color: var(--hc-accent); }
+  .lplot .tocome { position: absolute; top: 0; bottom: 0; right: 0; }
+  .lplot .tocome small { top: 4px; left: 0; right: 0; text-align: center; }
+  .dotkey { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 50%; border: 2px solid var(--c, var(--secondary-text-color)); background: var(--c, transparent); vertical-align: -1px; box-sizing: content-box; }
+  .blegend i.set { width: 14px; }
+  .ldetail:empty { display: none; }
+  .ldetail { color: var(--primary-text-color); }
   .boilv { display: flex; flex-direction: column; gap: 8px; }
 ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }`).join("\n")}
   .blane { display: grid; grid-template-columns: 40px 1fr; gap: 6px; font-size: 10px; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
