@@ -189,7 +189,7 @@
   "Not enough measurements of the flow yet.": "Not enough measurements of the flow yet.",
   "flow {n}° at {out}° outside": "flow {n}° at {out}° outside",
   "Not enough measurements for a line yet.": "Not enough measurements for a line yet.",
-  "Flow temperature the room holds at {out}° outside: {n}°.": "Flow temperature the room holds at {out}° outside: {n}°.",
+  "Estimated flow temperature the room holds at {out}° outside: about {n}°.": "Estimated flow temperature the room holds at {out}° outside: about {n}°.",
   "{n} measurements": "{n} measurements",
   "Coast": "Coast",
   "Top-ups": "Top-ups",

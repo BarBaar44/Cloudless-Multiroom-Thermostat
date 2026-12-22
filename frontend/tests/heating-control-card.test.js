@@ -1842,7 +1842,7 @@ test("learning view: now, progress bars, graphs with a caption, what it learned"
   assert(c._el.learnv.querySelector("path.fit"));
   assert(curveBox.lastChild.tagName === "svg", "the fitted line is drawn over the dots");
   assert(t.includes("Heating curve: flow °C"));
-  assert(t.includes("Flow temperature the room holds at 5° outside"), t);
+  assert(t.includes("Estimated flow temperature the room holds at 5° outside"), t);
   assert(t.includes("Living Room: 2 bands fitted") === false);
   // Overshoot: two rooms, so a legend with a colour each and a line at 0
   assert(c._el.learnv.querySelector(".obar").style.cssText.includes("--c"));
