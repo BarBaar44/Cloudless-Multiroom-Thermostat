@@ -115,7 +115,7 @@
       },
       "room_sensors": {
         "title": "Sensoren en kranen",
-        "description": "Sensoren en kranen voor {room}. Raamsensoren horen bij de functie Ramen (Configureren > Functies).",
+        "description": "Sensoren en kleppen voor {room}. Raamsensoren zitten bij de functie ‘Ramen’ (Configureren > Functies).",
         "data": {
           "temperature_sensor": "Sensor kamertemperatuur",
           "trvs": "Radiatorkranen (TRV's)",
@@ -152,7 +152,7 @@
       },
       "room_schedule": {
         "title": "Schema",
-        "description": "Laatste stap voor {room}. Een ruimte begint altijd met een schema: Warm van 07:00 tot 22:00 en Eco de rest van de dag, elke dag, totdat je dit aanpast. Of zet schema uit: dan regel je de ruimte zelf, met de hand of met je eigen automatiseringen. De leerfuncties staan aan en observeren alleen: ze veranderen niets aan de verwarming. Zet daarna onder Configureren > Functies aan wat je verder wilt.",
+        "description": "Laatste stap voor {room}. Een ruimte begint altijd met een schema: Warm van 07:00 tot 22:00 en Eco de rest van de dag, elke dag. Dit kun je later op het dashboard aanpassen. Of schakel de planning uit: dan is de ruimte helemaal van jou. Het leerproces begint, in de observatiemodus: dit verandert niets aan de verwarming. Schakel daarna in Configure > Features in wat je verder nog wilt.",
         "data": {
           "initial_schedule": "Begin met"
         }
@@ -339,7 +339,7 @@
           "feature_sun_assist": "Zonhulp"
         },
         "data_description": {
-          "feature_presence": "Ruimtes gaan uit of naar eco als iedereen weggaat, en wijzigingen met de hand eindigen. Heeft een aanwezigheidsentiteit nodig.",
+          "feature_presence": "De verwarming wordt uitgeschakeld of gaat naar de eco-stand als iedereen weg is, en je kunt dit handmatig aanpassen. Hiervoor is een aanwezigheidsentiteit nodig.",
           "feature_windows": "Een ruimte wordt gepauzeerd zolang er een raam of deur openstaat. Raamsensoren worden per ruimte ingesteld.",
           "feature_guest_mode": "Een 'Er is iemand thuis'-schakelaar die aanwezigheid negeert, voor bezoekers die Home Assistant niet bijhoudt.",
           "learning": "Ontdek hoe het huis wordt verwarmd: opwarmtijden, nachten, gasverbruik, PID-advies. Ze veranderen niets, tenzij je dat toestaat.",
@@ -412,7 +412,7 @@
             "name": "Naam van de ruimte",
             "eco_temperature": "Eco-temperatuur",
             "warm_temperature": "Warm-temperatuur",
-            "drives_heat_source": "Stuurt de CV aan"
+            "drives_heat_source": "Regelt het CV"
           },
           "data_description": {
             "drives_heat_source": "Zet uit voor een ruimte die mag meeverwarmen maar de CV nooit mag laten draaien, zoals een hal die veel sneller afkoelt dan de rest van het huis. De radiatorkranen krijgen nog steeds haar doeltemperatuur en gaan open zolang een andere ruimte de CV aanstuurt."
@@ -454,7 +454,7 @@
             "name": "Naam van de ruimte",
             "eco_temperature": "Eco-temperatuur",
             "warm_temperature": "Warm-temperatuur",
-            "drives_heat_source": "Stuurt de CV aan"
+            "drives_heat_source": "Regelt het CV"
           },
           "data_description": {
             "drives_heat_source": "Zet uit voor een ruimte die mag meeverwarmen maar de CV nooit mag laten draaien, zoals een hal die veel sneller afkoelt dan de rest van het huis. De radiatorkranen krijgen nog steeds haar doeltemperatuur en gaan open zolang een andere ruimte de CV aanstuurt."
