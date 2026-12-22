@@ -405,7 +405,7 @@ export const LearningMixin = {
     let caption = tr("Not enough measurements for a line yet.");
     if (line) {
       const at = Math.min(to, Math.max(from, 5));
-      caption = tr("Flow temperature the room holds at {out}° outside: {n}°.", {
+      caption = tr("Estimated flow temperature the room holds at {out}° outside: about {n}°.", {
         out: fmt(at, 0),
         n: fmt(line.at(at), 0),
       });

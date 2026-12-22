@@ -51,6 +51,24 @@ def read_episodes(path: str, last_n: int | None = None) -> list[Any]:
     return episodes if last_n is None else episodes[-last_n:]
 
 
+def rewrite_episodes(path: str, episodes: list[Any]) -> None:
+    """Replace a .jsonl file with episodes, atomically (for a one-time recalculation after an update)."""
+    directory = os.path.dirname(path)
+    os.makedirs(directory, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=directory, prefix=os.path.basename(path), suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            for episode in episodes:
+                f.write(json.dumps(episode, sort_keys=True) + "\n")
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise
+
+
 def samples_path(directory: str, start: str) -> str:
     """samples/<YYYY-MM>/<start>.json.gz for the episode that started at start (ISO time)."""
     name = start.replace(":", "")  # no colons: they are not allowed in Windows file names

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Fix: the heating curve and the heat pump check no longer read far too low** ([#465](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/465)). The flow that holds a room was worked out as if the radiators were cold between burns, so houses showed "22° holds the room at 5° outside", barely above room temperature, and the heat pump readiness looked too good. The radiators keep heating while they cool, so the learned flow (shown as an estimate) now includes that cooling, with one default time constant of 25 minutes; it is never lower than before. Stored history is recalculated once after the update. The readiness line in the evening report says "estimate" and, without data below 0 °C, "would be ready ... in this weather, not tested below 0 °C yet" instead of ready. If you use the heating curve (flow limit per outdoor band), its suggested limits rise accordingly.
+
 - **Fix: a reload shortly after startup could leave a stopped scheduler running** ([#461](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/461)). The learning start-up could finish after the integration was unloaded and start the old scheduler's timer again. The leftover never sent anything to your TRVs or boiler, but it could set and clear the "rooms without a schedule" repair next to the new one. A stopped scheduler now stays stopped.
 
 - **Fix: the learning data download link works on a normal click** ([#457](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/457)). In the notification after **Export learning data**, clicking **Download the file** did nothing in Chrome, because Home Assistant treated the click as navigation inside the app. The link now opens in a new tab, which starts the download.

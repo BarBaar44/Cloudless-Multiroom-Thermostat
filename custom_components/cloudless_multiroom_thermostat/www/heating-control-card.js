@@ -404,7 +404,7 @@
     "Not enough measurements of the flow yet.": "Nog te weinig metingen van de aanvoer.",
     "flow {n}° at {out}° outside": "aanvoer {n}° bij {out}° buiten",
     "Not enough measurements for a line yet.": "Nog te weinig metingen voor een lijn.",
-    "Flow temperature the room holds at {out}° outside: {n}°.": "Aanvoertemperatuur die de ruimte op temperatuur houdt bij {out}° buiten: {n}°.",
+    "Estimated flow temperature the room holds at {out}° outside: about {n}°.": "Geschatte aanvoertemperatuur die de ruimte op temperatuur houdt bij {out}° buiten: ongeveer {n}°.",
     "{n} measurements": "{n} metingen",
     "Since {name} {from} → {to}: {count}, average overshoot {avg}° (before: {before}°).": "Sinds {name} {from} → {to}: {count}, gemiddeld doorschieten {avg}° (daarvoor: {before}°).",
     "Average overshoot {avg}° over {count}; steady is within ±{band}°.": "Gemiddeld doorschieten {avg}° over {count}; stabiel is binnen ±{band}°.",
@@ -2228,7 +2228,7 @@
       let caption = tr("Not enough measurements for a line yet.");
       if (line) {
         const at = Math.min(to, Math.max(from, 5));
-        caption = tr("Flow temperature the room holds at {out}° outside: {n}°.", {
+        caption = tr("Estimated flow temperature the room holds at {out}° outside: about {n}°.", {
           out: fmt(at, 0),
           n: fmt(line.at(at), 0)
         });

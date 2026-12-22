@@ -1818,7 +1818,7 @@ test("learning view: now, progress bars, graphs with a caption, what it learned"
   // Heating curve: points with the fitted line
   assert.strictEqual(c._el.learnv.querySelectorAll(".dot.curve").length, 3);
   assert(c._el.learnv.querySelector("path.fit"));
-  assert(t.includes("Flow temperature the room holds at 5° outside"), t);
+  assert(t.includes("Estimated flow temperature the room holds at 5° outside"), t);
   assert(t.includes("Living Room: 2 bands fitted") === false);
   // Same states: nothing fetched or drawn again; a tap opens the sensor
   c.hass = h;

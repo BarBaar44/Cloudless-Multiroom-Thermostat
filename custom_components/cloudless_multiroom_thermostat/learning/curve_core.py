@@ -16,6 +16,13 @@ outdoor temperature, whatever the flow limit was when it was measured. Each
 hold flow is first predicted from the earlier ones in its band, so the model
 proves itself before anything acts on it.
 
+The radiators do not go cold the moment the burner stops: the water in them
+cools toward the room with a time constant (COOL_MIN), so they keep giving off
+heat for the rest of the interval. The hold flow is therefore an estimate:
+the mean water temperature over burn and cooling, which is never below the
+plain duty formula. (The boiler's own flow sensor can't show it: while the
+pump is idle it reads stale boiler water.)
+
 Warm-up reach: warm-ups at the current flow limit show whether the limit is
 already used in full (the PID asks for the cap all the time). Then a lower
 limit would make warm-ups slower.
@@ -34,9 +41,10 @@ from typing import Any
 from . import tuner_core
 from .records import Episode
 
-SCHEMA = 1
+SCHEMA = 2  # 2: hold flow with radiator cooling (#465); 1 records are recalculated, see upgrade()
 MIN_GAP_MIN = 10  # minutes between two top-ups; closer is one reheat in two parts
 MAX_GAP_MIN = 180  # longer: the room was not simply holding
+COOL_MIN = 25.0  # minutes: radiator water cools toward the room with this time constant (one house, a default)
 MIN_N = 5  # hold flows per band before it predicts or suggests
 MODEL_N = 9  # prediction: median of this many recent hold flows
 SUGGEST_N = 18  # suggestion: upper quartile of this many recent hold flows
@@ -82,6 +90,19 @@ def _water(episode: Episode, hold: dict[str, Any] | None) -> float | None:
     return None
 
 
+def hold_flow(target: float, water: float, burn: float, gap: float) -> float:
+    """
+    The steady water temperature that gives the room as much heat as a burn
+    of `burn` minutes at `water` degC followed by radiators cooling toward
+    `target` with time constant COOL_MIN, over `gap` minutes. Never below the
+    plain duty formula target + burn / gap x (water - target).
+    """
+    rise = max(water - target, 0.0)
+    burn = min(burn, gap)
+    cooling = COOL_MIN * (1 - math.exp(-(gap - burn) / COOL_MIN))
+    return target + rise * (burn + cooling) / gap
+
+
 def interval(first: Episode, second: Episode, hold: dict[str, Any] | None = None) -> dict[str, Any]:
     """
     The hold interval from top-up `first` to the next episode of the same
@@ -111,8 +132,26 @@ def interval(first: Episode, second: Episode, hold: dict[str, Any] | None = None
         "burn_min": burn,
         "duty": round(duty, 2),
         "water": water,
-        "hold_flow": round(target + duty * max(water - target, 0.0), 1),
+        "hold_flow": round(hold_flow(target, water, burn, gap), 1),
     }
+
+
+def upgrade(records: list[dict[str, Any]]) -> bool:
+    """
+    Recalculate, in place, the hold flows of records from before schema 2
+    (from their stored target, burn, gap and water) and the predictions that
+    were made from them. True when anything changed.
+    """
+    if not any("hold_flow" in r and r.get("schema", 1) < SCHEMA for r in records):
+        return False
+    for i, r in enumerate(records):
+        if "hold_flow" in r and r.get("schema", 1) < SCHEMA:
+            r["hold_flow"] = round(hold_flow(r["target"], r["water"], r["burn_min"], r["gap_min"]), 1)
+            r["schema"] = SCHEMA
+        if r.get("prediction"):
+            pred = model(records[:i], r.get("room_id"), r["band"])
+            r["prediction"] = {**pred, "error": round(pred["hold_flow"] - r["hold_flow"], 1)} if pred else None
+    return True
 
 
 def model(records: list[dict[str, Any]], room_id: str | None, band: str) -> dict[str, Any] | None:
@@ -249,7 +288,7 @@ def summary_line(s: dict[str, Any] | None) -> str | None:
     for band, v in s["bands"].items():
         parts = []
         if v["hold_flow"] is not None:
-            text = f"holds at {v['hold_flow']:g} °C ({v['holds']})"
+            text = f"holds at about {v['hold_flow']:g} °C ({v['holds']})"
             if v["errors"]:
                 text += f", predicted within {sum(abs(e) for e in v['errors']) / len(v['errors']):.1f}"
             parts.append(text)
