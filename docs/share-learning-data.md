@@ -56,7 +56,7 @@ If you get *"the export still holds 1 name(s) or entity ID(s); nothing was writt
 
 ## 2. Get the file off Home Assistant
 
-The export shows a notification (the bell in the sidebar) with a **Download the file** link. It works for a day. Click it and the file lands in your downloads.
+The export shows a notification (the bell in the sidebar) with a **Download the file** link. It works for a day. Click it: it opens in a new tab and the file lands in your downloads. Close the empty tab.
 
 No link, or it expired? Use whichever you already have:
 
