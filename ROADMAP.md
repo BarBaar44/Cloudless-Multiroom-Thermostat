@@ -171,7 +171,6 @@ Released 2026-12-19. Try the integration next to your current heating before it 
 - **Stop early: daytime reheats and before a cooler preset** ([#164](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/164)): end a top-up at target minus the coast predicted by the hold profile, so a warm room lands on target instead of above it. Opt-in, with the same guardrails as applying the PID advice. The same prediction stops heating before a switch point to a cooler preset when the room will coast to the end within a set margin (moved from v2.2.0, and from v2.3 to keep that release small).
 - **Home Assistant quality scale Gold** ([#363](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/363)): translated error messages, icons in `icons.json`, and a reconfigure flow for the heat source.
 - **v2.4.1, 2026-12-20:** warm-ups and top-ups fitted before the #353 fix are fitted again with the flow water temperature ([#396](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/396))
-- **v2.4.2, 2026-12-21:** the card is built from one source file per part, same single file and address, nothing changes for you ([#374](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/374))
 
 ### v2.5: heat pump ready, fewer boiler starts
 
@@ -180,6 +179,8 @@ Milestone [v2.5.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/m
 - **Heat pump readiness** ([#288](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/288)): find out if your house is heat pump ready, without changing anything. Per room, the lowest flow temperature that still kept it warm and which radiators are too small for low temperature heating, from your own data. Works in shadow mode too.
 - **Excess heat to opt-in rooms** ([#344](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/344)): when a small room drives the boiler alone and it short cycles, rooms marked **May take excess heat** (off by default) open up to take the heat the boiler can't modulate down. Takes over the buffer rooms of [#80](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/80). Moved from v2.3 to keep that release small.
 - **Card in your language** ([#332](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/332)) and a **graph-first Learning tab** ([#331](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/331)): progress, warm-up times against outdoor temperature, overshoot over time with PID changes marked.
+- **Under the hood: the card is built from modules** ([#374](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/374)): one source file per part, same single file and address, nothing changes for you. Planned as v2.4.2, shipped with v2.5.0.
+- **HACS zip release** ([#441](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/441)): each release ships as a zip file, so GitHub counts HACS downloads.
 - **Add rooms from Home Assistant areas** ([#362](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/362)): pick an area, or several at once, and get a room per area with its sensor and TRVs suggested; *Drives the heat source* is always your choice.
 
 ### v2.6: system overview, forecast, upkeep
@@ -189,6 +190,7 @@ Milestone [v2.6.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/m
 - **Rooms list their devices** ([#410](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/410)): each room reports its TRVs, sensor, windows and floor pump, so the card can show them.
 - **System overview card** ([#411](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/411)): one full-screen card with the boiler, every room and each room's devices, and a detail window that explains what the room is doing and why.
 - **Overview pipes** ([#412](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/412)): pipes coloured by water temperature, with moving stripes where water flows.
+- **Floor pump in the Boiler graph** ([#443](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/443)): pump on/off shown in the Boiler graph bar. Fits the overview card.
 - **Forecast and solar gain** ([#284](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/284)): start later, or aim lower, when the forecast says warmth or sun is coming, from what each room learned it gains. Generalises sun assist, and takes over its fixed morning window: the forecast and each room's learned sun gain say which hours count, so no window by sunrise or solar noon is needed.
 - **Maintenance alerts** ([#289](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/289)): a falling boiler pressure trend, TRV batteries running low, and an optional bleed reminder.
 
