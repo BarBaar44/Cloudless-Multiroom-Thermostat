@@ -26,6 +26,7 @@ Each room is a device with these entities.
 | `is_winner` | `true` while this room drives the heat source |
 | `drives_heat_source` | The room's **Drives the heat source** setting (always `false` for a bypass room). See [Rooms](rooms.md#drives-the-heat-source) |
 | `bypass` | `true` for a room set to **Always open (bypass)**. See [Rooms](rooms.md#always-open-bypass) |
+| `devices` | The room's own devices as entity ids: `trvs` (list), `sensor` (temperature sensor), `windows` (list, empty without window sensors or with the Windows feature off) and `pump` (the [floor heating pump](rooms.md#floor-heating-pump), or none) |
 | `external_sensor_ignored` | `true` while a TRV external sensor select is not on its remote option and the room sensor works. See [Rooms](rooms.md#trv-external-sensor-selects) |
 | `schedule_state` | `active` (follows its schedule), `none` (no schedule: holds the Temperature without schedule), `off` (scheduling off), `suspended`, `blocked` (schedule file can't be used). See [Schedules](schedules.md) |
 | `next_change` | Next schedule change: `at` (local time), `preset` and `mode` (`at`, or `by` for a comfort time), or none |
