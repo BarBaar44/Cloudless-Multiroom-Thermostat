@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 2.5.2
+
+A small update: you can zoom in on the Learning graphs, and the learning data records a bit more. Nothing changes in how your heating works.
+
+- **Zoom in on the Learning graphs** ([#464](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/464)). The graphs on the Learning tab zoom like the Boiler graph: drag across a graph or use ctrl + scroll, then move, zoom out or show the whole range with the buttons.
+
+- **The learning data records the boiler's circulation** ([#466](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/466)). With a "CH active" sensor, warm-ups and top-ups now also store whether central heating was running, so the radiators' cooling can later be learned per house.
+
 ## 2.5.1
 
 Fixes after v2.5.0, mostly in the learning data. **The heating curve and heat pump numbers change once after this update:** the learned flow temperature that holds a room is higher than before, and your stored history is recalculated one time at startup, so those numbers look different afterwards. The graphs on the Learning tab are clearer too.
