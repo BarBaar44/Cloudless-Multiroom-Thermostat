@@ -24,6 +24,7 @@ const SAFE_CALLS = new Set([
   "byHtml",
   "listPointsHtml",
   "comingHtml",
+  "zoomBarHtml",
   "at",
   "btn",
   "name",
