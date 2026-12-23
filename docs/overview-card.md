@@ -32,12 +32,15 @@ None are needed: the card finds the rooms and their devices by itself, and takes
 
 | Option | Default |
 |---|---|
+| `layout` | `auto`: a house as soon as your rooms have floors in Home Assistant, else tiles. Or always `house` or `tiles` |
 | `outdoor` | The outdoor temperature on the learning page. A temperature sensor or a weather entity |
 | `flow_limit` | The boiler's maximum flow temperature on the learning page |
 
 Set an entity option to `null` to leave that part out.
 
 ## What you see on the card
+
+**House or tiles:** the button at the top right switches between the two layouts below. Your device remembers it, so a small tablet can show tiles and a big screen the house. A change of the card's `layout` setting counts again after that.
 
 **On top** is the same status line as on the other card, with a few facts next to it: outdoor temperature, water pressure, tap water while it flows, how many rooms ask for heat, and who controls the boiler (**Boiler PID**: the boiler's own thermostat, **Flow PID**: [Flow from the integration](how-it-works.md), **On/off**: a switch).
 
@@ -57,6 +60,19 @@ The orange border is the room that drives the boiler; a dashed border is a room 
 
 It explains the room in four steps (its target and why, what it needs, what it asks for, and the water that flows through it), then the same in plain words. With the learning features on, it also shows the room's heat pump readiness. **Schedule** opens the schedule editor, **History** the history of the room and its devices, and **Edit room** the integration's page with the settings of every room (administrators only).
 
+## The house
+
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/overview-card-house.png" alt="The overview as a house: the boiler and the Attic under the roof, three rooms on the first floor and the Living Room on the ground floor" width="820"></p>
+
+The same boiler and rooms, each on its own floor. A room that gets warm water glows a little. You draw nothing: the card uses the areas and floors of Home Assistant.
+
+1. Go to **Settings > Areas, labels & zones** and add your floors. Give each one a **level**: 0 for the ground floor, 1 for the floor above it, -1 for a basement.
+2. Put each area on its floor.
+3. A room is found by the area of its device, or else of its temperature sensor, radiator valves or window sensors. Is a room still under the house? Then give one of those an area.
+4. **The boiler** hangs where the integration's own device is: open **Settings > Devices & services > Cloudless Multiroom Thermostat**, open the device of the heating system (not a room) and choose its area. Without that, the card uses the area of your boiler's sensors or thermostat, and otherwise the lowest floor that is not a basement.
+
+Rooms without a floor stand in a box under the house. The house is taller than the tiles, so a small screen may have to scroll.
+
 ## Common questions
 
 **A value is missing.** The card leaves out what it has no entity for. Fill in the boiler entities on the learning page, or in the card's settings.
@@ -67,6 +83,8 @@ It explains the room in four steps (its target and why, what it needs, what it a
 
 **Why is every room's water temperature the same?** It is measured at the boiler. The card doesn't guess temperatures it can't measure.
 
-**Is it a floor plan?** No, a diagram: the integration doesn't know how your house is laid out.
+**Is it a floor plan?** No. The house shows which floor a room is on, not which rooms are next to each other: Home Assistant doesn't know that.
+
+**The floors are in the wrong order.** Give every floor a level in Home Assistant. If one has none, the card uses the order of Home Assistant's own list, top first.
 
 **The flame and the pump stand still.** Your device asks for reduced motion, and the card respects that.

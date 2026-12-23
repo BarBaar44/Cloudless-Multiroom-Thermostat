@@ -24,6 +24,7 @@ import {
   waterFlows,
 } from "./overview-model.js";
 import { pidChanges, pidGains, pidHtml } from "./overview-pid.js";
+import { BOILER, LAYOUTS, floorOf, housePlan, pickLayout, placeRooms, roomEntities } from "./overview-house.js";
 import { OVERVIEW_STYLE } from "./overview-style.js";
 import { decisionLine, editable } from "./room-model.js";
 import { degrees } from "./schedule-model.js";
@@ -39,6 +40,8 @@ const FROM_DIYLESS = {
 };
 const FLAME =
   "M24 4 C28 16 40 24 40 40 C40 52 33 58 24 58 C15 58 8 52 8 40 C8 30 14 26 17 18 C19 24 21 24 22 22 C22 14 22 9 24 4 Z";
+// Where this device remembers the chosen layout (#479).
+const LAYOUT_KEY = "cloudless-overview-layout";
 const SOURCES = { switch: trMark("On/off"), otgw: trMark("OpenTherm Gateway") };
 
 const signed = (v) => (v === null ? null : `${v.toFixed(1)}°`);
@@ -47,6 +50,9 @@ export class CloudlessOverviewCard extends HeatingControlCard {
   constructor() {
     super();
     this._tiles = new Map(); // entity_id -> element
+    this._width = 0; // of the card's contents, for the house layout
+    // Only the house divides its rows by width; the tiles do that in CSS
+    this._resize = window.ResizeObserver && new ResizeObserver(() => this._resized());
     this.shadowRoot.addEventListener("click", (ev) => this._tap(ev));
     this.shadowRoot.addEventListener("keydown", (ev) => {
       if (/** @type {KeyboardEvent} */ (ev).key === "Escape") this._closeDialog();
@@ -102,12 +108,13 @@ export class CloudlessOverviewCard extends HeatingControlCard {
             <div class="flowline" id="flowline"><ha-icon id="drop" icon="mdi:water"></ha-icon><span id="flowText"></span></div>
           </div>
           <div class="ofacts" id="facts"></div>
+          <button class="olayout" id="layout" data-act="layout"><ha-icon></ha-icon></button>
         </div>
         <div class="note shadown" id="shadown"><ha-icon icon="mdi:eye-outline"></ha-icon><span>${esc(tr("Shadow mode: this shows what it would do, nothing is controlled."))}</span></div>
         <div class="note" id="sched" data-e=""><ha-icon icon="mdi:calendar-clock"></ha-icon><span>${esc(tr("Central heating switch is off"))}</span></div>
         <div class="note" id="warn" data-e=""><ha-icon icon="mdi:alert"></ha-icon><span id="warnText"></span></div>
-        <div class="osys">
-          <div class="oboiler">
+        <div class="osys" id="sys">
+          <div class="oboiler" id="oboiler">
             <h2>${esc(tr("Boiler"))}<span id="source"></span></h2>
             <div class="oburn">
               <div class="oflame" id="burner" role="img">
@@ -127,6 +134,12 @@ export class CloudlessOverviewCard extends HeatingControlCard {
       this._el[id] = $(id);
     for (const id of ["menu", "facts", "shadown", "source", "burner", "pump", "bstate", "blines", "rooms", "fault"])
       this._el[id] = $(id);
+    for (const id of ["layout", "sys", "oboiler"]) this._el[id] = $(id);
+    this._planKey = null;
+    if (this._resize) {
+      this._resize.disconnect();
+      this._resize.observe(this._el.sys);
+    }
     this._tiles.clear();
     this._dlg = this._detail = null;
   }
@@ -143,7 +156,6 @@ export class CloudlessOverviewCard extends HeatingControlCard {
     return `<svg viewBox="0 0 48 60" aria-hidden="true">${inner.join("")}</svg>`;
   }
 
-  // What a tap does. Only inside this card and its room window: the schedule editor handles its own taps.
   // A pump as in a piping diagram: the water pipe through a housing with a wheel, which turns while it pumps.
   _pumpHtml() {
     const bladesHtml = [0, 90, 180, 270]
@@ -152,6 +164,7 @@ export class CloudlessOverviewCard extends HeatingControlCard {
     return `<svg viewBox="0 0 48 48" aria-hidden="true"><path class="pipe" d="M0 24 H7 M41 24 H48"></path><circle class="case" cx="24" cy="24" r="17"></circle><g class="wheel">${[bladesHtml].join("")}</g><circle class="hub" cx="24" cy="24" r="3"></circle></svg>`;
   }
 
+  // What a tap does. Only inside this card and its room window: the schedule editor handles its own taps.
   _tap(ev) {
     const at = (sel) => ev.target.closest(sel);
     if (!at(".ov, .odetail")) return;
@@ -175,6 +188,8 @@ export class CloudlessOverviewCard extends HeatingControlCard {
       pid: () => this._openPid(),
       schedule: () => this._editor(room),
       history: () => this._goto(`/history?entity_id=${encodeURIComponent(this._historyIds(room).join(","))}`),
+      layout: () => this._switchLayout(),
+      areas: () => this._goto("/config/areas/dashboard"),
       edit: () => this._goto(`/config/integrations/integration/${INTEGRATION}`),
     };
     acts[name]();
@@ -492,10 +507,11 @@ export class CloudlessOverviewCard extends HeatingControlCard {
       rooms.forEach((r) => {
         const el = document.createElement("div");
         el.dataset.room = r.entity;
-        box.appendChild(el);
         this._tiles.set(r.entity, el);
       });
+      this._planKey = null;
     }
+    this._arrange(rooms);
     if (this._indexed !== this._hass.entities) {
       this._indexed = this._hass.entities;
       this._index = deviceIndex(this._indexed);
@@ -504,11 +520,131 @@ export class CloudlessOverviewCard extends HeatingControlCard {
     this._views = new Map(rooms.map((r) => [r.entity, this._roomView(r, b, hub)]));
     this._views.forEach((v, id) => {
       const el = this._tiles.get(id);
-      el.className = `otile k-${v.kind}`;
+      el.className = `otile k-${v.kind}${v.flows ? " flows" : ""}`;
       this._put(el, this._tileHtml(v));
     });
     this._status = b;
     this._renderDetail();
+  }
+
+  // --------------------------------------------------------------- layout
+  _resized() {
+    const width = this._el.sys.clientWidth;
+    if (!width || width === this._width) return;
+    this._width = width;
+    if (this._views) this._arrange(this._rooms());
+  }
+
+  // Puts the boiler and the tiles in the chosen layout. The elements themselves stay the same, so nothing
+  // is drawn again; without a change in the layout, the rooms or the floors this does nothing.
+  _arrange(rooms) {
+    const h = this._hass;
+    const placed = placeRooms(
+      rooms.map((r) => ({
+        entity: r.entity,
+        floor: floorOf(h, roomEntities(r.entity, this._attrs(r.entity).devices)),
+      })),
+      floorOf(h, this._boilerPlace()),
+      h.floors || {},
+    );
+    this._layout = pickLayout(this._chosen(), this._config.layout, !!placed.floors[0].id);
+    const house = this._layout === "house" && rooms.length > 0;
+    const plan = house ? housePlan(placed, this._width || this._el.sys.clientWidth || 1200) : null;
+    const key = JSON.stringify([plan, this._isAdmin()]);
+    if (key === this._planKey) return;
+    this._planKey = key;
+    this._plan = plan;
+    this._updateSwitch(rooms.length > 0);
+    this._el.sys.classList.toggle("house", house);
+    if (plan) this._buildHouse(plan);
+    else {
+      this._el.rooms.append(...this._tiles.values());
+      this._el.sys.replaceChildren(this._el.oboiler, this._el.rooms);
+    }
+  }
+
+  // Where the boiler hangs: the area of the integration's own device first, because the user can set that
+  // without touching anything else; then the boiler's sensors and the thermostat it is run by.
+  _boilerPlace() {
+    const c = this._config;
+    return [this._ownEntity("winner"), c.boiler, c.flame, c.flow_temp, this._source.entity];
+  }
+
+  _buildHouse(plan) {
+    const rowHtml = (row, i) => {
+      const cls = `${row.loft ? " loft" : ""}${row.below ? " below" : ""}`;
+      const nameHtml = row.name ? `<span class="ofname" title="${esc(row.name)}">${esc(row.name)}</span>` : "";
+      return `<div class="ofloor${esc(cls)}" data-row="${fmt(i, 0)}">${[nameHtml].join("")}<div class="orow${row.wide ? " wide" : ""}" style="--n:${fmt(row.cells.length, 0)}"></div></div>`;
+    };
+    const slabHtml = (row, i) => `<div class="oslab${row.last ? "" : " inner"}" data-slab="${fmt(i, 0)}"></div>`;
+    // The ground lies on top of the first floor under it
+    const under = plan.rows.findIndex((r) => r.below);
+    const ground = `<div class="oground"></div>`;
+    const floors = plan.rows
+      .flatMap((r, i) => [i && i === under ? ground : "", rowHtml(r, i), slabHtml(r, i)])
+      .slice(1);
+    if (under < 1) floors.push(ground);
+    const box = document.createElement("div");
+    box.className = `ohouse${plan.narrow ? " narrow" : ""}`;
+    const roofHtml = `<div class="oroof"><i class="ochimney"><i></i><i></i><i></i></i><i class="oedge"></i><i class="oinside"></i><i class="otop"></i></div>`;
+    // The roof and the top floor together, because a sloped roof covers both
+    box.innerHTML = `<div class="oupper${plan.rows[0].loft ? " sloped" : ""}">${[roofHtml, floors[0]].join("")}</div>${floors.slice(1).join("")}`;
+    box.querySelectorAll(".orow").forEach((el, i) => el.append(...plan.rows[i].cells.map((id) => this._cell(id))));
+    this._el.sys.replaceChildren(box, ...this._looseBox(plan));
+  }
+
+  _cell(id) {
+    return id === BOILER ? this._el.oboiler : this._tiles.get(id);
+  }
+
+  // Under the house: the rooms Home Assistant has no floor for, or how to get floors at all.
+  _looseBox(plan) {
+    if (plan.floors && !plan.loose.length) return [];
+    const box = document.createElement("div");
+    box.className = "oloose";
+    const text = plan.floors
+      ? tr("Home Assistant doesn't know the floor of these rooms yet.")
+      : tr("Home Assistant doesn't know your floors yet, so every room is on one floor.");
+    const linkHtml = this._isAdmin()
+      ? `<button class="olink" id="act-areas" data-act="areas">${esc(tr("Set areas and floors"))}</button>`
+      : "";
+    box.innerHTML = `<p><ha-icon icon="mdi:floor-plan"></ha-icon><span>${esc(text)} ${[linkHtml].join("")}</span></p><div class="orooms${plan.looseWide ? " wide" : ""}"></div>`;
+    box.querySelector(".orooms").append(...plan.loose.map((id) => this._cell(id)));
+    return [box];
+  }
+
+  // The button in the header shows the layout it switches to.
+  _updateSwitch(show) {
+    const el = this._el.layout;
+    const text = this._layout === "house" ? tr("Show as tiles") : tr("Show as a house");
+    el.style.display = show ? "" : "none";
+    el.title = text;
+    el.setAttribute("aria-label", text);
+    el.firstElementChild.setAttribute("icon", this._layout === "house" ? "mdi:view-grid-outline" : "mdi:home-outline");
+  }
+
+  _switchLayout() {
+    const setting = LAYOUTS.includes(this._config.layout) ? this._config.layout : null;
+    this._choice = { layout: this._layout === "house" ? "tiles" : "house", setting };
+    try {
+      window.localStorage.setItem(LAYOUT_KEY, JSON.stringify(this._choice));
+    } catch {
+      // No storage (private window): the choice lasts until the page is reloaded
+    }
+    this._arrange(this._rooms());
+  }
+
+  // What was chosen on this device, or null.
+  _chosen() {
+    if (this._choice === undefined) {
+      this._choice = null;
+      try {
+        this._choice = JSON.parse(window.localStorage.getItem(LAYOUT_KEY) || "null");
+      } catch {
+        // No storage, or something unreadable in it: nothing chosen
+      }
+    }
+    return this._choice;
   }
 
   // Everything a tile and the room window show of a room.
@@ -678,6 +814,8 @@ const EDITOR_FIELDS = [
   "water_flow",
   "colors",
 ];
+const LAYOUT_LABEL = trMark("Layout");
+const LAYOUT_NAMES = { auto: trMark("Automatic"), house: trMark("House"), tiles: trMark("Tiles") };
 const EXTRA_FIELDS = [
   { name: "flow_temp", label: trMark("Flow water temperature"), domain: ["sensor"] },
   { name: "return_temp", label: trMark("Return water temperature"), domain: ["sensor"] },
@@ -689,9 +827,15 @@ const EXTRA_FIELDS = [
 export class CloudlessOverviewCardEditor extends HeatingControlCardEditor {
   _schema() {
     const shared = SCHEMA.filter((x) => EDITOR_FIELDS.includes(x.name) || !x.name);
+    const options = Object.entries(LAYOUT_NAMES).map(([value, label]) => ({ value, label: tr(label) }));
+    const layout = /** @type {any} */ ({
+      name: "layout",
+      label: LAYOUT_LABEL,
+      selector: { select: { mode: "dropdown", options } },
+    });
     // The boiler entities together, then the colours and limits
     const at = shared.findIndex((x) => x.name === "colors");
-    return [...shared.slice(0, at), ...EXTRA_FIELDS, ...shared.slice(at)].map((x) =>
+    return [shared[0], layout, ...shared.slice(1, at), ...EXTRA_FIELDS, ...shared.slice(at)].map((x) =>
       "title" in x && x.title ? { ...x, title: tr(x.title) } : x,
     );
   }

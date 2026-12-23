@@ -542,7 +542,15 @@
     "How hard it heats for each degree a room is short": "Hoe hard hij stookt per graad die een ruimte tekortkomt",
     "How fast it adds heat while a room stays short": "Hoe snel er warmte bij komt zolang een ruimte tekortkomt",
     "How much it holds back while a room warms up fast": "Hoeveel hij inhoudt als een ruimte snel opwarmt",
-    "These set how the boiler reacts for the whole house. Change one at a time, a little, and watch a few warm-ups before the next.": "Deze bepalen hoe de ketel reageert voor het hele huis. Verander er één tegelijk, een beetje, en kijk een paar opwarmingen aan voor de volgende."
+    "These set how the boiler reacts for the whole house. Change one at a time, a little, and watch a few warm-ups before the next.": "Deze bepalen hoe de ketel reageert voor het hele huis. Verander er één tegelijk, een beetje, en kijk een paar opwarmingen aan voor de volgende.",
+    "Home Assistant doesn't know the floor of these rooms yet.": "Home Assistant weet nog niet op welke verdieping deze ruimtes liggen.",
+    "Home Assistant doesn't know your floors yet, so every room is on one floor.": "Home Assistant kent je verdiepingen nog niet, dus staan alle ruimtes op één verdieping.",
+    "Set areas and floors": "Gebieden en verdiepingen instellen",
+    "Show as tiles": "Als tegels tonen",
+    "Show as a house": "Als huis tonen",
+    Layout: "Indeling",
+    Automatic: "Automatisch",
+    Tiles: "Tegels"
   };
 
   // src/i18n.js
@@ -5415,6 +5423,97 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
     return out.filter(({ g, value }) => value !== g.value).map(({ g, value }) => ({ id: g.id, value }));
   }
 
+  // src/overview-house.js
+  var BOILER = "";
+  var LAYOUTS = ["house", "tiles"];
+  var NARROW = 700;
+  var MIN_CELL = 250;
+  var WIDE_CELL = 470;
+  var GAP = 8;
+  var SIDES = { wide: 96, narrow: 54 };
+  var SLOPE = 0.12;
+  function floorOfEntity(hass, id) {
+    const { entities = {}, devices = {}, areas = {}, floors = {} } = hass;
+    const ent = entities[id] || {};
+    const device = devices[ent.device_id] || {};
+    const area = areas[ent.area_id || device.area_id] || {};
+    return floors[area.floor_id] ? area.floor_id : null;
+  }
+  function floorOf(hass, ids) {
+    for (const id of ids) {
+      const floor = id && floorOfEntity(hass, id);
+      if (floor) return floor;
+    }
+    return null;
+  }
+  var roomEntities = (id, devices) => {
+    const d = devices || {};
+    return [id, d.sensor, ...d.trvs || [], ...d.windows || []];
+  };
+  function sortFloors(floors) {
+    const leveled = floors.every((f) => num(f.level) !== null);
+    return leveled ? [...floors].sort((a, b) => b.level - a.level) : floors;
+  }
+  function boilerFloor(floors) {
+    const above = floors.filter((f) => !(f.level < 0));
+    return above[above.length - 1] || floors[0];
+  }
+  function placeRooms(rooms, boiler, registry) {
+    const used = new Set(rooms.map((r) => r.floor).filter(Boolean));
+    if (!used.size)
+      return { floors: [{ id: "", name: "", level: 0, cells: [BOILER, ...rooms.map((r) => r.entity)] }], loose: [] };
+    if (boiler) used.add(boiler);
+    const known = Object.keys(registry).filter((id) => used.has(id));
+    const floors = sortFloors(known.map((id) => registry[id])).map((f) => ({
+      id: f.floor_id,
+      name: f.name,
+      level: num(f.level) ?? 0,
+      cells: rooms.filter((r) => r.floor === f.floor_id).map((r) => r.entity)
+    }));
+    const home = floors.find((f) => f.id === boiler) || boilerFloor(floors);
+    home.cells.unshift(BOILER);
+    return { floors, loose: rooms.filter((r) => !r.floor).map((r) => r.entity) };
+  }
+  function splitRows(cells, columns) {
+    const count = Math.ceil(cells.length / columns);
+    const out = [];
+    for (let i = 0, at = 0; i < count; i++) {
+      const n = Math.ceil((cells.length - at) / (count - i));
+      out.push(cells.slice(at, at + n));
+      at += n;
+    }
+    return out;
+  }
+  var cellWidth = (room, n) => (room - GAP * (n - 1)) / n;
+  function housePlan(placed, width) {
+    const { floors, loose } = placed;
+    const narrow = width < NARROW;
+    const room = width - (narrow ? SIDES.narrow : SIDES.wide);
+    const columns = narrow ? 1 : Math.max(1, Math.floor((room + GAP) / (MIN_CELL + GAP)));
+    const rows = [];
+    floors.forEach((f, i) => {
+      const under = width * (1 - 2 * SLOPE) - SIDES.wide / 2;
+      const loft = !narrow && !i && floors.length > 1 && f.cells.length <= 2 && under >= MIN_CELL * f.cells.length;
+      splitRows(f.cells, columns).forEach(
+        (cells, k, all) => rows.push({
+          name: k ? "" : f.name,
+          cells,
+          wide: cellWidth(loft ? under : room, cells.length) >= WIDE_CELL,
+          loft,
+          below: f.level < 0,
+          last: k === all.length - 1
+        })
+      );
+    });
+    const looseWide = !narrow && cellWidth(width, Math.min(columns, loose.length)) >= WIDE_CELL;
+    return { rows, loose, looseWide, narrow, floors: !!floors[0].id };
+  }
+  function pickLayout(chosen, setting, hasFloors) {
+    const own = LAYOUTS.includes(setting) ? setting : null;
+    if (chosen && LAYOUTS.includes(chosen.layout) && chosen.setting === own) return chosen.layout;
+    return own || (hasFloors ? "house" : "tiles");
+  }
+
   // src/overview-style.js
   var OVERVIEW_STYLE = `${STYLE}
   :host { display: block; --ov-along: color-mix(in srgb, var(--hc-heat) 65%, transparent); --ov-line: var(--divider-color, rgba(127,127,127,.3)); --ov-pump: var(--info-color, #039be5); --ov-ok: var(--success-color, #43a047); --ov-warn: var(--warning-color, #ffa726); }
@@ -5537,6 +5636,72 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   .oreq b { color: var(--primary-text-color); }
   .oreq b.sets { color: var(--hc-fire); }
 
+  /* Layout switch in the header */
+  .olayout { width: 44px; height: 44px; flex: none; border-radius: 12px; background: var(--hc-soft); color: var(--secondary-text-color); }
+  .olayout:hover { color: var(--primary-text-color); }
+
+  /* House layout (#479): a cross-section. Every row is a floor with a slab under it; more rows on one floor
+     have no slab between them. The left strip (--shaft) holds the floor's name and is where the pipes go. */
+  .osys.house { display: block; }
+  .ohouse { --o-back: var(--ha-card-background, var(--card-background-color, #fff)); --wall: color-mix(in srgb, #9c7c66 70%, var(--o-back)); --slab: color-mix(in srgb, #8a6c58 75%, var(--o-back));
+    --loft: color-mix(in srgb, #a0653c 10%, var(--o-back)); --roof: #a8503a; --roofin: color-mix(in srgb, var(--roof) 75%, #000);
+    --side: 8px; --shaft: 44px; --slope: 12%; position: relative; margin: 0 14px; }
+  .ofloor { position: relative; border: solid var(--wall); border-width: 0 var(--side); background: var(--loft); }
+  .orow { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 8px; padding: 8px 8px 8px var(--shaft); }
+  .oslab { height: 12px; background: var(--slab); }
+  .oslab.inner { height: 0; }
+  .oground { height: 10px; margin: 0 -14px; border-radius: 3px; background: color-mix(in srgb, #6b9a55 70%, var(--o-back)); }
+  .ofname { position: absolute; left: 6px; top: 10px; bottom: 10px; width: 16px; writing-mode: vertical-rl; transform: rotate(180deg); text-align: center; font-size: 11px; line-height: 16px; letter-spacing: .06em; text-transform: uppercase; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Roof: shapes cut from boxes, so it follows any width and height by itself */
+  .oroof { position: relative; height: 92px; margin: 0 -14px; }
+  .oroof > i { position: absolute; display: block; }
+  .oedge, .oinside, .otop { inset: 0; }
+  .oedge { background: var(--roof); clip-path: polygon(0 100%, 0 calc(100% - 9px), 50% 8px, 100% calc(100% - 9px), 100% 100%); }
+  .otop { background: var(--roofin); clip-path: polygon(60px 100%, 50% 20px, calc(100% - 60px) 100%); }
+  .oinside { display: none; }
+  .ochimney { left: 74%; top: 18px; width: 26px; height: 50px; background: var(--wall); border-top: 6px solid var(--slab); }
+  .ochimney i { position: absolute; left: 8px; top: -18px; width: 10px; height: 10px; border-radius: 50%; background: var(--secondary-text-color); opacity: 0; }
+  .burning .ochimney i, .dhw .ochimney i { animation: osmoke 4.5s linear infinite; }
+  .ochimney i:nth-child(2) { animation-delay: 1.5s !important; }
+  .ochimney i:nth-child(3) { animation-delay: 3s !important; }
+  @keyframes osmoke { from { opacity: .4; } to { opacity: 0; transform: translate(12px, -22px) scale(1.5); } }
+  /* One or two cells on the top floor: they sit under a sloped roof, which covers that floor too */
+  .oupper { position: relative; }
+  .sloped .oroof { position: static; height: 66px; }
+  .sloped .oedge, .sloped .oinside, .sloped .otop { inset: 0 -14px; }
+  .sloped .oedge { clip-path: polygon(0 100%, var(--slope) 58px, 50% 6px, calc(100% - var(--slope)) 58px, 100% 100%); }
+  .sloped .oinside { display: block; background: var(--loft); clip-path: polygon(14px 100%, calc(var(--slope) + 7px) 67px, calc(100% - var(--slope) - 7px) 67px, calc(100% - 14px) 100%); }
+  .sloped .otop { clip-path: polygon(calc(var(--slope) + 9px) 67px, 50% 17px, calc(100% - var(--slope) - 9px) 67px); }
+  .ofloor.loft { border-color: transparent; background: none; }
+  .loft .orow { padding-left: calc(var(--slope) + 26px); padding-right: calc(var(--slope) + 8px); }
+  .loft .ofname { left: calc(var(--slope) + 2px); }
+
+  /* Cells: the same tiles, as rooms */
+  .ohouse .otile, .ohouse .oboiler { border-radius: 6px; }
+  .ohouse .oboiler { border-color: var(--ov-line); }
+  .fault .ohouse .oboiler { border-color: var(--hc-err); }
+  .house .otile.flows { background: linear-gradient(0deg, color-mix(in srgb, var(--hc-fire) 14%, var(--hc-soft)), var(--hc-soft) 70%); }
+  .wide .otile { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: repeat(4, auto) 1fr; column-gap: 40px; }
+  .wide .otile > * { grid-column: 1; }
+  .wide .otile .odevs { grid-column: 2; grid-row: 1 / 6; align-content: center; padding: 0 0 0 20px; margin-left: -20px; border-top: 0; border-left: 1px solid var(--ov-line); }
+  .ohouse .oboiler { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: 20px; }
+  .ohouse .oboiler h2 { grid-column: 1 / 3; }
+  .ohouse #blines { grid-column: 2; grid-row: 2 / 4; display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 6px 18px; align-content: start; }
+  .ohouse #blines > * { margin: 0; }
+  .ohouse .omod { grid-column: 1 / -1; }
+  .ohouse .ohot { padding: 0; border: 0; }
+  .oloose { margin-top: 16px; padding: 12px; border: 2px dashed var(--ov-line); border-radius: 12px; }
+  .oloose p { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; color: var(--secondary-text-color); --mdc-icon-size: 18px; }
+  .oloose .orooms:not(:empty) { margin-top: 10px; }
+  .oloose .orooms.wide { grid-template-columns: repeat(auto-fit, minmax(470px, 1fr)); }
+  .olink { display: inline; padding: 4px 0; background: none; color: var(--hc-accent); font-weight: 600; }
+  .ohouse.narrow { --side: 5px; --shaft: 32px; margin: 0 6px; }
+  .narrow .oground, .narrow .oroof { margin: 0 -6px; }
+  .narrow .oroof { height: 72px; }
+  .narrow .ofname { left: 4px; }
+  @media (prefers-reduced-motion: reduce) { .burning .ochimney i, .dhw .ochimney i { animation: none; } }
+
   /* Room window: the chain from target to water, then the same in words */
   .odetail .dbox { width: min(860px, 94vw); max-height: 92vh; }
   .odetail .dhead { align-items: center; }
@@ -5559,6 +5724,10 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
 
   @container (max-width: 700px) {
     .osys { grid-template-columns: minmax(0, 1fr); }
+    /* The layout switch next to the title, the facts under both */
+    .ohead .htext { flex-basis: 120px; }
+    .olayout { order: 1; }
+    .ofacts { order: 2; }
   }
   @media (max-width: 700px) {
     ha-card.ov { padding: 12px; }
@@ -5577,12 +5746,15 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
     fault: "diyless_fault"
   };
   var FLAME = "M24 4 C28 16 40 24 40 40 C40 52 33 58 24 58 C15 58 8 52 8 40 C8 30 14 26 17 18 C19 24 21 24 22 22 C22 14 22 9 24 4 Z";
+  var LAYOUT_KEY = "cloudless-overview-layout";
   var SOURCES = { switch: trMark("On/off"), otgw: trMark("OpenTherm Gateway") };
   var signed = (v) => v === null ? null : `${v.toFixed(1)}°`;
   var CloudlessOverviewCard = class extends HeatingControlCard {
     constructor() {
       super();
       this._tiles = /* @__PURE__ */ new Map();
+      this._width = 0;
+      this._resize = window.ResizeObserver && new ResizeObserver(() => this._resized());
       this.shadowRoot.addEventListener("click", (ev) => this._tap(ev));
       this.shadowRoot.addEventListener("keydown", (ev) => {
         if (
@@ -5636,12 +5808,13 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
             <div class="flowline" id="flowline"><ha-icon id="drop" icon="mdi:water"></ha-icon><span id="flowText"></span></div>
           </div>
           <div class="ofacts" id="facts"></div>
+          <button class="olayout" id="layout" data-act="layout"><ha-icon></ha-icon></button>
         </div>
         <div class="note shadown" id="shadown"><ha-icon icon="mdi:eye-outline"></ha-icon><span>${esc(tr("Shadow mode: this shows what it would do, nothing is controlled."))}</span></div>
         <div class="note" id="sched" data-e=""><ha-icon icon="mdi:calendar-clock"></ha-icon><span>${esc(tr("Central heating switch is off"))}</span></div>
         <div class="note" id="warn" data-e=""><ha-icon icon="mdi:alert"></ha-icon><span id="warnText"></span></div>
-        <div class="osys">
-          <div class="oboiler">
+        <div class="osys" id="sys">
+          <div class="oboiler" id="oboiler">
             <h2>${esc(tr("Boiler"))}<span id="source"></span></h2>
             <div class="oburn">
               <div class="oflame" id="burner" role="img">
@@ -5662,6 +5835,12 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
         this._el[id] = $(id);
       for (const id of ["menu", "facts", "shadown", "source", "burner", "pump", "bstate", "blines", "rooms", "fault"])
         this._el[id] = $(id);
+      for (const id of ["layout", "sys", "oboiler"]) this._el[id] = $(id);
+      this._planKey = null;
+      if (this._resize) {
+        this._resize.disconnect();
+        this._resize.observe(this._el.sys);
+      }
       this._tiles.clear();
       this._dlg = this._detail = null;
     }
@@ -5676,12 +5855,12 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       ];
       return `<svg viewBox="0 0 48 60" aria-hidden="true">${inner.join("")}</svg>`;
     }
-    // What a tap does. Only inside this card and its room window: the schedule editor handles its own taps.
     // A pump as in a piping diagram: the water pipe through a housing with a wheel, which turns while it pumps.
     _pumpHtml() {
       const bladesHtml = [0, 90, 180, 270].map((a) => `<path d="M24 24 C25 17 29 14 33 14" transform="rotate(${fmt(a, 0)} 24 24)"></path>`).join("");
       return `<svg viewBox="0 0 48 48" aria-hidden="true"><path class="pipe" d="M0 24 H7 M41 24 H48"></path><circle class="case" cx="24" cy="24" r="17"></circle><g class="wheel">${[bladesHtml].join("")}</g><circle class="hub" cx="24" cy="24" r="3"></circle></svg>`;
     }
+    // What a tap does. Only inside this card and its room window: the schedule editor handles its own taps.
     _tap(ev) {
       const at = (sel) => ev.target.closest(sel);
       if (!at(".ov, .odetail")) return;
@@ -5703,6 +5882,8 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
         pid: () => this._openPid(),
         schedule: () => this._editor(room),
         history: () => this._goto(`/history?entity_id=${encodeURIComponent(this._historyIds(room).join(","))}`),
+        layout: () => this._switchLayout(),
+        areas: () => this._goto("/config/areas/dashboard"),
         edit: () => this._goto(`/config/integrations/integration/${INTEGRATION}`)
       };
       acts[name]();
@@ -5980,10 +6161,11 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
         rooms.forEach((r) => {
           const el = document.createElement("div");
           el.dataset.room = r.entity;
-          box.appendChild(el);
           this._tiles.set(r.entity, el);
         });
+        this._planKey = null;
       }
+      this._arrange(rooms);
       if (this._indexed !== this._hass.entities) {
         this._indexed = this._hass.entities;
         this._index = deviceIndex(this._indexed);
@@ -5992,11 +6174,112 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       this._views = new Map(rooms.map((r) => [r.entity, this._roomView(r, b, hub)]));
       this._views.forEach((v, id) => {
         const el = this._tiles.get(id);
-        el.className = `otile k-${v.kind}`;
+        el.className = `otile k-${v.kind}${v.flows ? " flows" : ""}`;
         this._put(el, this._tileHtml(v));
       });
       this._status = b;
       this._renderDetail();
+    }
+    // --------------------------------------------------------------- layout
+    _resized() {
+      const width = this._el.sys.clientWidth;
+      if (!width || width === this._width) return;
+      this._width = width;
+      if (this._views) this._arrange(this._rooms());
+    }
+    // Puts the boiler and the tiles in the chosen layout. The elements themselves stay the same, so nothing
+    // is drawn again; without a change in the layout, the rooms or the floors this does nothing.
+    _arrange(rooms) {
+      const h = this._hass;
+      const placed = placeRooms(
+        rooms.map((r) => ({
+          entity: r.entity,
+          floor: floorOf(h, roomEntities(r.entity, this._attrs(r.entity).devices))
+        })),
+        floorOf(h, this._boilerPlace()),
+        h.floors || {}
+      );
+      this._layout = pickLayout(this._chosen(), this._config.layout, !!placed.floors[0].id);
+      const house = this._layout === "house" && rooms.length > 0;
+      const plan = house ? housePlan(placed, this._width || this._el.sys.clientWidth || 1200) : null;
+      const key = JSON.stringify([plan, this._isAdmin()]);
+      if (key === this._planKey) return;
+      this._planKey = key;
+      this._plan = plan;
+      this._updateSwitch(rooms.length > 0);
+      this._el.sys.classList.toggle("house", house);
+      if (plan) this._buildHouse(plan);
+      else {
+        this._el.rooms.append(...this._tiles.values());
+        this._el.sys.replaceChildren(this._el.oboiler, this._el.rooms);
+      }
+    }
+    // Where the boiler hangs: the area of the integration's own device first, because the user can set that
+    // without touching anything else; then the boiler's sensors and the thermostat it is run by.
+    _boilerPlace() {
+      const c = this._config;
+      return [this._ownEntity("winner"), c.boiler, c.flame, c.flow_temp, this._source.entity];
+    }
+    _buildHouse(plan) {
+      const rowHtml = (row, i) => {
+        const cls = `${row.loft ? " loft" : ""}${row.below ? " below" : ""}`;
+        const nameHtml = row.name ? `<span class="ofname" title="${esc(row.name)}">${esc(row.name)}</span>` : "";
+        return `<div class="ofloor${esc(cls)}" data-row="${fmt(i, 0)}">${[nameHtml].join("")}<div class="orow${row.wide ? " wide" : ""}" style="--n:${fmt(row.cells.length, 0)}"></div></div>`;
+      };
+      const slabHtml = (row, i) => `<div class="oslab${row.last ? "" : " inner"}" data-slab="${fmt(i, 0)}"></div>`;
+      const under = plan.rows.findIndex((r) => r.below);
+      const ground = `<div class="oground"></div>`;
+      const floors = plan.rows.flatMap((r, i) => [i && i === under ? ground : "", rowHtml(r, i), slabHtml(r, i)]).slice(1);
+      if (under < 1) floors.push(ground);
+      const box = document.createElement("div");
+      box.className = `ohouse${plan.narrow ? " narrow" : ""}`;
+      const roofHtml = `<div class="oroof"><i class="ochimney"><i></i><i></i><i></i></i><i class="oedge"></i><i class="oinside"></i><i class="otop"></i></div>`;
+      box.innerHTML = `<div class="oupper${plan.rows[0].loft ? " sloped" : ""}">${[roofHtml, floors[0]].join("")}</div>${floors.slice(1).join("")}`;
+      box.querySelectorAll(".orow").forEach((el, i) => el.append(...plan.rows[i].cells.map((id) => this._cell(id))));
+      this._el.sys.replaceChildren(box, ...this._looseBox(plan));
+    }
+    _cell(id) {
+      return id === BOILER ? this._el.oboiler : this._tiles.get(id);
+    }
+    // Under the house: the rooms Home Assistant has no floor for, or how to get floors at all.
+    _looseBox(plan) {
+      if (plan.floors && !plan.loose.length) return [];
+      const box = document.createElement("div");
+      box.className = "oloose";
+      const text = plan.floors ? tr("Home Assistant doesn't know the floor of these rooms yet.") : tr("Home Assistant doesn't know your floors yet, so every room is on one floor.");
+      const linkHtml = this._isAdmin() ? `<button class="olink" id="act-areas" data-act="areas">${esc(tr("Set areas and floors"))}</button>` : "";
+      box.innerHTML = `<p><ha-icon icon="mdi:floor-plan"></ha-icon><span>${esc(text)} ${[linkHtml].join("")}</span></p><div class="orooms${plan.looseWide ? " wide" : ""}"></div>`;
+      box.querySelector(".orooms").append(...plan.loose.map((id) => this._cell(id)));
+      return [box];
+    }
+    // The button in the header shows the layout it switches to.
+    _updateSwitch(show) {
+      const el = this._el.layout;
+      const text = this._layout === "house" ? tr("Show as tiles") : tr("Show as a house");
+      el.style.display = show ? "" : "none";
+      el.title = text;
+      el.setAttribute("aria-label", text);
+      el.firstElementChild.setAttribute("icon", this._layout === "house" ? "mdi:view-grid-outline" : "mdi:home-outline");
+    }
+    _switchLayout() {
+      const setting = LAYOUTS.includes(this._config.layout) ? this._config.layout : null;
+      this._choice = { layout: this._layout === "house" ? "tiles" : "house", setting };
+      try {
+        window.localStorage.setItem(LAYOUT_KEY, JSON.stringify(this._choice));
+      } catch {
+      }
+      this._arrange(this._rooms());
+    }
+    // What was chosen on this device, or null.
+    _chosen() {
+      if (this._choice === void 0) {
+        this._choice = null;
+        try {
+          this._choice = JSON.parse(window.localStorage.getItem(LAYOUT_KEY) || "null");
+        } catch {
+        }
+      }
+      return this._choice;
     }
     // Everything a tile and the room window show of a room.
     _roomView(room, b, hub) {
@@ -6147,6 +6430,8 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
     "water_flow",
     "colors"
   ];
+  var LAYOUT_LABEL = trMark("Layout");
+  var LAYOUT_NAMES = { auto: trMark("Automatic"), house: trMark("House"), tiles: trMark("Tiles") };
   var EXTRA_FIELDS = [
     { name: "flow_temp", label: trMark("Flow water temperature"), domain: ["sensor"] },
     { name: "return_temp", label: trMark("Return water temperature"), domain: ["sensor"] },
@@ -6157,8 +6442,17 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   var CloudlessOverviewCardEditor = class extends HeatingControlCardEditor {
     _schema() {
       const shared = SCHEMA.filter((x) => EDITOR_FIELDS.includes(x.name) || !x.name);
+      const options = Object.entries(LAYOUT_NAMES).map(([value, label]) => ({ value, label: tr(label) }));
+      const layout = (
+        /** @type {any} */
+        {
+          name: "layout",
+          label: LAYOUT_LABEL,
+          selector: { select: { mode: "dropdown", options } }
+        }
+      );
       const at = shared.findIndex((x) => x.name === "colors");
-      return [...shared.slice(0, at), ...EXTRA_FIELDS, ...shared.slice(at)].map(
+      return [shared[0], layout, ...shared.slice(1, at), ...EXTRA_FIELDS, ...shared.slice(at)].map(
         (x) => "title" in x && x.title ? { ...x, title: tr(x.title) } : x
       );
     }

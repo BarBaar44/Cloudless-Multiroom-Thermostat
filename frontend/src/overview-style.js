@@ -122,6 +122,72 @@ export const OVERVIEW_STYLE = `${STYLE}
   .oreq b { color: var(--primary-text-color); }
   .oreq b.sets { color: var(--hc-fire); }
 
+  /* Layout switch in the header */
+  .olayout { width: 44px; height: 44px; flex: none; border-radius: 12px; background: var(--hc-soft); color: var(--secondary-text-color); }
+  .olayout:hover { color: var(--primary-text-color); }
+
+  /* House layout (#479): a cross-section. Every row is a floor with a slab under it; more rows on one floor
+     have no slab between them. The left strip (--shaft) holds the floor's name and is where the pipes go. */
+  .osys.house { display: block; }
+  .ohouse { --o-back: var(--ha-card-background, var(--card-background-color, #fff)); --wall: color-mix(in srgb, #9c7c66 70%, var(--o-back)); --slab: color-mix(in srgb, #8a6c58 75%, var(--o-back));
+    --loft: color-mix(in srgb, #a0653c 10%, var(--o-back)); --roof: #a8503a; --roofin: color-mix(in srgb, var(--roof) 75%, #000);
+    --side: 8px; --shaft: 44px; --slope: 12%; position: relative; margin: 0 14px; }
+  .ofloor { position: relative; border: solid var(--wall); border-width: 0 var(--side); background: var(--loft); }
+  .orow { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 8px; padding: 8px 8px 8px var(--shaft); }
+  .oslab { height: 12px; background: var(--slab); }
+  .oslab.inner { height: 0; }
+  .oground { height: 10px; margin: 0 -14px; border-radius: 3px; background: color-mix(in srgb, #6b9a55 70%, var(--o-back)); }
+  .ofname { position: absolute; left: 6px; top: 10px; bottom: 10px; width: 16px; writing-mode: vertical-rl; transform: rotate(180deg); text-align: center; font-size: 11px; line-height: 16px; letter-spacing: .06em; text-transform: uppercase; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Roof: shapes cut from boxes, so it follows any width and height by itself */
+  .oroof { position: relative; height: 92px; margin: 0 -14px; }
+  .oroof > i { position: absolute; display: block; }
+  .oedge, .oinside, .otop { inset: 0; }
+  .oedge { background: var(--roof); clip-path: polygon(0 100%, 0 calc(100% - 9px), 50% 8px, 100% calc(100% - 9px), 100% 100%); }
+  .otop { background: var(--roofin); clip-path: polygon(60px 100%, 50% 20px, calc(100% - 60px) 100%); }
+  .oinside { display: none; }
+  .ochimney { left: 74%; top: 18px; width: 26px; height: 50px; background: var(--wall); border-top: 6px solid var(--slab); }
+  .ochimney i { position: absolute; left: 8px; top: -18px; width: 10px; height: 10px; border-radius: 50%; background: var(--secondary-text-color); opacity: 0; }
+  .burning .ochimney i, .dhw .ochimney i { animation: osmoke 4.5s linear infinite; }
+  .ochimney i:nth-child(2) { animation-delay: 1.5s !important; }
+  .ochimney i:nth-child(3) { animation-delay: 3s !important; }
+  @keyframes osmoke { from { opacity: .4; } to { opacity: 0; transform: translate(12px, -22px) scale(1.5); } }
+  /* One or two cells on the top floor: they sit under a sloped roof, which covers that floor too */
+  .oupper { position: relative; }
+  .sloped .oroof { position: static; height: 66px; }
+  .sloped .oedge, .sloped .oinside, .sloped .otop { inset: 0 -14px; }
+  .sloped .oedge { clip-path: polygon(0 100%, var(--slope) 58px, 50% 6px, calc(100% - var(--slope)) 58px, 100% 100%); }
+  .sloped .oinside { display: block; background: var(--loft); clip-path: polygon(14px 100%, calc(var(--slope) + 7px) 67px, calc(100% - var(--slope) - 7px) 67px, calc(100% - 14px) 100%); }
+  .sloped .otop { clip-path: polygon(calc(var(--slope) + 9px) 67px, 50% 17px, calc(100% - var(--slope) - 9px) 67px); }
+  .ofloor.loft { border-color: transparent; background: none; }
+  .loft .orow { padding-left: calc(var(--slope) + 26px); padding-right: calc(var(--slope) + 8px); }
+  .loft .ofname { left: calc(var(--slope) + 2px); }
+
+  /* Cells: the same tiles, as rooms */
+  .ohouse .otile, .ohouse .oboiler { border-radius: 6px; }
+  .ohouse .oboiler { border-color: var(--ov-line); }
+  .fault .ohouse .oboiler { border-color: var(--hc-err); }
+  .house .otile.flows { background: linear-gradient(0deg, color-mix(in srgb, var(--hc-fire) 14%, var(--hc-soft)), var(--hc-soft) 70%); }
+  .wide .otile { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: repeat(4, auto) 1fr; column-gap: 40px; }
+  .wide .otile > * { grid-column: 1; }
+  .wide .otile .odevs { grid-column: 2; grid-row: 1 / 6; align-content: center; padding: 0 0 0 20px; margin-left: -20px; border-top: 0; border-left: 1px solid var(--ov-line); }
+  .ohouse .oboiler { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: 20px; }
+  .ohouse .oboiler h2 { grid-column: 1 / 3; }
+  .ohouse #blines { grid-column: 2; grid-row: 2 / 4; display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 6px 18px; align-content: start; }
+  .ohouse #blines > * { margin: 0; }
+  .ohouse .omod { grid-column: 1 / -1; }
+  .ohouse .ohot { padding: 0; border: 0; }
+  .oloose { margin-top: 16px; padding: 12px; border: 2px dashed var(--ov-line); border-radius: 12px; }
+  .oloose p { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; color: var(--secondary-text-color); --mdc-icon-size: 18px; }
+  .oloose .orooms:not(:empty) { margin-top: 10px; }
+  .oloose .orooms.wide { grid-template-columns: repeat(auto-fit, minmax(470px, 1fr)); }
+  .olink { display: inline; padding: 4px 0; background: none; color: var(--hc-accent); font-weight: 600; }
+  .ohouse.narrow { --side: 5px; --shaft: 32px; margin: 0 6px; }
+  .narrow .oground, .narrow .oroof { margin: 0 -6px; }
+  .narrow .oroof { height: 72px; }
+  .narrow .ofname { left: 4px; }
+  @media (prefers-reduced-motion: reduce) { .burning .ochimney i, .dhw .ochimney i { animation: none; } }
+
   /* Room window: the chain from target to water, then the same in words */
   .odetail .dbox { width: min(860px, 94vw); max-height: 92vh; }
   .odetail .dhead { align-items: center; }
@@ -144,6 +210,10 @@ export const OVERVIEW_STYLE = `${STYLE}
 
   @container (max-width: 700px) {
     .osys { grid-template-columns: minmax(0, 1fr); }
+    /* The layout switch next to the title, the facts under both */
+    .ohead .htext { flex-basis: 120px; }
+    .olayout { order: 1; }
+    .ofacts { order: 2; }
   }
   @media (max-width: 700px) {
     ha-card.ov { padding: 12px; }

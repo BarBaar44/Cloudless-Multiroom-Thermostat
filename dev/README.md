@@ -27,6 +27,8 @@ Nothing here controls real hardware. The `heating_sim` integration fakes everyth
 
 Rooms: Living Room (3 TRVs, garden door), Office, Sports Room, Master Bedroom (2 TRVs, window) and Attic (no TRVs, only adds demand). These five are added to the heating system by `setup_heating.py`.
 
+The sim also gives Home Assistant three floors and puts the rooms and the boiler (in the attic) on them, so the overview card can show a house. It only does so while there are no floors at all.
+
 Two spare rooms are simulated but not added, so you can try "Add room" in the UI with real entities to pick:
 
 | Spare room | Temperature sensor | TRVs | External inputs | Window |

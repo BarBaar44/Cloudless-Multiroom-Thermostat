@@ -564,11 +564,154 @@ test("Dutch, and names are escaped", () => {
   assert(text(tile(c, LIVING)).includes("Drives the boiler"), "follows a language change");
 });
 
+/* Areas and floors: the Living Room by its own area, the Office by its device, the Hallway by its sensor. */
+function withFloors(h, levels = { attic: 2, first: 1, ground: 0 }) {
+  h.floors = {};
+  h.areas = {};
+  for (const [id, level] of Object.entries(levels)) {
+    h.floors[id] = { floor_id: id, name: `The ${id} <b>`, level };
+    h.areas[`a_${id}`] = { area_id: `a_${id}`, floor_id: id };
+  }
+  h.states["sensor.gone"] = st(19.8);
+  h.entities[LIVING].area_id = "a_ground";
+  h.entities[OFFICE].device_id = "d2";
+  h.devices.d2 = { area_id: "a_first" };
+  h.entities["sensor.gone"] = { area_id: "a_first" };
+  h.entities["climate.trv_attic"] = { area_id: "a_attic" };
+  h.entities["binary_sensor.ch"] = { area_id: "a_attic" };
+  return h;
+}
+const cellsOf = (el) => [...el.children].map((x) => x.dataset.room || (x.id === "oboiler" ? "boiler" : "?"));
+const rowsOf = (c) => [...c.shadowRoot.querySelectorAll(".orow")].map(cellsOf);
+const looseOf = (c) => cellsOf(c.shadowRoot.querySelector(".oloose .orooms"));
+const isHouse = (c) => !!c.shadowRoot.querySelector(".ohouse");
+function resize(c, width) {
+  Object.defineProperty($(c, "sys"), "clientWidth", { value: width, configurable: true });
+  c._resized();
+}
+
+test("house layout: rooms on their floor, the boiler where it hangs", () => {
+  w.localStorage.clear();
+  const c = render(withFloors(fullHouse()));
+  resize(c, 1200);
+  assert(isHouse(c), "a house as soon as there are floors");
+  assert.deepStrictEqual(rowsOf(c), [["boiler", ATTIC], [HALL, OFFICE], [LIVING]]);
+  assert(!c.shadowRoot.querySelector(".oloose"));
+  assert.deepStrictEqual(
+    [...c.shadowRoot.querySelectorAll(".ofname")].map(text),
+    ["The attic <b>", "The first <b>", "The ground <b>"],
+    "names are escaped",
+  );
+  assert(c.shadowRoot.querySelector(".oupper.sloped .ofloor.loft"), "two cells fit under the roof");
+  assert(c.shadowRoot.querySelectorAll(".orow")[2].classList.contains("wide"));
+  assert(tile(c, LIVING).classList.contains("flows") && !tile(c, HALL).classList.contains("flows"));
+  assert(text(open(c, LIVING)).includes("What happens"), "a tap still opens the room");
+});
+
+test("house layout: the integration's own device says where the boiler is", () => {
+  const h = withFloors(fullHouse());
+  h.entities["sensor.winner"].device_id = "sys";
+  h.devices.sys = { area_id: "a_ground" };
+  assert.deepStrictEqual(rowsOf(render(h)), [[ATTIC], [HALL, OFFICE], ["boiler", LIVING]]);
+});
+
+test("house layout: a basement, and a boiler nobody placed", () => {
+  const h = withFloors(fullHouse(), { ground: -1, attic: 1, first: 0 });
+  delete h.entities["binary_sensor.ch"];
+  const c = render(h);
+  assert.deepStrictEqual(rowsOf(c), [[ATTIC], ["boiler", HALL, OFFICE], [LIVING]], "not in the basement");
+  const ground = c.shadowRoot.querySelector(".oground");
+  assert(ground.nextElementSibling.classList.contains("below"), "the ground is above the basement");
+  assert(c.shadowRoot.querySelector(".ohouse").lastElementChild.classList.contains("oslab"));
+  const only = withFloors(fullHouse(), { ground: -1 });
+  assert.deepStrictEqual(rowsOf(render(only)), [["boiler", LIVING]], "a basement is all there is");
+});
+
+test("house layout: without levels Home Assistant's own order counts", () => {
+  const h = withFloors(fullHouse(), { ground: null, first: 3, attic: 1 });
+  assert.deepStrictEqual(rowsOf(render(h)), [[LIVING], [HALL, OFFICE], ["boiler", ATTIC]]);
+});
+
+test("house layout: rooms without a floor wait under the house", () => {
+  const h = withFloors(fullHouse(), { ground: 0, first: 1 });
+  const c = render(h);
+  assert.deepStrictEqual(rowsOf(c), [
+    [HALL, OFFICE],
+    ["boiler", LIVING],
+  ]);
+  assert.deepStrictEqual(looseOf(c), [ATTIC]);
+  $(c, "act-areas").click();
+  assert.strictEqual(w.location.pathname, "/config/areas/dashboard");
+  h.user = { is_admin: false };
+  c.hass = { ...h };
+  assert(!$(c, "act-areas"), "only an administrator can set areas");
+  // It moves in when its area gets a floor
+  c.hass = withFloors(h);
+  assert.deepStrictEqual(rowsOf(c)[0], ["boiler", ATTIC]);
+});
+
+test("house layout: rows follow the width, one room per row on a phone", () => {
+  const h = withFloors(fullHouse(), { ground: 0 });
+  for (const id of [OFFICE, HALL, ATTIC]) h.entities[id].area_id = "a_ground";
+  const c = render(h);
+  const counts = () => rowsOf(c).map((r) => r.length);
+  resize(c, 1600);
+  assert.deepStrictEqual(counts(), [5]);
+  resize(c, 1000);
+  assert.deepStrictEqual(counts(), [3, 2]);
+  assert.strictEqual(c.shadowRoot.querySelectorAll(".oslab.inner").length, 1, "no slab inside a floor");
+  const el = tile(c, LIVING);
+  resize(c, 360);
+  assert.deepStrictEqual(counts(), [1, 1, 1, 1, 1]);
+  assert(c.shadowRoot.querySelector(".ohouse.narrow"));
+  assert.strictEqual(tile(c, LIVING), el, "the tiles themselves stay");
+  resize(c, 0);
+  assert.strictEqual(counts().length, 5, "hidden: nothing changes");
+});
+
+test("the layout switch is remembered on this device, until the card's setting changes", () => {
+  w.localStorage.clear();
+  const plain = render(fullHouse());
+  assert(!isHouse(plain), "tiles without floors");
+  $(plain, "layout").click();
+  assert.deepStrictEqual(rowsOf(plain).flat(), ["boiler", ATTIC, HALL, LIVING, OFFICE], "one floor with every room");
+  assert(text(plain.shadowRoot.querySelector(".oloose")).includes("doesn't know your floors yet"));
+  assert(isHouse(render(fullHouse())), "a new card on this device");
+  assert(!isHouse(render(fullHouse(), { layout: "tiles" })), "the card's setting was changed");
+  w.localStorage.clear();
+
+  const h = withFloors(fullHouse());
+  const c = render(h);
+  assert.strictEqual($(c, "layout").title, "Show as tiles");
+  $(c, "layout").click();
+  assert(!isHouse(c));
+  assert.strictEqual($(c, "layout").title, "Show as a house");
+  assert.deepStrictEqual(cellsOf($(c, "sys"))[0], "boiler");
+  assert.strictEqual($(c, "rooms").children.length, 4);
+  assert(!isHouse(render(h)));
+  w.localStorage.setItem("cloudless-overview-layout", "{broken");
+  assert(isHouse(render(h)), "unreadable: as if nothing was chosen");
+  w.localStorage.clear();
+});
+
+test("the layout switch without storage lasts until a reload", () => {
+  const real = Object.getOwnPropertyDescriptor(w, "localStorage");
+  Object.defineProperty(w, "localStorage", { configurable: true, get: () => assert.fail("blocked") });
+  try {
+    const c = render(withFloors(fullHouse()));
+    $(c, "layout").click();
+    c.hass = withFloors(fullHouse());
+    assert(!isHouse(c));
+  } finally {
+    Object.defineProperty(w, "localStorage", real);
+  }
+});
+
 test("card picker entry and its editor", () => {
   assert(w.customCards.some((x) => x.type === "cloudless-overview-card"));
   const ed = Card.getConfigElement();
   const names = ed._schema().map((x) => x.name);
-  for (const k of ["thermostats", "flow_limit", "outdoor", "colors"]) assert(names.includes(k), k);
+  for (const k of ["layout", "thermostats", "flow_limit", "outdoor", "colors"]) assert(names.includes(k), k);
   for (const k of ["show_off", "history_hours"]) assert(!names.includes(k), k);
   assert.deepStrictEqual({ ...new Card().getGridOptions() }, { columns: "full", rows: "auto" });
   assert.strictEqual(new Card().getCardSize(), 12);

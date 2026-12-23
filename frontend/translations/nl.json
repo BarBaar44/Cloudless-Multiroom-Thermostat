@@ -536,5 +536,13 @@
   "How hard it heats for each degree a room is short": "Hoe hard hij stookt per graad die een ruimte tekortkomt",
   "How fast it adds heat while a room stays short": "Hoe snel er warmte bij komt zolang een ruimte tekortkomt",
   "How much it holds back while a room warms up fast": "Hoeveel hij inhoudt als een ruimte snel opwarmt",
-  "These set how the boiler reacts for the whole house. Change one at a time, a little, and watch a few warm-ups before the next.": "Deze bepalen hoe de ketel reageert voor het hele huis. Verander er één tegelijk, een beetje, en kijk een paar opwarmingen aan voor de volgende."
+  "These set how the boiler reacts for the whole house. Change one at a time, a little, and watch a few warm-ups before the next.": "Deze bepalen hoe de ketel reageert voor het hele huis. Verander er één tegelijk, een beetje, en kijk een paar opwarmingen aan voor de volgende.",
+  "Home Assistant doesn't know the floor of these rooms yet.": "Home Assistant weet nog niet op welke verdieping deze ruimtes liggen.",
+  "Home Assistant doesn't know your floors yet, so every room is on one floor.": "Home Assistant kent je verdiepingen nog niet, dus staan alle ruimtes op één verdieping.",
+  "Set areas and floors": "Gebieden en verdiepingen instellen",
+  "Show as tiles": "Als tegels tonen",
+  "Show as a house": "Als huis tonen",
+  "Layout": "Indeling",
+  "Automatic": "Automatisch",
+  "Tiles": "Tegels"
 }
