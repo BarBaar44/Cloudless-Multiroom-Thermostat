@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cloudless overview as a dollhouse (mockup)</title>
+<style>
+  :root { --bg:#111214; --card:#1c1c1e; --room:#29292c; --line:#44454b; --text:#f0f0f2; --muted:#b3b4bb;
+    --wall:#7a675b; --slab:#5d4d44; --paper:#34343a; --floor:#5a483c; --roof:#a14f3a; --roof2:#7b3b2b; --loft:#242021; --soil:#3a2f27; --grass:#46683c;
+    --fire:#ff5722; --ok:#43a047; --warn:#ffa726; --hot:#ff6a3d; --back:#4aa3e8; --dry:#7d7e86; --furn:#6d7280; --furn2:#8b7a68; --glass:#4d6f8c; --rad:#9a9ba3; --shade:.42; }
+  :root[data-theme=light] { --bg:#eceff1; --card:#fff; --room:#f6f4f1; --line:#d4d1cc; --text:#212121; --muted:#5c5d62;
+    --wall:#c9b3a2; --slab:#ab9484; --paper:#f7f3ee; --floor:#d9bd9f; --roof:#c4634a; --roof2:#a24c36; --loft:#e6dcd3; --soil:#c4b09a; --grass:#93b97b;
+    --warn:#b26a00; --back:#1e7fc8; --dry:#98938e; --furn:#a9b4c2; --furn2:#c2a98e; --glass:#a9d2ef; --rad:#c3c3c8; --shade:.16; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.35 Roboto, system-ui, "Segoe UI", sans-serif; }
+  button { font:inherit; color:inherit; border:0; cursor:pointer; }
+  svg.i { width:16px; height:16px; fill:currentColor; flex:none; display:block; }
+  .bar { display:flex; gap:6px 14px; flex-wrap:wrap; padding:10px 16px; border-bottom:1px solid var(--line); font-size:12px; color:var(--muted); }
+  .bar div { display:flex; gap:4px; align-items:center; flex-wrap:wrap; }
+  .bar button { background:var(--room); border-radius:14px; padding:5px 10px; color:var(--text); }
+  .bar button.on { background:#ff9800; color:#111; font-weight:600; }
+  .frame { margin:12px auto; }
+  .card { position:relative; background:var(--card); border-radius:14px; padding:20px 24px 24px; }
+  .narrow .card { padding:12px; border-radius:0; }
+  .head { display:flex; align-items:center; gap:12px 16px; flex-wrap:wrap; margin-bottom:12px; }
+  .hi { width:52px; height:52px; border-radius:50%; display:grid; place-items:center; color:var(--fire); background:color-mix(in srgb,var(--fire) 20%,transparent); }
+  .hi svg { width:26px; height:26px; }
+  .ht { flex:1 1 180px; } .ht small { display:block; font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+  .ht b { font-size:24px; line-height:1.15; color:var(--fire); } .ht p { margin:0; color:var(--muted); }
+  .facts { display:flex; gap:8px; flex-wrap:wrap; } .facts div { padding:7px 12px; border-radius:12px; background:var(--room); min-width:88px; }
+  .facts b { display:block; font-size:17px; } .facts span { font-size:12px; color:var(--muted); }
+  svg.dh { display:block; width:100%; overflow:visible; user-select:none; }
+  .dh text { fill:var(--text); font-family:inherit; }
+  .dh .m { fill:var(--muted); }
+  .rm { cursor:pointer; outline:none; } .rm .hit { fill:transparent; stroke:transparent; stroke-width:2; }
+  .rm:hover .hit, .rm:focus-visible .hit { fill:rgba(255,255,255,.06); stroke:var(--text); }
+  .rm.k-winner .hit { stroke:var(--fire); stroke-width:3.5; } .rm.k-along .hit { stroke:var(--fire); stroke-dasharray:7 5; stroke-width:2.5; }
+  .dash { animation:fl 1s linear infinite; } @keyframes fl { to { stroke-dashoffset:-20; } }
+  .fk { transform-box:fill-box; transform-origin:50% 100%; animation:fk .6s ease-in-out infinite alternate; }
+  @keyframes fk { from { transform:scaleY(.88) skewX(-3deg); } to { transform:scaleY(1.05) skewX(3deg); } }
+  .smoke { fill:var(--muted); animation:sm 4s linear infinite; } @keyframes sm { 0% { transform:translate(0,0); opacity:.45; } 100% { transform:translate(16px,-28px); opacity:0; } }
+  .pop { position:absolute; width:290px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 16px; box-shadow:0 14px 44px rgba(0,0,0,.55); z-index:5; }
+  .pop h3 { margin:0; font-size:17px; display:flex; justify-content:space-between; } .pop h3 button { background:none; font-size:20px; line-height:1; padding:0 4px; min-width:32px; }
+  .pop p { margin:2px 0 8px; color:var(--muted); font-size:13px; }
+  .dev { display:grid; grid-template-columns:18px minmax(0,1fr) auto; gap:8px; font-size:13.5px; align-items:center; padding:4px 0; } .dev svg, .dev .v { color:var(--muted); }
+  @media (prefers-reduced-motion:reduce) { * { animation:none!important; } }
+</style>
+</head>
+<body>
+<div class="bar" id="bar"></div>
+<div class="frame" id="frame"><div class="card" id="card"></div></div>
+<script>
+const ICON = {"Thermometer": "M15 13V5A3 3 0 0 0 9 5V13A5 5 0 1 0 15 13M12 4A1 1 0 0 1 13 5V8H11V5A1 1 0 0 1 12 4Z", "Radiator": "M7.95,3L6.53,5.19L7.95,7.4H7.94L5.95,10.5L4.22,9.6L5.64,7.39L4.22,5.19L6.22,2.09L7.95,3M13.95,2.89L12.53,5.1L13.95,7.3L13.94,7.31L11.95,10.4L10.22,9.5L11.64,7.3L10.22,5.1L12.22,2L13.95,2.89M20,2.89L18.56,5.1L20,7.3V7.31L18,10.4L16.25,9.5L17.67,7.3L16.25,5.1L18.25,2L20,2.89M2,22V14A2,2 0 0,1 4,12H20A2,2 0 0,1 22,14V22H20V20H4V22H2M6,14A1,1 0 0,0 5,15V17A1,1 0 0,0 6,18A1,1 0 0,0 7,17V15A1,1 0 0,0 6,14M10,14A1,1 0 0,0 9,15V17A1,1 0 0,0 10,18A1,1 0 0,0 11,17V15A1,1 0 0,0 10,14M14,14A1,1 0 0,0 13,15V17A1,1 0 0,0 14,18A1,1 0 0,0 15,17V15A1,1 0 0,0 14,14M18,14A1,1 0 0,0 17,15V17A1,1 0 0,0 18,18A1,1 0 0,0 19,17V15A1,1 0 0,0 18,14Z", "WindowClosedVariant": "M21 20V2H3V20H1V23H23V20M19 4V11H13V4M5 4H11V11H5M5 20V13H11V20M13 20V13H19V20Z", "WindowOpenVariant": "M21 20V2H3V20H1V23H23V20M19 4V11H17V4M5 4H7V11H5M5 20V13H7V20M9 20V4H15V20M17 20V13H19V20Z", "Pump": "M2 21V15H3.5C3.18 14.06 3 13.05 3 12C3 7.03 7.03 3 12 3H22V9H20.5C20.82 9.94 21 10.95 21 12C21 16.97 16.97 21 12 21H2M5 12C5 13.28 5.34 14.47 5.94 15.5L9.4 13.5C9.15 13.06 9 12.55 9 12C9 11.35 9.21 10.75 9.56 10.26L6.3 7.93C5.5 9.08 5 10.5 5 12M12 19C14.59 19 16.85 17.59 18.06 15.5L14.6 13.5C14.08 14.4 13.11 15 12 15L11.71 15L11.33 18.97L12 19M12 9C13.21 9 14.26 9.72 14.73 10.76L18.37 9.1C17.27 6.68 14.83 5 12 5V9M12 11C11.45 11 11 11.45 11 12C11 12.55 11.45 13 12 13C12.55 13 13 12.55 13 12C13 11.45 12.55 11 12 11Z", "Fire": "M17.66 11.2C17.43 10.9 17.15 10.64 16.89 10.38C16.22 9.78 15.46 9.35 14.82 8.72C13.33 7.26 13 4.85 13.95 3C13 3.23 12.17 3.75 11.46 4.32C8.87 6.4 7.85 10.07 9.07 13.22C9.11 13.32 9.15 13.42 9.15 13.55C9.15 13.77 9 13.97 8.8 14.05C8.57 14.15 8.33 14.09 8.14 13.93C8.08 13.88 8.04 13.83 8 13.76C6.87 12.33 6.69 10.28 7.45 8.64C5.78 10 4.87 12.3 5 14.47C5.06 14.97 5.12 15.47 5.29 15.97C5.43 16.57 5.7 17.17 6 17.7C7.08 19.43 8.95 20.67 10.96 20.92C13.1 21.19 15.39 20.8 17.03 19.32C18.86 17.66 19.5 15 18.56 12.72L18.43 12.46C18.22 12 17.66 11.2 17.66 11.2M14.5 17.5C14.22 17.74 13.76 18 13.4 18.1C12.28 18.5 11.16 17.94 10.5 17.28C11.69 17 12.4 16.12 12.61 15.23C12.78 14.43 12.46 13.77 12.33 13C12.21 12.26 12.23 11.63 12.5 10.94C12.69 11.32 12.89 11.7 13.13 12C13.9 13 15.11 13.44 15.37 14.8C15.41 14.94 15.43 15.08 15.43 15.23C15.46 16.05 15.1 16.95 14.5 17.5H14.5Z", "MapMarkerQuestion": "M12,2C8.14,2 5,5.14 5,9C5,14.25 12,22 12,22C12,22 19,14.25 19,9C19,5.14 15.86,2 12,2M12.88,15.75H11.13V14H12.88M12.88,12.88H11.13C11.13,10.04 13.75,10.26 13.75,8.5A1.75,1.75 0 0,0 12,6.75A1.75,1.75 0 0,0 10.25,8.5H8.5A3.5,3.5 0 0,1 12,5A3.5,3.5 0 0,1 15.5,8.5C15.5,10.69 12.88,10.91 12.88,12.88Z"};
+
+const I = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[n]}"/></svg>`;
+const O = Object.assign({ house:"three", pipes:"on", furniture:"on", theme:"dark", width:"full", bar:"on", open:"" }, Object.fromEntries(new URLSearchParams(location.hash.slice(1))));
+const CHOICES = { house:{ three:"3 floors", one:"1 floor, 8 rooms", four:"4 levels, basement" }, pipes:{ off:"Off", on:"On (#412)" }, furniture:{ on:"On", off:"Off" },
+  theme:{ dark:"Dark", light:"Light" }, width:{ full:"Wide", phone:"Phone (390)" } };
+
+// All made up. v: valves in %, coil: floor heating, win: window (true = open), look: the furniture, from the area's icon in Home Assistant
+const R = {
+  living:{ n:"Living Room", c:19.3, t:20.5, k:"winner", why:"Warm · Eco at 22:30", v:[82,64], win:false, look:"sofa" },
+  kitchen:{ n:"Kitchen", c:19.6, t:20, k:"calls", why:"Warm · Eco at 22:00", v:[], coil:true, look:"counter" },
+  bedroom:{ n:"Bedroom", c:17.4, t:17, k:"along", why:"Eco · Warm at 21:00", v:[20], win:false, look:"bed" },
+  bath:{ n:"Bathroom", c:22, t:22, k:"reached", why:"Warm · Eco at 09:00", v:[0], look:"bath" },
+  kids:{ n:"Kids Room", c:16.2, t:18, k:"paused", why:"Paused: window open 8 min", v:[0], win:true, look:"bed" },
+  guest:{ n:"Guest Room", c:15.4, t:15, k:"reached", why:"Eco · no change today", v:[0], win:false, look:"bed" },
+  study:{ n:"Study", c:18.6, t:19, k:"calls", why:"Warm · Eco at 18:00", v:[46], win:false, look:"desk" },
+  hall:{ n:"Hallway", c:17.5, t:17, k:"reached", why:"Warm · Eco at 22:00", v:[0] },
+  hobby:{ n:"Hobby Room", c:14.6, t:15, k:"calls", why:"Eco · Warm at 19:00", v:[31], look:"desk" },
+};
+const HOUSES = {   // name, level, rooms; top first, as Home Assistant's floors give them. B = the boiler
+  three:[["Attic",2,["guest","study"]],["First floor",1,["bedroom","bath","kids"]],["Ground floor",0,["B","kitchen","living"]]],
+  one:[["Ground floor",0,["living","kitchen","hall","B","bedroom","bath","kids","guest","study"]]],
+  four:[["Attic",2,["study"]],["First floor",1,["bedroom","kids","bath"]],["Ground floor",0,["living","kitchen","hall"]],["Basement",-1,["B","hobby"]]],
+};
+const KT = { winner:"Drives the boiler", calls:"Calls for heat", along:"Heating along", reached:"Reached", paused:"Paused" };
+const KC = { winner:"var(--fire)", calls:"color-mix(in srgb,var(--fire) 35%,var(--paper))", along:"color-mix(in srgb,var(--fire) 35%,var(--paper))", reached:"color-mix(in srgb,var(--ok) 40%,var(--paper))", paused:"color-mix(in srgb,var(--warn) 45%,var(--paper))" };
+const FL = "M24 4 C28 16 40 24 40 40 C40 52 33 58 24 58 C15 58 8 52 8 40 C8 30 14 26 17 18 C19 24 21 24 22 22 C22 14 22 9 24 4 Z";
+const wet = (id) => id !== "B" && ["winner","calls","along"].includes(R[id].k);
+const dk = (c,p=78) => `color-mix(in srgb,${c} ${p}%,#000)`, lt = (c,p=86) => `color-mix(in srgb,${c} ${p}%,#fff)`;
+
+// ---- The projection. x = right, y = back, z = up. Seen from the front, 14° to the right and 24° from above.
+// A plane that faces the front stays almost flat, so text on the back wall stays readable.
+const c = Math.cos(.245), s = Math.sin(.245), S = Math.sin(.42), C = Math.cos(.42);
+const P = (x,y,z) => [x*c + y*s, x*s*S - y*c*S - z*C];
+const pts = (...q) => q.map((p) => P(...p).map((n) => n.toFixed(1)).join()).join(" ");
+const poly = (fill, q, extra="") => `<polygon points="${pts(...q)}" fill="${fill}" ${extra}/>`;
+const front = (x,y,z,inner) => { const [a,b] = P(x,y,z); return `<g transform="matrix(${c} ${s*S} 0 ${C} ${a} ${b})">${inner}</g>`; };   // local: right, down
+const flat = (x,y,z,inner) => { const [a,b] = P(x,y,z); return `<g transform="matrix(${c} ${s*S} ${s} ${-c*S} ${a} ${b})">${inner}</g>`; };   // local: right, back
+const box = (x0,x1,y0,y1,z0,z1,col) => poly(lt(col), [[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]]) + poly(col, [[x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1]]) + poly(dk(col), [[x1,y0,z0],[x1,y1,z0],[x1,y1,z1],[x1,y0,z1]]);
+const shadow = (x0,x1,y0,y1,z) => poly("#000", [[x0-3,y0-5,z],[x1+12,y0-5,z],[x1+12,y1,z],[x0-3,y1,z]], 'opacity=".22"');
+const line = (q,on,col) => { const p = pts(...q); return on ? `<polyline points="${p}" fill="none" stroke="${col}" stroke-width="5" stroke-linejoin="round"/><polyline class="dash" points="${p}" fill="none" stroke="#fff" stroke-opacity=".42" stroke-width="5" stroke-dasharray="9 11"/>` : `<polyline points="${p}" fill="none" stroke="var(--dry)" stroke-width="4" stroke-linejoin="round" opacity=".75"/>`; };
+
+function split(ids, cols) { const n = Math.ceil(ids.length/cols), out = []; let a = 0; for (let i=0;i<n;i++) { const k = Math.ceil((ids.length-a)/(n-i)); out.push(ids.slice(a,a+k)); a += k; } return out; }
+
+function furniture(look,x,z,D,w) {
+  const a = "var(--furn)", b = "var(--furn2)", k = D/190; let o = "";
+  const B = (x0,x1,y0,y1,z0,z1,col) => o += box(x+x0*k,x+x1*k,y0*k,y1*k,z+z0*k,z+z1*k,col), sh = (x0,x1,y0,y1) => o += shadow(x+x0*k,x+x1*k,y0*k,y1*k,z);
+  if (look==="bed") { sh(0,92,38,150); B(0,92,144,150,0,26,b); B(0,92,38,144,0,12,b); B(3,89,42,142,12,19,"var(--paper)"); B(3,89,42,108,19,22,a); B(12,42,118,138,19,25,"#e8e4de"); B(50,80,118,138,19,25,"#e8e4de"); }
+  if (look==="sofa") { o += flat(x-10*k,22*k,z,`<rect width="${190*k}" height="${120*k}" rx="6" fill="var(--furn)" opacity=".28"/>`); sh(0,130,96,140); B(0,130,130,142,0,32,a); B(0,14,98,130,0,24,a); B(14,116,98,130,0,15,lt(a,90)); B(116,130,98,130,0,24,a); sh(36,100,44,72); B(36,100,44,72,12,16,b); B(38,42,45,49,0,12,b); B(94,98,45,49,0,12,b); }
+  if (look==="desk") { sh(0,104,88,136); B(4,8,92,96,0,28,b); B(96,100,92,96,0,28,b); B(4,8,128,132,0,28,b); B(0,104,88,136,28,32,b); B(36,72,122,126,33,52,"#3b3f48"); sh(40,66,48,74); B(50,56,58,64,0,14,"#3b3f48"); B(40,66,48,74,14,19,a); }
+  if (look==="counter") { sh(0,104,60,96); B(0,104,60,96,0,30,b); B(-3,107,57,99,30,34,"#d8d4ce"); B(20,34,24,38,0,20,a); B(62,76,24,38,0,20,a); }
+  if (look==="bath") { sh(0,112,70,124); B(0,112,70,124,0,24,"#dfe3e6"); o += flat(x+8*k,78*k,z+24*k,`<rect width="${96*k}" height="${38*k}" rx="${14*k}" fill="#7fb4d6"/>`); }
+  return o;
+}
+
+function radiator(x,D,z,on,pct,w=44) {
+  const h = 32, col = on ? "var(--hot)" : "var(--rad)"; let f = "";
+  for (let i=0;i<5;i++) f += `<rect x="${2+i*(w-2)/5}" y="1" width="${w/7.3}" height="${h-2}" rx="1.5" fill="${on?"#fff":"#000"}" opacity=".22"/>`;
+  return (on ? flat(x+w/2,D-22,z,`<ellipse rx="66" ry="48" fill="url(#glow)"/>`)+front(x+w/2,D,z+30,`<ellipse rx="60" ry="44" fill="url(#glow)" opacity=".8"/>`) : "") + shadow(x,x+w,D-16,D-4,z) + box(x,x+w,D-13,D-3,z+7,z+7+h,col) + front(x,D-13,z+7+h,f)
+    + front(x+w/2,D,z+h+17,`<text text-anchor="middle" font-size="12" class="${on?"":"m"}" font-weight="${on?600:400}">${pct} %</text>`);
+}
+
+function build(w) {
+  const phone = w < 700, H0 = HOUSES[O.house], D = phone ? 112 : 190, H = phone ? 184 : 218, SL = 22, LW = 44, RW = 12, PW = 8, m = phone ? 12 : 36;
+  const W = Math.floor((w - (D+m)*s - 2) / c - 2*m), hidX = D*s/c, hidZ = D*S/(C*c) + 7, cols = Math.max(1, Math.floor((W-LW-RW)/290));
+  const loft = !phone && H0.length > 1 && H0[0][2].length <= 2, inset = Math.round(W*.13);
+  let rows = []; H0.forEach(([name,level,ids],fi) => split(ids,cols).forEach((r,i,all) => rows.push({ name:i?"":name, level, ids:r, loft:fi===0&&loft, thin:i<all.length-1 })));
+  rows.reverse();
+  const below = rows.filter((r) => r.level < 0).length; let z = -below*(H+SL);
+  rows.forEach((r) => { r.z = z + SL; z += H + SL; });
+  const top = z, bi = rows.findIndex((r) => r.ids.includes("B")), zmin = rows[0].z - SL;
+  let o = "";
+  // ground: a block of soil with grass on it; a basement sits inside it
+  const g0 = below ? 0 : -14, gz = below ? zmin-14 : -12;
+  o += box(-m,W+m,g0,D+m,gz,0,"var(--soil)") + poly("var(--grass)", [[-m,g0,0],[W+m,g0,0],[W+m,D+m,0],[-m,D+m,0]]);
+  o += poly("#000", [[W,6,0],[W+m*.9,20,0],[W+m*.9,D+8,0],[W,D,0]], 'opacity=".25"');
+  const pipesOn = O.pipes === "on", wetRow = rows.map((r) => r.ids.some(wet)); let late = "";
+  rows.forEach((r,i) => {
+    const z0 = r.z, x0 = r.loft ? inset : LW, x1 = r.loft ? W-inset : W-RW, zt = z0 + H;
+    // slab, then the shell
+    o += box(0,W,0,D,z0-SL,z0,"var(--slab)");
+    if (r.loft) {
+      o += poly("var(--loft)", [[0,D,z0],[W,D,z0],[W-inset+PW,D,zt],[inset-PW,D,zt]]) + poly(dk("var(--floor)",70), [[0,0,z0],[W,0,z0],[W,D,z0],[0,D,z0]]);
+      o += box(x0-PW,x0,0,D,z0,zt,"var(--wall)");
+    } else {
+      o += poly("var(--wall)", [[0,0,z0],[LW,0,z0],[LW,0,zt],[0,0,zt]]);
+    }
+    const n = r.ids.length, cw = (x1-x0-PW*(n-1))/n, sinks = [];
+    r.ids.forEach((id,j) => {
+      const a = x0 + j*(cw+PW), b = a+cw, on = wet(id), isB = id==="B", q = isB ? null : R[id];
+      const paper = on ? "color-mix(in srgb,var(--fire) 9%,var(--paper))" : "var(--paper)";
+      let g = poly(paper, [[a,D,z0],[b,D,z0],[b,D,zt],[a,D,zt]]) + poly("var(--floor)", [[a,0,z0],[b,0,z0],[b,D,z0],[a,D,z0]]);
+      for (let y=1;y<6;y++) g += poly("none", [[a,D*y/6,z0],[b,D*y/6,z0]], 'stroke="#000" stroke-opacity=".13"');
+      g += front(a,D,zt-hidZ+2,`<rect width="${cw}" height="34" fill="url(#ceil)"/>`);
+      const wx = a+14, wr = b-hidX-10, wz = zt-hidZ;       // what stays visible of the back wall
+      let rad = "", under = "", txt = "";
+      if (isB) {
+        const bx = wx+4, bz = z0+36;
+        sinks.push({ x:bx+18, B:1 });
+        if (pipesOn) under += line([[bx+18,D-10,bz],[bx+18,D-10,z0],[bx+18,0,z0]],1,"var(--hot)") + line([[bx+30,0,z0],[bx+30,D-10,z0],[bx+30,D-10,bz]],1,"var(--back)");
+        rad += box(bx,bx+52,D-26,D,bz,bz+68,"#d9dadd") + front(bx+7,D-26,bz+62,`<rect width="38" height="46" rx="5" fill="#26262a"/><g transform="translate(5 3) scale(.58 .68)"><g class="fk"><path d="${FL}" fill="#ff5722"/></g><g transform="translate(9 26) scale(.62)"><path d="${FL}" fill="#ffc107"/></g></g>`);
+        const tx = phone ? 82 : 88;
+        txt = front(wx,D,wz,`<text x="${tx-16}" y="26" font-size="17" font-weight="600">Boiler</text><text x="${tx-16}" y="54" font-size="24" font-weight="600" style="fill:var(--fire)">62 %</text>` + [["Flow","52°"],["Return","41°"]].map(([k,v],q) => `<text x="${tx-16+q*62}" y="76" font-size="15" font-weight="600">${v}</text><text x="${tx-16+q*62}" y="91" font-size="12" class="m">${k}</text>`).join(""));
+      } else {
+        // radiators from the right, the window above them
+        q.v.forEach((p,k) => { const rw = phone&&q.v.length>1 ? 34 : 44, x = wr-rw-2-(q.v.length-1-k)*(cw>420?92:rw+9); sinks.push({ x:x+10, on }); rad += radiator(x,D,z0,on,p,rw);
+          if (pipesOn) under += line([[x+10,0,z0],[x+10,D-10,z0],[x+10,D-10,z0+8]],on,"var(--hot)") + line([[x+21,D-10,z0+8],[x+21,D-10,z0],[x+21,0,z0]],on,"var(--back)"); });
+        if (q.coil) { const x = wr-104, k = D/190; let d = `M0 0 V${20*k}`; for (let y=0;y<4;y++) d += y%2 ? `H0 v${30*k}` : `H100 v${30*k}`; sinks.push({ x, on });
+          under += flat(x+50,D*.45,z0,`<ellipse rx="95" ry="80" fill="url(#glow)"/>`) + flat(x,0,z0,`<path d="${d} H100 V0" fill="none" stroke="${on?"var(--hot)":"var(--dry)"}" stroke-width="6" stroke-linejoin="round" transform="scale(1 1)"/>`); }
+        if (q.win !== undefined) { const ww = 46, wh = phone ? 36 : 44, X = wr-46;
+          rad = front(X,D,wz-10,`<rect x="-3" y="-3" width="${ww+6}" height="${wh+6}" fill="var(--wall)"/><rect width="${ww}" height="${wh}" fill="${q.win?"#0d1a26":"var(--glass)"}"/><path d="M4 ${wh-6}L22 5h8L10 ${wh-6}z" fill="#fff" opacity="${q.win?0:.22}"/>${q.win?"":`<path d="M${ww/2} 0V${wh}" stroke="var(--wall)" stroke-width="3"/>`}`)
+            + (q.win ? poly("var(--glass)", [[X,D,wz-10],[X,D-34,wz-10],[X,D-34,wz-10-wh],[X,D,wz-10-wh]], 'stroke="var(--warn)" stroke-width="2.5" opacity=".9"') : "") + rad; }
+        const bw = KT[q.k].length*6.3+18;
+        txt = front(wx,D,wz,`<text y="26" font-size="17" font-weight="600">${q.n}</text><text y="60" font-size="31" font-weight="600">${q.c.toFixed(1)}°</text><text x="87" y="60" font-size="16" class="m">→ ${q.t}°</text>
+          <rect y="69" width="${bw}" height="19" rx="9.5" fill="${KC[q.k]}"/><text x="${bw/2}" y="82.5" text-anchor="middle" font-size="11.5" font-weight="600" ${q.k==="winner"?'style="fill:#111"':""}>${KT[q.k]}</text>`);
+      }
+      // the side wall on the left, in shade
+      const side = poly("var(--paper)", [[a,0,z0],[a,D,z0],[a,D,zt],[a,0,zt]]) + poly("#000", [[a,0,z0],[a,D,z0],[a,D,zt],[a,0,zt]], 'style="opacity:var(--shade)"') + (j ? poly("var(--wall)", [[a-PW,0,z0],[a,0,z0],[a,0,zt],[a-PW,0,zt]]) : "");
+      const fur = !isB && O.furniture==="on" && q.look ? furniture(q.look, q.v.length>1&&cw>600 ? a+cw*.42 : a+(phone?16:26), z0, D, cw) : "";
+      o += `<g class="rm k-${isB?"B":q.k}" data-id="${id}" tabindex="0" role="button" aria-label="${isB?"Boiler":q.n}">${g}${side}${under}${rad}${txt}${fur}<polygon class="hit" points="${pts([a,0,z0],[b,0,z0],[b,0,zt],[a,0,zt])}"/></g>`;
+    });
+    if (r.loft) {
+      o += box(x1,x1+PW,0,D,z0,zt,"var(--wall)");
+      if (O.furniture==="on") o += shadow(W-inset+22,W-inset+62,40,80,z0)+box(W-inset+22,W-inset+62,40,80,z0,z0+30,"var(--furn2)");
+    } else {
+      if (r.level >= 0) { o += poly(dk("var(--wall)",82), [[W,0,z0-SL],[W,D,z0-SL],[W,D,zt],[W,0,zt]]);
+        o += poly("var(--glass)", [[W,D*.3,z0+H*.35],[W,D*.7,z0+H*.35],[W,D*.7,z0+H*.75],[W,D*.3,z0+H*.75]], 'stroke="var(--slab)" stroke-width="3"') + poly("var(--slab)", [[W,D*.49,z0+H*.35],[W,D*.51,z0+H*.35],[W,D*.51,z0+H*.75],[W,D*.49,z0+H*.75]]); }
+      o += poly("var(--wall)", [[W-RW,0,z0],[W,0,z0],[W,0,zt],[W-RW,0,zt]]);
+      if (r.level < 0) o += poly("var(--soil)", [[W,0,z0-SL],[W+m,0,z0-SL],[W+m,0,zt],[W,0,zt]]) + poly(dk("var(--soil)"), [[W+m,0,z0-SL],[W+m,D+m,z0-SL],[W+m,D+m,zt],[W+m,0,zt]]);
+    }
+    if (r.name) o += front(r.loft?inset-PW-10:17,0,z0+(r.loft?H*.42:H/2),`<text transform="rotate(-90)" text-anchor="middle" font-size="12" letter-spacing="1" style="fill:var(--text)">${r.name.toUpperCase()}</text>`);
+    // pipes along the front of the slab
+    if (pipesOn) {
+      const multi = rows.length > 1, p = [...(multi?[{ x:24, shaft:1, on:i===bi&&wetRow.some((v,k)=>v&&k!==i) }]:[]), ...sinks].sort((q,t)=>q.x-t.x), src = p.findIndex((q) => i===bi ? q.B : q.shaft);
+      for (let k=0;k<p.length-1;k++) { const right = k>=src, on = right ? p.slice(k+1).some((q)=>q.on) : p.slice(0,k+1).some((q)=>q.on);
+        const A = [[p[k].x,0,z0-6],[p[k+1].x,0,z0-6]], B2 = [[p[k].x+11,0,z0-15],[p[k+1].x+11,0,z0-15]]; late += line(right?A:A.reverse(),on,"var(--hot)") + line(right?B2.reverse():B2,on,"var(--back)"); }
+      sinks.forEach((q) => late += line([[q.x,0,z0-6],[q.x,0,z0]],q.on||q.B,"var(--hot)") + line([[q.x+11,0,z0],[q.x+11,0,z0-15]],q.on||q.B,"var(--back)"));
+      if (i) { const up = i > bi, on = up ? wetRow.slice(i).some(Boolean) : wetRow.slice(0,i).some(Boolean), zl = rows[i-1].z;
+        const A = [[24,0,zl-6],[24,0,z0-6]], B2 = [[35,0,zl-15],[35,0,z0-15]]; late += line(up?A:A.reverse(),on,"var(--hot)") + line(up?B2.reverse():B2,on,"var(--back)"); }
+    }
+  });
+  o += late;
+  // roof: the outline from left to right, pulled back over the depth of the house
+  const T = rows[rows.length-1], rh = phone ? 66 : loft ? 74 : 96, yf = -10, yb = D+10, eave = 16;
+  const prof = loft ? [[-eave,T.z-4],[inset-PW-8,T.z+H],[W/2,T.z+H+rh],[W-inset+PW+8,T.z+H],[W+eave,T.z-4]] : [[-eave,top],[W/2,top+rh],[W+eave,top]];
+  const quads = prof.slice(1).map((q,k) => [prof[k],q]);
+  quads.forEach(([p,q],k) => {
+    if (loft && k===0) return;
+    const col = k >= quads.length/2 ? dk("var(--roof)", loft&&k===3?74:88) : "var(--roof)";
+    o += poly(col, [[p[0],yf,p[1]],[q[0],yf,q[1]],[q[0],yb,q[1]],[p[0],yb,p[1]]]);
+    const len = Math.hypot(q[0]-p[0],q[1]-p[1]), n = Math.round(len/26);
+    for (let j=1;j<n;j++) { const x = p[0]+(q[0]-p[0])*j/n, zz = p[1]+(q[1]-p[1])*j/n; o += poly("none", [[x,yf,zz],[x,yb,zz]], 'stroke="#000" stroke-opacity=".16" stroke-width="1.5"'); }
+  });
+  const ri = prof.findIndex((p) => p[0]===W/2), [pa,pb] = [prof[ri],prof[ri+1]], zr = (x) => pa[1]+(pb[1]-pa[1])*(x-pa[0])/(pb[0]-pa[0]), cx = W*.64, cy = D*.45, cw2 = phone?20:30, cz = pa[1]+(phone?12:26);
+  o += poly("var(--wall)", [[cx,cy,zr(cx)],[cx+cw2,cy,zr(cx+cw2)],[cx+cw2,cy,cz],[cx,cy,cz]]) + poly(dk("var(--wall)"), [[cx+cw2,cy,zr(cx+cw2)],[cx+cw2,cy+cw2,zr(cx+cw2)],[cx+cw2,cy+cw2,cz],[cx+cw2,cy,cz]]) + box(cx-4,cx+cw2+4,cy-4,cy+cw2+4,cz,cz+7,"var(--slab)");
+  const [sx,sy] = P(cx+cw2/2,cy+cw2/2,cz+14); o += [0,1.3,2.6].map((d,i) => `<circle class="smoke" style="animation-delay:-${d+.6}s" cx="${sx}" cy="${sy}" r="${4+i}"/>`).join("");
+  const gab = loft ? prof.slice(1,4) : prof;
+  o += poly("var(--roof2)", gab.map((p) => [p[0],yf,p[1]])) + `<polyline points="${pts(...prof.map((p)=>[p[0],yf,p[1]]))}" fill="none" stroke="var(--roof)" stroke-width="${phone?9:12}" stroke-linejoin="round" stroke-linecap="round"/>`;
+  // size of the drawing
+  const xl = P(-m,g0,0)[0], yt = Math.min(P(W/2,yb,pa[1])[1], sy-32), yb2 = P(W+m,g0,gz)[1];
+  return { svg:`<svg class="dh" viewBox="${xl} ${yt-4} ${w} ${yb2-yt+8}" style="height:${yb2-yt+8}px"><defs><radialGradient id="glow"><stop offset="0" stop-color="#ff5722" stop-opacity=".55"/><stop offset="1" stop-color="#ff5722" stop-opacity="0"/></radialGradient><linearGradient id="ceil" x2="0" y2="1"><stop offset="0" stop-opacity=".35"/><stop offset="1" stop-opacity="0"/></linearGradient></defs>${o}</svg>` };
+}
+
+function detail(id) {
+  document.querySelector(".pop")?.remove(); if (!id) return;
+  const card = document.getElementById("card"), hit = document.querySelector(`[data-id="${id}"] .hit`).getBoundingClientRect(), k = card.getBoundingClientRect(), el = document.createElement("div"); el.className = "pop";
+  const r = R[id], rows = id==="B" ? [["Fire","Modulation","62 %"],["Thermometer","Flow","52°"],["Thermometer","Return","41°"],["Thermometer","Flow limit","55°"]]
+    : [["Thermometer","Room sensor",r.c.toFixed(1)+"°"],...r.v.map((p,i) => ["Radiator","Radiator"+(r.v.length>1?" "+(i+1):""),p+" %"]),...(r.coil?[["Pump","Floor pump","running"]]:[]),...(r.win!==undefined?[[r.win?"WindowOpenVariant":"WindowClosedVariant","Window",r.win?"open":"closed"]]:[])];
+  el.innerHTML = `<h3>${id==="B"?"Boiler":r.n}<button aria-label="Close">×</button></h3><p>${id==="B"?"Heating":r.c.toFixed(1)+"° → "+r.t+"° · "+r.why}</p>${rows.map(([i,n,v]) => `<div class="dev">${I(i)}<span>${n}</span><span class="v">${v}</span></div>`).join("")}`;
+  card.append(el); el.style.left = Math.max(8,Math.min(k.width-298, hit.left-k.left+hit.width/2-145))+"px"; el.style.top = hit.top-k.top+Math.min(60,hit.height*.35)+"px"; el.querySelector("button").onclick = () => detail();
+}
+function render() {
+  document.documentElement.dataset.theme = O.theme;
+  const f = document.getElementById("frame"), k = document.getElementById("card"), phone = O.width==="phone" || innerWidth < 700;
+  f.style.width = innerWidth < 700 ? "100%" : O.width==="phone" ? "390px" : "min(100% - 24px, 1400px)"; f.className = "frame"+(phone?" narrow":"");
+  const bar = document.getElementById("bar"); bar.style.display = O.bar==="off"?"none":"";
+  bar.innerHTML = Object.entries(CHOICES).map(([a,v]) => `<div>${a[0].toUpperCase()+a.slice(1)}: ${Object.entries(v).map(([id,t]) => `<button data-k="${a}" data-v="${id}" class="${O[a]===id?"on":""}">${t}</button>`).join("")}</div>`).join("");
+  const all = HOUSES[O.house].flatMap((x) => x[2]).filter((x) => x!=="B"), top = R.living, has = all.includes("living");
+  k.innerHTML = `<div class="head"><div class="hi">${I("Fire")}</div><div class="ht"><small>Heating</small><b>Living Room</b><p>${top.c}° → ${top.t}° · boiler heating · 62 %</p></div>
+    <div class="facts"><div><b>5.8°</b><span>Outdoor</span></div><div><b>${all.filter((x)=>["winner","calls"].includes(R[x].k)).length} of ${all.length}</b><span>Rooms asking</span></div></div></div><div id="h"></div>`;
+  const h = document.getElementById("h"); h.innerHTML = build(h.clientWidth).svg;
+  h.querySelectorAll(".rm").forEach((e) => { e.onclick = () => detail(e.dataset.id); e.onkeydown = (v) => { if (v.key==="Enter"||v.key===" ") { v.preventDefault(); detail(e.dataset.id); } }; });
+  if (O.open) detail(O.open);
+}
+document.getElementById("bar").onclick = (e) => { const b = e.target.closest("button"); if (b) { O[b.dataset.k] = b.dataset.v; O.open = ""; render(); } };
+addEventListener("resize", render); render();
+</script>
+</body>
+</html>
