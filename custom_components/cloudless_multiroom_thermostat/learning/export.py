@@ -70,7 +70,10 @@ What is in it
   learning files from the export's days.
 - samples: the minute samples of each warm-up and top-up in those days: room
   temperature and target, flow and return temperature, burner and hot water,
-  outdoor temperature, and every room's temperature and target.
+  outdoor temperature, and every room's temperature and target. When the
+  boiler's central heating active sensor is set, also whether the boiler's
+  circulation pump was running (ch_active); older samples and houses without
+  that sensor do not have the field.
 
 What is taken out
 - Room names, areas and entity IDs: rooms are room_1, room_2 and so on.
