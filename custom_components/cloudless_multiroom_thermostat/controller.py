@@ -80,6 +80,9 @@ from .const import (
     CONF_LEARN_DHW,
     CONF_LEARN_FLAME,
     CONF_LEARN_FLOW_REQUEST,
+    CONF_LEARN_KD,
+    CONF_LEARN_KI,
+    CONF_LEARN_KP,
     CONF_LEARN_MAX_CH,
     CONF_LEARN_OUTDOOR,
     CONF_LEARN_RETURN,
@@ -482,6 +485,10 @@ class HeatingController:
             "flame": learned(CONF_LEARN_FLAME),
             "flow_limit": learned(CONF_LEARN_MAX_CH),
             "outdoor": learned(CONF_LEARN_OUTDOOR),
+            # The boiler thermostat's PID, for the settings behind Boiler PID on that card
+            "kp": learned(CONF_LEARN_KP),
+            "ki": learned(CONF_LEARN_KI),
+            "kd": learned(CONF_LEARN_KD),
         }
         return {key: str(entity_id) for key, entity_id in found.items() if entity_id}
 

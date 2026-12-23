@@ -8,7 +8,7 @@
  * boiler's state, the status line and the dialogs with the schedule editor.
  */
 import { HeatingControlCard } from "./card.js";
-import { CONDENSING_RETURN, isOnState } from "./boiler-model.js";
+import { CONDENSING_RETURN, isBad, isOnState } from "./boiler-model.js";
 import { HeatingControlCardEditor, SCHEMA } from "./editor.js";
 import { tr, trMark } from "./i18n.js";
 import {
@@ -23,6 +23,7 @@ import {
   roomStory,
   waterFlows,
 } from "./overview-model.js";
+import { pidChanges, pidGains, pidHtml } from "./overview-pid.js";
 import { OVERVIEW_STYLE } from "./overview-style.js";
 import { decisionLine, editable } from "./room-model.js";
 import { degrees } from "./schedule-model.js";
@@ -108,8 +109,11 @@ export class CloudlessOverviewCard extends HeatingControlCard {
         <div class="osys">
           <div class="oboiler">
             <h2>${esc(tr("Boiler"))}<span id="source"></span></h2>
-            <div class="oflame" id="burner" role="img">
-              ${this._flameHtml()}
+            <div class="oburn">
+              <div class="oflame" id="burner" role="img">
+                ${this._flameHtml()}
+              </div>
+              <div class="opump" id="pump" role="img" data-e="">${this._pumpHtml()}</div>
             </div>
             <div class="ostate" id="bstate"></div>
             <div id="blines"></div>
@@ -121,7 +125,7 @@ export class CloudlessOverviewCard extends HeatingControlCard {
     this._el = /** @type {any} */ ({ card: this.shadowRoot.querySelector("ha-card") });
     for (const id of ["title", "winner", "sub", "flame", "flowline", "flowText", "sched", "warn", "warnText"])
       this._el[id] = $(id);
-    for (const id of ["menu", "facts", "shadown", "source", "burner", "bstate", "blines", "rooms", "fault"])
+    for (const id of ["menu", "facts", "shadown", "source", "burner", "pump", "bstate", "blines", "rooms", "fault"])
       this._el[id] = $(id);
     this._tiles.clear();
     this._dlg = this._detail = null;
@@ -140,28 +144,85 @@ export class CloudlessOverviewCard extends HeatingControlCard {
   }
 
   // What a tap does. Only inside this card and its room window: the schedule editor handles its own taps.
+  // A pump as in a piping diagram: the water pipe through a housing with a wheel, which turns while it pumps.
+  _pumpHtml() {
+    const bladesHtml = [0, 90, 180, 270]
+      .map((a) => `<path d="M24 24 C25 17 29 14 33 14" transform="rotate(${fmt(a, 0)} 24 24)"></path>`)
+      .join("");
+    return `<svg viewBox="0 0 48 48" aria-hidden="true"><path class="pipe" d="M0 24 H7 M41 24 H48"></path><circle class="case" cx="24" cy="24" r="17"></circle><g class="wheel">${[bladesHtml].join("")}</g><circle class="hub" cx="24" cy="24" r="3"></circle></svg>`;
+  }
+
   _tap(ev) {
     const at = (sel) => ev.target.closest(sel);
     if (!at(".ov, .odetail")) return;
     const act = at("[data-act]");
     const entity = at("[data-e]");
-    if (act) this._act(act.dataset.act);
+    const tile = at("[data-room]");
+    const room = tile ? tile.dataset.room : this._detail;
+    if (act) this._act(act.dataset.act, room);
+    // Anywhere on a tile, its devices too: the room window (never a radiator valve's own thermostat)
+    else if (tile) this._openRoom(room);
     else if (entity) this._moreInfo(entity.dataset.e);
-    else if (at("[data-room]")) this._openRoom(at("[data-room]").dataset.room);
   }
 
-  _act(name) {
-    const room = this._detail;
+  _act(name, room) {
     const acts = {
       menu: () => this.dispatchEvent(new Event("hass-toggle-menu", { bubbles: true, composed: true })),
       boiler: () => this._moreInfo(this._iconTarget),
-      winner: () => this._moreInfo(this._flowHead ? this._config.water_flow : this._winnerEntity),
+      winner: () => (this._flowHead ? this._moreInfo(this._config.water_flow) : this._openRoom(this._winnerEntity)),
+      target: () => this._setTarget(room),
       close: () => this._closeDialog(),
+      pid: () => this._openPid(),
       schedule: () => this._editor(room),
       history: () => this._goto(`/history?entity_id=${encodeURIComponent(this._historyIds(room).join(","))}`),
       edit: () => this._goto(`/config/integrations/integration/${INTEGRATION}`),
     };
     acts[name]();
+  }
+
+  // The room's target and how long it lasts, as in the Rooms tab. A room that can't take one yet (no
+  // schedule, unavailable) opens its window, which says why.
+  _setTarget(room) {
+    const a = this._attrs(room);
+    const locked = isBad(this._state(room)) || ["none", "blocked"].includes(a.schedule_state);
+    if (locked) this._openRoom(room);
+    else this._targetTap(room);
+  }
+
+  _isAdmin() {
+    return !!(this._hass.user && this._hass.user.is_admin);
+  }
+
+  // The settings of whichever PID runs the boiler. Flow PID: the integration's own settings. Boiler PID: its
+  // Kp, Ki and Kd in a window; when the integration doesn't know those numbers, the thermostat's device page.
+  _openPid() {
+    if (this._pidMode === "flow") return this._goto(`/config/integrations/integration/${INTEGRATION}`);
+    const known = this._systemAttrs().boiler_entities || {};
+    const gains = pidGains(known, (id) => this._state(id));
+    if (gains.length) return this._pidDialog(gains);
+    const id = this._source.entity;
+    const entry = (this._hass.entities || {})[id];
+    if (this._isAdmin() && entry && entry.device_id) return this._goto(`/config/devices/device/${entry.device_id}`);
+    return this._moreInfo(id);
+  }
+
+  _pidDialog(gains) {
+    const html = `${this._head(tr("Boiler PID"), "")}${pidHtml(gains, this._isAdmin())}`;
+    this._openDialog(html, (d) => {
+      d.querySelector(".cancel").addEventListener("click", () => this._closeDialog());
+      const save = d.querySelector(".save");
+      if (!save) return;
+      const inputs = [...d.querySelectorAll("input")];
+      const typed = (id) => inputs.find((i) => i.dataset.id === id).value;
+      const check = () => (save.disabled = pidChanges(gains, typed) === null);
+      inputs.forEach((i) => i.addEventListener("input", check));
+      save.addEventListener("click", () => {
+        (pidChanges(gains, typed) || []).forEach(({ id, value }) =>
+          this._call(id.split(".")[0], "set_value", { entity_id: id, value }),
+        );
+        this._closeDialog();
+      });
+    });
   }
 
   // Another page of Home Assistant, without reloading it.
@@ -287,6 +348,8 @@ export class CloudlessOverviewCard extends HeatingControlCard {
 
   _factsHtml(house, b) {
     const c = this._config;
+    this._pidMode = this._pidModeOf(house);
+    const pid = this._pidMode === "boiler" || (this._pidMode === "flow" && this._isAdmin());
     const fact = (key, label, value, entity, bad) =>
       value === null
         ? ""
@@ -299,14 +362,21 @@ export class CloudlessOverviewCard extends HeatingControlCard {
       fact("pressure", tr("Pressure"), isNaN(b.p) ? null : `${fmt(b.p)} bar`, c.pressure, b.lowP || b.highP),
       fact("tap", tr("Tap water"), flow > 0 ? `${fmt(flow)} L/min` : null, c.water_flow),
       fact("asking", tr("Rooms asking"), tr("{n} of {total}", { n: asking, total: house.length }), null),
-      fact("mode", tr("Control"), this._controlMode(house), null),
+      pid
+        ? `<button class="ofact" id="fact-mode" data-act="pid" title="${esc(tr("PID settings"))}"><b>${esc(this._controlMode())}<ha-icon icon="mdi:cog"></ha-icon></b><span>${esc(tr("Control"))}</span></button>`
+        : fact("mode", tr("Control"), this._controlMode(), null),
     ].join("");
   }
 
-  // Who works out how hard the boiler burns.
-  _controlMode(house) {
-    if (house.some((r) => this._attrs(r.entity).flow)) return tr("Flow PID");
-    return { switch: tr("On/off"), climate: tr("Boiler PID"), otgw: tr("Boiler PID") }[this._source.type] || null;
+  // Which PID works out how hard the boiler burns: the integration's, the boiler thermostat's, or none.
+  _pidModeOf(house) {
+    if (house.some((r) => this._attrs(r.entity).flow)) return "flow";
+    return ["climate", "otgw"].includes(this._source.type) ? "boiler" : null;
+  }
+
+  _controlMode() {
+    if (this._pidMode) return this._pidMode === "flow" ? tr("Flow PID") : tr("Boiler PID");
+    return this._source.type === "switch" ? tr("On/off") : null;
   }
 
   // The water at the boiler, null for a sensor that is not there.
@@ -335,9 +405,26 @@ export class CloudlessOverviewCard extends HeatingControlCard {
     e.burner.classList.toggle("on", on);
     e.burner.classList.toggle("dhw", b.dhw);
     e.burner.setAttribute("aria-label", on ? tr("Burner on") : tr("Burner off"));
+    this._updatePump(b);
     e.source.textContent = SOURCES[this._source.type] ? tr(SOURCES[this._source.type]) : "";
     e.bstate.textContent = this._boilerState(b);
     this._put(e.blines, this._linesHtml(b));
+  }
+
+  // Pumping to the rooms, with or without the burner: the boiler's own central heating signal. While tap
+  // water is heated the boiler keeps its water to itself. No icon without that signal: never a guess.
+  _updatePump(b) {
+    const el = this._el.pump;
+    const id = this._config.boiler;
+    const signal = this._state(id);
+    const known = !!signal && !isBad(signal);
+    const on = known && b.chActive && !b.dhw && !b.fault;
+    const text = on ? tr("Pumping to the rooms") : tr("Not pumping to the rooms");
+    el.style.display = known ? "" : "none";
+    el.dataset.e = known ? id : "";
+    el.classList.toggle("on", on);
+    el.setAttribute("aria-label", text);
+    el.title = text;
   }
 
   _linesHtml(b) {
@@ -399,6 +486,8 @@ export class CloudlessOverviewCard extends HeatingControlCard {
     if (key !== this._rowKey || !this._tiles.size) {
       this._rowKey = key;
       this._tiles.clear();
+      // What the target dialog knows of a room
+      this._rows = new Map(rooms.map((r) => [r.entity, { room: r, pending: null, timer: null, clear: null }]));
       box.innerHTML = rooms.length ? "" : `<div class="empty">${esc(tr("No rooms found"))}</div>`;
       rooms.forEach((r) => {
         const el = document.createElement("div");
@@ -456,7 +545,7 @@ export class CloudlessOverviewCard extends HeatingControlCard {
     const id = v.entity.replace(/\W/g, "-");
     const short = v.isOff || v.gap === null ? 0 : Math.max(0, Math.min(1, v.gap / 2)) * 100;
     return `<div class="oth"><button class="oname" id="name-${esc(id)}">${esc(v.label)}</button><span class="obadge k-${esc(v.kind)}">${esc(v.badge)}</span></div>
-      <div class="otemps" data-e="${esc(v.entity)}"><b>${fmt(v.a.current_temperature)}°</b><span>→ ${esc(v.isOff ? tr("Off") : degrees(v.a.temperature))}</span></div>
+      <button class="otemps" id="temp-${esc(id)}" data-act="target" title="${esc(tr("Set the temperature and for how long"))}"><b>${fmt(v.a.current_temperature)}°</b><span>→ ${esc(v.isOff ? tr("Off") : degrees(v.a.temperature))}</span></button>
       <div class="ogap"><div style="width:${fmt(short, 0)}%"></div></div>
       <div class="owhy">${esc(v.line)}</div>
       <div class="odevs">${this._devicesHtml(v)}</div>${this._requestHtml(v.a.flow)}`;
@@ -472,8 +561,9 @@ export class CloudlessOverviewCard extends HeatingControlCard {
 
   _devicesHtml(v) {
     const { sensor, trvs, windows, pump } = v.devs;
+    // Sensors open their history in the room window; a pump is a switch the integration runs, so it doesn't
     const row = (icon, d, value, warn) =>
-      `<div class="odev" data-e="${esc(d.id)}"><ha-icon icon="${esc(icon)}"></ha-icon><span class="n">${esc(d.name)}${this._batteryHtml(d)}</span><span class="v${d.gone || warn ? " warn" : ""}">${d.gone ? esc(tr("unavailable")) : esc(value)}</span></div>`;
+      `<div class="odev"${d === pump ? "" : ` data-e="${esc(d.id)}"`}><ha-icon icon="${esc(icon)}"></ha-icon><span class="n">${esc(d.name)}${this._batteryHtml(d)}</span><span class="v${d.gone || warn ? " warn" : ""}">${d.gone ? esc(tr("unavailable")) : esc(value)}</span></div>`;
     const out = [];
     if (sensor) out.push(row("mdi:thermometer", sensor, sensor.temp === null ? "–" : signed(sensor.temp)));
     else
@@ -501,7 +591,7 @@ export class CloudlessOverviewCard extends HeatingControlCard {
     const bar = `<span class="ovalve"><div style="width:${fmt(Math.max(0, Math.min(100, t.pct ?? 0)), 0)}%"></div></span><span>${esc(t.pct ?? 0)}%</span>`;
     const word = t.open === null ? "" : `<span>${esc(t.open ? tr("open") : tr("closed"))}</span>`;
     const parts = t.gone ? [`<span>${esc(tr("unavailable"))}</span>`] : [temp, t.pct === null ? word : bar];
-    return `<div class="odev" data-e="${esc(t.id)}"><ha-icon icon="mdi:radiator"></ha-icon><span class="n">${esc(t.name)}${this._batteryHtml(t)}</span><span class="v${t.gone ? " warn" : ""}">${parts.join("")}</span></div>`;
+    return `<div class="odev"><ha-icon icon="mdi:radiator"></ha-icon><span class="n">${esc(t.name)}${this._batteryHtml(t)}</span><span class="v${t.gone ? " warn" : ""}">${parts.join("")}</span></div>`;
   }
 
   // ------------------------------------------------------------ room window
@@ -527,13 +617,12 @@ export class CloudlessOverviewCard extends HeatingControlCard {
       (s, i) =>
         `<div class="ostep${s.hot ? " hot" : ""}${s.dim ? " dim" : ""}"><small>${esc(i + 1)} · ${esc(s.label)}</small><b>${esc(s.value)}</b><p>${esc(s.why)}</p></div>`,
     );
-    const admin = this._hass.user && this._hass.user.is_admin;
     const btnHtml = (act, text, cls = "") =>
       `<button class="btn${esc(cls)}" id="act-${esc(act)}" data-act="${esc(act)}">${esc(text)}</button>`;
     const buttons = [
       editable(this._state(v.entity)) ? btnHtml("schedule", tr("Schedule")) : "",
       btnHtml("history", tr("History")),
-      admin ? btnHtml("edit", tr("Edit room"), " primary") : "",
+      this._isAdmin() ? btnHtml("edit", tr("Edit room"), " primary") : "",
     ];
     return `<div class="dhead"><div class="dtitle">${esc(v.label)}</div><span class="obadge k-${esc(v.kind)}">${esc(v.badge)}</span>
         <button class="dclose" id="act-close" data-act="close" aria-label="${esc(tr("Close"))}"><ha-icon icon="mdi:close"></ha-icon></button></div>

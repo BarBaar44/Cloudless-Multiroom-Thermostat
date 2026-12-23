@@ -528,5 +528,13 @@
   "Heat pump readiness": "Warmtepompgereedheid",
   "Flow water temperature": "Aanvoertemperatuur",
   "Return water temperature": "Retourtemperatuur",
-  "Outdoor temperature": "Buitentemperatuur"
+  "Outdoor temperature": "Buitentemperatuur",
+  "Pumping to the rooms": "Pompt naar de ruimtes",
+  "Not pumping to the rooms": "Pompt niet naar de ruimtes",
+  "PID settings": "PID-instellingen",
+  "{min} to {max}": "{min} tot {max}",
+  "How hard it heats for each degree a room is short": "Hoe hard hij stookt per graad die een ruimte tekortkomt",
+  "How fast it adds heat while a room stays short": "Hoe snel er warmte bij komt zolang een ruimte tekortkomt",
+  "How much it holds back while a room warms up fast": "Hoeveel hij inhoudt als een ruimte snel opwarmt",
+  "These set how the boiler reacts for the whole house. Change one at a time, a little, and watch a few warm-ups before the next.": "Deze bepalen hoe de ketel reageert voor het hele huis. Verander er één tegelijk, een beetje, en kijk een paar opwarmingen aan voor de volgende."
 }

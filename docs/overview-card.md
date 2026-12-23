@@ -2,7 +2,7 @@
 
 **In one sentence:** the whole system on one screen: the boiler, every room with its sensors and valves, and why each room is heating or not.
 
-<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/overview-card.png" alt="Overview card: the boiler heating at 25 % on the left, the Attic driving it, the Living Room heating along and three rooms that reached their target" width="820"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/overview-card.png" alt="Overview card: the boiler on the left with its flame burning and its pump turning at 64 % modulation, the Attic driving it, three rooms heating along and the Office at its target" width="820"></p>
 
 ## When you want it
 
@@ -37,13 +37,17 @@ Set an entity option to `null` to leave that part out.
 
 **On top** is the same status line as on the other card, with a few facts next to it: outdoor temperature, water pressure, tap water while it flows, how many rooms ask for heat, and who controls the boiler (**Boiler PID**: the boiler's own thermostat, **Flow PID**: [Flow from the integration](how-it-works.md), **On/off**: a switch).
 
+**Tap Boiler PID** for its settings: Kp, Ki and Kd with what each one does. Administrators can change them there. The card knows these numbers from the [learning page](learning.md); are they not filled in, it opens the page of your boiler thermostat instead. **Flow PID** opens the integration's page, where those gains are set.
+
 **The boiler:** a flame that grows with the modulation and turns amber for hot water, what the boiler does (heating, pumping, hot water, fault), modulation, flow and return temperature with the difference, the flow asked for or the flow limit, and whether it is condensing (return below 55 °C while it burns). When the burner is off, only the outline of the flame is left.
+
+**The pump** next to the flame turns while the boiler pumps water to the rooms, which it also does without the flame. It stands still and grey when it doesn't, and while it heats tap water. It follows your boiler's *central heating active* signal; without that signal there is no pump icon. If your boiler runs its pump on for a while after central heating stops, the card can't see that.
 
 **A tile per room:** temperature and target, its [role](rooms.md#what-you-see-on-the-card), how far it is below target (the bar is full at 2° short), what the schedule does, and the room's devices: temperature sensor, each radiator valve with its own reading and how far it is open, windows and the floor pump. A battery at 20 % or lower shows in amber. With Flow from the integration, each room also shows the water temperature it asks for.
 
 The orange border is the room that drives the boiler; a dashed border is a room that heats along.
 
-**Tap a number** to open its entity. **Tap a room** for its window:
+**Tap a room**, anywhere on its tile, for its window. **Tap its temperature** to change the target and choose how long it lasts, the same as on the other card. A number of the boiler or at the top opens its own entity. The radiator valves have no controls of their own here: the integration sets them, so you change the room instead.
 
 <p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/overview-card-room.png" alt="Room window of the Living Room: target 19°, 0.6° short, asks for heat, water 42° in and 31° out, with the same in words, its devices and its settings" width="620"></p>
 
@@ -61,4 +65,4 @@ It explains the room in four steps (its target and why, what it needs, what it a
 
 **Is it a floor plan?** No, a diagram: the integration doesn't know how your house is laid out.
 
-**The flame stands still.** Your device asks for reduced motion, and the card respects that.
+**The flame and the pump stand still.** Your device asks for reduced motion, and the card respects that.

@@ -2,7 +2,7 @@ import { STYLE } from "./style.js";
 
 // Style of the overview card (#411): the style both cards share, then its own.
 export const OVERVIEW_STYLE = `${STYLE}
-  :host { display: block; --ov-along: color-mix(in srgb, var(--hc-heat) 65%, transparent); --ov-line: var(--divider-color, rgba(127,127,127,.3)); --ov-ok: var(--success-color, #43a047); --ov-warn: var(--warning-color, #ffa726); }
+  :host { display: block; --ov-along: color-mix(in srgb, var(--hc-heat) 65%, transparent); --ov-line: var(--divider-color, rgba(127,127,127,.3)); --ov-pump: var(--info-color, #039be5); --ov-ok: var(--success-color, #43a047); --ov-warn: var(--warning-color, #ffa726); }
   /* As a panel of its own (no dashboard around it) the card fills the screen */
   :host([panel]) { min-height: 100vh; box-sizing: border-box; padding: 12px; background: var(--primary-background-color); color: var(--primary-text-color); }
   ha-card.ov { padding: 20px 24px 24px; gap: 20px; font-size: 14px; line-height: 1.35; color: var(--primary-text-color); }
@@ -65,7 +65,27 @@ export const OVERVIEW_STYLE = `${STYLE}
     from { opacity: .85; transform: scaleY(calc(.5 + .4 * var(--m))) scaleX(calc(.8 + .2 * var(--m))); }
     to { opacity: 1; transform: scaleY(calc(.6 + .45 * var(--m))) scaleX(calc(.7 + .2 * var(--m))); }
   }
-  @media (prefers-reduced-motion: reduce) { .oflame .f { animation: none; } }
+  /* Pump next to the flame: its wheel turns while the boiler pumps to the rooms, grey and still when not */
+  .oburn { display: flex; justify-content: center; align-items: flex-end; gap: 18px; }
+  .opump { width: 44px; height: 44px; margin-bottom: 6px; color: var(--secondary-text-color); opacity: .55; }
+  .opump.on { color: var(--ov-pump); opacity: 1; }
+  .opump svg { width: 100%; height: 100%; display: block; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; }
+  .opump .hub { fill: currentColor; stroke: none; }
+  .opump.on .case { fill: color-mix(in srgb, var(--ov-pump) 15%, transparent); }
+  .opump .wheel { transform-origin: 24px 24px; }
+  .opump.on .wheel { animation: opump 1.6s linear infinite; }
+  @keyframes opump { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .oflame .f, .opump.on .wheel { animation: none; } }
+
+  .ofact[data-act] { cursor: pointer; }
+  .ofact[data-act]:hover { background: color-mix(in srgb, var(--primary-text-color) 12%, transparent); }
+  .ofact ha-icon { --mdc-icon-size: 16px; margin-left: 6px; color: var(--secondary-text-color); }
+  .opid { display: flex; justify-content: space-between; align-items: center; gap: 14px; }
+  .opid > span { display: flex; flex-direction: column; gap: 2px; }
+  .opid small { font-size: 12px; color: var(--secondary-text-color); }
+  .opid input { width: 110px; height: 44px; box-sizing: border-box; font: inherit; font-size: 16px; text-align: right; background: var(--hc-soft); color: inherit; border: 1px solid transparent; border-radius: 10px; padding: 0 10px; }
+  .opid input:focus { border-color: var(--hc-accent); outline: none; }
+  .btn:disabled { opacity: .5; cursor: default; }
 
   .orooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 18px; align-items: start; }
   .otile { padding: 12px 14px; border-radius: 14px; background: var(--hc-soft); border: 2px solid transparent; cursor: pointer; min-width: 0; }
@@ -80,7 +100,8 @@ export const OVERVIEW_STYLE = `${STYLE}
   .obadge.k-along { background: color-mix(in srgb, var(--hc-heat) 25%, transparent); }
   .obadge.k-reached { background: color-mix(in srgb, var(--ov-ok) 25%, transparent); }
   .obadge.k-paused { background: color-mix(in srgb, var(--ov-warn) 25%, transparent); }
-  .otemps { display: flex; align-items: baseline; gap: 8px; margin: 6px 0 2px; font-variant-numeric: tabular-nums; }
+  .otemps { justify-content: flex-start; align-items: baseline; gap: 8px; margin: 4px 0 2px -6px; padding: 2px 6px; border-radius: 8px; background: none; color: inherit; font-variant-numeric: tabular-nums; }
+  .otemps:hover { background: color-mix(in srgb, var(--primary-text-color) 8%, transparent); }
   .otemps b { font-size: 30px; font-weight: 600; }
   .otemps span { font-size: 16px; color: var(--secondary-text-color); }
   .ogap { height: 4px; border-radius: 2px; margin: 4px 0 8px; background: var(--ov-line); overflow: hidden; }
