@@ -64,7 +64,9 @@ def test_not_tested_in_cold_weather_and_empty() -> None:
     assert rep["ready_at"] == 40.0
     line = rc.summary_line(rep)
     assert line is not None
-    assert "not tested in cold weather yet" in line
+    assert "not tested below 0 °C yet" in line
+    # An estimate from mild weather is not called ready outright
+    assert line.startswith("- Heat pump readiness (estimate): would be ready at 40 °C in this weather")
     empty = rc.report([], [("a", "Bedroom")])
     assert empty["flow"] is None
     assert rc.summary_line(empty) is None

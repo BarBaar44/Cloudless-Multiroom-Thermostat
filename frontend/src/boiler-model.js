@@ -1,5 +1,6 @@
 import { dateLocale, tr, trMark } from "./i18n.js";
 import { hm } from "./schedule-model.js";
+import { clampRange } from "./zoom.js";
 import { BAD, esc, hhmm, num, pad } from "./util.js";
 
 /* ---------- Boiler view (#317) ---------- */
@@ -10,14 +11,10 @@ export const BOILER_REFRESH_MS = 5 * 60 * 1000;
 export const BOILER_PERIODS = [6, 24, 72, 168];
 // Zoom: the shortest window, and what one ctrl+wheel step or the zoom out button does.
 export const BOILER_MIN_ZOOM_MS = 10 * 60 * 1000;
-export const BOILER_WHEEL_ZOOM = 1.25;
 
 // A view window [a, b] inside [t0, t1], at least BOILER_MIN_ZOOM_MS wide (null: the whole period).
 export function clampView(a, b, t0, t1) {
-  let w = Math.max(b - a, BOILER_MIN_ZOOM_MS);
-  if (w >= t1 - t0) return null;
-  let s = Math.min(Math.max(a, t0), t1 - w);
-  return [s, s + w];
+  return clampRange(a, b, t0, t1, BOILER_MIN_ZOOM_MS);
 }
 
 // A condensing boiler condenses with its return water below about this temperature.

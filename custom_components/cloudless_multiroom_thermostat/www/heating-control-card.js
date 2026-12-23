@@ -386,7 +386,6 @@
     "No warm-ups with an outdoor temperature yet.": "Nog geen opwarmingen met een buitentemperatuur.",
     "{n}° outside": "{n}° buiten",
     Model: "Model",
-    "Colder outside, longer warm-ups. Tap a dot for that warm-up.": "Kouder buiten, langere opwarmingen. Tik op een stip voor die opwarming.",
     "Overshoot per warm-up": "Doorschieten per opwarming",
     "No warm-ups with an overshoot yet.": "Nog geen opwarmingen met doorschieten.",
     "steady ±{n}°": "stabiel ±{n}°",
@@ -400,16 +399,36 @@
     inside: "binnen",
     outside: "buiten",
     "{n} of {total} nights": "{n} van {total} nachten",
-    "Heating curve: flow °C vs outdoor °C": "Stooklijn: aanvoer °C tegen buiten °C",
     "Not enough measurements of the flow yet.": "Nog te weinig metingen van de aanvoer.",
     "flow {n}° at {out}° outside": "aanvoer {n}° bij {out}° buiten",
     "Not enough measurements for a line yet.": "Nog te weinig metingen voor een lijn.",
-    "Flow temperature the room holds at {out}° outside: {n}°.": "Aanvoertemperatuur die de ruimte op temperatuur houdt bij {out}° buiten: {n}°.",
+    "Estimated flow temperature the room holds at {out}° outside: about {n}°.": "Geschatte aanvoertemperatuur die de ruimte op temperatuur houdt bij {out}° buiten: ongeveer {n}°.",
     "{n} measurements": "{n} metingen",
     "Since {name} {from} → {to}: {count}, average overshoot {avg}° (before: {before}°).": "Sinds {name} {from} → {to}: {count}, gemiddeld doorschieten {avg}° (daarvoor: {before}°).",
     "Average overshoot {avg}° over {count}; steady is within ±{band}°.": "Gemiddeld doorschieten {avg}° over {count}; stabiel is binnen ±{band}°.",
     "{n} warm-up": "{n} opwarming",
     "{n} warm-ups": "{n} opwarmingen",
+    "Enough nights, not accurate enough yet": "Genoeg nachten, nog niet nauwkeurig genoeg",
+    "Enough data, not proven yet": "Genoeg gegevens, nog niet bewezen",
+    "Dashed line: what the model expects per outdoor band. Tap a dot for that warm-up.": "Streeplijn: wat het model verwacht per buitentemperatuurband. Tik op een stip voor die opwarming.",
+    "{n} not used, mostly: {reason}.": "{n} niet gebruikt, meestal: {reason}.",
+    "Overshoot per warm-up: {room}": "Doorschieten per opwarming: {room}",
+    "Above 0: ended warmer than predicted; below 0: colder.": "Boven 0: eindigde warmer dan voorspeld; onder 0: kouder.",
+    "Heating curve: flow °C": "Stooklijn: aanvoer °C",
+    Coast: "Nawarmte",
+    "Top-ups": "Bijverwarmingen",
+    "Predicted within": "Voorspeld binnen",
+    "{n} top-up": "{n} bijverwarming",
+    "{n} top-ups": "{n} bijverwarmingen",
+    "before 10:00": "voor 10:00",
+    "10:00 to 13:00": "10:00 tot 13:00",
+    "13:00 to 15:00": "13:00 tot 15:00",
+    "after 15:00": "na 15:00",
+    Colder: "Kouder",
+    Warmer: "Warmer",
+    Older: "Ouder",
+    Newer: "Nieuwer",
+    "Whole range": "Hele bereik",
     "Floor pump": "Vloerpomp"
   };
 
@@ -433,7 +452,7 @@
   var trPlural = (n, one, many, params) => tr(n === 1 ? one : many, { ...params, n });
 
   // src/util.js
-  var VERSION = "2.5.0";
+  var VERSION = "2.5.2";
   var INTEGRATION = "cloudless_multiroom_thermostat";
   var LEARN_KEYS = {
     learn_progress: "progress",
@@ -476,15 +495,25 @@
     "too_short"
   ];
   var HISTORY_DAYS = 14;
-  var skipText = (reasons) => {
+  var skipTexts = (reasons) => {
     const rank = (x) => {
       const i = SKIP_ORDER.indexOf(x);
       return i < 0 ? SKIP_ORDER.length : i;
     };
-    const texts = [...reasons].sort((a, b) => rank(a) - rank(b)).map((x) => SKIP_TEXT[x] ? tr(SKIP_TEXT[x]) : String(x).replace(/_/g, " "));
+    return [...reasons].sort((a, b) => rank(a) - rank(b)).map((x) => SKIP_TEXT[x] ? tr(SKIP_TEXT[x]) : String(x).replace(/_/g, " "));
+  };
+  var mainSkip = (reasons) => skipTexts(reasons)[0] || tr("unknown");
+  var skipText = (reasons) => {
+    const texts = skipTexts(reasons);
     if (texts.length < 2) return tr("Not used: {reason}", { reason: texts[0] || tr("unknown") });
     return `${tr("Not used: {reason} and {n} more", { reason: texts[0], n: texts.length - 1 })} (${texts.join(", ")})`;
   };
+  var HOLD_BLOCKS = [
+    ["0_10", trMark("before 10:00")],
+    ["10_13", trMark("10:00 to 13:00")],
+    ["13_15", trMark("13:00 to 15:00")],
+    ["15_24", trMark("after 15:00")]
+  ];
   var TABS = [
     ["rooms", trMark("Rooms")],
     ["shadow", trMark("Shadow")],
@@ -729,16 +758,90 @@
   var degrees = (v) => `${fmt(v, 1).replace(/\.0$/, "")}°`;
   var pick = (choices, fallback) => choices.find((c) => c.when) || fallback;
 
+  // src/zoom.js
+  var WHEEL_ZOOM = 1.25;
+  var TAP_PX = 8;
+  function clampRange(a, b, lo, hi, min) {
+    const w = Math.max(b - a, min);
+    if (w >= hi - lo) return null;
+    const s = Math.min(Math.max(a, lo), hi - w);
+    return [s, s + w];
+  }
+  function zoomStep(win, [lo, hi], z) {
+    const [a, b] = win || [lo, hi];
+    const w = b - a;
+    const moves = { left: [a - w / 2, b - w / 2], right: [a + w / 2, b + w / 2], out: [a - w / 2, b + w / 2] };
+    return z === "reset" ? null : moves[z];
+  }
+  function zoomBarHtml(text, names, whole) {
+    const btn = (z, icon, label) => `<button class="zb" data-z="${esc(z)}" title="${esc(label)}" aria-label="${esc(label)}"><ha-icon icon="${esc(icon)}"></ha-icon></button>`;
+    return `<div class="bzoom"><span>${esc(text)}</span>${btn("left", "mdi:chevron-left", names[0])}${btn("right", "mdi:chevron-right", names[1])}${btn("out", "mdi:magnify-minus-outline", tr("Zoom out"))}${btn("reset", "mdi:arrow-expand-horizontal", whole)}</div>`;
+  }
+  function bindDragZoom(el, { span, onZoom, onTap }) {
+    const valueAt = (x) => {
+      const [a, b] = span();
+      const r = el.getBoundingClientRect();
+      return a + (r.width ? Math.min(1, Math.max(0, (x - r.left) / r.width)) : 0) * (b - a);
+    };
+    let start = null;
+    let dragged = false;
+    const sel = document.createElement("div");
+    sel.className = "bsel";
+    el.addEventListener("pointerdown", (ev) => {
+      start = ev.clientX;
+      dragged = false;
+    });
+    el.addEventListener("pointermove", (ev) => {
+      if (start === null) return;
+      if (!dragged && Math.abs(ev.clientX - start) >= TAP_PX) {
+        dragged = true;
+        if (el.setPointerCapture && ev.pointerId !== void 0) el.setPointerCapture(ev.pointerId);
+      }
+      const r = el.getBoundingClientRect();
+      sel.style.left = `${Math.min(start, ev.clientX) - r.left}px`;
+      sel.style.width = `${Math.abs(ev.clientX - start)}px`;
+      if (!sel.parentNode) el.appendChild(sel);
+    });
+    el.addEventListener("pointerup", (ev) => {
+      if (start === null) return;
+      const x0 = start;
+      start = null;
+      sel.remove();
+      if (Math.abs(ev.clientX - x0) < TAP_PX) {
+        if (onTap) onTap();
+      } else onZoom([valueAt(Math.min(x0, ev.clientX)), valueAt(Math.max(x0, ev.clientX))]);
+    });
+    el.addEventListener("pointercancel", () => {
+      start = null;
+      dragged = false;
+      sel.remove();
+    });
+    el.addEventListener(
+      "click",
+      (ev) => {
+        if (!dragged) return;
+        dragged = false;
+        ev.stopPropagation();
+        ev.preventDefault();
+      },
+      true
+    );
+    el.addEventListener("wheel", (ev) => {
+      if (!ev.ctrlKey && !ev.metaKey) return;
+      ev.preventDefault();
+      const [a, b] = span();
+      const at = valueAt(ev.clientX);
+      const f = ev.deltaY > 0 ? WHEEL_ZOOM : 1 / WHEEL_ZOOM;
+      onZoom([at - (at - a) * f, at + (b - at) * f]);
+    });
+  }
+
   // src/boiler-model.js
   var BOILER_REFRESH_MS = 5 * 60 * 1e3;
   var BOILER_PERIODS = [6, 24, 72, 168];
   var BOILER_MIN_ZOOM_MS = 10 * 60 * 1e3;
-  var BOILER_WHEEL_ZOOM = 1.25;
   function clampView(a, b, t0, t1) {
-    let w = Math.max(b - a, BOILER_MIN_ZOOM_MS);
-    if (w >= t1 - t0) return null;
-    let s = Math.min(Math.max(a, t0), t1 - w);
-    return [s, s + w];
+    return clampRange(a, b, t0, t1, BOILER_MIN_ZOOM_MS);
   }
   var CONDENSING_RETURN = 55;
   var SHORT_BURN_MIN = 10;
@@ -1072,20 +1175,13 @@
       if (!this._boilerView)
         return `<div class="hint">${esc(tr("Drag across the chart to zoom in, or ctrl + scroll."))}</div>`;
       const at = (t) => p1 - t0 > 864e5 ? dayTime(new Date(t).toISOString()) : hhmm(new Date(t).toISOString());
-      const btn = (z, icon, label) => `<button class="zb" data-z="${esc(z)}" title="${esc(label)}" aria-label="${esc(label)}"><ha-icon icon="${esc(icon)}"></ha-icon></button>`;
-      return `<div class="bzoom"><span>${esc(at(t0))} – ${esc(t1 >= p1 ? tr("now") : at(t1))}</span>${btn("left", "mdi:chevron-left", tr("Earlier"))}${btn("right", "mdi:chevron-right", tr("Later"))}${btn("out", "mdi:magnify-minus-outline", tr("Zoom out"))}${btn("reset", "mdi:arrow-expand-horizontal", tr("Whole period"))}</div>`;
+      const names = [tr("Earlier"), tr("Later")];
+      return zoomBarHtml(`${at(t0)} – ${t1 >= p1 ? tr("now") : at(t1)}`, names, tr("Whole period"));
     },
     // Zoom and pan over the fetched period; no new fetch, the numbers follow the window.
     _boilerZoom(z) {
       const h = this._boilerHist;
-      const [a, b] = this._boilerView || [h.start, h.end];
-      const w = b - a;
-      const moves = {
-        left: [a - w / 2, b - w / 2],
-        right: [a + w / 2, b + w / 2],
-        out: [a - w / 2, b + w / 2]
-      };
-      this._setBoilerView(z === "reset" ? null : moves[z]);
+      this._setBoilerView(zoomStep(this._boilerView, [h.start, h.end], z));
     },
     _setBoilerView(win) {
       const h = this._boilerHist;
@@ -1098,46 +1194,13 @@
     _bindBoilerCharts(box) {
       const h = this._boilerHist;
       if (!h || !h.end) return;
-      const [t0, t1] = this._boilerView || [h.start, h.end];
-      const timeAt = (el, x) => {
-        const r = el.getBoundingClientRect();
-        return t0 + (r.width ? Math.min(1, Math.max(0, (x - r.left) / r.width)) : 0) * (t1 - t0);
-      };
-      box.querySelectorAll(".bchart").forEach((el) => {
-        let start = null;
-        const sel = document.createElement("div");
-        sel.className = "bsel";
-        el.addEventListener("pointerdown", (ev) => {
-          start = ev.clientX;
-          if (el.setPointerCapture && ev.pointerId !== void 0) el.setPointerCapture(ev.pointerId);
-        });
-        el.addEventListener("pointermove", (ev) => {
-          if (start === null) return;
-          const r = el.getBoundingClientRect();
-          sel.style.left = `${Math.min(start, ev.clientX) - r.left}px`;
-          sel.style.width = `${Math.abs(ev.clientX - start)}px`;
-          if (!sel.parentNode) el.appendChild(sel);
-        });
-        el.addEventListener("pointerup", (ev) => {
-          if (start === null) return;
-          const x0 = start;
-          start = null;
-          sel.remove();
-          if (Math.abs(ev.clientX - x0) < 8) this._moreInfo(el.dataset.e);
-          else this._setBoilerView([timeAt(el, Math.min(x0, ev.clientX)), timeAt(el, Math.max(x0, ev.clientX))]);
-        });
-        el.addEventListener("pointercancel", () => {
-          start = null;
-          sel.remove();
-        });
-        el.addEventListener("wheel", (ev) => {
-          if (!ev.ctrlKey && !ev.metaKey) return;
-          ev.preventDefault();
-          const at = timeAt(el, ev.clientX);
-          const f = ev.deltaY > 0 ? BOILER_WHEEL_ZOOM : 1 / BOILER_WHEEL_ZOOM;
-          this._setBoilerView([at - (at - t0) * f, at + (t1 - at) * f]);
-        });
-      });
+      box.querySelectorAll(".bchart").forEach(
+        (el) => bindDragZoom(el, {
+          span: () => this._boilerView || [h.start, h.end],
+          onZoom: (win) => this._setBoilerView(win),
+          onTap: () => this._moreInfo(el.dataset.e)
+        })
+      );
     },
     // The numbers that say how the boiler runs: burner time and starts (short cycling), the time it
     // condenses, and the spread between flow and return.
@@ -1839,6 +1902,8 @@
   var STEADY_BAND = 0.1;
   var NIGHT_TARGET = 0.3;
   var NIGHTS_PROVEN = 30;
+  var OUTDOOR_MIN_ZOOM = 2;
+  var INDEX_MIN_ZOOM = 5;
   var MODEL_DAYS = 60;
   var NIGHT_DAYS = 120;
   var median = (list) => {
@@ -1866,6 +1931,17 @@
     });
     return OUTDOOR_BANDS.filter(([k]) => by[k]).map(([k, from, to]) => ({ band: k, from, to, y: median(by[k]) }));
   }
+  var SCHEMA_FLOW = 4;
+  function outputScale(r) {
+    const schema = num(r.schema) ?? 1;
+    const cap = num(r.max_ch);
+    if (schema === SCHEMA_FLOW) return 1;
+    return schema >= 3 && cap !== null && cap > 0 ? cap : 100;
+  }
+  function effectiveGain(r, key) {
+    const v = num(r.params && r.params[key]);
+    return v === null ? null : Math.round(v * outputScale(r) * 1e6) / 1e6;
+  }
   function overshootBars(records) {
     const bars = records.filter((r) => r.valid && !isTopUp(r) && !r.shadow && num(r.overshoot) !== null).sort((a, b) => String(a.start).localeCompare(String(b.start)));
     const changes = [];
@@ -1876,10 +1952,10 @@
         ["ki", "Ki"],
         ["kp", "Kp"]
       ]) {
-        const a = num(p.params && p.params[key]);
-        const b = num(r.params && r.params[key]);
+        const a = effectiveGain(p, key);
+        const b = effectiveGain(r, key);
         if (a !== null && b !== null && a !== b) {
-          changes.push({ at: i, name, from: a, to: b });
+          changes.push({ at: i, name, from: num(p.params[key]), to: num(r.params[key]) });
           return;
         }
       }
@@ -1924,11 +2000,32 @@
     const m = String(text || "").match(pattern);
     return m ? [Number(m[1]), Number(m[2])] : null;
   }
+  function barState(f, pattern) {
+    const n = progressOf(f.text, pattern);
+    const done = n ? Math.min(100, n[1] ? n[0] / n[1] * 100 : 0) : f.proven ? 100 : 0;
+    return { n, done, stalled: !f.proven && !!n && n[1] > 0 && n[0] >= n[1] };
+  }
   var PROGRESS_PATTERNS = {
     gas: /(\d+) of (\d+) days/,
     night: /(\d+) of (\d+) predicted nights/,
     pid: /(\d+) of (\d+) outdoor bands/
   };
+  function holdTable(rooms, blocks) {
+    return (Array.isArray(rooms) ? rooms : []).map((r) => ({
+      room: String(r.room || ""),
+      topUps: num(r.top_ups) ?? 0,
+      rows: blocks.filter(([k]) => r.blocks && r.blocks[k]).map(([k, label]) => {
+        const b = r.blocks[k];
+        const errs = (b.errors || []).map((e) => Math.abs(Number(e))).filter((e) => !isNaN(e));
+        return {
+          label,
+          coast: num(b.median),
+          n: num(b.coasts) ?? 0,
+          within: errs.length ? errs.reduce((s, e) => s + e, 0) / errs.length : null
+        };
+      })
+    })).filter((r) => r.rows.length);
+  }
 
   // src/learning.js
   var LearningMixin = {
@@ -1998,12 +2095,15 @@
       this._learnKey = key;
       const box = this._el.learnv;
       this._learnDetail = {};
+      this._learnRanges = {};
+      this._learnZoom = this._learnZoom || {};
       box.innerHTML = `
       <div class="lsec"><h4>${esc(tr("Now"))}</h4>${this._learnNow(L)}</div>
       <div class="lsec"><h4>${esc(tr("Progress to proven"))}</h4>${this._learnProgress(L)}</div>
       ${this._learnGraphsHtml()}
       ${this._learnModels(L)}`;
       box.querySelectorAll("[data-e]").forEach((el) => el.addEventListener("click", () => this._moreInfo(el.dataset.e)));
+      this._bindLearnZoom(box);
       box.querySelectorAll("[data-g]").forEach(
         (el) => el.addEventListener("click", () => {
           const out = box.querySelector(`.ldetail[data-g="${el.dataset.g}"]`);
@@ -2055,21 +2155,26 @@
     _learnProgress(L) {
       const pr = this._state(L.progress);
       const a = pr ? pr.attributes : {};
-      return LEARN_FEATURES.filter(([k]) => a[k]).map(([k, name]) => {
-        const f = a[k];
-        const n = progressOf(f.text, PROGRESS_PATTERNS[k]);
-        const done = n ? Math.min(100, n[1] ? n[0] / n[1] * 100 : 0) : f.proven ? 100 : 0;
-        const value = f.proven ? tr("proven") : n ? `${n[0]}/${n[1]}` : tr("learning");
-        return `<div class="lbar${f.proven ? " proven" : ""}" role="button" data-e="${esc(L.progress)}" title="${esc(f.text || "")}"><span>${esc(tr(name))}</span><i class="trk"><b style="width:${done.toFixed(1)}%"></b></i><small>${esc(value)}</small></div>`;
-      }).join("");
+      return LEARN_FEATURES.filter(([k]) => a[k]).map(([k, name]) => this._learnBar(L, k, name, a[k])).join("");
+    },
+    _learnBar(L, k, name, f) {
+      const { n, done, stalled } = barState(f, PROGRESS_PATTERNS[k]);
+      const value = f.proven ? tr("proven") : n ? `${n[0]}/${n[1]}` : tr("learning");
+      const reason = k === "night" ? tr("Enough nights, not accurate enough yet") : tr("Enough data, not proven yet");
+      const note = stalled ? `<em class="lnote">${esc(reason)}</em>` : "";
+      return `<div class="lbar${f.proven ? " proven" : ""}${stalled ? " stalled" : ""}" role="button" data-e="${esc(L.progress)}" title="${esc(f.text || "")}"><span>${esc(tr(name))}</span><i class="trk"><b style="width:${done.toFixed(1)}%"></b></i><small>${esc(value)}</small>${note}</div>`;
     },
     // The graphs: each with a heading, the chart and a one-line caption.
     _learnGraphsHtml() {
       const h = this._history;
       if (!h) return `<div class="hint">${esc(tr("Loading…"))}</div>`;
       if (h.error) return `<div class="hint">${esc(tr("Couldn't load the warm-ups: {error}", { error: h.error }))}</div>`;
-      if (!h.records.length) return `<div class="hint">${esc(tr("No warm-ups recorded yet."))}</div>`;
+      if (!h.records.length) {
+        this._learnZoom = {};
+        return `<div class="hint">${esc(tr("No warm-ups recorded yet."))}</div>`;
+      }
       return [
+        `<div class="hint">${esc(tr("Drag across the chart to zoom in, or ctrl + scroll."))}</div>`,
         this._warmUpGraphHtml(h),
         this._overshootGraphHtml(h),
         this._nightGraphHtml(h),
@@ -2080,9 +2185,64 @@
       return `<div class="lsec"><h4 class="lh"><span>${esc(title)}</span><em>${esc(right)}</em></h4>${body}<div class="dsub">${esc(caption)}</div>${g ? `<div class="dsub ldetail" data-g="${esc(g)}" aria-live="polite"></div>` : ""}</div>`;
     },
     // A plot: y axis left, the area with its parts, x ticks under it.
-    _lplotHtml(yLabels, area, ticks) {
+    // `rest`: percent of the width left empty at the right, so the last tick stands under the last dot.
+    _lplotHtml(yLabels, area, ticks, rest = 0, g = "") {
       const axis = yLabels.map((t) => `<span>${esc(t)}</span>`).join("");
-      return `<div class="blane"><div class="baxis">${axis}</div><div class="bchart lplot">${area}</div></div><div class="ticks">${ticks.map((t) => `<span>${esc(t)}</span>`).join("")}</div>`;
+      const last = ticks.length - 1;
+      const spans = ticks.map(
+        (t, i) => `<span${i === last && i > 0 && rest ? ` style="margin-right:${rest.toFixed(2)}%"` : ""}>${esc(t)}</span>`
+      ).join("");
+      return `<div class="blane"><div class="baxis">${axis}</div><div class="bchart lplot" data-zg="${esc(g)}">${area}</div></div><div class="ticks">${spans}</div>`;
+    },
+    // The window of graph `g` inside its whole range `full`, at least `min` wide (`whole`: whole numbers).
+    // Remembers the range for the zoom bar, drag and buttons.
+    _learnWin(g, full, min, whole) {
+      const z = this._learnZoom[g];
+      const win = z && clampRange(z[0], z[1], full[0], full[1], min) || null;
+      this._learnRanges[g] = { full, min, whole, win };
+      if (!win) delete this._learnZoom[g];
+      return win || full;
+    },
+    // Zoomed: the window as text with pan, zoom out and reset buttons. `names`: the two pan buttons.
+    _learnZoomBar(g, text, names) {
+      const r = this._learnRanges[g];
+      return r.win ? `<div data-zb="${esc(g)}">${zoomBarHtml(text, names, tr("Whole range"))}</div>` : "";
+    },
+    _setLearnZoom(g, win) {
+      const r = this._learnRanges[g];
+      if (win && r.whole) win = [Math.floor(win[0]), Math.ceil(win[1])];
+      const z = win && clampRange(win[0], win[1], r.full[0], r.full[1], r.min);
+      if (z) this._learnZoom[g] = z;
+      else delete this._learnZoom[g];
+      this._learnKey = null;
+      this._renderLearning(this._learningEntities());
+    },
+    // Drag across a graph to zoom to that stretch, ctrl + scroll around the pointer, the bar's buttons.
+    // A tap on a dot or bar still shows its details: the drag only takes over from 8 px.
+    _bindLearnZoom(box) {
+      box.querySelectorAll(".lplot[data-zg]").forEach((el) => {
+        const g = el.dataset.zg;
+        const r = this._learnRanges[g];
+        if (!r) return;
+        bindDragZoom(el, { span: () => r.win || r.full, onZoom: (win) => this._setLearnZoom(g, win) });
+      });
+      box.querySelectorAll("[data-zb] [data-z]").forEach(
+        (el) => el.addEventListener("click", () => {
+          const g = el.closest("[data-zb]").dataset.zb;
+          const r = this._learnRanges[g];
+          this._setLearnZoom(g, zoomStep(r.win, r.full, el.dataset.z));
+        })
+      );
+    },
+    // Tick labels along an outdoor temperature axis: every 5° for the whole range, else five along the window.
+    _outdoorTicks(x0, x1, zoomed) {
+      const ticks = [];
+      if (!zoomed) {
+        for (let x = x0; x <= x1; x += 5) ticks.push(String(x));
+        return ticks;
+      }
+      for (let i = 0; i < 5; i++) ticks.push(fmt(x0 + (x1 - x0) * i / 4, x1 - x0 < 8 ? 1 : 0));
+      return ticks;
     },
     _shortDate(iso) {
       const d = new Date(iso);
@@ -2092,7 +2252,9 @@
       const pts = warmUpPoints(h.records.filter((r) => Date.now() - new Date(r.start).getTime() < HISTORY_DAYS * 864e5));
       if (!pts.length)
         return `<div class="lsec"><h4>${esc(tr("Minutes to target vs outdoor °C"))}</h4><div class="hint">${esc(tr("No warm-ups with an outdoor temperature yet."))}</div></div>`;
-      const [x0, x1] = outdoorScale(pts.map((p) => p.x));
+      const full = outdoorScale(pts.map((p) => p.x));
+      const [x0, x1] = this._learnWin("warm", full, OUTDOOR_MIN_ZOOM);
+      const zoomed = x0 !== full[0] || x1 !== full[1];
       const y1 = niceMax(
         pts.map((p) => p.y),
         30,
@@ -2108,7 +2270,7 @@
         const w = px(b === Infinity ? x1 : b) - l;
         return `<i class="band${i % 2 ? " alt" : ""}" style="left:${l.toFixed(2)}%;width:${w.toFixed(2)}%"><small>${esc(tr(BAND_LABELS[k]))}</small></i>`;
       }).join("");
-      const lines = models.map(
+      const lines = models.filter((m) => m.to > x0 && m.from < x1).map(
         (m) => `<path class="mdl" d="M${px(m.from).toFixed(2)} ${py(m.y).toFixed(2)}H${px(m.to).toFixed(2)}" vector-effect="non-scaling-stroke"></path>`
       ).join("");
       this._learnDetail.warm = [];
@@ -2121,18 +2283,27 @@
         text += ` · ${tr("{n}° outside", { n: fmt(p.x) })}`;
         if (!p.used) text += `. ${skipText(r.invalid_reasons || [])}`;
         this._learnDetail.warm.push(text);
+        if (p.x < x0 || p.x > x1) return "";
         return `<button class="dot${p.used ? "" : " hollow"}" data-g="warm" data-i="${esc(i)}" style="left:${px(p.x).toFixed(2)}%;top:${py(p.y).toFixed(2)}%;--c:${esc(color(r.area || ""))}" aria-label="${esc(text)}"></button>`;
       }).join("");
       const area = `${bands}<svg viewBox="0 0 100 100" preserveAspectRatio="none">${lines}</svg>${dots}`;
-      const ticks = [];
-      for (let x = x0; x <= x1; x += 5) ticks.push(String(x));
+      const ticks = this._outdoorTicks(x0, x1, zoomed);
       const legend = `<div class="blegend">${rooms.map((a) => `<span class="lg"><i class="dotkey" style="--c:${esc(color(a))}"></i>${esc(a)}</span>`).join("")}<span class="lg"><i class="dotkey hollow"></i>${esc(tr("Not used"))}</span>${models.length ? `<span class="lg"><i class="set"></i>${esc(tr("Model"))}</span>` : ""}</div>`;
-      const body = this._lplotHtml([y1, Math.round(y1 / 2), 0], area, ticks) + legend;
+      const bar = this._learnZoomBar("warm", `${fmt(x0, 1)}° – ${fmt(x1, 1)}°`, [tr("Colder"), tr("Warmer")]);
+      const body = bar + this._lplotHtml([y1, Math.round(y1 / 2), 0], area, ticks, 0, "warm") + legend;
+      const skipped = pts.filter((p) => !p.used).map((p) => mainSkip(p.r.invalid_reasons || []));
+      const counts = {};
+      skipped.forEach((x) => counts[x] = (counts[x] || 0) + 1);
+      const top = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0];
+      const caption = [
+        tr("Dashed line: what the model expects per outdoor band. Tap a dot for that warm-up."),
+        top ? tr("{n} not used, mostly: {reason}.", { n: skipped.length, reason: top }) : ""
+      ].filter(Boolean).join(" ");
       return this._lsecHtml(
         tr("Minutes to target vs outdoor °C"),
         tr("{n} days", { n: HISTORY_DAYS }),
         body,
-        tr("Colder outside, longer warm-ups. Tap a dot for that warm-up."),
+        caption,
         "warm"
       );
     },
@@ -2140,14 +2311,17 @@
       const { bars, changes } = overshootBars(
         h.records.filter((r) => Date.now() - new Date(r.start).getTime() < HISTORY_DAYS * 864e5)
       );
-      const title = tr("Overshoot per warm-up");
+      const rooms = [...new Set(bars.map((r) => r.area || ""))].sort();
+      const title = rooms.length === 1 && rooms[0] ? tr("Overshoot per warm-up: {room}", { room: rooms[0] }) : tr("Overshoot per warm-up");
       if (!bars.length)
         return `<div class="lsec"><h4>${esc(title)}</h4><div class="hint">${esc(tr("No warm-ups with an overshoot yet."))}</div></div>`;
       const vals = bars.map((r) => Number(r.overshoot));
       const hi = niceMax(vals, 0.2, 0.4);
       const lo = Math.min(-0.2, Math.floor(Math.min(...vals) / 0.2) * 0.2);
       const py = (v) => (hi - v) / (hi - lo) * 100;
-      const slot = 100 / bars.length;
+      const [a, b] = this._learnWin("over", [0, bars.length], INDEX_MIN_ZOOM, true);
+      const slot = 100 / (b - a);
+      const color = (area) => PALETTE[rooms.indexOf(area) % PALETTE.length];
       this._learnDetail.over = [];
       const cols = bars.map((r, i) => {
         const v = Number(r.overshoot);
@@ -2156,16 +2330,19 @@
         const ki = num(r.params && r.params.ki);
         const text = `${dayTime(r.start)} · ${r.area || ""}: ${tr("overshoot")} ${v >= 0 ? "+" : ""}${fmt(v)}°${ki !== null ? ` · Ki ${fmt(ki, 2)}` : ""}`;
         this._learnDetail.over.push(text);
-        return `<button class="obar" data-g="over" data-i="${esc(i)}" style="left:${(i * slot + slot * 0.2).toFixed(2)}%;width:${(slot * 0.6).toFixed(2)}%;top:${top.toFixed(2)}%;height:${height.toFixed(2)}%" aria-label="${esc(text)}"></button>`;
+        if (i < a || i >= b) return "";
+        return `<button class="obar" data-g="over" data-i="${esc(i)}" style="left:${((i - a) * slot + slot * 0.2).toFixed(2)}%;width:${(slot * 0.6).toFixed(2)}%;top:${top.toFixed(2)}%;height:${height.toFixed(2)}%;--c:${esc(color(r.area || ""))}" aria-label="${esc(text)}"></button>`;
       }).join("");
+      const zero = `<b class="zero" style="top:${py(0).toFixed(2)}%"></b>`;
       const steady = `<i class="steady" style="top:${py(STEADY_BAND).toFixed(2)}%;height:${(Number(py(-STEADY_BAND)) - Number(py(STEADY_BAND))).toFixed(2)}%"><small>${esc(tr("steady ±{n}°", { n: STEADY_BAND }))}</small></i>`;
       const marks = changes.map((c2, i) => {
+        if (c2.at < a || c2.at > b) return "";
         const label = i === changes.length - 1 ? `<small>${esc(`${c2.name} ${fmt(c2.from, 2)} → ${fmt(c2.to, 2)}`)}</small>` : "";
-        return `<b class="mark" style="left:${(c2.at * slot).toFixed(2)}%">${label}</b>`;
+        return `<b class="mark" style="left:${((c2.at - a) * slot).toFixed(2)}%">${label}</b>`;
       }).join("");
-      const last = bars[bars.length - 1];
-      const ticks = [this._shortDate(bars[0].start), this._shortDate(last.start)];
+      const ticks = [this._shortDate(bars[a].start), this._shortDate(bars[b - 1].start)];
       const labels = [hi, (hi + lo) / 2, lo].map((v) => fmt(v));
+      const legend = rooms.length > 1 ? `<div class="blegend">${rooms.map((a2) => `<span class="lg"><i class="dotkey" style="--c:${esc(color(a2))}"></i>${esc(a2)}</span>`).join("")}</div>` : "";
       const since = sinceChange(bars, changes);
       const c = changes[changes.length - 1];
       const caption = since ? tr("Since {name} {from} → {to}: {count}, average overshoot {avg}° (before: {before}°).", {
@@ -2183,7 +2360,7 @@
       return this._lsecHtml(
         title,
         tr("PID check"),
-        this._lplotHtml(labels, `${steady}${cols}${marks}`, ticks),
+        this._learnZoomBar("over", ticks.join(" – "), [tr("Older"), tr("Newer")]) + this._lplotHtml(labels, `${steady}${zero}${cols}${marks}`, ticks, 0, "over") + legend,
         caption,
         "over"
       );
@@ -2198,29 +2375,37 @@
         Math.ceil(Math.max(...nights.map((n) => Math.abs(Number(n.prediction_error)))) / 0.3) * 0.3
       );
       const py = (v) => (m - v) / (2 * m) * 100;
+      const [a, b] = this._learnWin("night", [0, NIGHTS_PROVEN], INDEX_MIN_ZOOM, true);
       this._learnDetail.night = [];
       const dots = nights.map((n, i) => {
         const e = Number(n.prediction_error);
         const text = `${this._shortDate(n.start)}: ${e >= 0 ? tr("ended {n}° above the prediction", { n: fmt(Math.abs(e)) }) : tr("ended {n}° below the prediction", { n: fmt(Math.abs(e)) })}`;
         this._learnDetail.night.push(text);
-        return `<button class="dot night" data-g="night" data-i="${esc(i)}" style="left:${((i + 0.5) / NIGHTS_PROVEN * 100).toFixed(2)}%;top:${py(e).toFixed(2)}%" aria-label="${esc(text)}"></button>`;
+        if (i < a || i >= b) return "";
+        return `<button class="dot night" data-g="night" data-i="${esc(i)}" style="left:${((i + 0.5 - a) / (b - a) * 100).toFixed(2)}%;top:${py(e).toFixed(2)}%" aria-label="${esc(text)}"></button>`;
       }).join("");
       const band = `<i class="steady" style="top:${py(NIGHT_TARGET).toFixed(2)}%;height:${(Number(py(-NIGHT_TARGET)) - Number(py(NIGHT_TARGET))).toFixed(2)}%"></i><b class="zero" style="top:${py(0).toFixed(2)}%"></b>`;
-      const rest = nights.length < NIGHTS_PROVEN ? `<i class="tocome" style="left:${(nights.length / NIGHTS_PROVEN * 100).toFixed(2)}%"><small>${esc(tr("to come"))}</small></i>` : "";
+      const rest = nights.length < b ? `<i class="tocome" style="left:${(Math.max(0, nights.length - a) / (b - a) * 100).toFixed(2)}%"><small>${esc(tr("to come"))}</small></i>` : "";
       const st = nightStats(nights);
-      const caption = tr("Average error {avg}°, {where} the {target}° target. Worst night {worst}°.", {
+      const stats = tr("Average error {avg}°, {where} the {target}° target. Worst night {worst}°.", {
         avg: fmt(st.avg),
         where: Math.round(st.avg * 100) / 100 <= NIGHT_TARGET ? tr("inside") : tr("outside"),
         target: NIGHT_TARGET,
         worst: fmt(st.worst)
       });
+      const caption = `${stats} ${tr("Above 0: ended warmer than predicted; below 0: colder.")}`;
+      const shown = nights.slice(a, b);
+      const dates = shown.map((n) => this._shortDate(n.start));
+      const ticks = dates.length > 1 ? [dates[0], dates[dates.length - 1]] : dates;
       return this._lsecHtml(
         title,
         tr("{n} of {total} nights", { n: nights.length, total: NIGHTS_PROVEN }),
-        this._lplotHtml(
+        this._learnZoomBar("night", ticks.length ? ticks.join(" – ") : `${a + 1} – ${b}`, [tr("Older"), tr("Newer")]) + this._lplotHtml(
           [m, 0, -m].map((v) => fmt(v)),
           `${band}${rest}${dots}`,
-          ["1", String(NIGHTS_PROVEN)]
+          ticks,
+          shown.length ? (1 - (Math.min(nights.length, b) - a - 0.5) / (b - a)) * 100 : 0,
+          "night"
         ),
         caption,
         "night"
@@ -2228,10 +2413,12 @@
     },
     _curveGraphHtml(h) {
       const { pts, line } = curvePoints(h.curve, h.records);
-      const title = tr("Heating curve: flow °C vs outdoor °C");
+      const title = tr("Heating curve: flow °C");
       if (pts.length < 2)
         return `<div class="lsec"><h4>${esc(title)}</h4><div class="hint">${esc(tr("Not enough measurements of the flow yet."))}</div></div>`;
-      const [x0, x1] = outdoorScale(pts.map((p) => p.x));
+      const full = outdoorScale(pts.map((p) => p.x));
+      const [x0, x1] = this._learnWin("curve", full, OUTDOOR_MIN_ZOOM);
+      const zoomed = x0 !== full[0] || x1 !== full[1];
       const xs = pts.map((p) => p.x);
       const from = Math.min(...xs);
       const to = Math.max(...xs);
@@ -2244,15 +2431,17 @@
       const dots = pts.map((p, i) => {
         const text = `${this._shortDate(p.r.start)}: ${tr("flow {n}° at {out}° outside", { n: fmt(p.y), out: fmt(p.x) })}`;
         this._learnDetail.curve.push(text);
+        if (p.x < x0 || p.x > x1) return "";
         return `<button class="dot curve" data-g="curve" data-i="${esc(i)}" style="left:${px(p.x).toFixed(2)}%;top:${py(p.y).toFixed(2)}%" aria-label="${esc(text)}"></button>`;
       }).join("");
-      const fit = line ? `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path class="fit" d="M${px(from).toFixed(2)} ${py(line.at(from)).toFixed(2)}L${px(to).toFixed(2)} ${py(line.at(to)).toFixed(2)}" vector-effect="non-scaling-stroke"></path></svg>` : "";
-      const ticks = [];
-      for (let x = x0; x <= x1; x += 5) ticks.push(String(x));
+      const f0 = Math.max(from, x0);
+      const f1 = Math.min(to, x1);
+      const fit = line && f0 < f1 ? `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path class="fit" d="M${px(f0).toFixed(2)} ${py(line.at(f0)).toFixed(2)}L${px(f1).toFixed(2)} ${py(line.at(f1)).toFixed(2)}" vector-effect="non-scaling-stroke"></path></svg>` : "";
+      const ticks = this._outdoorTicks(x0, x1, zoomed);
       let caption = tr("Not enough measurements for a line yet.");
       if (line) {
         const at = Math.min(to, Math.max(from, 5));
-        caption = tr("Flow temperature the room holds at {out}° outside: {n}°.", {
+        caption = tr("Estimated flow temperature the room holds at {out}° outside: about {n}°.", {
           out: fmt(at, 0),
           n: fmt(line.at(at), 0)
         });
@@ -2260,22 +2449,36 @@
       return this._lsecHtml(
         title,
         tr("{n} measurements", { n: pts.length }),
-        this._lplotHtml([y1, Math.round((y0 + y1) / 2), y0], `${fit}${dots}`, ticks),
+        this._learnZoomBar("curve", `${fmt(x0, 1)}° – ${fmt(x1, 1)}°`, [tr("Colder"), tr("Warmer")]) + this._lplotHtml([y1, Math.round((y0 + y1) / 2), y0], `${dots}${fit}`, ticks, 0, "curve"),
         caption,
         "curve"
       );
     },
+    // The coast after top-ups (the room keeps rising once the burner is off), a small table per room.
+    _holdTables(entityId, table) {
+      const head = `<span></span><span>${esc(tr("Coast"))}</span><span>${esc(tr("Top-ups"))}</span><span>${esc(tr("Predicted within"))}</span>`;
+      return table.map((r) => {
+        const rows = r.rows.map(
+          (x) => `<span>${esc(tr(x.label))}</span><span>${x.coast === null ? "" : esc(`${fmt(x.coast, 2)}°`)}</span><span>${esc(x.n)}</span><span>${x.within === null ? "" : esc(`${fmt(x.within, 2)}°`)}</span>`
+        ).join("");
+        const title = `${r.room}, ${trPlural(r.topUps, "{n} top-up", "{n} top-ups")}`;
+        return `<div class="lhold" role="button" data-e="${esc(entityId)}"><b>${esc(title)}</b><div class="ltable">${head}${rows}</div></div>`;
+      }).join("");
+    },
     // What the other models learned, as one line each: the hold profile and the boiler's minimum power.
     _learnModels(L) {
+      const hs = this._state(L.hold);
+      const table = holdTable(hs && hs.attributes.rooms, HOLD_BLOCKS);
+      const hold = table.length ? this._holdTables(L.hold, table) : "";
       const lines = [
-        ["hold", "mdi:chart-timeline-variant", "text"],
+        ...table.length ? [] : [["hold", "mdi:chart-timeline-variant", "text"]],
         ["minpower", "mdi:fire-circle", "text"]
       ].map(([k, icon, attr]) => {
         const s = this._state(L[k]);
         const text = s && s.attributes[attr];
         return text ? this._learnLine(L[k], icon, String(text).replace(/^- /, "")) : "";
       }).join("");
-      return lines ? `<div class="lsec"><h4>${esc(tr("What it learned"))}</h4>${lines}</div>` : "";
+      return hold || lines ? `<div class="lsec"><h4>${esc(tr("What it learned"))}</h4>${hold}${lines}</div>` : "";
     }
   };
 
@@ -3891,6 +4094,12 @@ ${Object.values(COLORS).map(([v, d]) => `    ${v}: ${d};`).join("\n")}
   .lbar .trk { height: 8px; border-radius: 4px; background: var(--hc-soft); overflow: hidden; }
   .lbar .trk b { display: block; height: 100%; border-radius: 4px; background: var(--hc-accent); }
   .lbar.proven .trk b { background: var(--success-color, #43a047); }
+  .lbar.stalled .trk b { background: var(--warning-color, #ffa726); }
+  .lbar .lnote { grid-column: 1 / -1; font-style: normal; font-size: 12px; color: var(--secondary-text-color); margin-top: -4px; }
+  .lhold { cursor: pointer; font-size: 13px; }
+  .ltable { display: grid; grid-template-columns: 1.6fr 1fr 1fr 1.4fr; gap: 2px 8px; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .ltable span:nth-child(4n+1) { color: var(--secondary-text-color); }
+  .ltable span:nth-child(-n+4) { color: var(--secondary-text-color); font-size: 11px; }
   .lplot { cursor: default; }
   .lplot svg { pointer-events: none; }
   .lplot .band { position: absolute; top: 0; bottom: 0; }
@@ -3902,11 +4111,11 @@ ${Object.values(COLORS).map(([v, d]) => `    ${v}: ${d};`).join("\n")}
   .lplot .dot.night { --c: ${PALETTE[0]}; }
   .lplot .dot.curve { --c: var(--hc-fire); }
   .lplot path.mdl { stroke: var(--primary-text-color); stroke-width: 2; stroke-dasharray: 5 4; }
-  .lplot path.fit { stroke: var(--hc-fire); stroke-width: 2; }
+  .lplot path.fit { stroke: var(--hc-fire); stroke-width: 3; }
   .lplot .steady { position: absolute; left: 0; right: 0; background: color-mix(in srgb, var(--success-color, #43a047) 16%, transparent); }
   .lplot .steady small { left: 6px; bottom: 2px; color: var(--success-color, #43a047); }
   .lplot .zero { position: absolute; left: 0; right: 0; border-top: 1px solid var(--divider-color, rgba(127,127,127,.4)); }
-  .lplot .obar { position: absolute; padding: 0; border: 0; border-radius: 2px; background: var(--hc-accent); opacity: .75; cursor: pointer; }
+  .lplot .obar { position: absolute; padding: 0; border: 0; border-radius: 2px; background: var(--c, var(--hc-accent)); opacity: .75; cursor: pointer; }
   .lplot .mark { position: absolute; top: 0; bottom: 0; border-left: 1px dashed var(--hc-accent); }
   .lplot .mark small { top: 2px; right: 4px; color: var(--hc-accent); }
   .lplot .tocome { position: absolute; top: 0; bottom: 0; right: 0; }

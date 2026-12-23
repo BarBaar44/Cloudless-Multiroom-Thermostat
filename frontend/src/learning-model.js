@@ -24,6 +24,9 @@ export const STEADY_BAND = 0.1;
 // The night model's target: the average error stays within this (NIGHT_MEAN_ERROR)
 export const NIGHT_TARGET = 0.3;
 export const NIGHTS_PROVEN = 30;
+// Zoom: the narrowest window, in outdoor °C (warm-ups, heating curve) and in warm-ups or nights (the bar graphs)
+export const OUTDOOR_MIN_ZOOM = 2;
+export const INDEX_MIN_ZOOM = 5;
 // Days asked for the models behind the graphs
 export const MODEL_DAYS = 60;
 export const NIGHT_DAYS = 120;
@@ -64,9 +67,33 @@ export function modelLines(heatUp) {
   return OUTDOOR_BANDS.filter(([k]) => by[k]).map(([k, from, to]) => ({ band: k, from, to, y: median(by[k]) }));
 }
 
+// The record schema of the integration's own PID (SCHEMA_FLOW in learning/tuner_core.py): its output is the flow itself.
+const SCHEMA_FLOW = 4;
+
+/**
+ * What the PID output (0 to 1) is multiplied by to give the flow request in °C: the same rule as
+ * output_scale in learning/progress.py. Flow from the integration: 1; thermostat.yaml (schema 3 on): the
+ * flow limit max_ch; otherwise the 0 to 100 range.
+ */
+export function outputScale(r) {
+  const schema = num(r.schema) ?? 1;
+  const cap = num(r.max_ch);
+  if (schema === SCHEMA_FLOW) return 1;
+  return schema >= 3 && cap !== null && cap > 0 ? cap : 100;
+}
+
+/** A gain times the output scale: °C of flow request per °C of error. Null when the record has no such gain. */
+function effectiveGain(r, key) {
+  const v = num(r.params && r.params[key]);
+  return v === null ? null : Math.round(v * outputScale(r) * 1e6) / 1e6;
+}
+
 /**
  * The overshoot bars: valid warm-ups (not top-ups, not shadow) with an overshoot, oldest first, and
- * the places where the PID values changed from one bar to the next: [{at: index, from, to}] (Ki, else Kp).
+ * the places where the PID changed from one bar to the next: [{at: index, name, from, to}] (Ki, else Kp).
+ * A change is a change of effective gains, like pid_changes in the integration: rescaling Kp and Ki along
+ * with the PID output (firmware to Flow from the integration) is the same controller. from and to are the
+ * stored values.
  */
 export function overshootBars(records) {
   const bars = records
@@ -80,10 +107,10 @@ export function overshootBars(records) {
       ["ki", "Ki"],
       ["kp", "Kp"],
     ]) {
-      const a = num(p.params && p.params[key]);
-      const b = num(r.params && r.params[key]);
+      const a = effectiveGain(p, key);
+      const b = effectiveGain(r, key);
       if (a !== null && b !== null && a !== b) {
-        changes.push({ at: i, name, from: a, to: b });
+        changes.push({ at: i, name, from: num(p.params[key]), to: num(r.params[key]) });
         return;
       }
     }
@@ -147,8 +174,36 @@ export function progressOf(text, pattern) {
   const m = String(text || "").match(pattern);
   return m ? [Number(m[1]), Number(m[2])] : null;
 }
+/** A progress bar: how full (0 to 100), the count, and whether it is full without being proven. */
+export function barState(f, pattern) {
+  const n = progressOf(f.text, pattern);
+  const done = n ? Math.min(100, n[1] ? (n[0] / n[1]) * 100 : 0) : f.proven ? 100 : 0;
+  return { n, done, stalled: !f.proven && !!n && n[1] > 0 && n[0] >= n[1] };
+}
 export const PROGRESS_PATTERNS = {
   gas: /(\d+) of (\d+) days/,
   night: /(\d+) of (\d+) predicted nights/,
   pid: /(\d+) of (\d+) outdoor bands/,
 };
+
+/** The hold profile's coast per room as table rows: [{room, topUps, rows: [{block, coast, n, within}]}]. */
+export function holdTable(rooms, blocks) {
+  return (Array.isArray(rooms) ? rooms : [])
+    .map((r) => ({
+      room: String(r.room || ""),
+      topUps: num(r.top_ups) ?? 0,
+      rows: blocks
+        .filter(([k]) => r.blocks && r.blocks[k])
+        .map(([k, label]) => {
+          const b = r.blocks[k];
+          const errs = (b.errors || []).map((e) => Math.abs(Number(e))).filter((e) => !isNaN(e));
+          return {
+            label,
+            coast: num(b.median),
+            n: num(b.coasts) ?? 0,
+            within: errs.length ? errs.reduce((s, e) => s + e, 0) / errs.length : null,
+          };
+        }),
+    }))
+    .filter((r) => r.rows.length);
+}

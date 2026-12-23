@@ -1612,7 +1612,22 @@ const LEARN = {
   "sensor.heating_pid_advice": ["learn_recommendation", st("lower Ki", { check: "2 of 2 warm-ups on the new Ki" })],
   "sensor.heating_night_prediction": ["learn_night_prediction", st("06:15", { last_error: -0.3 })],
   "sensor.heating_heat_up_model": ["learn_heat_up_model", st(2, { text: "- Living Room: 2 bands fitted" })],
-  "sensor.heating_hold_profile": ["learn_hold_profile", st(0, { text: null })],
+  "sensor.heating_hold_profile": [
+    "learn_hold_profile",
+    st(5, {
+      text: "- Coast after top-ups",
+      rooms: [
+        {
+          room: "Living Room",
+          top_ups: 5,
+          blocks: {
+            "0_10": { coasts: 3, median: 0.25, errors: [0.1, -0.2] },
+            "15_24": { coasts: 2, median: 0.77, errors: [] },
+          },
+        },
+      ],
+    }),
+  ],
   "event.heating_learning_events": ["learning", st("2026-12-11T06:00:00+00:00", { event_type: "warm_up_finished" })],
 };
 const daysAgo = (d, h = 6, m = 10) => {
@@ -1658,6 +1673,37 @@ const WARM_UPS = [
     params: { kp: 70, ki: 0.27 },
   },
   { start: todayAt(14), area: "Office", valid: true, start_temp: 20.7, target: 21, rise_min: 9, overshoot: -0.1 },
+];
+// The switch from the firmware PID to Flow from the integration (#455): Ki 0.0075 at a flow limit of 40
+// and Ki 0.3 at an output scale of 1 are the same effective gain, so no PID change.
+const SWITCH_UPS = [
+  {
+    start: daysAgo(3),
+    area: "Living Room",
+    valid: true,
+    overshoot: 0.2,
+    params: { kp: 1.9, ki: 0.0075 },
+    schema: 3,
+    max_ch: 40,
+  },
+  {
+    start: daysAgo(2),
+    area: "Living Room",
+    valid: true,
+    overshoot: 0.2,
+    params: { kp: 76, ki: 0.3 },
+    schema: 4,
+    max_ch: 40,
+  },
+  {
+    start: daysAgo(1),
+    area: "Living Room",
+    valid: true,
+    overshoot: 0.1,
+    params: { kp: 76, ki: 0.5 },
+    schema: 4,
+    max_ch: 40,
+  },
 ];
 const HEAT_UP = [
   { start: daysAgo(3), band: "0_8", prediction: { reach_min: 58 } },
@@ -1708,6 +1754,28 @@ test("learning view: a tab only with the learning features, next to Rooms withou
   assert.strictEqual(c._view, "rooms");
 });
 
+test("learning view: the switch from firmware PID to Flow is no PID change, a real change is (#455)", async () => {
+  const show = async (records) => {
+    const c = render(learnHass({ records }));
+    c.shadowRoot.querySelector('.tab[data-v="learning"]').click();
+    await new Promise((r) => setTimeout(r, 0));
+    return c._el.learnv;
+  };
+  // Ki 0.0075 at a flow limit of 40 -> Ki 0.3 in Flow: the same effective gain, nothing marked
+  const same2 = await show(SWITCH_UPS.slice(0, 2));
+  assert.strictEqual(same2.querySelectorAll(".obar").length, 2);
+  assert.strictEqual(same2.querySelectorAll(".mark").length, 0);
+  assert(!same2.textContent.includes("Since Ki"), same2.textContent);
+  // Ki 0.3 -> 0.5 afterwards is a real change: marked, and the average splits there
+  const real = await show(SWITCH_UPS);
+  same([...real.querySelectorAll(".mark")].length, 1);
+  assert.strictEqual(real.querySelector(".mark small").textContent, "Ki 0.30 → 0.50");
+  assert(
+    real.textContent.includes("Since Ki 0.30 → 0.50: 1 warm-up, average overshoot 0.1° (before: 0.2°)."),
+    real.textContent,
+  );
+});
+
 test("learning view: now, progress bars, graphs with a caption, what it learned", async () => {
   const h = learnHass();
   const c = render(h);
@@ -1753,20 +1821,46 @@ test("learning view: now, progress bars, graphs with a caption, what it learned"
   // The main reason first (causes before consequences), the rest after it
   assert(detail.includes("Living Room: 18.0° to 21.0° in 40 min") && detail.includes("9.0° outside"), detail);
   assert(detail.includes("Not used: schedule changed and 2 more (schedule changed, too short, odd reason)"), detail);
-  assert(t.includes("Colder outside, longer warm-ups"));
+  assert(t.includes("Dashed line: what the model expects per outdoor band."), t);
+  assert(t.includes("1 not used, mostly: schedule changed."), t);
   // Overshoot: a bar per valid warm-up, the Ki change marked, the caption says what happened since
   assert.strictEqual(c._el.learnv.querySelectorAll(".obar").length, 2);
   assert(c._el.learnv.querySelector(".mark small").textContent === "Ki 0.30 → 0.27");
   assert(t.includes("Since Ki 0.30 → 0.27: 1 warm-up, average overshoot 0.1° (before: 0.3°)."), t);
   // Nights: only valid nights with an error; the caption has the average and the worst
   assert.strictEqual(c._el.learnv.querySelectorAll(".dot.night").length, 2);
-  assert(t.includes("Average error 0.3°, inside the 0.3° target. Worst night 0.4°."), t);
+  assert(t.includes("Average error 0.3°, inside the 0.3° target. Worst night 0.4°. Above 0: ended warmer"), t);
+  // Dates under the dots instead of 1 and 30; the last one stands under the last dot
+  const nightTicks = [...c._el.learnv.querySelectorAll(".ticks")][2].querySelectorAll("span");
+  assert.strictEqual(nightTicks.length, 2);
+  assert(nightTicks[1].style.marginRight.endsWith("%"));
+  assert(!/^1$/.test(nightTicks[0].textContent));
   assert(t.includes("2 of 30 nights"));
   // Heating curve: points with the fitted line
   assert.strictEqual(c._el.learnv.querySelectorAll(".dot.curve").length, 3);
+  const curveBox = c._el.learnv.querySelector(".dot.curve").parentNode;
   assert(c._el.learnv.querySelector("path.fit"));
-  assert(t.includes("Flow temperature the room holds at 5° outside"), t);
+  assert(curveBox.lastChild.tagName === "svg", "the fitted line is drawn over the dots");
+  assert(t.includes("Heating curve: flow °C"));
+  assert(t.includes("Estimated flow temperature the room holds at 5° outside"), t);
   assert(t.includes("Living Room: 2 bands fitted") === false);
+  // Overshoot: two rooms, so a legend with a colour each and a line at 0
+  assert(c._el.learnv.querySelector(".obar").style.cssText.includes("--c"));
+  assert(c._el.learnv.querySelectorAll(".lplot .zero").length >= 2);
+  // What it learned: the coast as a table per room, not the text
+  const holdBox = c._el.learnv.querySelector(".lhold");
+  assert(holdBox.textContent.startsWith("Living Room, 5 top-ups"), holdBox.textContent);
+  same([...holdBox.querySelectorAll(".ltable span")].map((x) => x.textContent).slice(4, 12), [
+    "before 10:00",
+    "0.25°",
+    "3",
+    "0.15°",
+    "after 15:00",
+    "0.77°",
+    "2",
+    "",
+  ]);
+  assert(!t.includes("- Coast after top-ups"));
   // Same states: nothing fetched or drawn again; a tap opens the sensor
   c.hass = h;
   assert.strictEqual(h.ws.length, 4);
@@ -1782,6 +1876,118 @@ test("learning view: now, progress bars, graphs with a caption, what it learned"
   h.states["sensor.heating_night_prediction"] = st("learning", {});
   c.hass = h;
   assert(c._el.learnv.textContent.includes("Night model: learning"));
+});
+
+test("learning view: zoom the graphs like the boiler graph, the window survives a re-render (#464)", async () => {
+  const h = learnHass();
+  const c = render(h);
+  c.shadowRoot.querySelector('.tab[data-v="learning"]').click();
+  await new Promise((r) => setTimeout(r, 0));
+  const box = c._el.learnv;
+  const plot = (g) => {
+    const el = box.querySelector(`.lplot[data-zg="${g}"]`);
+    el.getBoundingClientRect = () => ({ left: 0, width: 100, top: 0, height: 150 });
+    return el;
+  };
+  const ptr = (el, type, x) => el.dispatchEvent(new w.MouseEvent(type, { clientX: x, bubbles: true }));
+  assert(box.textContent.includes("Drag across the chart to zoom in"));
+  assert(!box.querySelector(".bzoom"), "no zoom bar before zooming");
+  const [f0, f1] = c._learnRanges.warm.full;
+  const width = f1 - f0;
+  const dotsIn = () => box.querySelectorAll(".lplot .dot[data-g=warm]").length;
+  assert.strictEqual(dotsIn(), 3);
+  // A short press on a dot is a tap: it shows the details, nothing zooms
+  let el = plot("warm");
+  const dot = box.querySelector(".dot[data-g=warm]");
+  ptr(el, "pointerdown", 40);
+  ptr(el, "pointerup", 42);
+  dot.click();
+  assert(box.querySelector('.ldetail[data-g="warm"]').textContent.includes("outside"));
+  assert(!c._learnZoom.warm);
+  // A drag to the first third zooms to it; a click at the end of a drag is swallowed
+  ptr(el, "pointerdown", 0);
+  ptr(el, "pointermove", 20);
+  assert.strictEqual(el.querySelector(".bsel").style.width, "20px");
+  ptr(el, "pointerup", 20);
+  same(c._learnZoom.warm, [f0, f0 + width * 0.2]);
+  assert(box.querySelector(".bzoom").textContent.includes("°"), box.querySelector(".bzoom").textContent);
+  assert(dotsIn() < 3);
+  // The window survives the re-render that follows every learning event
+  c._learnKey = null;
+  c._renderLearning(c._learningEntities());
+  same(c._learnZoom.warm, [f0, f0 + width * 0.2]);
+  assert(box.querySelector(".bzoom"));
+  // A drag that began on a dot doesn't open its details
+  const shown = box.querySelector('.ldetail[data-g="warm"]');
+  shown.textContent = "";
+  el = plot("warm");
+  ptr(el, "pointerdown", 10);
+  ptr(el, "pointermove", 60);
+  ptr(el, "pointerup", 60);
+  el.dispatchEvent(new w.MouseEvent("click", { bubbles: true, cancelable: true }));
+  assert.strictEqual(box.querySelector('.ldetail[data-g="warm"]').textContent, "");
+  // Pan, zoom out, ctrl + scroll, reset
+  const before = c._learnZoom.warm.slice();
+  box.querySelector('[data-zb="warm"] [data-z="right"]').click();
+  assert(c._learnZoom.warm[0] > before[0]);
+  box.querySelector('[data-zb="warm"] [data-z="out"]').click();
+  plot("warm").dispatchEvent(new w.WheelEvent("wheel", { deltaY: -1, clientX: 50, cancelable: true }));
+  const unchanged = c._learnZoom.warm.slice();
+  plot("warm").dispatchEvent(new w.WheelEvent("wheel", { deltaY: -1, ctrlKey: true, clientX: 50, cancelable: true }));
+  assert(c._learnZoom.warm[1] - c._learnZoom.warm[0] < unchanged[1] - unchanged[0]);
+  box.querySelector('[data-zb="warm"] [data-z="reset"]').click();
+  assert(!c._learnZoom.warm && !box.querySelector(".bzoom"));
+  // Never narrower than 2°
+  c._setLearnZoom("warm", [0, 0.1]);
+  assert(Math.abs(c._learnZoom.warm[1] - c._learnZoom.warm[0] - 2) < 1e-9);
+  c._setLearnZoom("warm", null);
+  // The heating curve has its own window
+  c._setLearnZoom("curve", [f0, f0 + 5]);
+  assert(!c._learnZoom.warm && c._learnZoom.curve);
+  assert.strictEqual(box.querySelectorAll(".bzoom").length, 1);
+  c._setLearnZoom("curve", null);
+  // The night graph zooms on whole nights (30 slots, at least 5), the bars on whole warm-ups
+  el = plot("night");
+  ptr(el, "pointerdown", 0);
+  ptr(el, "pointermove", 20);
+  ptr(el, "pointerup", 20);
+  same(c._learnZoom.night, [0, 6]);
+  assert.strictEqual(box.querySelectorAll(".dot.night").length, 2);
+  c._setLearnZoom("night", [10, 16]);
+  assert.strictEqual(box.querySelectorAll(".dot.night").length, 0);
+  assert(box.querySelector('[data-zb="night"]'));
+  c._setLearnZoom("night", null);
+  // Two bars are fewer than the narrowest window: nothing to zoom
+  c._setLearnZoom("over", [0, 1]);
+  assert(!c._learnZoom.over && !box.querySelector('[data-zb="over"]'));
+  // Without warm-ups the windows are gone
+  c._setLearnZoom("warm", [f0, f0 + 5]);
+  h.callWS = async () => ({ response: { records: [] } });
+  await c._fetchHistory(c._learningEntities());
+  same(c._learnZoom, {});
+});
+
+test("learning view: a full bar that isn't proven says why; one room names itself; hold falls back to its text", async () => {
+  const h = learnHass({ records: WARM_UPS.slice(0, 4) });
+  h.states["sensor.heating_learning_progress"] = st(1, {
+    features: 3,
+    gas: { proven: true, text: "30 days, steady" },
+    night: { proven: false, text: "Night model: 30 of 30 predicted nights, 0 of 1 outdoor bands confirmed" },
+    pid: { proven: false, text: "PID advice: 3 of 3 outdoor bands confirmed" },
+  });
+  h.states["sensor.heating_hold_profile"] = st(5, { text: "- Coast after top-ups: Living Room" });
+  const c = render(h);
+  c.shadowRoot.querySelector('.tab[data-v="learning"]').click();
+  await new Promise((r) => setTimeout(r, 0));
+  const bars = [...c._el.learnv.querySelectorAll(".lbar")];
+  assert(bars[1].classList.contains("stalled") && bars[2].classList.contains("stalled"));
+  assert(!bars[0].classList.contains("stalled"));
+  assert(bars[1].textContent.includes("Enough nights, not accurate enough yet"), bars[1].textContent);
+  assert(bars[2].textContent.includes("Enough data, not proven yet"), bars[2].textContent);
+  const t = c._el.learnv.textContent;
+  assert(t.includes("Overshoot per warm-up: Living Room"), t);
+  assert(!c._el.learnv.querySelector(".lhold"));
+  assert(t.includes("Coast after top-ups: Living Room"), t);
 });
 
 test("learning view: two systems on one device ask without an entry; errors and no records are said", async () => {
@@ -1977,6 +2183,15 @@ test("boiler view: one Floor pump band while any room's pump is on, with a legen
   const bars = c._el.boilv.querySelectorAll('i.pump[data-s="pump"]');
   assert.strictEqual(bars.length, 2);
   assert(c._el.boilv.querySelector('.lg[data-k="pump"]').textContent.includes("Floor pump"));
+  // Zoomed (#471), the band is placed in the same window as the flow lines and the flame
+  const { start } = c._boilerHist;
+  const at = (min) => start + (1440 - min) * 60000;
+  c._setBoilerView([at(80), at(40)]);
+  const zoomed = c._el.boilv.querySelectorAll('i.pump[data-s="pump"]');
+  assert.strictEqual(zoomed.length, 1);
+  assert(Math.abs(parseFloat(zoomed[0].style.left)) < 0.1, zoomed[0].style.left);
+  assert(Math.abs(parseFloat(zoomed[0].style.width) - 50) < 0.1, zoomed[0].style.width);
+  c._setBoilerView(null);
   c._el.boilv.querySelector('.lg[data-k="pump"]').click();
   assert(c._el.boilv.classList.contains("off-pump"));
   // Pumps that never ran, or rooms without one: no band, no legend item

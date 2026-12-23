@@ -199,6 +199,12 @@ ${Object.values(COLORS)
   .lbar .trk { height: 8px; border-radius: 4px; background: var(--hc-soft); overflow: hidden; }
   .lbar .trk b { display: block; height: 100%; border-radius: 4px; background: var(--hc-accent); }
   .lbar.proven .trk b { background: var(--success-color, #43a047); }
+  .lbar.stalled .trk b { background: var(--warning-color, #ffa726); }
+  .lbar .lnote { grid-column: 1 / -1; font-style: normal; font-size: 12px; color: var(--secondary-text-color); margin-top: -4px; }
+  .lhold { cursor: pointer; font-size: 13px; }
+  .ltable { display: grid; grid-template-columns: 1.6fr 1fr 1fr 1.4fr; gap: 2px 8px; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .ltable span:nth-child(4n+1) { color: var(--secondary-text-color); }
+  .ltable span:nth-child(-n+4) { color: var(--secondary-text-color); font-size: 11px; }
   .lplot { cursor: default; }
   .lplot svg { pointer-events: none; }
   .lplot .band { position: absolute; top: 0; bottom: 0; }
@@ -210,11 +216,11 @@ ${Object.values(COLORS)
   .lplot .dot.night { --c: ${PALETTE[0]}; }
   .lplot .dot.curve { --c: var(--hc-fire); }
   .lplot path.mdl { stroke: var(--primary-text-color); stroke-width: 2; stroke-dasharray: 5 4; }
-  .lplot path.fit { stroke: var(--hc-fire); stroke-width: 2; }
+  .lplot path.fit { stroke: var(--hc-fire); stroke-width: 3; }
   .lplot .steady { position: absolute; left: 0; right: 0; background: color-mix(in srgb, var(--success-color, #43a047) 16%, transparent); }
   .lplot .steady small { left: 6px; bottom: 2px; color: var(--success-color, #43a047); }
   .lplot .zero { position: absolute; left: 0; right: 0; border-top: 1px solid var(--divider-color, rgba(127,127,127,.4)); }
-  .lplot .obar { position: absolute; padding: 0; border: 0; border-radius: 2px; background: var(--hc-accent); opacity: .75; cursor: pointer; }
+  .lplot .obar { position: absolute; padding: 0; border: 0; border-radius: 2px; background: var(--c, var(--hc-accent)); opacity: .75; cursor: pointer; }
   .lplot .mark { position: absolute; top: 0; bottom: 0; border-left: 1px dashed var(--hc-accent); }
   .lplot .mark small { top: 2px; right: 4px; color: var(--hc-accent); }
   .lplot .tocome { position: absolute; top: 0; bottom: 0; right: 0; }

@@ -70,7 +70,10 @@ What is in it
   learning files from the export's days.
 - samples: the minute samples of each warm-up and top-up in those days: room
   temperature and target, flow and return temperature, burner and hot water,
-  outdoor temperature, and every room's temperature and target.
+  outdoor temperature, and every room's temperature and target. When the
+  boiler's central heating active sensor is set, also whether the boiler's
+  circulation pump was running (ch_active); older samples and houses without
+  that sensor do not have the field.
 
 What is taken out
 - Room names, areas and entity IDs: rooms are room_1, room_2 and so on.
@@ -257,7 +260,11 @@ async def async_export_and_notify(runner: LearningRunner, days: int, house: dict
         path=result["path"], warm_ups=result["warm_ups"], issue_url=result["issue_url"]
     )
     if download:
-        message += "\n\n" + texts.get(f"{key}.export_download.message", "{url}").format(url=download)
+        # An HTML link, not markdown: HA's frontend only leaves a link to the browser when it has a
+        # target (#457). hassfest forbids HTML in translations, so only the label comes from there.
+        label = texts.get(f"{key}.export_download_label.message", "Download the file")
+        link = f'<a href="{download}" target="_blank">{label}</a>'
+        message += "\n\n" + texts.get(f"{key}.export_download.message", "{link}").format(link=link)
     persistent_notification.async_create(
         hass,
         message,
