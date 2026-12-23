@@ -118,6 +118,8 @@ class WinnerSensor(_SystemSensor):
             "valves_closed": ctl.valve_guard.stopped,
             # What the card's Boiler view draws when its own options are not set (#343)
             "boiler_entities": ctl.boiler_entities(),
+            # The overview card (#411): an on/off source shows On or Off
+            "heat_source": ctl.heat_source(),
         }
 
 

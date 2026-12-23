@@ -6,6 +6,8 @@ Formerly called Heating Control Card. The card type stays `custom:heating-contro
 
 <p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card.png" alt="Cloudless Thermostat Card" width="412"></p>
 
+For the whole system on one screen, see the [Cloudless Overview Card](overview-card.md).
+
 ## When you want it
 
 On any dashboard where you want to see or change the heating. It ships with the integration: no separate install.

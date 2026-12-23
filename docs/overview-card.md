@@ -1,0 +1,64 @@
+# Cloudless Overview Card
+
+**In one sentence:** the whole system on one screen: the boiler, every room with its sensors and valves, and why each room is heating or not.
+
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/overview-card.png" alt="Overview card: the boiler heating at 25 % on the left, the Attic driving it, the Living Room heating along and three rooms that reached their target" width="820"></p>
+
+## When you want it
+
+On a wall tablet or a desktop, to see at a glance what the heating does, or to find out why a room is (not) warm. It shows the state of this moment; for history, schedules and learning, use the [Cloudless Thermostat Card](card.md).
+
+## How to turn it on
+
+It comes with the integration, in the same file as the other card. Reload the browser once after updating, then:
+
+1. On your dashboard, open **Edit dashboard** and add a view with the **+** next to the views.
+2. Set its **View type** to **Panel (single card)**, so the card fills the screen.
+3. Add the **Cloudless Overview Card**.
+
+```yaml
+type: custom:cloudless-overview-card
+```
+
+It also works in an ordinary view, and on a phone everything stands below each other.
+
+## Settings
+
+None are needed: the card finds the rooms and their devices by itself, and takes the boiler entities from the integration's [learning page](learning.md) or the DIYLess telemetry. To point it at other entities, it has the same options as the other card ([Settings](card.md#settings)): `title`, `thermostats`, `boiler`, `hot_water`, `flame`, `modulation`, `ch_enabled`, `fault`, `pressure`, `pressure_min`, `pressure_max`, `water_flow`, `flow_temp`, `return_temp`, `flow_setpoint` and `colors`, plus:
+
+| Option | Default |
+|---|---|
+| `outdoor` | The outdoor temperature on the learning page. A temperature sensor or a weather entity |
+| `flow_limit` | The boiler's maximum flow temperature on the learning page |
+
+Set an entity option to `null` to leave that part out.
+
+## What you see on the card
+
+**On top** is the same status line as on the other card, with a few facts next to it: outdoor temperature, water pressure, tap water while it flows, how many rooms ask for heat, and who controls the boiler (**Boiler PID**: the boiler's own thermostat, **Flow PID**: [Flow from the integration](how-it-works.md), **On/off**: a switch).
+
+**The boiler:** a flame that grows with the modulation and turns amber for hot water, what the boiler does (heating, pumping, hot water, fault), modulation, flow and return temperature with the difference, the flow asked for or the flow limit, and whether it is condensing (return below 55 °C while it burns). When the burner is off, only the outline of the flame is left.
+
+**A tile per room:** temperature and target, its [role](rooms.md#what-you-see-on-the-card), how far it is below target (the bar is full at 2° short), what the schedule does, and the room's devices: temperature sensor, each radiator valve with its own reading and how far it is open, windows and the floor pump. A battery at 20 % or lower shows in amber. With Flow from the integration, each room also shows the water temperature it asks for.
+
+The orange border is the room that drives the boiler; a dashed border is a room that heats along.
+
+**Tap a number** to open its entity. **Tap a room** for its window:
+
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/overview-card-room.png" alt="Room window of the Living Room: target 19°, 0.6° short, asks for heat, water 42° in and 31° out, with the same in words, its devices and its settings" width="620"></p>
+
+It explains the room in four steps (its target and why, what it needs, what it asks for, and the water that flows through it), then the same in plain words. With the learning features on, it also shows the room's heat pump readiness. **Schedule** opens the schedule editor, **History** the history of the room and its devices, and **Edit room** the integration's page with the settings of every room (administrators only).
+
+## Common questions
+
+**A value is missing.** The card leaves out what it has no entity for. Fill in the boiler entities on the learning page, or in the card's settings.
+
+**The boiler only says On or Off.** There is no flame or central heating sensor, so the card shows the heat source's own state.
+
+**A valve shows no percentage.** Many radiator valves only say whether they are heating: the card then shows *open* or *closed*. A valve that says neither shows only its temperature.
+
+**Why is every room's water temperature the same?** It is measured at the boiler. The card doesn't guess temperatures it can't measure.
+
+**Is it a floor plan?** No, a diagram: the integration doesn't know how your house is laid out.
+
+**The flame stands still.** Your device asks for reduced motion, and the card respects that.

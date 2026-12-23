@@ -2240,6 +2240,16 @@ async def test_entry_from_a_newer_version_is_left_alone(hass: HomeAssistant) -> 
     assert entry.state is ConfigEntryState.MIGRATION_ERROR
 
 
+async def test_heat_source_for_the_overview_card(hass: HomeAssistant) -> None:
+    """The overview card shows the heat source's own state when there are no boiler sensors (#411)."""
+    entry = await _setup(hass, EXP)
+    attrs = hass.states.get("sensor.heating_winning_room").attributes
+    assert attrs["heat_source"] == {
+        "type": entry.data["heat_source_type"],
+        "entity": entry.data["heat_source_entity"],
+    }
+
+
 async def test_boiler_entities_for_the_card(hass: HomeAssistant) -> None:
     """The Boiler view's flow, return and flow setpoint, from what the integration knows (#343)."""
     entry = await _setup(
@@ -2256,6 +2266,10 @@ async def test_boiler_entities_for_the_card(hass: HomeAssistant) -> None:
         "flow_temp": "sensor.flow",
         "return_temp": "sensor.return",
         "flow_setpoint": "sensor.flow_request",
+        "boiler": "binary_sensor.ch_active",
+        "hot_water": "binary_sensor.dhw",
+        "flame": "binary_sensor.flame",
+        "outdoor": "sensor.outdoor",
     }
     ctl = entry.runtime_data
     settings = ctl.settings

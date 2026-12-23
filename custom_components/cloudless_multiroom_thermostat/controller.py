@@ -76,7 +76,12 @@ from .const import (
     CONF_HEAT_SOURCE_ENTITY,
     CONF_HEAT_SOURCE_TYPE,
     CONF_HYSTERESIS,
+    CONF_LEARN_CH_ACTIVE,
+    CONF_LEARN_DHW,
+    CONF_LEARN_FLAME,
     CONF_LEARN_FLOW_REQUEST,
+    CONF_LEARN_MAX_CH,
+    CONF_LEARN_OUTDOOR,
     CONF_LEARN_RETURN,
     CONF_LEARN_WATER,
     CONF_MAX_TEMP,
@@ -452,7 +457,7 @@ class HeatingController:
         return self.winner.room_id
 
     def boiler_entities(self) -> dict[str, str]:
-        """The flow, return and flow setpoint entities the integration knows, for the card's Boiler view (#343).
+        """The boiler entities the integration knows, for the card's Boiler view (#343) and the overview card (#411).
 
         From the learning page (an empty field falls back to the DIYLess telemetry)
         and the flow setpoint of Flow from the integration. A climate flow setpoint
@@ -471,8 +476,21 @@ class HeatingController:
             "flow_temp": learned(CONF_LEARN_WATER),
             "return_temp": learned(CONF_LEARN_RETURN),
             "flow_setpoint": setpoint or learned(CONF_LEARN_FLOW_REQUEST),
+            # The overview card (#411) also runs without a card configuration
+            "boiler": learned(CONF_LEARN_CH_ACTIVE),
+            "hot_water": learned(CONF_LEARN_DHW),
+            "flame": learned(CONF_LEARN_FLAME),
+            "flow_limit": learned(CONF_LEARN_MAX_CH),
+            "outdoor": learned(CONF_LEARN_OUTDOOR),
         }
         return {key: str(entity_id) for key, entity_id in found.items() if entity_id}
+
+    def heat_source(self) -> dict[str, str | None]:
+        """The heat source's type and entity, for the overview card (#411)."""
+        return {
+            "type": self.settings.get(CONF_HEAT_SOURCE_TYPE),
+            "entity": self.settings.get(CONF_HEAT_SOURCE_ENTITY),
+        }
 
     def role(self, room: Room) -> str:
         """Role in the two-tier model, for the card and hvac_action."""

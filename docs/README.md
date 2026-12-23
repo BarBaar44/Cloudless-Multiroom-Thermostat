@@ -11,6 +11,7 @@
 | [Away](away.md) | What happens when everybody leaves |
 | [Windows](windows.md) | Open window detection per room |
 | [Cloudless Thermostat Card](card.md) | The dashboard card and its options |
+| [Cloudless Overview Card](overview-card.md) | The whole system on one screen, and why each room is heating |
 | [Learning features](learning.md) | Optional features that learn how your house heats |
 | [Share your learning data](share-learning-data.md) | Send anonymized data when something needs improving, step by step |
 | [Hardware](hardware.md) | Heat sources, DIYLess, `thermostat.yaml`, TRVs and sensors |
