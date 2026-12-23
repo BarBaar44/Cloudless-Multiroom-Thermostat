@@ -1878,6 +1878,95 @@ test("learning view: now, progress bars, graphs with a caption, what it learned"
   assert(c._el.learnv.textContent.includes("Night model: learning"));
 });
 
+test("learning view: zoom the graphs like the boiler graph, the window survives a re-render (#464)", async () => {
+  const h = learnHass();
+  const c = render(h);
+  c.shadowRoot.querySelector('.tab[data-v="learning"]').click();
+  await new Promise((r) => setTimeout(r, 0));
+  const box = c._el.learnv;
+  const plot = (g) => {
+    const el = box.querySelector(`.lplot[data-zg="${g}"]`);
+    el.getBoundingClientRect = () => ({ left: 0, width: 100, top: 0, height: 150 });
+    return el;
+  };
+  const ptr = (el, type, x) => el.dispatchEvent(new w.MouseEvent(type, { clientX: x, bubbles: true }));
+  assert(box.textContent.includes("Drag across the chart to zoom in"));
+  assert(!box.querySelector(".bzoom"), "no zoom bar before zooming");
+  const [f0, f1] = c._learnRanges.warm.full;
+  const width = f1 - f0;
+  const dotsIn = () => box.querySelectorAll(".lplot .dot[data-g=warm]").length;
+  assert.strictEqual(dotsIn(), 3);
+  // A short press on a dot is a tap: it shows the details, nothing zooms
+  let el = plot("warm");
+  const dot = box.querySelector(".dot[data-g=warm]");
+  ptr(el, "pointerdown", 40);
+  ptr(el, "pointerup", 42);
+  dot.click();
+  assert(box.querySelector('.ldetail[data-g="warm"]').textContent.includes("outside"));
+  assert(!c._learnZoom.warm);
+  // A drag to the first third zooms to it; a click at the end of a drag is swallowed
+  ptr(el, "pointerdown", 0);
+  ptr(el, "pointermove", 20);
+  assert.strictEqual(el.querySelector(".bsel").style.width, "20px");
+  ptr(el, "pointerup", 20);
+  same(c._learnZoom.warm, [f0, f0 + width * 0.2]);
+  assert(box.querySelector(".bzoom").textContent.includes("°"), box.querySelector(".bzoom").textContent);
+  assert(dotsIn() < 3);
+  // The window survives the re-render that follows every learning event
+  c._learnKey = null;
+  c._renderLearning(c._learningEntities());
+  same(c._learnZoom.warm, [f0, f0 + width * 0.2]);
+  assert(box.querySelector(".bzoom"));
+  // A drag that began on a dot doesn't open its details
+  const shown = box.querySelector('.ldetail[data-g="warm"]');
+  shown.textContent = "";
+  el = plot("warm");
+  ptr(el, "pointerdown", 10);
+  ptr(el, "pointermove", 60);
+  ptr(el, "pointerup", 60);
+  el.dispatchEvent(new w.MouseEvent("click", { bubbles: true, cancelable: true }));
+  assert.strictEqual(box.querySelector('.ldetail[data-g="warm"]').textContent, "");
+  // Pan, zoom out, ctrl + scroll, reset
+  const before = c._learnZoom.warm.slice();
+  box.querySelector('[data-zb="warm"] [data-z="right"]').click();
+  assert(c._learnZoom.warm[0] > before[0]);
+  box.querySelector('[data-zb="warm"] [data-z="out"]').click();
+  plot("warm").dispatchEvent(new w.WheelEvent("wheel", { deltaY: -1, clientX: 50, cancelable: true }));
+  const unchanged = c._learnZoom.warm.slice();
+  plot("warm").dispatchEvent(new w.WheelEvent("wheel", { deltaY: -1, ctrlKey: true, clientX: 50, cancelable: true }));
+  assert(c._learnZoom.warm[1] - c._learnZoom.warm[0] < unchanged[1] - unchanged[0]);
+  box.querySelector('[data-zb="warm"] [data-z="reset"]').click();
+  assert(!c._learnZoom.warm && !box.querySelector(".bzoom"));
+  // Never narrower than 2°
+  c._setLearnZoom("warm", [0, 0.1]);
+  assert(Math.abs(c._learnZoom.warm[1] - c._learnZoom.warm[0] - 2) < 1e-9);
+  c._setLearnZoom("warm", null);
+  // The heating curve has its own window
+  c._setLearnZoom("curve", [f0, f0 + 5]);
+  assert(!c._learnZoom.warm && c._learnZoom.curve);
+  assert.strictEqual(box.querySelectorAll(".bzoom").length, 1);
+  c._setLearnZoom("curve", null);
+  // The night graph zooms on whole nights (30 slots, at least 5), the bars on whole warm-ups
+  el = plot("night");
+  ptr(el, "pointerdown", 0);
+  ptr(el, "pointermove", 20);
+  ptr(el, "pointerup", 20);
+  same(c._learnZoom.night, [0, 6]);
+  assert.strictEqual(box.querySelectorAll(".dot.night").length, 2);
+  c._setLearnZoom("night", [10, 16]);
+  assert.strictEqual(box.querySelectorAll(".dot.night").length, 0);
+  assert(box.querySelector('[data-zb="night"]'));
+  c._setLearnZoom("night", null);
+  // Two bars are fewer than the narrowest window: nothing to zoom
+  c._setLearnZoom("over", [0, 1]);
+  assert(!c._learnZoom.over && !box.querySelector('[data-zb="over"]'));
+  // Without warm-ups the windows are gone
+  c._setLearnZoom("warm", [f0, f0 + 5]);
+  h.callWS = async () => ({ response: { records: [] } });
+  await c._fetchHistory(c._learningEntities());
+  same(c._learnZoom, {});
+});
+
 test("learning view: a full bar that isn't proven says why; one room names itself; hold falls back to its text", async () => {
   const h = learnHass({ records: WARM_UPS.slice(0, 4) });
   h.states["sensor.heating_learning_progress"] = st(1, {
