@@ -669,6 +669,183 @@ test("house layout: rows follow the width, one room per row on a phone", () => {
   assert.strictEqual(counts().length, 5, "hidden: nothing changes");
 });
 
+/* Pipes (#412). jsdom has no layout, so these are the places of a small one: tiles 300 wide in two columns,
+   rows 200 apart. */
+function withPlaces(c, single = false) {
+  const root = c.shadowRoot;
+  const rect = (left, top, width, height) => ({ left, top, right: left + width, bottom: top + height });
+  const put = (el, r) => (el.getBoundingClientRect = () => r);
+  put($(c, "sys"), rect(0, 0, 900, 900));
+  put($(c, "oboiler"), rect(0, 0, 220, 300));
+  const rows = root.querySelectorAll(".orow");
+  if (rows.length) {
+    put(root.querySelector(".ofloor"), rect(14, 0, 870, 180));
+    put($(c, "bstate"), rect(80, 80, 60, 20));
+    rows.forEach((row, i) => [...row.children].forEach((el, k) => put(el, rect(60 + 400 * k, 200 * i, 390, 170))));
+    root.querySelectorAll(".oslab").forEach((el, i) => put(el, rect(14, 200 * i + 178, 870, 22)));
+  } else {
+    put($(c, "rooms"), rect(240, 0, 660, 900));
+    Object.defineProperty($(c, "rooms"), "clientWidth", { value: single ? 400 : 660, configurable: true });
+    const col = single ? 1 : 2;
+    [...root.querySelectorAll(".otile")].forEach((el, i) =>
+      put(el, rect(270 + 310 * (i % col), 46 + 200 * Math.floor(i / col), 300, 150)),
+    );
+  }
+  c.hass = { ...c.hass };
+  return c;
+}
+const pipes = (c, sel = "i") => [...c.shadowRoot.querySelectorAll(`.opipes ${sel}`)];
+const box = (el) => ["left", "top", "width", "height"].map((k) => parseInt(el.style[k], 10) || 0);
+const tiled = (h) => withPlaces(render(h, { layout: "tiles" }));
+
+test("pipes in the tiles: water up to the last room it flows to, grey beyond", () => {
+  const c = tiled(fullHouse()); // Living Room and Office flow; the Hallway's pump is off, the Attic's TRV is gone
+  const order = [...c.shadowRoot.querySelectorAll(".otile")].map((x) => x.dataset.room);
+  assert.deepStrictEqual(order, [ATTIC, HALL, LIVING, OFFICE]);
+  assert(c._pipes.className.includes("s-hot") && c._pipes.className.includes("r-mild"), c._pipes.className);
+  // Row 1: from the boiler's side to the shaft, then on to the Attic (an unknown valve counts as open)
+  const main = pipes(c, "i.supply.h.on").map(box);
+  assert.deepStrictEqual(main[0], [220, 16, 81, 0], "to the Attic's riser");
+  assert.deepStrictEqual(pipes(c, "i.supply.h:not(.on)").map(box), [[296, 16, 315, 0]], "on to the Hallway");
+  assert.deepStrictEqual(pipes(c, "i.supply.v:not(.on)").map(box), [[606, 16, 0, 30]], "the Hallway's riser");
+  // The shaft goes down to row 2, the return lies 9 px next to it
+  assert(
+    pipes(c, "i.supply.v.on")
+      .map(box)
+      .some((x) => String(x) === "244,16,0,205"),
+  );
+  assert(
+    pipes(c, "i.return.v.on")
+      .map(box)
+      .some((x) => String(x) === "253,25,0,205"),
+  );
+  assert.deepStrictEqual(pipes(c, "span").map(text), ["Flow 52°", "Return 42°"]);
+  assert.strictEqual(c._pipes.getAttribute("aria-hidden"), "true");
+  assert.strictEqual(pipes(c, ".oheater").length, 0);
+});
+
+test("pipes: the return runs back to the boiler", () => {
+  const c = tiled(fullHouse());
+  assert(pipes(c, "i.supply.h.on").every((x) => !x.classList.contains("back")));
+  assert(pipes(c, "i.return.h.on").every((x) => x.classList.contains("back")));
+});
+
+test("pipes stand still for hot water, a fault, an idle or an offline boiler", () => {
+  const cases = {
+    "hot water": { "binary_sensor.dhw": st("on") },
+    fault: { "binary_sensor.fault": st("on") },
+    idle: { "binary_sensor.ch": st("off"), "binary_sensor.flame": st("off") },
+    offline: { "binary_sensor.ch": st("unavailable") },
+  };
+  for (const [name, states] of Object.entries(cases)) {
+    const h = fullHouse();
+    Object.assign(h.states, states);
+    const c = tiled(h);
+    assert(pipes(c).length > 0, name);
+    assert.strictEqual(pipes(c, ".on").length, 0, name);
+  }
+});
+
+test("pipes follow the valves: closed at 10 % or lower, and the floor pump", () => {
+  const h = fullHouse();
+  h.states["climate.trv_a"].attributes.valve_position = 10;
+  const c = tiled(h);
+  const riser = (left) => pipes(c, "i.supply.v").find((x) => String(box(x).slice(0, 2)) === `${left},216`);
+  assert(!riser(296).classList.contains("on"), "both Living Room valves are closed");
+  h.states["climate.trv_a"] = st("heat", { valve_position: 11 });
+  h.states["switch.pump"] = st("on");
+  c.hass = { ...h };
+  assert(riser(296).classList.contains("on"));
+  assert.strictEqual(pipes(c, "i:not(.on)").length, 0, "with the Hallway's pump on, water flows everywhere");
+});
+
+test("pipe colours: the bands, and grey without sensors", () => {
+  const h = fullHouse();
+  const c = tiled(h);
+  for (const [t, band] of [
+    [29.9, "cool"],
+    [30, "mild"],
+    [45, "mild"],
+    [45.1, "hot"],
+    ["unavailable", "unknown"],
+  ]) {
+    h.states["sensor.flow"] = st(t);
+    c.hass = { ...h };
+    assert(c._pipes.classList.contains(`s-${band}`), `${t}: ${c._pipes.className}`);
+  }
+  assert(text($(c, "legend")).startsWith("Above 45°30 to 45°Below 30°"));
+  const m = tiled(minimalHouse());
+  assert(m._pipes.classList.contains("s-unknown") && m._pipes.classList.contains("r-unknown"));
+  assert(pipes(m, "i.on").length > 0, "a switch that is on still sends water");
+  assert.strictEqual(pipes(m, "span").length, 0, "no temperatures to name");
+  assert.strictEqual(text($(m, "legend")), "Stripes: water flowsNo flow");
+  const none = fullHouse();
+  for (const id of [LIVING, OFFICE, HALL, ATTIC]) delete none.states[id];
+  for (const id of [LIVING, OFFICE, HALL, ATTIC]) delete none.entities[id];
+  const e = render(none);
+  assert.strictEqual(text($(e, "legend")) + pipes(e).length, "0", "no rooms, no pipes");
+});
+
+test("one tile per row: a branch into the side of each tile", () => {
+  const c = withPlaces(render(fullHouse(), { layout: "tiles" }), true);
+  assert($(c, "sys").classList.contains("single"));
+  assert.deepStrictEqual(box(pipes(c, "i.supply.h.on")[0]), [220, 68, 50, 0], "from the boiler into the first tile");
+  assert.strictEqual(pipes(c, "span").length, 0);
+  // The boiler above the tiles: its pipe comes down from it
+  $(c, "oboiler").getBoundingClientRect = () => ({ left: 0, right: 900, top: -340, bottom: -40 });
+  c.hass = { ...c.hass };
+  assert.deepStrictEqual(pipes(c, "i.supply.v.on").map(box)[0], [244, -40, 0, 113]);
+});
+
+test("pipes in the house: through the floors, a shaft on the left, a radiator per room", () => {
+  w.localStorage.clear();
+  const h = withFloors(fullHouse());
+  const c = render(h);
+  resize(c, 1200);
+  withPlaces(c); // [boiler, Attic], [Hallway, Office], [Living Room]
+  assert.strictEqual(pipes(c, ".oheater").length, 4, "none for the boiler");
+  assert.strictEqual(pipes(c, ".oheater.loop").length, 1, "the Hallway has a floor pump");
+  assert.strictEqual(pipes(c, ".oheater.on").length, 3);
+  const wet = pipes(c, "i.supply.on").map((x) => String(box(x)));
+  assert(wet.includes("103,104,0,83"), `down from the boiler: ${wet.join(" ")}`);
+  assert(wet.includes("40,182,68,0"), "to the shaft");
+  assert(wet.includes("40,182,0,405"), "down the shaft to the ground floor");
+  assert(wet.includes("40,582,351,0"), "to the Living Room");
+  assert.strictEqual(pipes(c, "i.supply.v:not(.on)").length, 1, "only the Hallway's own pipe is dry");
+  $(c, "layout").click();
+  assert.strictEqual(pipes(c, ".oheater").length, 0, "the tiles have no radiators");
+  $(c, "layout").click();
+  assert.strictEqual(pipes(c, ".oheater").length, 4);
+});
+
+test("pipes are measured only after a change of size or layout", () => {
+  const seen = { observed: new Set(), run: null };
+  w.ResizeObserver = class {
+    constructor(run) {
+      seen.run = run;
+    }
+    observe(el) {
+      seen.observed.add(el);
+    }
+    disconnect() {
+      seen.observed.clear();
+    }
+  };
+  const c = render(fullHouse(), { layout: "tiles" });
+  delete w.ResizeObserver;
+  assert.strictEqual(seen.observed.size, 6, "the whole, the boiler and four tiles");
+  let count = 0;
+  $(c, "sys").getBoundingClientRect = () => {
+    count++;
+    return { left: 0, top: 0, right: 900, bottom: 900 };
+  };
+  c.hass = { ...c.hass };
+  assert.strictEqual(count, 0, "a new state measures nothing");
+  Object.defineProperty($(c, "sys"), "clientWidth", { value: 900, configurable: true });
+  seen.run();
+  assert.strictEqual(count, 1);
+});
+
 test("the layout switch is remembered on this device, until the card's setting changes", () => {
   w.localStorage.clear();
   const plain = render(fullHouse());

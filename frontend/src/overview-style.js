@@ -2,7 +2,8 @@ import { STYLE } from "./style.js";
 
 // Style of the overview card (#411): the style both cards share, then its own.
 export const OVERVIEW_STYLE = `${STYLE}
-  :host { display: block; --ov-along: color-mix(in srgb, var(--hc-heat) 65%, transparent); --ov-line: var(--divider-color, rgba(127,127,127,.3)); --ov-pump: var(--info-color, #039be5); --ov-ok: var(--success-color, #43a047); --ov-warn: var(--warning-color, #ffa726); }
+  :host { display: block; --ov-along: color-mix(in srgb, var(--hc-heat) 65%, transparent); --ov-line: var(--divider-color, rgba(127,127,127,.3)); --ov-pump: var(--info-color, #039be5); --ov-ok: var(--success-color, #43a047); --ov-warn: var(--warning-color, #ffa726);
+    --ov-hot: #f4511e; --ov-mild: #f9a01b; --ov-cool: #2f9be6; --ov-unknown: var(--secondary-text-color, #888); --ov-dry: color-mix(in srgb, var(--secondary-text-color, #888) 70%, var(--ha-card-background, var(--card-background-color, #fff))); }
   /* As a panel of its own (no dashboard around it) the card fills the screen */
   :host([panel]) { min-height: 100vh; box-sizing: border-box; padding: 12px; background: var(--primary-background-color); color: var(--primary-text-color); }
   ha-card.ov { padding: 20px 24px 24px; gap: 20px; font-size: 14px; line-height: 1.35; color: var(--primary-text-color); }
@@ -22,7 +23,7 @@ export const OVERVIEW_STYLE = `${STYLE}
   .ofact.bad { outline: 2px solid var(--hc-warn); }
   .ofact.bad b { color: var(--hc-warn); }
 
-  .osys { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 20px; align-items: start; }
+  .osys { position: relative; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 20px; align-items: start; }
   .oboiler { padding: 14px; border-radius: 14px; background: var(--hc-soft); border: 2px solid transparent; }
   .fault .oboiler { border-color: var(--hc-err); }
   .oboiler h2 { margin: 0 0 8px; font-size: 15px; display: flex; justify-content: space-between; gap: 8px; }
@@ -134,8 +135,8 @@ export const OVERVIEW_STYLE = `${STYLE}
     --side: 8px; --shaft: 44px; --slope: 12%; position: relative; margin: 0 14px; }
   .ofloor { position: relative; border: solid var(--wall); border-width: 0 var(--side); background: var(--loft); }
   .orow { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 8px; padding: 8px 8px 8px var(--shaft); }
-  .oslab { height: 12px; background: var(--slab); }
-  .oslab.inner { height: 0; }
+  .oslab { height: 22px; background: var(--slab); }
+  .oslab.inner { border: solid var(--wall); border-width: 0 var(--side); background: var(--loft); }
   .oground { height: 10px; margin: 0 -14px; border-radius: 3px; background: color-mix(in srgb, #6b9a55 70%, var(--o-back)); }
   .ofname { position: absolute; left: 6px; top: 10px; bottom: 10px; width: 16px; writing-mode: vertical-rl; transform: rotate(180deg); text-align: center; font-size: 11px; line-height: 16px; letter-spacing: .06em; text-transform: uppercase; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
@@ -181,12 +182,58 @@ export const OVERVIEW_STYLE = `${STYLE}
   .oloose p { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; color: var(--secondary-text-color); --mdc-icon-size: 18px; }
   .oloose .orooms:not(:empty) { margin-top: 10px; }
   .oloose .orooms.wide { grid-template-columns: repeat(auto-fit, minmax(470px, 1fr)); }
+  /* The radiator's place at the bottom of a room, and the boiler's pipe under its state */
+  .ohouse .otile { padding-bottom: 32px; }
+  .ohouse .ostate { align-self: start; }
   .olink { display: inline; padding: 4px 0; background: none; color: var(--hc-accent); font-weight: 600; }
-  .ohouse.narrow { --side: 5px; --shaft: 32px; margin: 0 6px; }
+  .ohouse.narrow { --side: 5px; --shaft: 44px; margin: 0 6px; }
   .narrow .oground, .narrow .oroof { margin: 0 -6px; }
   .narrow .oroof { height: 72px; }
   .narrow .ofname { left: 4px; }
   @media (prefers-reduced-motion: reduce) { .burning .ochimney i, .dhw .ochimney i { animation: none; } }
+
+  /* Pipes (#412), drawn over both layouts by overview-pipes.js. The stripes are a wider layer that only
+     moves by transform inside its pipe, so nothing is painted again: light enough for a wall tablet. */
+  .osys:not(.house) .orooms { padding: 46px 0 0 30px; row-gap: 48px; }
+  .osys.single:not(.house) .orooms { padding-top: 0; row-gap: 18px; }
+  .opipes { position: absolute; inset: 0; pointer-events: none; }
+  .opipes > * { position: absolute; }
+  .opipes i { overflow: hidden; border-radius: 2px; background: var(--ov-dry); }
+  .opipes .h { height: 5px; }
+  .opipes .v { width: 5px; }
+  .opipes.s-hot { --supply: var(--ov-hot); }
+  .opipes.s-mild { --supply: var(--ov-mild); }
+  .opipes.s-cool { --supply: var(--ov-cool); }
+  .opipes.s-unknown { --supply: var(--ov-unknown); }
+  .opipes.r-hot { --return: var(--ov-hot); }
+  .opipes.r-mild { --return: var(--ov-mild); }
+  .opipes.r-cool { --return: var(--ov-cool); }
+  .opipes.r-unknown { --return: var(--ov-unknown); }
+  .opipes .on.supply { background: var(--supply); }
+  .opipes .on.return { background: var(--return); }
+  .opipes i.on::before { content: ""; position: absolute; inset: 0 0 0 -28px; background: repeating-linear-gradient(90deg, transparent 0 14px, rgba(0,0,0,.38) 14px 28px); animation: opipeh .9s linear infinite; }
+  .opipes i.v.on::before { inset: -28px 0 0; background: repeating-linear-gradient(180deg, transparent 0 14px, rgba(0,0,0,.38) 14px 28px); animation-name: opipev; }
+  .opipes i.back.on::before { animation-direction: reverse; }
+  @keyframes opipeh { to { transform: translateX(28px); } }
+  @keyframes opipev { to { transform: translateY(28px); } }
+  .opipes span { font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
+  .oheater { width: 62px; height: 24px; fill: var(--ov-dry); }
+  .oheater.on { fill: var(--supply); }
+  .oheater.loop { fill: none; stroke: var(--ov-dry); stroke-width: 3; }
+  .oheater.loop.on { stroke: var(--supply); }
+  .oline b[class^="w-"]::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--dot, transparent); }
+  .w-hot { --dot: var(--ov-hot); }
+  .w-mild { --dot: var(--ov-mild); }
+  .w-cool { --dot: var(--ov-cool); }
+  .olegend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--secondary-text-color); }
+  .olegend:empty { display: none; }
+  .olegend span { display: flex; align-items: center; gap: 6px; }
+  .olegend i { width: 22px; height: 5px; border-radius: 2px; background: var(--ov-dry); }
+  .olegend .hot { background: var(--ov-hot); }
+  .olegend .mild { background: var(--ov-mild); }
+  .olegend .cool { background: var(--ov-cool); }
+  .olegend .on { background: repeating-linear-gradient(90deg, var(--ov-unknown) 0 6px, color-mix(in srgb, var(--ov-unknown) 60%, #000) 6px 12px); }
+  @media (prefers-reduced-motion: reduce) { .opipes i.on::before { animation: none; } }
 
   /* Room window: the chain from target to water, then the same in words */
   .odetail .dbox { width: min(860px, 94vw); max-height: 92vh; }

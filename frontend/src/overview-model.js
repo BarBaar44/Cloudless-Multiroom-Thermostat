@@ -88,7 +88,7 @@ export function roomDevices(devices, roomLabel, hub) {
 
 /** Does water of the boiler flow through this room now? An unknown valve counts as open, like in the integration. */
 export function waterFlows(devs, b) {
-  if (!(b.heating || b.pumping)) return false;
+  if (b.fault || !(b.heating || b.pumping)) return false;
   if (devs.pump) return devs.pump.on !== false;
   return !devs.trvs.length || devs.trvs.some((t) => t.open !== false);
 }
@@ -208,7 +208,7 @@ function askStep(v) {
 function dryWhy(v, b) {
   if (b.offline) return tr("The boiler's status is unknown.");
   if (b.dhw) return tr("The boiler makes hot water first.");
-  if (!(b.heating || b.pumping)) return tr("The boiler isn't running for the rooms.");
+  if (b.fault || !(b.heating || b.pumping)) return tr("The boiler isn't running for the rooms.");
   return v.devs.pump ? tr("The floor pump is off.") : tr("Every valve in this room is closed.");
 }
 

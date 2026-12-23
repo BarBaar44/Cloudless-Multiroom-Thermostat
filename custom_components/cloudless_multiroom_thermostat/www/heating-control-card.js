@@ -550,7 +550,12 @@
     "Show as a house": "Als huis tonen",
     Layout: "Indeling",
     Automatic: "Automatisch",
-    Tiles: "Tegels"
+    Tiles: "Tegels",
+    "Above 45°": "Boven 45°",
+    "30 to 45°": "30 tot 45°",
+    "Below 30°": "Onder 30°",
+    "Stripes: water flows": "Strepen: hier stroomt water",
+    "No flow": "Geen stroming"
   };
 
   // src/i18n.js
@@ -1343,14 +1348,14 @@
     _roomFacts(lanes) {
       const list = (role) => lanes.map((l) => [l, spanMs(l.roles[role])]).filter(([, ms]) => ms >= 6e4).sort((x, y) => y[1] - x[1]).map(([l, ms]) => `${l.label} ${duration(ms)}`).join(", ");
       const drove = list("winner");
-      const along = list("passenger");
-      if (!drove && !along) return "";
+      const along2 = list("passenger");
+      if (!drove && !along2) return "";
       const first = lanes[0].entity;
       return this._learnLine(
         first,
         "mdi:home-thermometer",
         drove ? tr("Drove the boiler: {rooms}", { rooms: drove }) : tr("No room drove the boiler"),
-        along ? tr("Heated along: {rooms}", { rooms: along }) : ""
+        along2 ? tr("Heated along: {rooms}", { rooms: along2 }) : ""
       );
     },
     // A lane per room under the chart: driving the boiler, calling for heat, heating along.
@@ -2381,18 +2386,18 @@
         30,
         60
       );
-      const px = (x) => (Math.min(x1, Math.max(x0, x)) - x0) / (x1 - x0) * 100;
+      const px2 = (x) => (Math.min(x1, Math.max(x0, x)) - x0) / (x1 - x0) * 100;
       const py = (y) => (y1 - y) / y1 * 100;
       const rooms = [...new Set(pts.map((p) => p.r.area || ""))].sort();
       const color = (area2) => PALETTE[rooms.indexOf(area2) % PALETTE.length];
       const models = modelLines(h.heatUp);
       const bands = OUTDOOR_BANDS.filter(([, a, b]) => b > x0 && a < x1).map(([k, a, b], i) => {
-        const l = px(a === -Infinity ? x0 : a);
-        const w = px(b === Infinity ? x1 : b) - l;
+        const l = px2(a === -Infinity ? x0 : a);
+        const w = px2(b === Infinity ? x1 : b) - l;
         return `<i class="band${i % 2 ? " alt" : ""}" style="left:${l.toFixed(2)}%;width:${w.toFixed(2)}%"><small>${esc(tr(BAND_LABELS[k]))}</small></i>`;
       }).join("");
       const lines = models.filter((m) => m.to > x0 && m.from < x1).map(
-        (m) => `<path class="mdl" d="M${px(m.from).toFixed(2)} ${py(m.y).toFixed(2)}H${px(m.to).toFixed(2)}" vector-effect="non-scaling-stroke"></path>`
+        (m) => `<path class="mdl" d="M${px2(m.from).toFixed(2)} ${py(m.y).toFixed(2)}H${px2(m.to).toFixed(2)}" vector-effect="non-scaling-stroke"></path>`
       ).join("");
       this._learnDetail.warm = [];
       const dots = pts.map((p, i) => {
@@ -2405,7 +2410,7 @@
         if (!p.used) text += `. ${skipText(r.invalid_reasons || [])}`;
         this._learnDetail.warm.push(text);
         if (p.x < x0 || p.x > x1) return "";
-        return `<button class="dot${p.used ? "" : " hollow"}" data-g="warm" data-i="${esc(i)}" style="left:${px(p.x).toFixed(2)}%;top:${py(p.y).toFixed(2)}%;--c:${esc(color(r.area || ""))}" aria-label="${esc(text)}"></button>`;
+        return `<button class="dot${p.used ? "" : " hollow"}" data-g="warm" data-i="${esc(i)}" style="left:${px2(p.x).toFixed(2)}%;top:${py(p.y).toFixed(2)}%;--c:${esc(color(r.area || ""))}" aria-label="${esc(text)}"></button>`;
       }).join("");
       const area = `${bands}<svg viewBox="0 0 100 100" preserveAspectRatio="none">${lines}</svg>${dots}`;
       const ticks = this._outdoorTicks(x0, x1, zoomed);
@@ -2546,18 +2551,18 @@
       const ys = pts.map((p) => p.y).concat(line ? [line.at(from), line.at(to)] : []);
       const y0 = Math.floor(Math.min(...ys) / 10) * 10;
       const y1 = Math.max(Math.ceil(Math.max(...ys) / 10) * 10, y0 + 20);
-      const px = (x) => (x - x0) / (x1 - x0) * 100;
+      const px2 = (x) => (x - x0) / (x1 - x0) * 100;
       const py = (y) => (y1 - y) / (y1 - y0) * 100;
       this._learnDetail.curve = [];
       const dots = pts.map((p, i) => {
         const text = `${this._shortDate(p.r.start)}: ${tr("flow {n}° at {out}° outside", { n: fmt(p.y), out: fmt(p.x) })}`;
         this._learnDetail.curve.push(text);
         if (p.x < x0 || p.x > x1) return "";
-        return `<button class="dot curve" data-g="curve" data-i="${esc(i)}" style="left:${px(p.x).toFixed(2)}%;top:${py(p.y).toFixed(2)}%" aria-label="${esc(text)}"></button>`;
+        return `<button class="dot curve" data-g="curve" data-i="${esc(i)}" style="left:${px2(p.x).toFixed(2)}%;top:${py(p.y).toFixed(2)}%" aria-label="${esc(text)}"></button>`;
       }).join("");
       const f0 = Math.max(from, x0);
       const f1 = Math.min(to, x1);
-      const fit = line && f0 < f1 ? `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path class="fit" d="M${px(f0).toFixed(2)} ${py(line.at(f0)).toFixed(2)}L${px(f1).toFixed(2)} ${py(line.at(f1)).toFixed(2)}" vector-effect="non-scaling-stroke"></path></svg>` : "";
+      const fit = line && f0 < f1 ? `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path class="fit" d="M${px2(f0).toFixed(2)} ${py(line.at(f0)).toFixed(2)}L${px2(f1).toFixed(2)} ${py(line.at(f1)).toFixed(2)}" vector-effect="non-scaling-stroke"></path></svg>` : "";
       const ticks = this._outdoorTicks(x0, x1, zoomed);
       let caption = tr("Not enough measurements for a line yet.");
       if (line) {
@@ -2883,12 +2888,12 @@
       if (!r) return;
       r.room = room;
       const st = this._rowState(r, room, ctx);
-      const { role, icon, along } = rowRole(st, ctx);
+      const { role, icon, along: along2 } = rowRole(st, ctx);
       const shown = st.follows && role === "Reached" ? "Reached · heats along only" : role;
       this._rowText(r.refs, st, tr(shown), icon);
       this._rowSchedule(r.refs, st);
       this._rowButtons(r.refs, st);
-      this._rowClasses(r, st, { along, waiting: role === "Waiting for heat" });
+      this._rowClasses(r, st, { along: along2, waiting: role === "Waiting for heat" });
     },
     // Everything a room row shows, worked out from the room's state.
     _rowState(r, room, ctx) {
@@ -2948,11 +2953,11 @@
       f.up.disabled = locked || target === null || target >= st.max;
       f.mode.disabled = st.unavailable;
     },
-    _rowClasses(r, st, { along, waiting }) {
+    _rowClasses(r, st, { along: along2, waiting }) {
       const cls = r.refs.row.classList;
       const on = !st.isOff && !st.unavailable;
       cls.toggle("win", st.isWinner && !st.paused && on);
-      cls.toggle("along", along);
+      cls.toggle("along", along2);
       cls.toggle("waiting", waiting);
       cls.toggle("heat", on);
       cls.toggle("follows", st.follows);
@@ -3566,12 +3571,12 @@
       const why = (id) => {
         const at = this._state(id).attributes;
         const st = at.schedule_state;
-        const along2 = at.drives_heat_source === false ? ` · ${tr("heats along only")}` : "";
-        return (st === "off" ? ` · ${tr("scheduling off")}` : st === "none" ? ` · ${tr("no schedule")}` : "") + along2;
+        const along3 = at.drives_heat_source === false ? ` · ${tr("heats along only")}` : "";
+        return (st === "off" ? ` · ${tr("scheduling off")}` : st === "none" ? ` · ${tr("no schedule")}` : "") + along3;
       };
       const cur = this._state(ed.entity);
-      const along = cur && cur.attributes.drives_heat_source === false ? `<div class="hint along" style="margin-top:6px"><ha-icon icon="mdi:radiator" style="--mdc-icon-size:14px;vertical-align:-2px"></ha-icon> ${esc(tr(ALONG_TEXT))}</div>` : "";
-      const note = along + (ed.fresh ? `<div class="hint" style="margin-top:6px">${esc(tr("{room} has no schedule yet: this is the default week. Save starts it.", { room: ed.label }))}</div>` : ed.wasOff ? `<div class="hint" style="margin-top:6px">${esc(tr("Scheduling is off for {room}: Save turns it on with this week.", { room: ed.label }))}</div>` : "");
+      const along2 = cur && cur.attributes.drives_heat_source === false ? `<div class="hint along" style="margin-top:6px"><ha-icon icon="mdi:radiator" style="--mdc-icon-size:14px;vertical-align:-2px"></ha-icon> ${esc(tr(ALONG_TEXT))}</div>` : "";
+      const note = along2 + (ed.fresh ? `<div class="hint" style="margin-top:6px">${esc(tr("{room} has no schedule yet: this is the default week. Save starts it.", { room: ed.label }))}</div>` : ed.wasOff ? `<div class="hint" style="margin-top:6px">${esc(tr("Scheduling is off for {room}: Save turns it on with this week.", { room: ed.label }))}</div>` : "");
       const ask = ed.switchTo ? `<div class="warnline" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px">${esc(tr("Unsaved changes in {room}.", { room: ed.label }))}
         <button class="btn swsave" style="flex:none">${esc(tr("Save and switch"))}</button><button class="btn swdrop" style="flex:none">${esc(tr("Discard"))}</button><button class="btn swstay" style="flex:none">${esc(tr("Stay"))}</button></div>` : "";
       const pick2 = rooms.length < 2 ? "" : `<select class="edroom" aria-label="${esc(tr("Room"))}">${rooms.map((r) => `<option value="${esc(r.entity)}"${r.entity === ed.entity ? " selected" : ""}>${esc(r.label)}${why(r.entity)}</option>`).join("")}</select>`;
@@ -3955,7 +3960,7 @@
     _shadowToday(today, names) {
       const keys = Object.keys(today || {});
       if (!keys.length) return "";
-      const order = ["_house", ...keys.filter((k) => k !== "_house")].filter((k) => today[k]);
+      const order2 = ["_house", ...keys.filter((k) => k !== "_house")].filter((k) => today[k]);
       const row = (k) => {
         const cells = today[k].map(
           ([would, did], i) => [
@@ -3966,7 +3971,7 @@
         const name = k === "_house" ? tr("House") : names[k] || k;
         return `<div class="srow"><b>${esc(name)}</b><svg class="sstrip" viewBox="0 0 96 9" preserveAspectRatio="none">${cells}</svg></div>`;
       };
-      return `<div class="lsec"><h4>${esc(tr("Today"))}</h4>${order.map(row).join("")}<div class="srow"><b></b><small class="snote"><span class="skey sw"></span>${esc(tr("would heat"))} <span class="skey sd"></span>${esc(tr("your heating heated"))}</small></div></div>`;
+      return `<div class="lsec"><h4>${esc(tr("Today"))}</h4>${order2.map(row).join("")}<div class="srow"><b></b><small class="snote"><span class="skey sw"></span>${esc(tr("would heat"))} <span class="skey sd"></span>${esc(tr("your heating heated"))}</small></div></div>`;
     },
     _shadowWould(list) {
       const would = (list || []).slice(-8).reverse();
@@ -5251,7 +5256,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
     };
   }
   function waterFlows(devs, b) {
-    if (!(b.heating || b.pumping)) return false;
+    if (b.fault || !(b.heating || b.pumping)) return false;
     if (devs.pump) return devs.pump.on !== false;
     return !devs.trvs.length || devs.trvs.some((t) => t.open !== false);
   }
@@ -5334,7 +5339,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   function dryWhy(v, b) {
     if (b.offline) return tr("The boiler's status is unknown.");
     if (b.dhw) return tr("The boiler makes hot water first.");
-    if (!(b.heating || b.pumping)) return tr("The boiler isn't running for the rooms.");
+    if (b.fault || !(b.heating || b.pumping)) return tr("The boiler isn't running for the rooms.");
     return v.devs.pump ? tr("The floor pump is off.") : tr("Every valve in this room is closed.");
   }
   function waterStep(v, b, water) {
@@ -5430,7 +5435,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   var MIN_CELL = 250;
   var WIDE_CELL = 470;
   var GAP = 8;
-  var SIDES = { wide: 96, narrow: 54 };
+  var SIDES = { wide: 96, narrow: 66 };
   var SLOPE = 0.12;
   function floorOfEntity(hass, id) {
     const { entities = {}, devices = {}, areas = {}, floors = {} } = hass;
@@ -5514,9 +5519,160 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
     return own || (hasFloors ? "house" : "tiles");
   }
 
+  // src/overview-pipes.js
+  var THICK = 5;
+  var APART = 9;
+  var HOUSE = { shaft: 26, slab: 4, radiator: 76, stub: 12, up: 28, into: 8 };
+  var TILES = { shaft: 4, above: 30, riser: 26, side: 22, column: 250, gap: 18, strip: 30 };
+  var COOL_BELOW = 30;
+  var HOT_ABOVE = 45;
+  function waterBand(temp) {
+    if (temp === null) return "unknown";
+    if (temp < COOL_BELOW) return "cool";
+    return temp > HOT_ABOVE ? "hot" : "mild";
+  }
+  function along(dir, at, from, points) {
+    const out = [];
+    for (const side of [-1, 1]) {
+      const far = (list) => list.reduce((a, p) => (p.at - a.at) * side > 0 ? p : a, from);
+      const wet = far(points.filter((p) => p.on));
+      const end = far(points);
+      const add = (a, b, on) => {
+        if (a === b) return;
+        const [low, high] = side > 0 ? [a, b] : [b, a];
+        out.push({ dir, at, start: low.at, size: high.at - low.at + (high.edge ? 0 : THICK), on, away: side > 0 });
+      };
+      add(from, wet, true);
+      add(wet, end, false);
+    }
+    return out;
+  }
+  function route(places, flows, shift) {
+    const { boiler, shaft, rows } = places;
+    const wetRow = (row) => row.rooms.some((r) => flows(r.id));
+    const others = rows.filter((row, i) => i !== boiler.row && row.rooms.length);
+    const source = rows[boiler.row].y + shift;
+    const side = boiler.from === null;
+    const out = [];
+    if (!side)
+      out.push(...along("v", boiler.x + shift, { at: boiler.from, edge: true }, [{ at: source, on: rows.some(wetRow) }]));
+    const main = (row, from, more = []) => {
+      const ends = row.rooms.map((r) => ({
+        at: r.x + (r.end === null ? 0 : shift),
+        edge: r.end === null,
+        on: flows(r.id)
+      }));
+      out.push(...along("h", row.y + shift, from, [...ends, ...more]));
+      row.rooms.filter((r) => r.end !== null).forEach(
+        (r) => out.push(...along("v", r.x + shift, { at: row.y + shift }, [{ at: r.end, edge: true, on: flows(r.id) }]))
+      );
+    };
+    const joint = { at: shaft + shift };
+    const start = side ? { at: boiler.x, edge: true } : { at: boiler.x + shift };
+    main(rows[boiler.row], start, others.length ? [{ ...joint, on: others.some(wetRow) }] : []);
+    out.push(
+      ...along(
+        "v",
+        shaft + shift,
+        { at: source },
+        others.map((row) => ({ at: row.y + shift, on: wetRow(row) }))
+      )
+    );
+    others.forEach((row) => main(row, joint));
+    return out;
+  }
+  var order = (p) => (p.on ? 2 : 0) + (p.kind === "supply" ? 1 : 0);
+  function pipePieces(places, flows) {
+    const supply = route(places, flows, 0).map((p) => ({ ...p, kind: "supply", back: !p.away }));
+    const back = route(places, flows, APART).map((p) => ({ ...p, kind: "return", back: p.away }));
+    return [...supply, ...back].sort((a, b) => order(a) - order(b));
+  }
+  var px = (n) => `${fmt(n, 0)}px`;
+  function pieceHtml(p) {
+    const [left, top] = p.dir === "h" ? [p.start, p.at] : [p.at, p.start];
+    const cls = `${p.kind} ${p.dir}${p.on ? " on" : ""}${p.back ? " back" : ""}`;
+    return `<i class="${esc(cls)}" style="left:${esc(px(left))};top:${esc(px(top))};${p.dir === "h" ? "width" : "height"}:${esc(px(p.size))}"></i>`;
+  }
+  var RADIATOR = "M4 3h7v17H4zM14 3h7v17h-7zM24 3h7v17h-7zM34 3h7v17h-7zM44 3h7v17h-7zM2 6h54v2.5H2zM2 14.5h54V17H2z";
+  var FLOOR_LOOP = "M2 20H58M3 13q5-8 10 0t10 0t10 0t10 0t10 0";
+  function heaterHtml(h, on, loop) {
+    const cls = `oheater${loop ? " loop" : ""}${on ? " on" : ""}`;
+    return `<svg class="${esc(cls)}" viewBox="0 0 62 24" style="left:${esc(px(h.x))};top:${esc(px(h.y))}"><path d="${esc(loop ? FLOOR_LOOP : RADIATOR)}"></path></svg>`;
+  }
+  function pipesHtml(places, views, labels) {
+    const flows = (id) => views.get(id).flows;
+    const out = pipePieces(places, flows).map(pieceHtml);
+    places.heaters.forEach((h) => out.push(heaterHtml(h, flows(h.id), !!views.get(h.id).devs.pump)));
+    const label = (text, y) => out.push(`<span style="left:${esc(px(places.label.x))};top:${esc(px(y))}">${esc(text)}</span>`);
+    if (places.label && labels.supply) label(labels.supply, places.label.y - 17);
+    if (places.label && labels.back) label(labels.back, places.label.y + APART + THICK);
+    return out.join("");
+  }
+  function placer(box) {
+    const o = box.getBoundingClientRect();
+    return (el) => {
+      const r = el.getBoundingClientRect();
+      return { left: r.left - o.left, right: r.right - o.left, top: r.top - o.top, bottom: r.bottom - o.top };
+    };
+  }
+  function housePlaces(box, plan, boilerId, tiles, boilerState) {
+    const place = placer(box);
+    const slabs = [...box.querySelectorAll(".oslab")];
+    const floor = box.querySelector(".ofloor");
+    const heaters = [];
+    const rows = plan.rows.map((row, i) => ({
+      y: place(slabs[i]).top + HOUSE.slab,
+      rooms: row.cells.filter((id) => id !== boilerId).map((id) => {
+        const t = place(tiles.get(id));
+        const x = t.right - HOUSE.radiator;
+        heaters.push({ id, x, y: t.bottom - HOUSE.up });
+        return { id, x: x + HOUSE.stub, end: t.bottom - HOUSE.into };
+      })
+    }));
+    const b = place(boilerState);
+    return {
+      boiler: {
+        row: plan.rows.findIndex((row) => row.cells.includes(boilerId)),
+        x: (b.left + b.right - APART - THICK) / 2,
+        from: b.bottom + 4
+      },
+      shaft: place(floor).left + floor.clientLeft + HOUSE.shaft,
+      rows,
+      heaters,
+      label: null
+    };
+  }
+  var oneColumn = (roomsBox) => roomsBox.clientWidth - TILES.strip < 2 * TILES.column + TILES.gap;
+  function tilePlaces(box, roomsBox, tiles, boiler, single) {
+    const place = placer(box);
+    const rows = [];
+    let top = null;
+    tiles.forEach((el, id) => {
+      const t = place(el);
+      if (top === null || Math.abs(t.top - top) > 1)
+        rows.push({ y: single ? t.top + TILES.side : t.top - TILES.above, rooms: [] });
+      top = t.top;
+      rows[rows.length - 1].rooms.push(
+        single ? { id, x: t.left, end: null } : { id, x: t.left + TILES.riser, end: t.top }
+      );
+    });
+    const b = place(boiler);
+    const r = place(roomsBox);
+    const shaft = r.left + TILES.shaft;
+    const stacked = b.bottom <= r.top;
+    return {
+      boiler: { row: 0, x: stacked ? shaft : b.right, from: stacked ? b.bottom : null },
+      shaft,
+      rows,
+      heaters: [],
+      label: single ? null : { x: rows[0].rooms[0].x + 24, y: rows[0].y }
+    };
+  }
+
   // src/overview-style.js
   var OVERVIEW_STYLE = `${STYLE}
-  :host { display: block; --ov-along: color-mix(in srgb, var(--hc-heat) 65%, transparent); --ov-line: var(--divider-color, rgba(127,127,127,.3)); --ov-pump: var(--info-color, #039be5); --ov-ok: var(--success-color, #43a047); --ov-warn: var(--warning-color, #ffa726); }
+  :host { display: block; --ov-along: color-mix(in srgb, var(--hc-heat) 65%, transparent); --ov-line: var(--divider-color, rgba(127,127,127,.3)); --ov-pump: var(--info-color, #039be5); --ov-ok: var(--success-color, #43a047); --ov-warn: var(--warning-color, #ffa726);
+    --ov-hot: #f4511e; --ov-mild: #f9a01b; --ov-cool: #2f9be6; --ov-unknown: var(--secondary-text-color, #888); --ov-dry: color-mix(in srgb, var(--secondary-text-color, #888) 70%, var(--ha-card-background, var(--card-background-color, #fff))); }
   /* As a panel of its own (no dashboard around it) the card fills the screen */
   :host([panel]) { min-height: 100vh; box-sizing: border-box; padding: 12px; background: var(--primary-background-color); color: var(--primary-text-color); }
   ha-card.ov { padding: 20px 24px 24px; gap: 20px; font-size: 14px; line-height: 1.35; color: var(--primary-text-color); }
@@ -5536,7 +5692,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   .ofact.bad { outline: 2px solid var(--hc-warn); }
   .ofact.bad b { color: var(--hc-warn); }
 
-  .osys { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 20px; align-items: start; }
+  .osys { position: relative; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 20px; align-items: start; }
   .oboiler { padding: 14px; border-radius: 14px; background: var(--hc-soft); border: 2px solid transparent; }
   .fault .oboiler { border-color: var(--hc-err); }
   .oboiler h2 { margin: 0 0 8px; font-size: 15px; display: flex; justify-content: space-between; gap: 8px; }
@@ -5648,8 +5804,8 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
     --side: 8px; --shaft: 44px; --slope: 12%; position: relative; margin: 0 14px; }
   .ofloor { position: relative; border: solid var(--wall); border-width: 0 var(--side); background: var(--loft); }
   .orow { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 8px; padding: 8px 8px 8px var(--shaft); }
-  .oslab { height: 12px; background: var(--slab); }
-  .oslab.inner { height: 0; }
+  .oslab { height: 22px; background: var(--slab); }
+  .oslab.inner { border: solid var(--wall); border-width: 0 var(--side); background: var(--loft); }
   .oground { height: 10px; margin: 0 -14px; border-radius: 3px; background: color-mix(in srgb, #6b9a55 70%, var(--o-back)); }
   .ofname { position: absolute; left: 6px; top: 10px; bottom: 10px; width: 16px; writing-mode: vertical-rl; transform: rotate(180deg); text-align: center; font-size: 11px; line-height: 16px; letter-spacing: .06em; text-transform: uppercase; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
@@ -5695,12 +5851,58 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   .oloose p { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; color: var(--secondary-text-color); --mdc-icon-size: 18px; }
   .oloose .orooms:not(:empty) { margin-top: 10px; }
   .oloose .orooms.wide { grid-template-columns: repeat(auto-fit, minmax(470px, 1fr)); }
+  /* The radiator's place at the bottom of a room, and the boiler's pipe under its state */
+  .ohouse .otile { padding-bottom: 32px; }
+  .ohouse .ostate { align-self: start; }
   .olink { display: inline; padding: 4px 0; background: none; color: var(--hc-accent); font-weight: 600; }
-  .ohouse.narrow { --side: 5px; --shaft: 32px; margin: 0 6px; }
+  .ohouse.narrow { --side: 5px; --shaft: 44px; margin: 0 6px; }
   .narrow .oground, .narrow .oroof { margin: 0 -6px; }
   .narrow .oroof { height: 72px; }
   .narrow .ofname { left: 4px; }
   @media (prefers-reduced-motion: reduce) { .burning .ochimney i, .dhw .ochimney i { animation: none; } }
+
+  /* Pipes (#412), drawn over both layouts by overview-pipes.js. The stripes are a wider layer that only
+     moves by transform inside its pipe, so nothing is painted again: light enough for a wall tablet. */
+  .osys:not(.house) .orooms { padding: 46px 0 0 30px; row-gap: 48px; }
+  .osys.single:not(.house) .orooms { padding-top: 0; row-gap: 18px; }
+  .opipes { position: absolute; inset: 0; pointer-events: none; }
+  .opipes > * { position: absolute; }
+  .opipes i { overflow: hidden; border-radius: 2px; background: var(--ov-dry); }
+  .opipes .h { height: 5px; }
+  .opipes .v { width: 5px; }
+  .opipes.s-hot { --supply: var(--ov-hot); }
+  .opipes.s-mild { --supply: var(--ov-mild); }
+  .opipes.s-cool { --supply: var(--ov-cool); }
+  .opipes.s-unknown { --supply: var(--ov-unknown); }
+  .opipes.r-hot { --return: var(--ov-hot); }
+  .opipes.r-mild { --return: var(--ov-mild); }
+  .opipes.r-cool { --return: var(--ov-cool); }
+  .opipes.r-unknown { --return: var(--ov-unknown); }
+  .opipes .on.supply { background: var(--supply); }
+  .opipes .on.return { background: var(--return); }
+  .opipes i.on::before { content: ""; position: absolute; inset: 0 0 0 -28px; background: repeating-linear-gradient(90deg, transparent 0 14px, rgba(0,0,0,.38) 14px 28px); animation: opipeh .9s linear infinite; }
+  .opipes i.v.on::before { inset: -28px 0 0; background: repeating-linear-gradient(180deg, transparent 0 14px, rgba(0,0,0,.38) 14px 28px); animation-name: opipev; }
+  .opipes i.back.on::before { animation-direction: reverse; }
+  @keyframes opipeh { to { transform: translateX(28px); } }
+  @keyframes opipev { to { transform: translateY(28px); } }
+  .opipes span { font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
+  .oheater { width: 62px; height: 24px; fill: var(--ov-dry); }
+  .oheater.on { fill: var(--supply); }
+  .oheater.loop { fill: none; stroke: var(--ov-dry); stroke-width: 3; }
+  .oheater.loop.on { stroke: var(--supply); }
+  .oline b[class^="w-"]::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--dot, transparent); }
+  .w-hot { --dot: var(--ov-hot); }
+  .w-mild { --dot: var(--ov-mild); }
+  .w-cool { --dot: var(--ov-cool); }
+  .olegend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--secondary-text-color); }
+  .olegend:empty { display: none; }
+  .olegend span { display: flex; align-items: center; gap: 6px; }
+  .olegend i { width: 22px; height: 5px; border-radius: 2px; background: var(--ov-dry); }
+  .olegend .hot { background: var(--ov-hot); }
+  .olegend .mild { background: var(--ov-mild); }
+  .olegend .cool { background: var(--ov-cool); }
+  .olegend .on { background: repeating-linear-gradient(90deg, var(--ov-unknown) 0 6px, color-mix(in srgb, var(--ov-unknown) 60%, #000) 6px 12px); }
+  @media (prefers-reduced-motion: reduce) { .opipes i.on::before { animation: none; } }
 
   /* Room window: the chain from target to water, then the same in words */
   .odetail .dbox { width: min(860px, 94vw); max-height: 92vh; }
@@ -5827,6 +6029,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
           </div>
           <div class="orooms" id="rooms"></div>
         </div>
+        <div class="olegend" id="legend"></div>
       </ha-card>`;
       const $ = (id) => this.shadowRoot.getElementById(id);
       this._el = /** @type {any} */
@@ -5835,12 +6038,11 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
         this._el[id] = $(id);
       for (const id of ["menu", "facts", "shadown", "source", "burner", "pump", "bstate", "blines", "rooms", "fault"])
         this._el[id] = $(id);
-      for (const id of ["layout", "sys", "oboiler"]) this._el[id] = $(id);
+      for (const id of ["layout", "sys", "oboiler", "legend"]) this._el[id] = $(id);
       this._planKey = null;
-      if (this._resize) {
-        this._resize.disconnect();
-        this._resize.observe(this._el.sys);
-      }
+      this._pipes = document.createElement("div");
+      this._pipes.className = "opipes";
+      this._pipes.setAttribute("aria-hidden", "true");
       this._tiles.clear();
       this._dlg = this._detail = null;
     }
@@ -6110,8 +6312,8 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       const spread = flow === null || ret === null ? null : flow - ret;
       const out = [
         b.fault ? "" : this._modulationHtml(b.mod),
-        this._lineHtml(tr("Flow"), signed(flow), c.flow_temp),
-        this._lineHtml(tr("Return"), signed(ret), c.return_temp),
+        this._lineHtml(tr("Flow"), signed(flow), c.flow_temp, `w-${waterBand(flow)}`),
+        this._lineHtml(tr("Return"), signed(ret), c.return_temp, `w-${waterBand(ret)}`),
         asked ? this._lineHtml(asked.label, degrees(asked.value), asked.entity) : "",
         this._lineHtml(tr("Flow − return"), signed(spread)),
         // Only while it burns: a boiler that is off condenses nothing
@@ -6164,6 +6366,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
           this._tiles.set(r.entity, el);
         });
         this._planKey = null;
+        this._watchSizes();
       }
       this._arrange(rooms);
       if (this._indexed !== this._hass.entities) {
@@ -6178,14 +6381,24 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
         this._put(el, this._tileHtml(v));
       });
       this._status = b;
+      this._drawPipes();
       this._renderDetail();
     }
     // --------------------------------------------------------------- layout
+    _watchSizes() {
+      if (!this._resize) return;
+      this._resize.disconnect();
+      [this._el.sys, this._el.oboiler, ...this._tiles.values()].forEach((el) => this._resize.observe(el));
+    }
     _resized() {
       const width = this._el.sys.clientWidth;
-      if (!width || width === this._width) return;
+      if (!width) return;
+      const wider = width !== this._width;
       this._width = width;
-      if (this._views) this._arrange(this._rooms());
+      if (!this._views) return;
+      if (wider) this._arrange(this._rooms());
+      this._places = null;
+      this._drawPipes();
     }
     // Puts the boiler and the tiles in the chosen layout. The elements themselves stay the same, so nothing
     // is drawn again; without a change in the layout, the rooms or the floors this does nothing.
@@ -6206,12 +6419,13 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       if (key === this._planKey) return;
       this._planKey = key;
       this._plan = plan;
+      this._places = null;
       this._updateSwitch(rooms.length > 0);
       this._el.sys.classList.toggle("house", house);
       if (plan) this._buildHouse(plan);
       else {
         this._el.rooms.append(...this._tiles.values());
-        this._el.sys.replaceChildren(this._el.oboiler, this._el.rooms);
+        this._el.sys.replaceChildren(this._el.oboiler, this._el.rooms, this._pipes);
       }
     }
     // Where the boiler hangs: the area of the integration's own device first, because the user can set that
@@ -6236,7 +6450,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       const roofHtml = `<div class="oroof"><i class="ochimney"><i></i><i></i><i></i></i><i class="oedge"></i><i class="oinside"></i><i class="otop"></i></div>`;
       box.innerHTML = `<div class="oupper${plan.rows[0].loft ? " sloped" : ""}">${[roofHtml, floors[0]].join("")}</div>${floors.slice(1).join("")}`;
       box.querySelectorAll(".orow").forEach((el, i) => el.append(...plan.rows[i].cells.map((id) => this._cell(id))));
-      this._el.sys.replaceChildren(box, ...this._looseBox(plan));
+      this._el.sys.replaceChildren(box, ...this._looseBox(plan), this._pipes);
     }
     _cell(id) {
       return id === BOILER ? this._el.oboiler : this._tiles.get(id);
@@ -6269,6 +6483,38 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       } catch {
       }
       this._arrange(this._rooms());
+      this._drawPipes();
+    }
+    // ---------------------------------------------------------------- pipes
+    // Measured only after something moved or changed size, never on every state: that would make a slow
+    // tablet work out the page each time.
+    _drawPipes() {
+      const any = this._tiles.size > 0;
+      this._put(this._el.legend, any ? this._legendHtml() : "");
+      if (!any) return this._put(this._pipes, "");
+      if (!this._places || !this._resize) this._places = this._measure();
+      const water = this._water();
+      const { supply, back } = { supply: waterBand(water.flow), back: waterBand(water.ret) };
+      this._pipes.className = `opipes s-${supply} r-${back}`;
+      const label = (text, v) => v === null ? "" : `${text} ${Math.round(v)}°`;
+      const labels = { supply: label(tr("Flow"), water.flow), back: label(tr("Return"), water.ret) };
+      this._put(this._pipes, pipesHtml(this._places, this._views, labels));
+    }
+    _measure() {
+      const { sys, rooms, oboiler, bstate } = this._el;
+      if (this._plan) return housePlaces(sys, this._plan, BOILER, this._tiles, bstate);
+      const single = oneColumn(rooms);
+      sys.classList.toggle("single", single);
+      return tilePlaces(sys, rooms, this._tiles, oboiler, single);
+    }
+    // What the colours mean; without temperature sensors there are none.
+    _legendHtml() {
+      const { flow, ret } = this._water();
+      const known = flow !== null || ret !== null;
+      const item = (cls, text) => `<span><i class="${esc(cls)}"></i>${esc(text)}</span>`;
+      const bands = [item("hot", tr("Above 45°")), item("mild", tr("30 to 45°")), item("cool", tr("Below 30°"))];
+      const rest = [item("on", tr("Stripes: water flows")), item("dry", tr("No flow"))];
+      return [...known ? bands : [], ...rest].join("");
     }
     // What was chosen on this device, or null.
     _chosen() {

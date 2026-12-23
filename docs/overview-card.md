@@ -2,7 +2,7 @@
 
 **In one sentence:** the whole system on one screen: the boiler, every room with its sensors and valves, and why each room is heating or not.
 
-<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/overview-card.png" alt="Overview card: the boiler on the left with its flame burning and its pump turning at 64 % modulation, the Attic driving it, three rooms heating along and the Office at its target" width="820"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/overview-card.png" alt="Overview card: the boiler on the left, with red supply and amber return pipes to the rooms that take water, and grey pipes to the rooms with closed valves" width="820"></p>
 
 ## When you want it
 
@@ -54,6 +54,14 @@ Set an entity option to `null` to leave that part out.
 
 The orange border is the room that drives the boiler; a dashed border is a room that heats along.
 
+**The pipes** show where the water goes now, in both layouts:
+
+- **Stripes** run through a pipe where water flows: away from the boiler in the supply, back to it in the return. A room gets water while the boiler pumps to the rooms and one of its valves is open by more than 10 %, or its floor pump runs. A valve that doesn't say how far it is open counts as open.
+- **The colour** is the water temperature at the boiler: red above 45 °C, amber from 30 to 45 °C, blue below 30 °C. Without temperature sensors a pipe with water is grey with stripes.
+- **Plain grey** means no flow: every valve in that room is closed, the boiler is off or has a fault, or it is heating tap water.
+
+They are a drawing: nobody knows where your real pipes run, and the temperature on the way to a room isn't measured.
+
 **Tap a room**, anywhere on its tile, for its window. **Tap its temperature** to change the target and choose how long it lasts, the same as on the other card. A number of the boiler or at the top opens its own entity. The radiator valves have no controls of their own here: the integration sets them, so you change the room instead.
 
 <p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/overview-card-room.png" alt="Room window of the Living Room: target 19°, 0.6° short, asks for heat, water 42° in and 31° out, with the same in words, its devices and its settings" width="620"></p>
@@ -62,7 +70,7 @@ It explains the room in four steps (its target and why, what it needs, what it a
 
 ## The house
 
-<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/overview-card-house.png" alt="The overview as a house: the boiler and the Attic under the roof, three rooms on the first floor and the Living Room on the ground floor" width="820"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/overview-card-house.png" alt="The overview as a house: the boiler and the Attic under the roof, three rooms on the first floor and the Living Room on the ground floor, with pipes through the floors to a radiator in each room" width="820"></p>
 
 The same boiler and rooms, each on its own floor. A room that gets warm water glows a little. You draw nothing: the card uses the areas and floors of Home Assistant.
 
@@ -71,7 +79,7 @@ The same boiler and rooms, each on its own floor. A room that gets warm water gl
 3. A room is found by the area of its device, or else of its temperature sensor, radiator valves or window sensors. Is a room still under the house? Then give one of those an area.
 4. **The boiler** hangs where the integration's own device is: open **Settings > Devices & services > Cloudless Multiroom Thermostat**, open the device of the heating system (not a room) and choose its area. Without that, the card uses the area of your boiler's sensors or thermostat, and otherwise the lowest floor that is not a basement.
 
-Rooms without a floor stand in a box under the house. The house is taller than the tiles, so a small screen may have to scroll.
+The pipes run through the floors, with a radiator in every room, or a loop for a room with a floor pump. Rooms without a floor stand in a box under the house, without pipes. The house is taller than the tiles, so a small screen may have to scroll.
 
 ## Common questions
 
@@ -87,4 +95,6 @@ Rooms without a floor stand in a box under the house. The house is taller than t
 
 **The floors are in the wrong order.** Give every floor a level in Home Assistant. If one has none, the card uses the order of Home Assistant's own list, top first.
 
-**The flame and the pump stand still.** Your device asks for reduced motion, and the card respects that.
+**Two pipes have the same colour.** Then supply and return are in the same range, for example 43 °C and 35 °C. The supply is the upper or left one of the two.
+
+**The flame, the pump and the stripes stand still.** Your device asks for reduced motion, and the card respects that. Stripes still mean that water flows.

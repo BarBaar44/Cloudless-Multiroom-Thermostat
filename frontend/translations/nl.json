@@ -544,5 +544,10 @@
   "Show as a house": "Als huis tonen",
   "Layout": "Indeling",
   "Automatic": "Automatisch",
-  "Tiles": "Tegels"
+  "Tiles": "Tegels",
+  "Above 45°": "Boven 45°",
+  "30 to 45°": "30 tot 45°",
+  "Below 30°": "Onder 30°",
+  "Stripes: water flows": "Strepen: hier stroomt water",
+  "No flow": "Geen stroming"
 }

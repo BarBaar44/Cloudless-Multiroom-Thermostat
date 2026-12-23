@@ -25,6 +25,7 @@ import {
 } from "./overview-model.js";
 import { pidChanges, pidGains, pidHtml } from "./overview-pid.js";
 import { BOILER, LAYOUTS, floorOf, housePlan, pickLayout, placeRooms, roomEntities } from "./overview-house.js";
+import { housePlaces, oneColumn, pipesHtml, tilePlaces, waterBand } from "./overview-pipes.js";
 import { OVERVIEW_STYLE } from "./overview-style.js";
 import { decisionLine, editable } from "./room-model.js";
 import { degrees } from "./schedule-model.js";
@@ -51,7 +52,7 @@ export class CloudlessOverviewCard extends HeatingControlCard {
     super();
     this._tiles = new Map(); // entity_id -> element
     this._width = 0; // of the card's contents, for the house layout
-    // Only the house divides its rows by width; the tiles do that in CSS
+    // The house divides its rows by width, and the pipes follow the size of every tile
     this._resize = window.ResizeObserver && new ResizeObserver(() => this._resized());
     this.shadowRoot.addEventListener("click", (ev) => this._tap(ev));
     this.shadowRoot.addEventListener("keydown", (ev) => {
@@ -127,6 +128,7 @@ export class CloudlessOverviewCard extends HeatingControlCard {
           </div>
           <div class="orooms" id="rooms"></div>
         </div>
+        <div class="olegend" id="legend"></div>
       </ha-card>`;
     const $ = (id) => this.shadowRoot.getElementById(id);
     this._el = /** @type {any} */ ({ card: this.shadowRoot.querySelector("ha-card") });
@@ -134,12 +136,11 @@ export class CloudlessOverviewCard extends HeatingControlCard {
       this._el[id] = $(id);
     for (const id of ["menu", "facts", "shadown", "source", "burner", "pump", "bstate", "blines", "rooms", "fault"])
       this._el[id] = $(id);
-    for (const id of ["layout", "sys", "oboiler"]) this._el[id] = $(id);
+    for (const id of ["layout", "sys", "oboiler", "legend"]) this._el[id] = $(id);
     this._planKey = null;
-    if (this._resize) {
-      this._resize.disconnect();
-      this._resize.observe(this._el.sys);
-    }
+    this._pipes = document.createElement("div");
+    this._pipes.className = "opipes";
+    this._pipes.setAttribute("aria-hidden", "true"); // each room's window says it in words
     this._tiles.clear();
     this._dlg = this._detail = null;
   }
@@ -449,8 +450,8 @@ export class CloudlessOverviewCard extends HeatingControlCard {
     const spread = flow === null || ret === null ? null : flow - ret;
     const out = [
       b.fault ? "" : this._modulationHtml(b.mod),
-      this._lineHtml(tr("Flow"), signed(flow), c.flow_temp),
-      this._lineHtml(tr("Return"), signed(ret), c.return_temp),
+      this._lineHtml(tr("Flow"), signed(flow), c.flow_temp, `w-${waterBand(flow)}`),
+      this._lineHtml(tr("Return"), signed(ret), c.return_temp, `w-${waterBand(ret)}`),
       asked ? this._lineHtml(asked.label, degrees(asked.value), asked.entity) : "",
       this._lineHtml(tr("Flow − return"), signed(spread)),
       // Only while it burns: a boiler that is off condenses nothing
@@ -510,6 +511,7 @@ export class CloudlessOverviewCard extends HeatingControlCard {
         this._tiles.set(r.entity, el);
       });
       this._planKey = null;
+      this._watchSizes();
     }
     this._arrange(rooms);
     if (this._indexed !== this._hass.entities) {
@@ -524,15 +526,26 @@ export class CloudlessOverviewCard extends HeatingControlCard {
       this._put(el, this._tileHtml(v));
     });
     this._status = b;
+    this._drawPipes();
     this._renderDetail();
   }
 
   // --------------------------------------------------------------- layout
+  _watchSizes() {
+    if (!this._resize) return;
+    this._resize.disconnect();
+    [this._el.sys, this._el.oboiler, ...this._tiles.values()].forEach((el) => this._resize.observe(el));
+  }
+
   _resized() {
     const width = this._el.sys.clientWidth;
-    if (!width || width === this._width) return;
+    if (!width) return;
+    const wider = width !== this._width;
     this._width = width;
-    if (this._views) this._arrange(this._rooms());
+    if (!this._views) return;
+    if (wider) this._arrange(this._rooms());
+    this._places = null;
+    this._drawPipes();
   }
 
   // Puts the boiler and the tiles in the chosen layout. The elements themselves stay the same, so nothing
@@ -554,12 +567,13 @@ export class CloudlessOverviewCard extends HeatingControlCard {
     if (key === this._planKey) return;
     this._planKey = key;
     this._plan = plan;
+    this._places = null;
     this._updateSwitch(rooms.length > 0);
     this._el.sys.classList.toggle("house", house);
     if (plan) this._buildHouse(plan);
     else {
       this._el.rooms.append(...this._tiles.values());
-      this._el.sys.replaceChildren(this._el.oboiler, this._el.rooms);
+      this._el.sys.replaceChildren(this._el.oboiler, this._el.rooms, this._pipes);
     }
   }
 
@@ -590,7 +604,7 @@ export class CloudlessOverviewCard extends HeatingControlCard {
     // The roof and the top floor together, because a sloped roof covers both
     box.innerHTML = `<div class="oupper${plan.rows[0].loft ? " sloped" : ""}">${[roofHtml, floors[0]].join("")}</div>${floors.slice(1).join("")}`;
     box.querySelectorAll(".orow").forEach((el, i) => el.append(...plan.rows[i].cells.map((id) => this._cell(id))));
-    this._el.sys.replaceChildren(box, ...this._looseBox(plan));
+    this._el.sys.replaceChildren(box, ...this._looseBox(plan), this._pipes);
   }
 
   _cell(id) {
@@ -632,6 +646,41 @@ export class CloudlessOverviewCard extends HeatingControlCard {
       // No storage (private window): the choice lasts until the page is reloaded
     }
     this._arrange(this._rooms());
+    this._drawPipes();
+  }
+
+  // ---------------------------------------------------------------- pipes
+  // Measured only after something moved or changed size, never on every state: that would make a slow
+  // tablet work out the page each time.
+  _drawPipes() {
+    const any = this._tiles.size > 0;
+    this._put(this._el.legend, any ? this._legendHtml() : "");
+    if (!any) return this._put(this._pipes, "");
+    if (!this._places || !this._resize) this._places = this._measure();
+    const water = this._water();
+    const { supply, back } = { supply: waterBand(water.flow), back: waterBand(water.ret) };
+    this._pipes.className = `opipes s-${supply} r-${back}`;
+    const label = (text, v) => (v === null ? "" : `${text} ${Math.round(v)}°`);
+    const labels = { supply: label(tr("Flow"), water.flow), back: label(tr("Return"), water.ret) };
+    this._put(this._pipes, pipesHtml(this._places, this._views, labels));
+  }
+
+  _measure() {
+    const { sys, rooms, oboiler, bstate } = this._el;
+    if (this._plan) return housePlaces(sys, this._plan, BOILER, this._tiles, bstate);
+    const single = oneColumn(rooms);
+    sys.classList.toggle("single", single);
+    return tilePlaces(sys, rooms, this._tiles, oboiler, single);
+  }
+
+  // What the colours mean; without temperature sensors there are none.
+  _legendHtml() {
+    const { flow, ret } = this._water();
+    const known = flow !== null || ret !== null;
+    const item = (cls, text) => `<span><i class="${esc(cls)}"></i>${esc(text)}</span>`;
+    const bands = [item("hot", tr("Above 45°")), item("mild", tr("30 to 45°")), item("cool", tr("Below 30°"))];
+    const rest = [item("on", tr("Stripes: water flows")), item("dry", tr("No flow"))];
+    return [...(known ? bands : []), ...rest].join("");
   }
 
   // What was chosen on this device, or null.

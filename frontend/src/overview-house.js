@@ -14,7 +14,7 @@ const MIN_CELL = 250; // the same as a tile in the tile layout
 const WIDE_CELL = 470; // a room this wide has its devices next to the temperature
 const GAP = 8;
 // What a row loses to the walls, the floor's name and the pipes' shaft: wide and narrow screens.
-const SIDES = { wide: 96, narrow: 54 };
+const SIDES = { wide: 96, narrow: 66 };
 // How far the sloped roof comes in on each side, as a part of the width (--slope in the style).
 const SLOPE = 0.12;
 
