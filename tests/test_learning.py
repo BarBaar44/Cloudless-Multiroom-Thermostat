@@ -2270,6 +2270,9 @@ async def test_boiler_entities_for_the_card(hass: HomeAssistant) -> None:
         "hot_water": "binary_sensor.dhw",
         "flame": "binary_sensor.flame",
         "outdoor": "sensor.outdoor",
+        "kp": "number.kp",
+        "ki": "number.ki",
+        "kd": "number.kd",
     }
     ctl = entry.runtime_data
     settings = ctl.settings
