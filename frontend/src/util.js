@@ -1,6 +1,6 @@
 import { tr, trMark } from "./i18n.js";
 
-export const VERSION = "2.5.1";
+export const VERSION = "2.5.2";
 
 export const INTEGRATION = "cloudless_multiroom_thermostat";
 // The integration's learning entities (translation key: what the Learning view calls it).
