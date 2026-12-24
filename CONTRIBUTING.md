@@ -23,6 +23,8 @@ Now and then a release is first published as a pre-release on the [Releases page
 5. **Card changes** go in `frontend/src/`. Run `npm run build` and commit the built file too.
 6. **Test it.** [`dev/`](dev/README.md) gives you a Home Assistant with a simulated house, so no real heating is needed.
 
+The maintainer reviews every pull request, tests it where needed, and is the only one who merges.
+
 The [Tests](.github/workflows/tests.yaml) and [Validate](.github/workflows/validate.yaml) workflows must pass. To run the main checks yourself (Python 3.14):
 
 ```bash
