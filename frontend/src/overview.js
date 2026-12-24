@@ -25,7 +25,7 @@ import {
 } from "./overview-model.js";
 import { pidChanges, pidGains, pidHtml } from "./overview-pid.js";
 import { BOILER, LAYOUTS, floorOf, housePlan, pickLayout, placeRooms, roomEntities } from "./overview-house.js";
-import { housePlaces, oneColumn, pipesHtml, tilePlaces, waterBand } from "./overview-pipes.js";
+import { housePlaces, oneColumn, pipesHtml, tilePlaces, waterShade } from "./overview-pipes.js";
 import { OVERVIEW_STYLE } from "./overview-style.js";
 import { decisionLine, editable } from "./room-model.js";
 import { degrees } from "./schedule-model.js";
@@ -450,8 +450,8 @@ export class CloudlessOverviewCard extends HeatingControlCard {
     const spread = flow === null || ret === null ? null : flow - ret;
     const out = [
       b.fault ? "" : this._modulationHtml(b.mod),
-      this._lineHtml(tr("Flow"), signed(flow), c.flow_temp, `w-${waterBand(flow)}`),
-      this._lineHtml(tr("Return"), signed(ret), c.return_temp, `w-${waterBand(ret)}`),
+      this._lineHtml(tr("Flow"), signed(flow), c.flow_temp, "w-supply"),
+      this._lineHtml(tr("Return"), signed(ret), c.return_temp, "w-return"),
       asked ? this._lineHtml(asked.label, degrees(asked.value), asked.entity) : "",
       this._lineHtml(tr("Flow − return"), signed(spread)),
       // Only while it burns: a boiler that is off condenses nothing
@@ -654,12 +654,13 @@ export class CloudlessOverviewCard extends HeatingControlCard {
   // tablet work out the page each time.
   _drawPipes() {
     const any = this._tiles.size > 0;
+    const water = this._water();
+    // On the card itself: the boiler's numbers and the legend have the same colours
+    this._el.card.style.setProperty("--supply-deep", `${waterShade("supply", water.flow)}%`);
+    this._el.card.style.setProperty("--return-deep", `${waterShade("return", water.ret)}%`);
     this._put(this._el.legend, any ? this._legendHtml() : "");
     if (!any) return this._put(this._pipes, "");
     if (!this._places || !this._resize) this._places = this._measure();
-    const water = this._water();
-    const { supply, back } = { supply: waterBand(water.flow), back: waterBand(water.ret) };
-    this._pipes.className = `opipes s-${supply} r-${back}`;
     const label = (text, v) => (v === null ? "" : `${text} ${Math.round(v)}°`);
     const labels = { supply: label(tr("Flow"), water.flow), back: label(tr("Return"), water.ret) };
     this._put(this._pipes, pipesHtml(this._places, this._views, labels));
@@ -673,14 +674,16 @@ export class CloudlessOverviewCard extends HeatingControlCard {
     return tilePlaces(sys, rooms, this._tiles, oboiler, single);
   }
 
-  // What the colours mean; without temperature sensors there are none.
+  // What the colours mean; without a temperature sensor their strength says nothing.
   _legendHtml() {
     const { flow, ret } = this._water();
-    const known = flow !== null || ret !== null;
     const item = (cls, text) => `<span><i class="${esc(cls)}"></i>${esc(text)}</span>`;
-    const bands = [item("hot", tr("Above 45°")), item("mild", tr("30 to 45°")), item("cool", tr("Below 30°"))];
-    const rest = [item("on", tr("Stripes: water flows")), item("dry", tr("No flow"))];
-    return [...(known ? bands : []), ...rest].join("");
+    return [
+      flow === null ? item("supply", tr("Flow")) : item("supply scale", tr("Flow: hotter is deeper red")),
+      ret === null ? item("return", tr("Return")) : item("return scale", tr("Return: cooler is deeper blue")),
+      item("on", tr("Stripes: water flows")),
+      item("dry", tr("No flow")),
+    ].join("");
   }
 
   // What was chosen on this device, or null.

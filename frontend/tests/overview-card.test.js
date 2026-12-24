@@ -702,7 +702,6 @@ test("pipes in the tiles: water up to the last room it flows to, grey beyond", (
   const c = tiled(fullHouse()); // Living Room and Office flow; the Hallway's pump is off, the Attic's TRV is gone
   const order = [...c.shadowRoot.querySelectorAll(".otile")].map((x) => x.dataset.room);
   assert.deepStrictEqual(order, [ATTIC, HALL, LIVING, OFFICE]);
-  assert(c._pipes.className.includes("s-hot") && c._pipes.className.includes("r-mild"), c._pipes.className);
   // Row 1: from the boiler's side to the shaft, then on to the Attic (an unknown valve counts as open)
   const main = pipes(c, "i.supply.h.on").map(box);
   assert.deepStrictEqual(main[0], [220, 16, 81, 0], "to the Attic's riser");
@@ -759,26 +758,26 @@ test("pipes follow the valves: closed at 10 % or lower, and the floor pump", () 
   assert.strictEqual(pipes(c, "i:not(.on)").length, 0, "with the Hallway's pump on, water flows everywhere");
 });
 
-test("pipe colours: the bands, and grey without sensors", () => {
+test("pipe colours: red supply, blue return, deeper with the temperature", () => {
   const h = fullHouse();
   const c = tiled(h);
-  for (const [t, band] of [
-    [29.9, "cool"],
-    [30, "mild"],
-    [45, "mild"],
-    [45.1, "hot"],
-    ["unavailable", "unknown"],
-  ]) {
-    h.states["sensor.flow"] = st(t);
-    c.hass = { ...h };
-    assert(c._pipes.classList.contains(`s-${band}`), `${t}: ${c._pipes.className}`);
-  }
-  assert(text($(c, "legend")).startsWith("Above 45°30 to 45°Below 30°"));
+  const deep = (el, kind) => el.shadowRoot.querySelector("ha-card").style.getPropertyValue(`--${kind}-deep`);
+  const shades = (kind, id, temps) =>
+    temps.map((t) => {
+      h.states[id] = st(t);
+      c.hass = { ...h };
+      return deep(c, kind);
+    });
+  const supply = shades("supply", "sensor.flow", [15, 25, 30, 35, 40, 45, 60, "unavailable"]);
+  assert.deepStrictEqual(supply, ["0%", "0%", "25%", "50%", "75%", "100%", "100%", "50%"]);
+  const back = shades("return", "sensor.return", [15, 20, 25, 30, 35, 40, 50, "unavailable"]);
+  assert.deepStrictEqual(back, ["100%", "100%", "75%", "50%", "25%", "0%", "0%", "50%"]);
+  assert.strictEqual(text($(c, "legend")), "FlowReturnStripes: water flowsNo flow", "no scale without sensors");
+  const full = tiled(fullHouse());
+  assert(text($(full, "legend")).startsWith("Flow: hotter is deeper redReturn: cooler is deeper blue"));
   const m = tiled(minimalHouse());
-  assert(m._pipes.classList.contains("s-unknown") && m._pipes.classList.contains("r-unknown"));
   assert(pipes(m, "i.on").length > 0, "a switch that is on still sends water");
   assert.strictEqual(pipes(m, "span").length, 0, "no temperatures to name");
-  assert.strictEqual(text($(m, "legend")), "Stripes: water flowsNo flow");
   const none = fullHouse();
   for (const id of [LIVING, OFFICE, HALL, ATTIC]) delete none.states[id];
   for (const id of [LIVING, OFFICE, HALL, ATTIC]) delete none.entities[id];

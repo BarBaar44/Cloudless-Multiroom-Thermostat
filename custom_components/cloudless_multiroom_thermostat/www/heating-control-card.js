@@ -551,11 +551,10 @@
     Layout: "Indeling",
     Automatic: "Automatisch",
     Tiles: "Tegels",
-    "Above 45°": "Boven 45°",
-    "30 to 45°": "30 tot 45°",
-    "Below 30°": "Onder 30°",
     "Stripes: water flows": "Strepen: hier stroomt water",
-    "No flow": "Geen stroming"
+    "No flow": "Geen stroming",
+    "Flow: hotter is deeper red": "Aanvoer: hoe warmer, hoe roder",
+    "Return: cooler is deeper blue": "Retour: hoe koeler, hoe blauwer"
   };
 
   // src/i18n.js
@@ -5524,12 +5523,16 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   var APART = 9;
   var HOUSE = { shaft: 26, slab: 4, radiator: 76, stub: 12, up: 28, into: 8 };
   var TILES = { shaft: 4, above: 30, riser: 26, side: 22, column: 250, gap: 18, strip: 30 };
-  var COOL_BELOW = 30;
-  var HOT_ABOVE = 45;
-  function waterBand(temp) {
-    if (temp === null) return "unknown";
-    if (temp < COOL_BELOW) return "cool";
-    return temp > HOT_ABOVE ? "hot" : "mild";
+  var PALE_SUPPLY = 25;
+  var DEEP_SUPPLY = 45;
+  var DEEP_RETURN = 20;
+  var PALE_RETURN = 40;
+  var NO_SENSOR = 50;
+  function waterShade(kind, temp) {
+    if (temp === null) return NO_SENSOR;
+    const [pale, deep] = kind === "supply" ? [PALE_SUPPLY, DEEP_SUPPLY] : [PALE_RETURN, DEEP_RETURN];
+    const part = (temp - pale) / (deep - pale);
+    return Math.round(Math.max(0, Math.min(1, part)) * 20) * 5;
   }
   function along(dir, at, from, points) {
     const out = [];
@@ -5672,7 +5675,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   // src/overview-style.js
   var OVERVIEW_STYLE = `${STYLE}
   :host { display: block; --ov-along: color-mix(in srgb, var(--hc-heat) 65%, transparent); --ov-line: var(--divider-color, rgba(127,127,127,.3)); --ov-pump: var(--info-color, #039be5); --ov-ok: var(--success-color, #43a047); --ov-warn: var(--warning-color, #ffa726);
-    --ov-hot: #f4511e; --ov-mild: #f9a01b; --ov-cool: #2f9be6; --ov-unknown: var(--secondary-text-color, #888); --ov-dry: color-mix(in srgb, var(--secondary-text-color, #888) 70%, var(--ha-card-background, var(--card-background-color, #fff))); }
+    --ov-red: #dd1c0b; --ov-pink: #ffa48f; --ov-blue: #0f5fe0; --ov-sky: #8fd0ff; --ov-stripes: var(--secondary-text-color, #888); --ov-dry: color-mix(in srgb, var(--secondary-text-color, #888) 70%, var(--ha-card-background, var(--card-background-color, #fff))); }
   /* As a panel of its own (no dashboard around it) the card fills the screen */
   :host([panel]) { min-height: 100vh; box-sizing: border-box; padding: 12px; background: var(--primary-background-color); color: var(--primary-text-color); }
   ha-card.ov { padding: 20px 24px 24px; gap: 20px; font-size: 14px; line-height: 1.35; color: var(--primary-text-color); }
@@ -5863,6 +5866,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
 
   /* Pipes (#412), drawn over both layouts by overview-pipes.js. The stripes are a wider layer that only
      moves by transform inside its pipe, so nothing is painted again: light enough for a wall tablet. */
+  ha-card.ov { --supply: color-mix(in srgb, var(--ov-red) var(--supply-deep, 50%), var(--ov-pink)); --return: color-mix(in srgb, var(--ov-blue) var(--return-deep, 50%), var(--ov-sky)); }
   .osys:not(.house) .orooms { padding: 46px 0 0 30px; row-gap: 48px; }
   .osys.single:not(.house) .orooms { padding-top: 0; row-gap: 18px; }
   .opipes { position: absolute; inset: 0; pointer-events: none; }
@@ -5870,14 +5874,6 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   .opipes i { overflow: hidden; border-radius: 2px; background: var(--ov-dry); }
   .opipes .h { height: 5px; }
   .opipes .v { width: 5px; }
-  .opipes.s-hot { --supply: var(--ov-hot); }
-  .opipes.s-mild { --supply: var(--ov-mild); }
-  .opipes.s-cool { --supply: var(--ov-cool); }
-  .opipes.s-unknown { --supply: var(--ov-unknown); }
-  .opipes.r-hot { --return: var(--ov-hot); }
-  .opipes.r-mild { --return: var(--ov-mild); }
-  .opipes.r-cool { --return: var(--ov-cool); }
-  .opipes.r-unknown { --return: var(--ov-unknown); }
   .opipes .on.supply { background: var(--supply); }
   .opipes .on.return { background: var(--return); }
   .opipes i.on::before { content: ""; position: absolute; inset: 0 0 0 -28px; background: repeating-linear-gradient(90deg, transparent 0 14px, rgba(0,0,0,.38) 14px 28px); animation: opipeh .9s linear infinite; }
@@ -5891,17 +5887,18 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   .oheater.loop { fill: none; stroke: var(--ov-dry); stroke-width: 3; }
   .oheater.loop.on { stroke: var(--supply); }
   .oline b[class^="w-"]::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--dot, transparent); }
-  .w-hot { --dot: var(--ov-hot); }
-  .w-mild { --dot: var(--ov-mild); }
-  .w-cool { --dot: var(--ov-cool); }
+  .w-supply { --dot: var(--supply); }
+  .w-return { --dot: var(--return); }
   .olegend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--secondary-text-color); }
   .olegend:empty { display: none; }
   .olegend span { display: flex; align-items: center; gap: 6px; }
   .olegend i { width: 22px; height: 5px; border-radius: 2px; background: var(--ov-dry); }
-  .olegend .hot { background: var(--ov-hot); }
-  .olegend .mild { background: var(--ov-mild); }
-  .olegend .cool { background: var(--ov-cool); }
-  .olegend .on { background: repeating-linear-gradient(90deg, var(--ov-unknown) 0 6px, color-mix(in srgb, var(--ov-unknown) 60%, #000) 6px 12px); }
+  .olegend .supply { background: var(--supply); }
+  .olegend .return { background: var(--return); }
+  .olegend .scale { width: 44px; }
+  .olegend .supply.scale { background: linear-gradient(90deg, var(--ov-pink), var(--ov-red)); }
+  .olegend .return.scale { background: linear-gradient(90deg, var(--ov-sky), var(--ov-blue)); }
+  .olegend .on { background: repeating-linear-gradient(90deg, var(--ov-stripes) 0 6px, color-mix(in srgb, var(--ov-stripes) 60%, #000) 6px 12px); }
   @media (prefers-reduced-motion: reduce) { .opipes i.on::before { animation: none; } }
 
   /* Room window: the chain from target to water, then the same in words */
@@ -6312,8 +6309,8 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       const spread = flow === null || ret === null ? null : flow - ret;
       const out = [
         b.fault ? "" : this._modulationHtml(b.mod),
-        this._lineHtml(tr("Flow"), signed(flow), c.flow_temp, `w-${waterBand(flow)}`),
-        this._lineHtml(tr("Return"), signed(ret), c.return_temp, `w-${waterBand(ret)}`),
+        this._lineHtml(tr("Flow"), signed(flow), c.flow_temp, "w-supply"),
+        this._lineHtml(tr("Return"), signed(ret), c.return_temp, "w-return"),
         asked ? this._lineHtml(asked.label, degrees(asked.value), asked.entity) : "",
         this._lineHtml(tr("Flow − return"), signed(spread)),
         // Only while it burns: a boiler that is off condenses nothing
@@ -6490,12 +6487,12 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
     // tablet work out the page each time.
     _drawPipes() {
       const any = this._tiles.size > 0;
+      const water = this._water();
+      this._el.card.style.setProperty("--supply-deep", `${waterShade("supply", water.flow)}%`);
+      this._el.card.style.setProperty("--return-deep", `${waterShade("return", water.ret)}%`);
       this._put(this._el.legend, any ? this._legendHtml() : "");
       if (!any) return this._put(this._pipes, "");
       if (!this._places || !this._resize) this._places = this._measure();
-      const water = this._water();
-      const { supply, back } = { supply: waterBand(water.flow), back: waterBand(water.ret) };
-      this._pipes.className = `opipes s-${supply} r-${back}`;
       const label = (text, v) => v === null ? "" : `${text} ${Math.round(v)}°`;
       const labels = { supply: label(tr("Flow"), water.flow), back: label(tr("Return"), water.ret) };
       this._put(this._pipes, pipesHtml(this._places, this._views, labels));
@@ -6507,14 +6504,16 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       sys.classList.toggle("single", single);
       return tilePlaces(sys, rooms, this._tiles, oboiler, single);
     }
-    // What the colours mean; without temperature sensors there are none.
+    // What the colours mean; without a temperature sensor their strength says nothing.
     _legendHtml() {
       const { flow, ret } = this._water();
-      const known = flow !== null || ret !== null;
       const item = (cls, text) => `<span><i class="${esc(cls)}"></i>${esc(text)}</span>`;
-      const bands = [item("hot", tr("Above 45°")), item("mild", tr("30 to 45°")), item("cool", tr("Below 30°"))];
-      const rest = [item("on", tr("Stripes: water flows")), item("dry", tr("No flow"))];
-      return [...known ? bands : [], ...rest].join("");
+      return [
+        flow === null ? item("supply", tr("Flow")) : item("supply scale", tr("Flow: hotter is deeper red")),
+        ret === null ? item("return", tr("Return")) : item("return scale", tr("Return: cooler is deeper blue")),
+        item("on", tr("Stripes: water flows")),
+        item("dry", tr("No flow"))
+      ].join("");
     }
     // What was chosen on this device, or null.
     _chosen() {

@@ -3,7 +3,7 @@ import { STYLE } from "./style.js";
 // Style of the overview card (#411): the style both cards share, then its own.
 export const OVERVIEW_STYLE = `${STYLE}
   :host { display: block; --ov-along: color-mix(in srgb, var(--hc-heat) 65%, transparent); --ov-line: var(--divider-color, rgba(127,127,127,.3)); --ov-pump: var(--info-color, #039be5); --ov-ok: var(--success-color, #43a047); --ov-warn: var(--warning-color, #ffa726);
-    --ov-hot: #f4511e; --ov-mild: #f9a01b; --ov-cool: #2f9be6; --ov-unknown: var(--secondary-text-color, #888); --ov-dry: color-mix(in srgb, var(--secondary-text-color, #888) 70%, var(--ha-card-background, var(--card-background-color, #fff))); }
+    --ov-red: #dd1c0b; --ov-pink: #ffa48f; --ov-blue: #0f5fe0; --ov-sky: #8fd0ff; --ov-stripes: var(--secondary-text-color, #888); --ov-dry: color-mix(in srgb, var(--secondary-text-color, #888) 70%, var(--ha-card-background, var(--card-background-color, #fff))); }
   /* As a panel of its own (no dashboard around it) the card fills the screen */
   :host([panel]) { min-height: 100vh; box-sizing: border-box; padding: 12px; background: var(--primary-background-color); color: var(--primary-text-color); }
   ha-card.ov { padding: 20px 24px 24px; gap: 20px; font-size: 14px; line-height: 1.35; color: var(--primary-text-color); }
@@ -194,6 +194,7 @@ export const OVERVIEW_STYLE = `${STYLE}
 
   /* Pipes (#412), drawn over both layouts by overview-pipes.js. The stripes are a wider layer that only
      moves by transform inside its pipe, so nothing is painted again: light enough for a wall tablet. */
+  ha-card.ov { --supply: color-mix(in srgb, var(--ov-red) var(--supply-deep, 50%), var(--ov-pink)); --return: color-mix(in srgb, var(--ov-blue) var(--return-deep, 50%), var(--ov-sky)); }
   .osys:not(.house) .orooms { padding: 46px 0 0 30px; row-gap: 48px; }
   .osys.single:not(.house) .orooms { padding-top: 0; row-gap: 18px; }
   .opipes { position: absolute; inset: 0; pointer-events: none; }
@@ -201,14 +202,6 @@ export const OVERVIEW_STYLE = `${STYLE}
   .opipes i { overflow: hidden; border-radius: 2px; background: var(--ov-dry); }
   .opipes .h { height: 5px; }
   .opipes .v { width: 5px; }
-  .opipes.s-hot { --supply: var(--ov-hot); }
-  .opipes.s-mild { --supply: var(--ov-mild); }
-  .opipes.s-cool { --supply: var(--ov-cool); }
-  .opipes.s-unknown { --supply: var(--ov-unknown); }
-  .opipes.r-hot { --return: var(--ov-hot); }
-  .opipes.r-mild { --return: var(--ov-mild); }
-  .opipes.r-cool { --return: var(--ov-cool); }
-  .opipes.r-unknown { --return: var(--ov-unknown); }
   .opipes .on.supply { background: var(--supply); }
   .opipes .on.return { background: var(--return); }
   .opipes i.on::before { content: ""; position: absolute; inset: 0 0 0 -28px; background: repeating-linear-gradient(90deg, transparent 0 14px, rgba(0,0,0,.38) 14px 28px); animation: opipeh .9s linear infinite; }
@@ -222,17 +215,18 @@ export const OVERVIEW_STYLE = `${STYLE}
   .oheater.loop { fill: none; stroke: var(--ov-dry); stroke-width: 3; }
   .oheater.loop.on { stroke: var(--supply); }
   .oline b[class^="w-"]::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--dot, transparent); }
-  .w-hot { --dot: var(--ov-hot); }
-  .w-mild { --dot: var(--ov-mild); }
-  .w-cool { --dot: var(--ov-cool); }
+  .w-supply { --dot: var(--supply); }
+  .w-return { --dot: var(--return); }
   .olegend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--secondary-text-color); }
   .olegend:empty { display: none; }
   .olegend span { display: flex; align-items: center; gap: 6px; }
   .olegend i { width: 22px; height: 5px; border-radius: 2px; background: var(--ov-dry); }
-  .olegend .hot { background: var(--ov-hot); }
-  .olegend .mild { background: var(--ov-mild); }
-  .olegend .cool { background: var(--ov-cool); }
-  .olegend .on { background: repeating-linear-gradient(90deg, var(--ov-unknown) 0 6px, color-mix(in srgb, var(--ov-unknown) 60%, #000) 6px 12px); }
+  .olegend .supply { background: var(--supply); }
+  .olegend .return { background: var(--return); }
+  .olegend .scale { width: 44px; }
+  .olegend .supply.scale { background: linear-gradient(90deg, var(--ov-pink), var(--ov-red)); }
+  .olegend .return.scale { background: linear-gradient(90deg, var(--ov-sky), var(--ov-blue)); }
+  .olegend .on { background: repeating-linear-gradient(90deg, var(--ov-stripes) 0 6px, color-mix(in srgb, var(--ov-stripes) 60%, #000) 6px 12px); }
   @media (prefers-reduced-motion: reduce) { .opipes i.on::before { animation: none; } }
 
   /* Room window: the chain from target to water, then the same in words */

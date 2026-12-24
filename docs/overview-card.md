@@ -2,7 +2,7 @@
 
 **In one sentence:** the whole system on one screen: the boiler, every room with its sensors and valves, and why each room is heating or not.
 
-<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/overview-card.png" alt="Overview card: the boiler on the left, with red supply and amber return pipes to the rooms that take water, and grey pipes to the rooms with closed valves" width="820"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/overview-card.png" alt="Overview card: the boiler on the left, with red supply and blue return pipes to the rooms that take water, and grey pipes to the rooms with closed valves" width="820"></p>
 
 ## When you want it
 
@@ -57,7 +57,7 @@ The orange border is the room that drives the boiler; a dashed border is a room 
 **The pipes** show where the water goes now, in both layouts:
 
 - **Stripes** run through a pipe where water flows: away from the boiler in the supply, back to it in the return. A room gets water while the boiler pumps to the rooms and one of its valves is open by more than 10 %, or its floor pump runs. A valve that doesn't say how far it is open counts as open.
-- **The colour** is the water temperature at the boiler: red above 45 °C, amber from 30 to 45 °C, blue below 30 °C. Without temperature sensors a pipe with water is grey with stripes.
+- **The colour:** the supply is always red and the return always blue. How deep the colour is follows the water temperature at the boiler: the supply goes from pale red at 25 °C to deep red at 45 °C and hotter, the return from pale blue at 40 °C to deep blue at 20 °C and cooler. The degrees are in the boiler block. Without a temperature sensor the colour is in between and never changes.
 - **Plain grey** means no flow: every valve in that room is closed, the boiler is off or has a fault, or it is heating tap water.
 
 They are a drawing: nobody knows where your real pipes run, and the temperature on the way to a room isn't measured.
@@ -94,7 +94,5 @@ The pipes run through the floors, with a radiator in every room, or a loop for a
 **Is it a floor plan?** No. The house shows which floor a room is on, not which rooms are next to each other: Home Assistant doesn't know that.
 
 **The floors are in the wrong order.** Give every floor a level in Home Assistant. If one has none, the card uses the order of Home Assistant's own list, top first.
-
-**Two pipes have the same colour.** Then supply and return are in the same range, for example 43 °C and 35 °C. The supply is the upper or left one of the two.
 
 **The flame, the pump and the stripes stand still.** Your device asks for reduced motion, and the card respects that. Stripes still mean that water flows.

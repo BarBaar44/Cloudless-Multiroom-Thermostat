@@ -545,9 +545,8 @@
   "Layout": "Indeling",
   "Automatic": "Automatisch",
   "Tiles": "Tegels",
-  "Above 45°": "Boven 45°",
-  "30 to 45°": "30 tot 45°",
-  "Below 30°": "Onder 30°",
   "Stripes: water flows": "Strepen: hier stroomt water",
-  "No flow": "Geen stroming"
+  "No flow": "Geen stroming",
+  "Flow: hotter is deeper red": "Aanvoer: hoe warmer, hoe roder",
+  "Return: cooler is deeper blue": "Retour: hoe koeler, hoe blauwer"
 }

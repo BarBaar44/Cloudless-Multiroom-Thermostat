@@ -13,15 +13,21 @@ const HOUSE = { shaft: 26, slab: 4, radiator: 76, stub: 12, up: 28, into: 8 };
 // one tile per row the branch goes into its side instead.
 const TILES = { shaft: 4, above: 30, riser: 26, side: 22, column: 250, gap: 18, strip: 30 };
 
-// Water below 30° is cool, above 45° hot.
-const COOL_BELOW = 30;
-const HOT_ABOVE = 45;
+// The supply is red and the return blue; how strong says how warm. The whole scale lies where low
+// temperature heating runs, so a few degrees show there. Outside it the colour stays the same.
+const PALE_SUPPLY = 25;
+const DEEP_SUPPLY = 45;
+const DEEP_RETURN = 20;
+const PALE_RETURN = 40;
+// Without a sensor: in the middle.
+const NO_SENSOR = 50;
 
-/** The colour band of a water temperature: cool, mild, hot, or unknown without a sensor. */
-export function waterBand(temp) {
-  if (temp === null) return "unknown";
-  if (temp < COOL_BELOW) return "cool";
-  return temp > HOT_ABOVE ? "hot" : "mild";
+/** How deep the red (hotter) or the blue (cooler) is, 0 to 100, in steps of 5. */
+export function waterShade(kind, temp) {
+  if (temp === null) return NO_SENSOR;
+  const [pale, deep] = kind === "supply" ? [PALE_SUPPLY, DEEP_SUPPLY] : [PALE_RETURN, DEEP_RETURN];
+  const part = (temp - pale) / (deep - pale);
+  return Math.round(Math.max(0, Math.min(1, part)) * 20) * 5;
 }
 
 /**
