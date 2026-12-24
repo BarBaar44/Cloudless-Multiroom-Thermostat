@@ -1141,13 +1141,21 @@
         }
       }
     },
-    "heating_inputs": {
-      "title": "Verwarming werkt niet goed in {system}",
-      "description": "Deze zijn nodig om te verwarmen, en zijn weg, niet beschikbaar of stil:\n{inputs}\n\nZonder de CV of zijn schakelaars kan de ketel niet aan- of uitgezet worden zoals de ruimtes vragen; een ruimte zonder werkende temperatuursensor verwarmt op een oude temperatuur. Controleer de voeding, batterij en verbinding van het apparaat, of kies een andere entiteit in de systeeminstellingen of bij Ruimte bewerken. Dit verdwijnt vanzelf zodra ze weer werken."
+    "not_found": {
+      "title": "Entiteiten niet gevonden in {system}",
+      "description": "De integratie gebruikt deze, maar Home Assistant kent ze niet meer:\n{inputs}\n\nWaarschijnlijk zijn ze hernoemd of verwijderd. Kies de nieuwe entiteit bij Ruimte bewerken of in de systeeminstellingen."
     },
-    "other_inputs": {
-      "title": "Sensoren of TRV's werken niet in {system}",
-      "description": "Deze zijn weg, niet beschikbaar of stil:\n{inputs}\n\nEen TRV krijgt zijn doeltemperatuur misschien niet; een externe temperatuurinvoer of sensorselectie kan de TRV niet op de ruimtetemperatuur houden; een raamsensor kan zijn ruimte niet pauzeren; de vloerverwarmingspomp kan niet draaien; aanwezigheid kan niet naar afwezig schakelen. Controleer de batterij en de verbinding (Zigbee, wifi) van het apparaat, of kies een andere entiteit bij Ruimte bewerken of in de instellingen. Dit verdwijnt vanzelf zodra ze weer werken."
+    "unavailable": {
+      "title": "Apparaten niet beschikbaar in {system}",
+      "description": "Deze zijn al minstens 30 minuten niet beschikbaar:\n{inputs}\n\nControleer de voeding of batterij en de verbinding (Zigbee, wifi) van elk apparaat."
+    },
+    "quiet_sensor": {
+      "title": "Ruimtetemperatuursensoren zijn stil in {system}",
+      "description": "Van deze is al 6 uur of langer niets gehoord:\n{inputs}\n\nDe ruimte verwarmt op een oude temperatuur. Controleer de batterij en de verbinding van de sensor."
+    },
+    "quiet_trv": {
+      "title": "TRV's zijn stil in {system}",
+      "description": "Van deze is al 24 uur of langer niets gehoord:\n{inputs}\n\nDe TRV krijgt zijn doeltemperatuur misschien niet. Controleer de batterij en de Zigbee-verbinding."
     },
     "shadow_learning": {
       "title": "{system} leert, en regelt nog niet",

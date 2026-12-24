@@ -10,12 +10,11 @@ entity in the repair itself, the rest point at the device.
   follow the weather;
 - no flame sensor while the learning features are on: warm-ups can't tell
   burning from pumping;
-- anything the heating uses that is gone or unavailable, in two repairs:
-  what it needs to heat (heat source, its switches and flow setpoint, room
-  temperature sensors; an error) and the rest (TRVs and their inputs, window
-  sensors, floor heating pumps and their return sensors, presence; a
-  warning). Room sensors and TRVs also count when they haven't reported for
-  hours.
+- anything the heating uses that isn't working, one repair per cause: not
+  found, unavailable, a quiet room temperature sensor, a quiet TRV. An error
+  when something needed to heat is in it (heat source, its switches and flow
+  setpoint, room temperature sensors), else a warning. Room sensors are quiet
+  after 6 hours without a report, TRVs after a day.
 """
 
 from __future__ import annotations
@@ -52,8 +51,12 @@ if TYPE_CHECKING:
     from .controller import HeatingController
 
 DOWN_AFTER: Final = timedelta(minutes=30)  # a restart or a short drop is not worth a repair
-SILENT_AFTER: Final = timedelta(hours=6)  # longer than any sensor's regular report interval
+# Home Assistant may only see a report when a value changes (MQTT, so Zigbee2MQTT), so quiet is not proof
+SENSOR_SILENT_AFTER: Final = timedelta(hours=6)
+TRV_SILENT_AFTER: Final = timedelta(hours=24)  # a TRV in a steady room can stay unchanged for many hours
 CHECK_EVERY: Final = timedelta(minutes=15)
+# One repair per cause, so each says what is wrong and what to do
+PROBLEMS: Final = ("not_found", "unavailable", "quiet_sensor", "quiet_trv")
 
 # Repair key -> (learning option it asks for, entity domain, device class)
 FIXABLE: Final[dict[str, tuple[str, str, str | None]]] = {
@@ -80,14 +83,14 @@ def missing_learning(ctl: HeatingController) -> list[str]:
     return out
 
 
-def _inputs(ctl: HeatingController) -> list[tuple[str, str, bool, bool]]:
-    """(what, entity, needed to heat, reports regularly) for every entity the heating uses."""
+def _inputs(ctl: HeatingController) -> list[tuple[str, str, bool, timedelta | None]]:
+    """(what, entity, needed to heat, quiet limit) for every entity the heating uses."""
     settings = ctl.settings
-    out: list[tuple[str, str, bool, bool]] = []
+    out: list[tuple[str, str, bool, timedelta | None]] = []
 
-    def add(what: str, entity_id: Any, critical: bool, regular: bool = False) -> None:
+    def add(what: str, entity_id: Any, critical: bool, quiet: timedelta | None = None) -> None:
         if entity_id:
-            out.append((what, str(entity_id), critical, regular))
+            out.append((what, str(entity_id), critical, quiet))
 
     add("Heat source", settings.get(CONF_HEAT_SOURCE_ENTITY), True)
     add("Central heating switch", settings.get(CONF_CH_SWITCH), True)
@@ -101,9 +104,9 @@ def _inputs(ctl: HeatingController) -> list[tuple[str, str, bool, bool]]:
     windows = ctl.feature(FEATURE_WINDOWS)
     for room in ctl.rooms.values():
         cfg = room.config
-        add(f"{room.name} temperature sensor", cfg.get(CONF_TEMP_SENSOR), True, regular=True)
+        add(f"{room.name} temperature sensor", cfg.get(CONF_TEMP_SENSOR), True, quiet=SENSOR_SILENT_AFTER)
         for trv in cfg.get(CONF_TRVS) or []:
-            add(f"{room.name} TRV", trv, False, regular=True)
+            add(f"{room.name} TRV", trv, False, quiet=TRV_SILENT_AFTER)
         for number in cfg.get(CONF_EXT_TEMP) or []:
             add(f"{room.name} TRV external temperature input", number, False)
         for select in cfg.get(CONF_EXT_SELECT) or []:
@@ -126,35 +129,36 @@ def _hours(age: timedelta) -> str:
     return f"{minutes:.0f} min" if minutes < 90 else f"{minutes / 60:.0f} h"
 
 
-def not_working(ctl: HeatingController, now: datetime) -> tuple[list[str], list[str]]:
-    """Lines for the inputs not working: (needed to heat, the rest).
+def not_working(ctl: HeatingController, now: datetime) -> dict[str, tuple[bool, list[str]]]:
+    """Cause -> (needed to heat, lines) for the inputs not working.
 
     Not found; unavailable (a temperature sensor also unknown) for DOWN_AFTER;
-    or, for room temperature sensors and TRVs, which report on their own all
-    the time, quiet for SILENT_AFTER. Other entities only report on a change,
-    so quiet says nothing about them.
+    or, for room temperature sensors and TRVs, which normally report often,
+    quiet for their limit. Other entities only report on a change, so quiet
+    says nothing about them.
     """
-    critical: list[str] = []
-    other: list[str] = []
+    found: dict[str, tuple[bool, list[str]]] = {}
     seen: set[str] = set()
-    for what, entity_id, needed, regular in _inputs(ctl):
+    for what, entity_id, needed, quiet in _inputs(ctl):
         if entity_id in seen:
             continue
         seen.add(entity_id)
         state = ctl.hass.states.get(entity_id)
-        bad = (
-            (STATE_UNAVAILABLE, STATE_UNKNOWN) if regular and entity_id.startswith("sensor.") else (STATE_UNAVAILABLE,)
-        )
-        reason = None
+        bad = (STATE_UNAVAILABLE, STATE_UNKNOWN) if quiet and entity_id.startswith("sensor.") else (STATE_UNAVAILABLE,)
+        line = f"- {what}: {entity_id}"
         if state is None:
-            reason = "not found"
+            problem = "not_found"
         elif state.state in bad and now - state.last_changed >= DOWN_AFTER:
-            reason = f"{state.state} for {_hours(now - state.last_changed)}"
-        elif regular and now - state.last_reported >= SILENT_AFTER:
-            reason = f"quiet for {_hours(now - state.last_reported)}"
-        if reason:
-            (critical if needed else other).append(f"- {what}: {entity_id} ({reason})")
-    return critical, other
+            problem = "unavailable"
+            line += f" ({_hours(now - state.last_changed)})"
+        elif quiet and now - state.last_reported >= quiet:
+            problem = "quiet_trv" if entity_id.startswith("climate.") else "quiet_sensor"
+            line += f" ({_hours(now - state.last_reported)})"
+        else:
+            continue
+        critical, lines = found.get(problem, (False, []))
+        found[problem] = (critical or needed, [*lines, line])
+    return found
 
 
 def update_repairs(ctl: HeatingController, now: datetime) -> None:
@@ -176,21 +180,19 @@ def update_repairs(ctl: HeatingController, now: datetime) -> None:
             data={"entry_id": entry.entry_id, "key": key, "option": option},
         )
     _shadow_repairs(ctl)
-    critical, other = not_working(ctl, now)
-    for key, lines, severity in (
-        ("heating_inputs", critical, ir.IssueSeverity.ERROR),
-        ("other_inputs", other, ir.IssueSeverity.WARNING),
-    ):
-        if not lines:
-            ir.async_delete_issue(hass, DOMAIN, issue_id(key, entry.entry_id))
+    found = not_working(ctl, now)
+    for problem in PROBLEMS:
+        if problem not in found:
+            ir.async_delete_issue(hass, DOMAIN, issue_id(problem, entry.entry_id))
             continue
+        critical, lines = found[problem]
         ir.async_create_issue(
             hass,
             DOMAIN,
-            issue_id(key, entry.entry_id),
+            issue_id(problem, entry.entry_id),
             is_fixable=False,
-            severity=severity,
-            translation_key=key,
+            severity=ir.IssueSeverity.ERROR if critical else ir.IssueSeverity.WARNING,
+            translation_key=problem,
             translation_placeholders={"system": entry.title, "inputs": "\n".join(lines)},
         )
 
