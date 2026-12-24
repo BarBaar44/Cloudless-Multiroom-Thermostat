@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 2.6.0b1
+
+**Test version of 2.6.0, not for daily use yet.** Make a Home Assistant backup first. To go back, redownload the latest normal version in HACS.
+
+- A new **Cloudless overview** in the left-hand menu: the whole system on one screen, as tiles or as a house, with pipes that show the water's temperature and flow. See [Overview card](docs/overview-card.md). You can switch the menu item off in the integration settings.
+- The Boiler graph shows when a floor heating pump was on.
+- Includes the fix for false "TRV quiet" repairs.
+
 ## 2.5.2
 
 A small update: you can zoom in on the Learning graphs, and the learning data records a bit more. Nothing changes in how your heating works.
