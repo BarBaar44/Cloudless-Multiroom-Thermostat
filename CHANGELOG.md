@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 2.6.0b2
+
+**Second test version of 2.6.0, not for daily use yet.** Make a Home Assistant backup first. To go back, redownload the latest normal version in HACS.
+
+Changes since 2.6.0b1:
+
+- The overview draws one radiator per valve.
+- A room without a temperature reading says so.
+- The menu item is now called **Cloudless Thermostat**.
+
 ## 2.6.0b1
 
 **Test version of 2.6.0, not for daily use yet.** Make a Home Assistant backup first. To go back, redownload the latest normal version in HACS.
