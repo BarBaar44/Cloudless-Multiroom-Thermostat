@@ -870,6 +870,19 @@ test("the layout switch is remembered on this device, until the card's setting c
   w.localStorage.clear();
 });
 
+test("a link to the documentation in both layouts, for everyone", () => {
+  const h = withFloors(fullHouse());
+  h.user = { is_admin: false };
+  const c = render(h);
+  const page = "https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/docs/overview-card.md";
+  assert.strictEqual($(c, "help").href, `${page}#the-house`, "also when every room has a floor");
+  assert.strictEqual(text($(c, "help")), "Room on the wrong floor? How to set it up");
+  $(c, "layout").click();
+  assert.strictEqual($(c, "help").href, page);
+  assert.strictEqual(text($(c, "help")), "About this overview");
+  w.localStorage.clear();
+});
+
 test("the layout switch without storage lasts until a reload", () => {
   const real = Object.getOwnPropertyDescriptor(w, "localStorage");
   Object.defineProperty(w, "localStorage", { configurable: true, get: () => assert.fail("blocked") });
