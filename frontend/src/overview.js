@@ -25,7 +25,7 @@ import {
 } from "./overview-model.js";
 import { pidChanges, pidGains, pidHtml } from "./overview-pid.js";
 import { BOILER, LAYOUTS, floorOf, housePlan, pickLayout, placeRooms, roomEntities } from "./overview-house.js";
-import { housePlaces, oneColumn, pipesHtml, tilePlaces, waterShade } from "./overview-pipes.js";
+import { heatersOf, housePlaces, oneColumn, pipesHtml, tilePlaces, waterShade } from "./overview-pipes.js";
 import { OVERVIEW_STYLE } from "./overview-style.js";
 import { decisionLine, editable } from "./room-model.js";
 import { degrees } from "./schedule-model.js";
@@ -672,18 +672,22 @@ export class CloudlessOverviewCard extends HeatingControlCard {
     this._el.card.style.setProperty("--return-deep", `${waterShade("return", water.ret)}%`);
     this._put(this._el.legend, any ? this._legendHtml() : "");
     if (!any) return this._put(this._pipes, "");
-    if (!this._places || !this._resize) this._places = this._measure();
+    const counts = new Map([...this._views].map(([id, v]) => [id, heatersOf(v).length]));
+    const key = [...counts.values()].join();
+    if (!this._places || !this._resize || key !== this._heaters) this._places = this._measure(counts);
+    this._heaters = key;
     const label = (text, v) => (v === null ? "" : `${text} ${Math.round(v)}°`);
     const labels = { supply: label(tr("Flow"), water.flow), back: label(tr("Return"), water.ret) };
     this._put(this._pipes, pipesHtml(this._places, this._views, labels));
   }
 
-  _measure() {
+  // counts: how many radiators each room has
+  _measure(counts) {
     const { sys, rooms, oboiler, bstate } = this._el;
-    if (this._plan) return housePlaces(sys, this._plan, BOILER, this._tiles, bstate);
+    if (this._plan) return housePlaces(sys, this._plan, BOILER, this._tiles, counts, bstate);
     const single = oneColumn(rooms);
     sys.classList.toggle("single", single);
-    return tilePlaces(sys, rooms, this._tiles, oboiler, single);
+    return tilePlaces(sys, rooms, this._tiles, counts, oboiler, single);
   }
 
   // What the colours mean; without a temperature sensor their strength says nothing.

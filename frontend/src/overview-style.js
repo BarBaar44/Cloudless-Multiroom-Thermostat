@@ -202,6 +202,8 @@ export const OVERVIEW_STYLE = `${STYLE}
   ha-card.ov { --supply: color-mix(in srgb, var(--ov-red) var(--supply-deep, 50%), var(--ov-pink)); --return: color-mix(in srgb, var(--ov-blue) var(--return-deep, 50%), var(--ov-sky)); }
   .osys:not(.house) .orooms { padding: 46px 0 0 30px; row-gap: 48px; }
   .osys.single:not(.house) .orooms { padding-top: 0; row-gap: 18px; }
+  .osys:not(.house) .otile { padding-top: 38px; }
+  .osys.single:not(.house) .otile { padding-top: 58px; }
   .opipes { position: absolute; inset: 0; pointer-events: none; }
   .opipes > * { position: absolute; }
   .opipes i { overflow: hidden; border-radius: 2px; background: var(--ov-dry); }
@@ -215,7 +217,7 @@ export const OVERVIEW_STYLE = `${STYLE}
   @keyframes opipeh { to { transform: translateX(28px); } }
   @keyframes opipev { to { transform: translateY(28px); } }
   .opipes span { font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
-  .oheater { width: 62px; height: 24px; fill: var(--ov-dry); }
+  .oheater { height: 24px; fill: var(--ov-dry); }
   .oheater.on { fill: var(--supply); }
   .oheater.loop { fill: none; stroke: var(--ov-dry); stroke-width: 3; }
   .oheater.loop.on { stroke: var(--supply); }
