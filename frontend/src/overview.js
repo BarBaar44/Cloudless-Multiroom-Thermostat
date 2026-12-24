@@ -40,6 +40,7 @@ const FROM_DIYLESS = {
 };
 const FLAME =
   "M24 4 C28 16 40 24 40 40 C40 52 33 58 24 58 C15 58 8 52 8 40 C8 30 14 26 17 18 C19 24 21 24 22 22 C22 14 22 9 24 4 Z";
+const DOCS = "https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/docs/overview-card.md";
 // Where this device remembers the chosen layout (#479).
 const LAYOUT_KEY = "cloudless-overview-layout";
 const SOURCES = { switch: trMark("On/off"), otgw: trMark("OpenTherm Gateway") };
@@ -127,6 +128,7 @@ export class CloudlessOverviewCard extends HeatingControlCard {
           </div>
           <div class="orooms" id="rooms"></div>
         </div>
+        <a class="ohelp" id="help" target="_blank" rel="noreferrer"><ha-icon icon="mdi:help-circle-outline"></ha-icon><span></span></a>
       </ha-card>`;
     const $ = (id) => this.shadowRoot.getElementById(id);
     this._el = /** @type {any} */ ({ card: this.shadowRoot.querySelector("ha-card") });
@@ -134,7 +136,7 @@ export class CloudlessOverviewCard extends HeatingControlCard {
       this._el[id] = $(id);
     for (const id of ["menu", "facts", "shadown", "source", "burner", "pump", "bstate", "blines", "rooms", "fault"])
       this._el[id] = $(id);
-    for (const id of ["layout", "sys", "oboiler"]) this._el[id] = $(id);
+    for (const id of ["layout", "sys", "oboiler", "help"]) this._el[id] = $(id);
     this._planKey = null;
     if (this._resize) {
       this._resize.disconnect();
@@ -555,6 +557,7 @@ export class CloudlessOverviewCard extends HeatingControlCard {
     this._planKey = key;
     this._plan = plan;
     this._updateSwitch(rooms.length > 0);
+    this._updateHelp(house);
     this._el.sys.classList.toggle("house", house);
     if (plan) this._buildHouse(plan);
     else {
@@ -621,6 +624,15 @@ export class CloudlessOverviewCard extends HeatingControlCard {
     el.title = text;
     el.setAttribute("aria-label", text);
     el.firstElementChild.setAttribute("icon", this._layout === "house" ? "mdi:view-grid-outline" : "mdi:home-outline");
+  }
+
+  // The link to the documentation under the card. Always there in the house: a room can also be on the wrong floor.
+  _updateHelp(house) {
+    const el = this._el.help;
+    el.href = house ? `${DOCS}#the-house` : DOCS;
+    el.lastElementChild.textContent = house
+      ? tr("Room on the wrong floor? How to set it up")
+      : tr("About this overview");
   }
 
   _switchLayout() {

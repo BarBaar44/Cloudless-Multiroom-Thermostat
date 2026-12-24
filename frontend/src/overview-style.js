@@ -126,6 +126,10 @@ export const OVERVIEW_STYLE = `${STYLE}
   .olayout { width: 44px; height: 44px; flex: none; border-radius: 12px; background: var(--hc-soft); color: var(--secondary-text-color); }
   .olayout:hover { color: var(--primary-text-color); }
 
+  /* Link to the documentation, under both layouts */
+  .ohelp { align-self: flex-end; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; font-size: 13px; color: var(--secondary-text-color); text-decoration: none; --mdc-icon-size: 18px; }
+  .ohelp:hover { color: var(--primary-text-color); text-decoration: underline; }
+
   /* House layout (#479): a cross-section. Every row is a floor with a slab under it; more rows on one floor
      have no slab between them. The left strip (--shaft) holds the floor's name and is where the pipes go. */
   .osys.house { display: block; }

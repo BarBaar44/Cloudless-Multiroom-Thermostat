@@ -550,7 +550,9 @@
     "Show as a house": "Als huis tonen",
     Layout: "Indeling",
     Automatic: "Automatisch",
-    Tiles: "Tegels"
+    Tiles: "Tegels",
+    "Room on the wrong floor? How to set it up": "Staat een ruimte op de verkeerde verdieping? Zo stel je het in",
+    "About this overview": "Over dit overzicht"
   };
 
   // src/i18n.js
@@ -5640,6 +5642,10 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   .olayout { width: 44px; height: 44px; flex: none; border-radius: 12px; background: var(--hc-soft); color: var(--secondary-text-color); }
   .olayout:hover { color: var(--primary-text-color); }
 
+  /* Link to the documentation, under both layouts */
+  .ohelp { align-self: flex-end; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; font-size: 13px; color: var(--secondary-text-color); text-decoration: none; --mdc-icon-size: 18px; }
+  .ohelp:hover { color: var(--primary-text-color); text-decoration: underline; }
+
   /* House layout (#479): a cross-section. Every row is a floor with a slab under it; more rows on one floor
      have no slab between them. The left strip (--shaft) holds the floor's name and is where the pipes go. */
   .osys.house { display: block; }
@@ -5746,6 +5752,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
     fault: "diyless_fault"
   };
   var FLAME = "M24 4 C28 16 40 24 40 40 C40 52 33 58 24 58 C15 58 8 52 8 40 C8 30 14 26 17 18 C19 24 21 24 22 22 C22 14 22 9 24 4 Z";
+  var DOCS = "https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/docs/overview-card.md";
   var LAYOUT_KEY = "cloudless-overview-layout";
   var SOURCES = { switch: trMark("On/off"), otgw: trMark("OpenTherm Gateway") };
   var signed = (v) => v === null ? null : `${v.toFixed(1)}°`;
@@ -5827,6 +5834,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
           </div>
           <div class="orooms" id="rooms"></div>
         </div>
+        <a class="ohelp" id="help" target="_blank" rel="noreferrer"><ha-icon icon="mdi:help-circle-outline"></ha-icon><span></span></a>
       </ha-card>`;
       const $ = (id) => this.shadowRoot.getElementById(id);
       this._el = /** @type {any} */
@@ -5835,7 +5843,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
         this._el[id] = $(id);
       for (const id of ["menu", "facts", "shadown", "source", "burner", "pump", "bstate", "blines", "rooms", "fault"])
         this._el[id] = $(id);
-      for (const id of ["layout", "sys", "oboiler"]) this._el[id] = $(id);
+      for (const id of ["layout", "sys", "oboiler", "help"]) this._el[id] = $(id);
       this._planKey = null;
       if (this._resize) {
         this._resize.disconnect();
@@ -6207,6 +6215,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       this._planKey = key;
       this._plan = plan;
       this._updateSwitch(rooms.length > 0);
+      this._updateHelp(house);
       this._el.sys.classList.toggle("house", house);
       if (plan) this._buildHouse(plan);
       else {
@@ -6260,6 +6269,12 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       el.title = text;
       el.setAttribute("aria-label", text);
       el.firstElementChild.setAttribute("icon", this._layout === "house" ? "mdi:view-grid-outline" : "mdi:home-outline");
+    }
+    // The link to the documentation under the card. Always there in the house: a room can also be on the wrong floor.
+    _updateHelp(house) {
+      const el = this._el.help;
+      el.href = house ? `${DOCS}#the-house` : DOCS;
+      el.lastElementChild.textContent = house ? tr("Room on the wrong floor? How to set it up") : tr("About this overview");
     }
     _switchLayout() {
       const setting = LAYOUTS.includes(this._config.layout) ? this._config.layout : null;
