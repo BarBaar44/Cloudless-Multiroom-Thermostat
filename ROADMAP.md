@@ -184,6 +184,7 @@ Released 2026-12-22. Milestone [v2.5.0](https://github.com/BarBaar44/Cloudless-M
 - **Add rooms from Home Assistant areas** ([#362](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/362)): pick an area and get a room with its sensor, TRVs and their inputs filled in; *Drives the heat source* is always your choice.
 - **v2.5.1, 2026-12-22:** the heating curve and heat pump check no longer read far too low ([#465](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/465)), clearer Learning graphs ([#462](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/462)), and fixes for a false PID marker ([#455](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/455)), the learning data download link ([#457](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/457)) and a stopped scheduler restarting ([#461](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/461))
 - **v2.5.2, 2026-12-23:** the Learning graphs zoom like the Boiler graph ([#464](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/464)), and learning samples record whether central heating was running ([#466](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/466))
+- **v2.5.3, 2026-12-25:** TRVs count as quiet after 24 hours instead of 6, so healthy ones are no longer reported as not working, and each repair about a sensor or device names one cause ([#483](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/483))
 
 ### v2.6: system overview, forecast, upkeep
 
