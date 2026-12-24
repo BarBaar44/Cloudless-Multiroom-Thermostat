@@ -5446,6 +5446,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   var BOILER = "";
   var LAYOUTS = ["house", "tiles"];
   var NARROW = 700;
+  var WIDE_AGAIN = 960;
   var MIN_CELL = 250;
   var WIDE_CELL = 470;
   var GAP = 8;
@@ -5527,10 +5528,11 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
     const looseWide = !narrow && cellWidth(width, Math.min(columns, loose.length)) >= WIDE_CELL;
     return { rows, loose, looseWide, narrow, floors: !!floors[0].id };
   }
-  function pickLayout(chosen, setting, hasFloors) {
+  var phoneWide = (width, was) => width < (was ? WIDE_AGAIN : NARROW);
+  function pickLayout(chosen, setting, hasFloors, phone) {
     const own = LAYOUTS.includes(setting) ? setting : null;
     if (chosen && LAYOUTS.includes(chosen.layout) && chosen.setting === own) return chosen.layout;
-    return own || (hasFloors ? "house" : "tiles");
+    return own || (hasFloors && !phone ? "house" : "tiles");
   }
 
   // src/overview-pipes.js
@@ -5989,6 +5991,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       super();
       this._tiles = /* @__PURE__ */ new Map();
       this._width = 0;
+      this._phone = false;
       this._resize = window.ResizeObserver && new ResizeObserver(() => this._resized());
       this.shadowRoot.addEventListener("click", (ev) => this._tap(ev));
       this.shadowRoot.addEventListener("keydown", (ev) => {
@@ -6446,9 +6449,11 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
         floorOf(h, this._boilerPlace()),
         h.floors || {}
       );
-      this._layout = pickLayout(this._chosen(), this._config.layout, !!placed.floors[0].id);
+      const width = this._width || this._el.sys.clientWidth;
+      if (width) this._phone = phoneWide(width, this._phone);
+      this._layout = pickLayout(this._chosen(), this._config.layout, !!placed.floors[0].id, this._phone);
       const house = this._layout === "house" && rooms.length > 0;
-      const plan = house ? housePlan(placed, this._width || this._el.sys.clientWidth || 1200) : null;
+      const plan = house ? housePlan(placed, width || 1200) : null;
       const key = JSON.stringify([plan, this._isAdmin()]);
       if (key === this._planKey) return;
       this._planKey = key;

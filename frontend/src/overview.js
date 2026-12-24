@@ -24,7 +24,16 @@ import {
   waterFlows,
 } from "./overview-model.js";
 import { pidChanges, pidGains, pidHtml } from "./overview-pid.js";
-import { BOILER, LAYOUTS, floorOf, housePlan, pickLayout, placeRooms, roomEntities } from "./overview-house.js";
+import {
+  BOILER,
+  LAYOUTS,
+  floorOf,
+  housePlan,
+  phoneWide,
+  pickLayout,
+  placeRooms,
+  roomEntities,
+} from "./overview-house.js";
 import { heatersOf, housePlaces, oneColumn, pipesHtml, tilePlaces, waterShade } from "./overview-pipes.js";
 import { OVERVIEW_STYLE } from "./overview-style.js";
 import { decisionLine, editable } from "./room-model.js";
@@ -53,6 +62,7 @@ export class CloudlessOverviewCard extends HeatingControlCard {
     super();
     this._tiles = new Map(); // entity_id -> element
     this._width = 0; // of the card's contents, for the house layout
+    this._phone = false; // that width is a phone's
     // The house divides its rows by width, and the pipes follow the size of every tile
     this._resize = window.ResizeObserver && new ResizeObserver(() => this._resized());
     this.shadowRoot.addEventListener("click", (ev) => this._tap(ev));
@@ -562,9 +572,11 @@ export class CloudlessOverviewCard extends HeatingControlCard {
       floorOf(h, this._boilerPlace()),
       h.floors || {},
     );
-    this._layout = pickLayout(this._chosen(), this._config.layout, !!placed.floors[0].id);
+    const width = this._width || this._el.sys.clientWidth;
+    if (width) this._phone = phoneWide(width, this._phone);
+    this._layout = pickLayout(this._chosen(), this._config.layout, !!placed.floors[0].id, this._phone);
     const house = this._layout === "house" && rooms.length > 0;
-    const plan = house ? housePlan(placed, this._width || this._el.sys.clientWidth || 1200) : null;
+    const plan = house ? housePlan(placed, width || 1200) : null;
     const key = JSON.stringify([plan, this._isAdmin()]);
     if (key === this._planKey) return;
     this._planKey = key;

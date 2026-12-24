@@ -672,7 +672,7 @@ test("house layout: rooms without a floor wait under the house", () => {
 test("house layout: rows follow the width, one room per row on a phone", () => {
   const h = withFloors(fullHouse(), { ground: 0 });
   for (const id of [OFFICE, HALL, ATTIC]) h.entities[id].area_id = "a_ground";
-  const c = render(h);
+  const c = render(h, { layout: "house" });
   const counts = () => rowsOf(c).map((r) => r.length);
   resize(c, 1600);
   assert.deepStrictEqual(counts(), [5]);
@@ -933,6 +933,31 @@ test("the layout switch is remembered on this device, until the card's setting c
   w.localStorage.setItem("cloudless-overview-layout", "{broken");
   assert(isHouse(render(h)), "unreadable: as if nothing was chosen");
   w.localStorage.clear();
+});
+
+test("a phone starts with the tiles, unless the house was chosen or set", () => {
+  w.localStorage.clear();
+  const h = withFloors(fullHouse());
+  const c = render(h);
+  const at = (width) => {
+    resize(c, width);
+    return isHouse(c) ? "house" : "tiles";
+  };
+  assert.strictEqual(at(700), "house");
+  assert.strictEqual(at(360), "tiles");
+  assert.strictEqual($(c, "layout").title, "Show as a house");
+  assert.strictEqual(at(900), "tiles", "a phone on its side");
+  assert.strictEqual(at(360), "tiles");
+  assert.strictEqual(at(960), "house", "a window made wide again");
+  assert.strictEqual(at(360), "tiles");
+  $(c, "layout").click();
+  assert(isHouse(c), "the button wins");
+  assert.strictEqual(at(900), "house");
+  assert.strictEqual(at(360), "house");
+  w.localStorage.clear();
+  const set = render(h, { layout: "house" });
+  resize(set, 360);
+  assert(isHouse(set), "the card's setting wins");
 });
 
 test("a link to the documentation in both layouts, for everyone", () => {

@@ -10,6 +10,8 @@ export const LAYOUTS = ["house", "tiles"];
 
 // Below this width: one room per row, and no rooms under a sloped roof.
 const NARROW = 700;
+// A card that was narrow counts as wide again from here: wider than a phone on its side, so turning it changes nothing.
+const WIDE_AGAIN = 960;
 const MIN_CELL = 250; // the same as a tile in the tile layout
 const WIDE_CELL = 470; // a room this wide has its devices next to the temperature
 const GAP = 8;
@@ -124,10 +126,16 @@ export function housePlan(placed, width) {
   return { rows, loose, looseWide, narrow, floors: !!floors[0].id };
 }
 
-/** The layout to show: chosen on this device, else the card's setting, else a house once there are floors. */
-export function pickLayout(chosen, setting, hasFloors) {
+/** Whether the card is as narrow as on a phone. was: the last answer, which a phone on its side keeps. */
+export const phoneWide = (width, was) => width < (was ? WIDE_AGAIN : NARROW);
+
+/**
+ * The layout to show: chosen on this device, else the card's setting, else a house once there are floors.
+ * On a phone tiles: with one room per row little is left of the house's shape.
+ */
+export function pickLayout(chosen, setting, hasFloors, phone) {
   const own = LAYOUTS.includes(setting) ? setting : null;
   // A choice counts until the card's setting changes
   if (chosen && LAYOUTS.includes(chosen.layout) && chosen.setting === own) return chosen.layout;
-  return own || (hasFloors ? "house" : "tiles");
+  return own || (hasFloors && !phone ? "house" : "tiles");
 }
