@@ -10,9 +10,9 @@ On a wall tablet or a desktop, to see at a glance what the heating does, or to f
 
 ## How to open it
 
-**From the menu:** **Cloudless** in Home Assistant's left-hand menu opens it full screen. There is nothing to set up. Reload the browser once after updating. On a phone, the button at the top left opens the menu again.
+**From the menu:** **Cloudless Thermostat** in Home Assistant's left-hand menu opens it full screen. There is nothing to set up. Reload the browser once after updating. On a phone, the button at the top left opens the menu again.
 
-To hide the item, open **Settings** → **Devices & services** → **Cloudless Multiroom Thermostat** → **Configure** → **System settings**, and switch off **Show Cloudless in the menu**. The item disappears right away. With more than one heating system, switch it off for each of them.
+To hide the item, open **Settings** → **Devices & services** → **Cloudless Multiroom Thermostat** → **Configure** → **System settings**, and switch off **Show Cloudless Thermostat in the menu**. The item disappears right away. With more than one heating system, switch it off for each of them.
 
 **On a dashboard:** it also comes as a card, in the same file as the other card:
 
@@ -108,6 +108,8 @@ For the boiler: the device of the heating system, then your boiler's sensors, th
 Under the house is always a link to this page.
 
 ## Common questions
+
+**A room says No reading.** Its temperature sensor is unavailable, often only for a moment after Home Assistant restarts. The room asks for no heat until there is a reading again. If it stays, check the sensor's battery and connection.
 
 **A value is missing.** The card leaves out what it has no entity for. Fill in the boiler entities on the learning page, or in the card's settings.
 

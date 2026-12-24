@@ -556,7 +556,13 @@
     "Flow: hotter is deeper red": "Aanvoer: hoe warmer, hoe roder",
     "Return: cooler is deeper blue": "Retour: hoe koeler, hoe blauwer",
     "Room on the wrong floor? How to set it up": "Staat een ruimte op de verkeerde verdieping? Zo stel je het in",
-    "About this overview": "Over dit overzicht"
+    "About this overview": "Over dit overzicht",
+    "No reading": "Geen meting",
+    "{room} has no reading": "Geen meting in {room}",
+    "{n} rooms have no reading": "Geen meting in {n} ruimtes",
+    "Its temperature is unknown, so it asks for nothing until there is a reading.": "De temperatuur is onbekend, dus de ruimte vraagt niets tot er weer een meting is.",
+    "{room} is off.": "{room} is uit.",
+    "{room} has no temperature reading; its target is {target}.": "{room} heeft geen temperatuurmeting; de doeltemperatuur is {target}."
   };
 
   // src/i18n.js
@@ -1125,6 +1131,7 @@
     if (h.awayAll) return tr("Heating off · nobody home");
     if (h.allPaused) return tr("Heating paused");
     if (h.calling.length) return roomsText(h.calling, trMark("{room} calls for heat"), trMark("{n} rooms call for heat"));
+    if (h.unread.length) return roomsText(h.unread, trMark("{room} has no reading"), trMark("{n} rooms have no reading"));
     return h.waiting.length ? tr("Not heating") : tr("All rooms at target");
   }
 
@@ -1481,6 +1488,7 @@
       null
     );
   }
+  var noReading = (st) => num(st.a.current_temperature) === null && (st.own === "reached" || !st.own && !st.below);
   function heatingRole(st, ctx) {
     const winner = [
       { when: st.isWinner && ctx.heating, role: trMark("Heating"), icon: "mdi:fire" },
@@ -1490,6 +1498,8 @@
     const own = [
       { when: st.own === "waiting", role: trMark("Waiting for heat"), icon: "mdi:timer-sand" },
       { when: st.own === "calls_for_heat", role: trMark("Calls for heat"), icon: "mdi:thermometer-chevron-up" },
+      // Without a temperature nobody knows whether it is warm enough; the integration then says reached
+      { when: noReading(st), role: trMark("No reading"), icon: "mdi:thermometer-off" },
       { when: st.own === "reached", role: trMark("Reached"), icon: "mdi:check" },
       // The heat source runs for another room; the boiler entities only say
       // whether it fires or pumps (a switch heat source has neither: heating).
@@ -4874,7 +4884,8 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
         // Integration roles: a calling room asks for the heat source, a waiting
         // room does not (it only heats along), so only the first counts as demand.
         calling: inHeat.filter((r) => this._roleOf(r) === "calls_for_heat"),
-        waiting: inHeat.filter((r) => this._roleOf(r) === "waiting")
+        waiting: inHeat.filter((r) => this._roleOf(r) === "waiting"),
+        unread: inHeat.filter((r) => !this._pauseReason(r) && num(this._attrs(r.entity).current_temperature) === null)
       };
     }
     // A room's attributes, {} when it has no state.
@@ -5267,6 +5278,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
     "Waiting for heat": "waiting",
     "Calls for heat": "calls",
     Reached: "reached",
+    "No reading": "unread",
     Off: "off",
     Unavailable: "off"
   };
@@ -5313,6 +5325,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
     along: trMark("It warms along while another room drives the boiler."),
     waiting: trMark("Below target, but it never starts the boiler: it waits until another room heats."),
     reached: trMark("Warm enough: it asks for nothing."),
+    unread: trMark("Its temperature is unknown, so it asks for nothing until there is a reading."),
     paused: trMark("While paused it asks for nothing."),
     off: trMark("While off it asks for nothing.")
   };
@@ -5362,10 +5375,10 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   }
   function roomStory(v, b, water, P) {
     const now = num(v.a.current_temperature);
-    const names = { room: v.label, now: now === null ? "–" : degrees(now), target: degrees(v.a.temperature) };
-    const out = [
-      v.isOff ? tr("{room} is {now} and off.", names) : tr("{room} is {now} and its target is {target}.", names)
-    ];
+    const names = { room: v.label, now: degrees(now), target: degrees(v.a.temperature) };
+    const off = now === null ? trMark("{room} is off.") : trMark("{room} is {now} and off.");
+    const on = now === null ? trMark("{room} has no temperature reading; its target is {target}.") : trMark("{room} is {now} and its target is {target}.");
+    const out = [tr(v.isOff ? off : on, names)];
     if (!v.isOff) out.push(targetWhy(v.a, P));
     if (v.kind !== "off") out.push(tr(NEED_WHY[v.kind]));
     const ask = v.a.flow && num(v.a.flow.request);
@@ -5774,6 +5787,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   .obadge.k-winner { background: var(--hc-fire); color: #111; }
   .obadge.k-along { background: color-mix(in srgb, var(--hc-heat) 25%, transparent); }
   .obadge.k-reached { background: color-mix(in srgb, var(--ov-ok) 25%, transparent); }
+  .obadge.k-unread { background: var(--ov-warn); color: #111; }
   .obadge.k-paused { background: color-mix(in srgb, var(--ov-warn) 25%, transparent); }
   .otemps { justify-content: flex-start; align-items: baseline; gap: 8px; margin: 4px 0 2px -6px; padding: 2px 6px; border-radius: 8px; background: none; color: inherit; font-variant-numeric: tabular-nums; }
   .otemps:hover { background: color-mix(in srgb, var(--primary-text-color) 8%, transparent); }

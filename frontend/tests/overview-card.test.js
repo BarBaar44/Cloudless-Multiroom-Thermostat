@@ -242,6 +242,25 @@ test("room tiles: role, devices, valve, battery, window and pump", () => {
   assert(attic.includes("TRVunavailable") && attic.includes("Roof windowopen"), attic);
 });
 
+test("a room without a reading says so, on its tile, in the header and in its window", () => {
+  const h = fullHouse();
+  for (const id of ["binary_sensor.ch", "binary_sensor.flame"]) h.states[id] = st("off");
+  for (const id of [LIVING, OFFICE, HALL]) {
+    const s = h.states[id];
+    h.states[id] = st("heat", { ...s.attributes, current_temperature: null, role: "reached", is_winner: false });
+  }
+  for (const layout of ["tiles", "house"]) {
+    const c = render(h, { layout });
+    assert.strictEqual(text($(c, "winner")), "3 rooms have no reading");
+    assert.strictEqual(text(tile(c, OFFICE).querySelector(".obadge.k-unread")), "No reading");
+    const story = text(open(c, OFFICE));
+    assert(story.includes("Office has no temperature reading; its target is 19.5°."), story);
+    assert(!story.includes("Warm enough"), story);
+  }
+  h.states[OFFICE] = st("off", { ...h.states[OFFICE].attributes, role: "off" });
+  assert(text(open(render(h), OFFICE)).includes("Office is off."));
+});
+
 test("minimal setup: On or Off, a medium flame, and nothing for missing sensors", () => {
   const c = render(minimalHouse());
   assert.strictEqual(text($(c, "bstate")), "On");

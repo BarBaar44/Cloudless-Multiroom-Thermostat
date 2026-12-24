@@ -22,6 +22,9 @@ export function stoppedRole(st) {
   );
 }
 
+// A heating room that doesn't call for heat, only because its temperature is unknown.
+const noReading = (st) => num(st.a.current_temperature) === null && (st.own === "reached" || (!st.own && !st.below));
+
 // A heating room's role: from the winner, the integration's role, or worked out here.
 export function heatingRole(st, ctx) {
   const winner = [
@@ -32,6 +35,8 @@ export function heatingRole(st, ctx) {
   const own = [
     { when: st.own === "waiting", role: trMark("Waiting for heat"), icon: "mdi:timer-sand" },
     { when: st.own === "calls_for_heat", role: trMark("Calls for heat"), icon: "mdi:thermometer-chevron-up" },
+    // Without a temperature nobody knows whether it is warm enough; the integration then says reached
+    { when: noReading(st), role: trMark("No reading"), icon: "mdi:thermometer-off" },
     { when: st.own === "reached", role: trMark("Reached"), icon: "mdi:check" },
     // The heat source runs for another room; the boiler entities only say
     // whether it fires or pumps (a switch heat source has neither: heating).

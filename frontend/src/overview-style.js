@@ -100,6 +100,7 @@ export const OVERVIEW_STYLE = `${STYLE}
   .obadge.k-winner { background: var(--hc-fire); color: #111; }
   .obadge.k-along { background: color-mix(in srgb, var(--hc-heat) 25%, transparent); }
   .obadge.k-reached { background: color-mix(in srgb, var(--ov-ok) 25%, transparent); }
+  .obadge.k-unread { background: var(--ov-warn); color: #111; }
   .obadge.k-paused { background: color-mix(in srgb, var(--ov-warn) 25%, transparent); }
   .otemps { justify-content: flex-start; align-items: baseline; gap: 8px; margin: 4px 0 2px -6px; padding: 2px 6px; border-radius: 8px; background: none; color: inherit; font-variant-numeric: tabular-nums; }
   .otemps:hover { background: color-mix(in srgb, var(--primary-text-color) 8%, transparent); }

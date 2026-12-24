@@ -550,5 +550,11 @@
   "Flow: hotter is deeper red": "Aanvoer: hoe warmer, hoe roder",
   "Return: cooler is deeper blue": "Retour: hoe koeler, hoe blauwer",
   "Room on the wrong floor? How to set it up": "Staat een ruimte op de verkeerde verdieping? Zo stel je het in",
-  "About this overview": "Over dit overzicht"
+  "About this overview": "Over dit overzicht",
+  "No reading": "Geen meting",
+  "{room} has no reading": "Geen meting in {room}",
+  "{n} rooms have no reading": "Geen meting in {n} ruimtes",
+  "Its temperature is unknown, so it asks for nothing until there is a reading.": "De temperatuur is onbekend, dus de ruimte vraagt niets tot er weer een meting is.",
+  "{room} is off.": "{room} is uit.",
+  "{room} has no temperature reading; its target is {target}.": "{room} heeft geen temperatuurmeting; de doeltemperatuur is {target}."
 }
