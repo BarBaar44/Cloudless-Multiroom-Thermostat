@@ -29,6 +29,98 @@
   .ht b { font-size:24px; line-height:1.15; color:var(--fire); } .ht p { margin:0; color:var(--muted); }
   .facts { display:flex; gap:8px; flex-wrap:wrap; } .facts div { padding:7px 12px; border-radius:12px; background:var(--room); min-width:88px; }
   .facts b { display:block; font-size:17px; } .facts span { font-size:12px; color:var(--muted); }
+  /* Header buttons: 2D/3D next to the house/tiles button */
+  .sw { display:flex; gap:8px; align-items:center; }
+  .seg { display:flex; height:44px; padding:4px; border-radius:12px; background:var(--room); }
+  .seg button { min-width:44px; padding:0 12px; border-radius:9px; background:none; color:var(--muted); font-size:14px; font-weight:600; }
+  .seg button[aria-pressed=true] { background:var(--line); color:var(--text); }
+  .lay { width:44px; height:44px; border-radius:12px; background:var(--room); color:var(--muted); display:grid; place-items:center; } .lay svg { width:22px; height:22px; }
+  .sw button:hover { color:var(--text); } .sw button:focus-visible { outline:2px solid var(--fire); }
+  .narrow .head { gap:10px 12px; } .narrow .ht { flex-basis:150px; } .narrow .facts { order:2; flex-basis:100%; }
+  .flat { container-type:inline-size; }
+  .flat { --bg:#111214; --card:#1c1c1e; --room:#29292c; --line:#3c3d42; --text:#e8e8ea; --muted:#a3a4ab;
+    --wall:#6b5a50; --slab:#54463e; --roof:#8a4532; --roof2:#6e3527; --loft:#221f1f; --soil:#2b241e; --grass:#3d5a35; --sky:#1c1c1e;
+    --fire:#ff5722; --ok:#43a047; --warn:#ffa726; --hot:#ff6a3d; --back:#4aa3e8; --dry:#77787f; --stripe:#000; }
+  :root[data-theme=light] .flat { --bg:#eceff1; --card:#fff; --room:#f6f4f1; --line:#d9d6d1; --text:#212121; --muted:#66676c;
+    --wall:#b39a88; --slab:#a58d7c; --roof:#b8573f; --roof2:#9a4631; --loft:#efe7e0; --soil:#d8c9b8; --grass:#86ab6f; --sky:#fff;
+    --warn:#b26a00; --back:#1e7fc8; --dry:#8f8a85; --stripe:#fff; }
+  /* ---------- the house ---------- */
+  .house { position:relative; margin:0 14px; }
+  .gable, .loftroof { display:block; width:calc(100% + 28px); margin-left:-14px; }
+  .roofsvg { position:absolute; left:-14px; width:calc(100% + 28px); overflow:visible; pointer-events:none; }
+  .floor { position:relative; border:solid var(--wall); border-width:0 8px; background:var(--loft); }
+  .floor.loft { border-color:transparent; background:none; z-index:1; }
+  .floor.below { border-color:color-mix(in srgb,var(--wall) 75%,#000); }
+  .row { position:relative; display:grid; gap:8px; padding:8px 8px 8px 44px; }
+  .slab { position:relative; height:12px; background:var(--slab); }
+  .slab.thin { height:6px; } .pipes .slab { height:22px; } .slab.thin { border:solid var(--wall); border-width:0 8px; background:var(--loft); } .pipes .slab.thin { height:22px; } .slab.thin > .pp { left:-8px; } .pp { position:absolute; inset:0; }
+  .fname { position:absolute; left:5px; top:10px; bottom:10px; width:16px; writing-mode:vertical-rl; transform:rotate(180deg); text-align:center;
+    font-size:11px; letter-spacing:.07em; text-transform:uppercase; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ground { position:relative; height:10px; margin:0 -24px; background:var(--grass); border-radius:3px; }
+  .nofloor { margin-top:14px; border:2px dashed var(--line); border-radius:12px; padding:10px 12px 12px; }
+  .nofloor p { margin:0 0 8px; font-size:13px; color:var(--muted); display:flex; gap:6px; align-items:center; } .nofloor p a { color:#ff9800; }
+  .nofloor .row { padding:0; }
+
+  /* ---------- a room: the same tile as today ---------- */
+  .room { position:relative; container-type:inline-size; min-width:0; border-radius:6px; background:var(--room); border:2px solid transparent; cursor:pointer; }
+  .room.k-winner { border-color:var(--fire); } .room.k-along { border:2px dashed color-mix(in srgb,var(--fire) 65%,transparent); }
+  .room.k-paused { opacity:.8; }
+  .room.warm { background:linear-gradient(0deg,color-mix(in srgb,var(--fire) 13%,var(--room)),var(--room) 65%); }
+  .in { padding:10px 12px; display:grid; gap:0 24px; }
+  .th { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .th h3 { margin:0; font-size:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bdg { flex:none; font-size:11px; font-weight:600; padding:2px 8px; border-radius:10px; background:var(--line); white-space:nowrap; }
+  .bdg.k-winner { background:var(--fire); color:#111; } .bdg.k-along { background:color-mix(in srgb,var(--fire) 25%,transparent); }
+  .bdg.k-reached { background:color-mix(in srgb,var(--ok) 25%,transparent); } .bdg.k-paused { background:color-mix(in srgb,var(--warn) 25%,transparent); }
+  .tt { display:flex; align-items:baseline; gap:8px; margin:3px 0 1px; font-variant-numeric:tabular-nums; } .tt b { font-size:30px; line-height:1.2; font-weight:600; } .tt span { font-size:16px; color:var(--muted); }
+  .gap { height:4px; border-radius:2px; background:var(--line); overflow:hidden; margin:3px 0 6px; } .gap div { height:100%; background:var(--fire); }
+  .why { font-size:12px; color:var(--muted); }
+  .devs { display:grid; gap:5px; align-content:start; border-top:1px solid var(--line); padding-top:7px; margin-top:7px; }
+  .dev { display:grid; grid-template-columns:18px minmax(0,1fr) auto; gap:6px; font-size:13px; align-items:center; }
+  .dev svg { color:var(--muted); } .dev .n { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .dev .v { color:var(--muted); font-variant-numeric:tabular-nums; }
+  .dev .v.w { color:var(--warn); font-weight:600; }
+  /* A wide room puts its devices beside the temperature: that keeps a floor low */
+  @container (min-width:470px) {
+    .in { grid-template-columns:minmax(220px,1fr) minmax(220px,1fr); }
+    .devs { border-top:0; border-left:1px solid var(--line); padding:0 0 0 20px; margin:0; align-content:center; }
+  }
+  /* Pipes (#412) */
+  .rad { display:none; } .pipes .rad { display:block; position:absolute; right:14px; bottom:0; width:62px; height:24px; color:var(--dry); }
+  .pipes .rad.on { color:var(--hot); } .pipes .room .in { padding-bottom:30px; } .rad svg { width:100%; height:100%; }
+  .p { display:none; position:absolute; background:var(--dry); opacity:.55; } .pipes .p { display:block; }
+  .p.on { opacity:1; --c:var(--hot); } .p.on.r { --c:var(--back); }
+  .p.h { height:5px; } .p.v { width:5px; } .p.s { z-index:3; } .p.r { z-index:2; }
+  .p.h.on { background:repeating-linear-gradient(90deg,var(--c) 0 14px,color-mix(in srgb,var(--c) 60%,var(--stripe)) 14px 28px) 0 0/28px 5px; animation:hx .9s linear infinite; }
+  .p.v.on { background:repeating-linear-gradient(180deg,var(--c) 0 14px,color-mix(in srgb,var(--c) 60%,var(--stripe)) 14px 28px) 0 0/5px 28px; animation:vy .9s linear infinite; }
+  .p.rev { animation-direction:reverse!important; }
+  @keyframes hx { to { background-position:28px 0; } } @keyframes vy { to { background-position:0 28px; } }
+
+  /* Boiler: a room of its own, where the boiler hangs */
+  .boil .in { grid-template-columns:62px minmax(0,1fr); gap:0 14px; }
+  .boil { background:color-mix(in srgb,var(--room) 70%,var(--card)); border-color:var(--line); }
+  .boil .th { grid-column:1/3; margin-bottom:6px; } .boil .th span { font-size:12px; color:var(--muted); }
+  .boil .casing { align-self:start; height:84px; border:2px solid var(--muted); border-radius:8px; display:grid; place-items:center; background:var(--card); }
+  .bl { display:grid; grid-template-columns:repeat(auto-fit,minmax(74px,1fr)); gap:4px 12px; align-content:start; }
+  .bl div { font-size:11.5px; color:var(--muted); } .bl b { display:block; font-size:15px; color:var(--text); font-variant-numeric:tabular-nums; line-height:1.2; } .bl b.f { color:var(--fire); }
+  .fl { width:34px; height:44px; overflow:visible; } .fl path { transform-box:fill-box; transform-origin:50% 100%; }
+  .fl .a { fill:#ff5722; animation:fk .7s ease-in-out infinite alternate; } .fl .b { fill:#ffc107; animation:fk .5s ease-in-out infinite alternate-reverse; }
+  .fl.off path { fill:none; stroke:var(--muted); stroke-dasharray:3 3; stroke-width:1.5; animation:none; } .fl.off .b { display:none; }
+  @keyframes fk { from { transform:scaleY(.88) skewX(-3deg); } to { transform:scaleY(1.05) skewX(3deg); } }
+  .smoke { fill:var(--muted); opacity:0; } .smoke.on { animation:sm 4s linear infinite; } .smoke.on.s2 { animation-delay:1.3s; } .smoke.on.s3 { animation-delay:2.6s; }
+  @keyframes sm { 0% { transform:translate(0,0); opacity:.45; } 100% { transform:translate(14px,-26px); opacity:0; } }
+  .arr .room[draggable] { cursor:grab; outline:2px dashed #ff9800; outline-offset:-5px; } .room.drag { opacity:.35; }
+
+  /* today's layout, for comparison */
+  .today { display:grid; grid-template-columns:220px minmax(0,1fr); gap:20px; align-items:start; }
+  .today .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr)); gap:18px; align-items:start; }
+  .today .room { border-radius:14px; } .today .bl { grid-template-columns:1fr; } .today .boil .in { grid-template-columns:1fr; } .today .boil .th { grid-column:1; }
+  .today .bl div { display:flex; flex-direction:row-reverse; justify-content:space-between; margin-top:4px; }
+  @container (max-width:700px) {
+    .house { margin:0 6px; } .ground { margin:0 -10px; } .row { padding:6px 6px 6px 32px; } .floor { border-width:0 5px; } .fname { left:3px; } .slab.thin { border-width:0 5px; } .slab.thin > .pp { left:-5px; }
+    .pipes .row { padding-left:44px; }
+    .today { grid-template-columns:minmax(0,1fr); }
+  }
+
   svg.dh { display:block; width:100%; overflow:visible; user-select:none; }
   .dh text { fill:var(--text); font-family:inherit; }
   .dh .m { fill:var(--muted); }
@@ -52,8 +144,9 @@
 <script>
 const ICON = {"Thermometer": "M15 13V5A3 3 0 0 0 9 5V13A5 5 0 1 0 15 13M12 4A1 1 0 0 1 13 5V8H11V5A1 1 0 0 1 12 4Z", "Radiator": "M7.95,3L6.53,5.19L7.95,7.4H7.94L5.95,10.5L4.22,9.6L5.64,7.39L4.22,5.19L6.22,2.09L7.95,3M13.95,2.89L12.53,5.1L13.95,7.3L13.94,7.31L11.95,10.4L10.22,9.5L11.64,7.3L10.22,5.1L12.22,2L13.95,2.89M20,2.89L18.56,5.1L20,7.3V7.31L18,10.4L16.25,9.5L17.67,7.3L16.25,5.1L18.25,2L20,2.89M2,22V14A2,2 0 0,1 4,12H20A2,2 0 0,1 22,14V22H20V20H4V22H2M6,14A1,1 0 0,0 5,15V17A1,1 0 0,0 6,18A1,1 0 0,0 7,17V15A1,1 0 0,0 6,14M10,14A1,1 0 0,0 9,15V17A1,1 0 0,0 10,18A1,1 0 0,0 11,17V15A1,1 0 0,0 10,14M14,14A1,1 0 0,0 13,15V17A1,1 0 0,0 14,18A1,1 0 0,0 15,17V15A1,1 0 0,0 14,14M18,14A1,1 0 0,0 17,15V17A1,1 0 0,0 18,18A1,1 0 0,0 19,17V15A1,1 0 0,0 18,14Z", "WindowClosedVariant": "M21 20V2H3V20H1V23H23V20M19 4V11H13V4M5 4H11V11H5M5 20V13H11V20M13 20V13H19V20Z", "WindowOpenVariant": "M21 20V2H3V20H1V23H23V20M19 4V11H17V4M5 4H7V11H5M5 20V13H7V20M9 20V4H15V20M17 20V13H19V20Z", "Pump": "M2 21V15H3.5C3.18 14.06 3 13.05 3 12C3 7.03 7.03 3 12 3H22V9H20.5C20.82 9.94 21 10.95 21 12C21 16.97 16.97 21 12 21H2M5 12C5 13.28 5.34 14.47 5.94 15.5L9.4 13.5C9.15 13.06 9 12.55 9 12C9 11.35 9.21 10.75 9.56 10.26L6.3 7.93C5.5 9.08 5 10.5 5 12M12 19C14.59 19 16.85 17.59 18.06 15.5L14.6 13.5C14.08 14.4 13.11 15 12 15L11.71 15L11.33 18.97L12 19M12 9C13.21 9 14.26 9.72 14.73 10.76L18.37 9.1C17.27 6.68 14.83 5 12 5V9M12 11C11.45 11 11 11.45 11 12C11 12.55 11.45 13 12 13C12.55 13 13 12.55 13 12C13 11.45 12.55 11 12 11Z", "Fire": "M17.66 11.2C17.43 10.9 17.15 10.64 16.89 10.38C16.22 9.78 15.46 9.35 14.82 8.72C13.33 7.26 13 4.85 13.95 3C13 3.23 12.17 3.75 11.46 4.32C8.87 6.4 7.85 10.07 9.07 13.22C9.11 13.32 9.15 13.42 9.15 13.55C9.15 13.77 9 13.97 8.8 14.05C8.57 14.15 8.33 14.09 8.14 13.93C8.08 13.88 8.04 13.83 8 13.76C6.87 12.33 6.69 10.28 7.45 8.64C5.78 10 4.87 12.3 5 14.47C5.06 14.97 5.12 15.47 5.29 15.97C5.43 16.57 5.7 17.17 6 17.7C7.08 19.43 8.95 20.67 10.96 20.92C13.1 21.19 15.39 20.8 17.03 19.32C18.86 17.66 19.5 15 18.56 12.72L18.43 12.46C18.22 12 17.66 11.2 17.66 11.2M14.5 17.5C14.22 17.74 13.76 18 13.4 18.1C12.28 18.5 11.16 17.94 10.5 17.28C11.69 17 12.4 16.12 12.61 15.23C12.78 14.43 12.46 13.77 12.33 13C12.21 12.26 12.23 11.63 12.5 10.94C12.69 11.32 12.89 11.7 13.13 12C13.9 13 15.11 13.44 15.37 14.8C15.41 14.94 15.43 15.08 15.43 15.23C15.46 16.05 15.1 16.95 14.5 17.5H14.5Z", "MapMarkerQuestion": "M12,2C8.14,2 5,5.14 5,9C5,14.25 12,22 12,22C12,22 19,14.25 19,9C19,5.14 15.86,2 12,2M12.88,15.75H11.13V14H12.88M12.88,12.88H11.13C11.13,10.04 13.75,10.26 13.75,8.5A1.75,1.75 0 0,0 12,6.75A1.75,1.75 0 0,0 10.25,8.5H8.5A3.5,3.5 0 0,1 12,5A3.5,3.5 0 0,1 15.5,8.5C15.5,10.69 12.88,10.91 12.88,12.88Z"};
 
+Object.assign(ICON, { Tiles:"M3 11H11V3H3M5 5H9V9H5M13 21H21V13H13M15 15H19V19H15M3 21H11V13H3M5 15H9V19H5M13 3V11H21V3M19 9H15V5H19Z", Home:"M12 5.69L17 10.19V18H15V12H9V18H7V10.19L12 5.69M12 3L2 12H5V20H11V14H13V20H19V12H22" });
 const I = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[n]}"/></svg>`;
-const O = Object.assign({ house:"three", pipes:"on", furniture:"on", theme:"dark", width:"full", bar:"on", open:"" }, Object.fromEntries(new URLSearchParams(location.hash.slice(1))));
+const O = Object.assign({ layout:"house", view:"3d", state:"heating", house:"three", pipes:"on", furniture:"on", theme:"dark", width:"full", bar:"on", open:"" }, Object.fromEntries(new URLSearchParams(location.hash.slice(1))));
 const CHOICES = { house:{ three:"3 floors", one:"1 floor, 8 rooms", four:"4 levels, basement" }, pipes:{ off:"Off", on:"On (#412)" }, furniture:{ on:"On", off:"Off" },
   theme:{ dark:"Dark", light:"Light" }, width:{ full:"Wide", phone:"Phone (390)" } };
 
@@ -213,9 +306,109 @@ function build(w) {
   return { svg:`<svg class="dh" viewBox="${xl} ${yt-4} ${w} ${yb2-yt+8}" style="height:${yb2-yt+8}px"><defs><radialGradient id="glow"><stop offset="0" stop-color="#ff5722" stop-opacity=".55"/><stop offset="1" stop-color="#ff5722" stop-opacity="0"/></radialGradient><linearGradient id="ceil" x2="0" y2="1"><stop offset="0" stop-opacity=".35"/><stop offset="1" stop-opacity="0"/></linearGradient></defs>${o}</svg>` };
 }
 
+// ---- The flat house and the tiles, taken over from house-mockup.html
+const FLAT = ((rooms, houses) => {
+  const R = Object.fromEntries(Object.entries(rooms).map(([id,r]) => [id, { ...r, id, open:wet(id), d:[["Thermometer","Room sensor",r.c.toFixed(1)+"°"], ...r.v.map((p,i) => ["Radiator","Radiator"+(r.v.length>1?" "+(i+1):""),p+" %"]),
+    ...(r.coil?[["Pump","Floor pump","running"]]:[]), ...(r.win!==undefined?[[r.win?"WindowOpenVariant":"WindowClosedVariant","Window",r.win?"open":"closed",r.win]]:[])] }]));
+  const HOUSES = Object.fromEntries(Object.entries(houses).map(([k,f]) => [k,{ f, u:[] }]));
+  const KT = { winner:"Drives the boiler", calls:"Calls for heat", along:"Heating along", reached:"Reached", paused:"Paused" };
+const FL = "M24 4 C28 16 40 24 40 40 C40 52 33 58 24 58 C15 58 8 52 8 40 C8 30 14 26 17 18 C19 24 21 24 22 22 C22 14 22 9 24 4 Z";
+const heating = () => O.state === "heating";
+const flows = (id) => id !== "B" && heating() && !!R[id].open;
+
+function boiler() {
+  const h = heating(), L = [["Modulation",h?"62 %":"0 %"],["Flow",h?"52°":"33°"],["Return",h?"41°":"31°"],["Flow limit","55°"],["Condensing",h?"yes":"–"],["Hot water","off"]];
+  return `<div class="room boil" data-id="B"><div class="in"><div class="th"><h3>Boiler</h3><span>${h?"":"Off"}</span></div>
+    <div class="casing"><svg class="fl ${h?"":"off"}" viewBox="4 0 40 60"><path class="a" d="${FL}"/><g transform="translate(9 26) scale(.62)"><path class="b" d="${FL}"/></g></svg></div>
+    <div class="bl">${L.map(([k,v]) => `<div><b${k==="Modulation"&&h?' class="f"':""}>${v}</b>${k}</div>`).join("")}</div></div></div>`;
+}
+function room(id) {
+  if (id === "B") return boiler();
+  const r = heating() || R[id].k === 'paused' ? R[id] : { ...R[id], c:Math.max(R[id].c, R[id].t) }, k = heating() || r.k === "paused" ? r.k : "reached", on = flows(id), g = Math.max(0,Math.min(1,(r.t-r.c)/2))*100;
+  const fins = r.coil ? `<path d="M2 21H60M4 15q5-7 10 0t10 0t10 0t10 0t10 0" fill="none" stroke="currentColor" stroke-width="3"/>`
+    : `<path d="M4 3h7v17H4zM14 3h7v17h-7zM24 3h7v17h-7zM34 3h7v17h-7zM44 3h7v17h-7z" fill="currentColor"/><path d="M2 7h54M2 16h54" stroke="currentColor" stroke-width="2.5"/>`;
+  return `<div class="room k-${k} ${on?"warm":""}" data-id="${id}" ${O.arrange==="on"?'draggable="true"':""}><div class="in">
+    <div><div class="th"><h3>${r.n}</h3><span class="bdg k-${k}">${KT[k]}</span></div>
+    <div class="tt"><b>${r.c.toFixed(1)}°</b><span>→ ${r.t}°</span></div><div class="gap"><div style="width:${g}%"></div></div><div class="why">${r.why}</div></div>
+    <div class="devs">${r.d.map(([i,n,v,w]) => `<div class="dev">${I(i)}<span class="n">${n}</span><span class="v ${w?"w":""}">${v}</span></div>`).join("")}</div></div>
+    <div class="rad ${on?"on":""}"><svg viewBox="0 0 62 24">${fins}</svg></div></div>`;
+}
+const pipe = (cls,on,style) => `<i class="p ${cls} ${on?"on":""}" style="${style}"></i>`;
+
+// Split a floor in rows of equal length, never one lonely room when it can be avoided.
+function split(ids, cols) { const n = Math.ceil(ids.length/cols), out = []; let a = 0; for (let i=0;i<n;i++) { const k = Math.ceil((ids.length-a)/(n-i)); out.push(ids.slice(a,a+k)); a += k; } return out; }
+
+function house(w) {
+  const H = HOUSES[O.house], phone = w < 700, inner = w - 28 - 60, cols = Math.max(1, Math.floor((inner+8)/(250+8)));
+  const top = H.f[0], loft = !phone && H.f.length > 1 && top[2].length <= 2;   // few rooms on top: they live under the roof
+  const inset = Math.round(w * .12);
+  let rows = [];
+  H.f.forEach(([name,level,ids],fi) => { const s = split(ids, cols); s.forEach((r,i) => rows.push({ name:i?"":name, level, ids:r, loft:fi===0&&loft, lastOfFloor:i===s.length-1, multi:s.length })); });
+  const B = rows.findIndex((r) => r.ids.includes("B")), wet = rows.map((r) => r.ids.some(flows));
+  const chim = `<g transform="translate(CX CY)"><rect width="26" height="40" fill="var(--wall)"/><rect x="-3" y="-5" width="32" height="7" fill="var(--slab)"/>${["","s2","s3"].map((c,i)=>`<circle class="smoke ${c} ${heating()?"on":""}" cx="13" cy="-10" r="${4+i}"/>`).join("")}</g>`;
+  const W = w; let roof;
+  if (loft) roof = `<div style="height:60px"></div><svg class="roofsvg" id="loft" data-inset="${inset}"></svg>`;
+  else { const h = phone ? 62 : 84;
+    roof = `<svg class="gable" viewBox="0 0 ${W} ${h+22}" style="height:${h+22}px;overflow:visible" preserveAspectRatio="none">${chim.replace("CX",W*.76).replace("CY",h*.42)}
+      <path d="M0 ${h+16} L${W/2} 20 L${W} ${h+16} V${h+22} H0Z" fill="var(--roof2)"/><path d="M0 ${h+16} L${W/2} 20 L${W} ${h+16}" fill="none" stroke="var(--roof)" stroke-width="11" stroke-linejoin="round"/></svg>`; }
+  let out = "", ground = false;
+  const groundHtml = `<div class="ground"></div>`;
+  rows.forEach((r,i) => {
+    if (r.level < 0 && !ground) { out += groundHtml; ground = true; }
+    const need = i <= B ? wet.slice(0,i).some(Boolean) : wet.slice(i).some(Boolean);          // shaft beside this row
+    const up = i <= B;
+    // the slab under row i: water runs from the shaft to its rooms, or from the boiler into the shaft
+    const slabOn = i === B ? wet.some(Boolean) : wet[i];
+    const shaft = i ? pipe("v s"+(up?" rev":""),need,"left:26px;top:-19px;bottom:-9px") + pipe("v r"+(up?"":" rev"),need,"left:35px;top:-10px;bottom:-18px") : "";
+    const pad = r.loft ? `padding-left:${inset+36}px;padding-right:${inset+8}px` : "";
+    const stubs = "";
+    out += `<div class="floor ${r.loft?"loft":""} ${r.level<0?"below":""}" data-row="${i}">${r.name?`<span class="fname" ${r.loft?`style="left:${inset+10}px"`:""}>${r.name}</span>`:""}${shaft}
+      <div class="row" style="grid-template-columns:repeat(${r.ids.length},minmax(0,1fr));${pad}">${r.ids.map(room).join("")}</div></div>
+      <div class="slab ${r.lastOfFloor?"":"thin"}" data-slab="${i}" data-on="${slabOn?1:""}" data-b="${i===B?1:""}"></div>`;
+  });
+  if (!ground) out += groundHtml;
+  const un = H.u.length ? `<div class="nofloor"><p>${I("MapMarkerQuestion")}<span>These rooms have no floor in Home Assistant yet. <a>Give their area a floor</a> and they move into the house.</span></p><div class="row" style="grid-template-columns:repeat(${Math.min(cols,H.u.length)},minmax(0,1fr))">${H.u.map(room).join("")}</div></div>` : "";
+  return `<div class="house">${roof}${out}</div>${un}`;
+}
+
+// Things that need the measured layout: the roof around the loft, and the pipe from the slab into each room.
+function finish() {
+  const svg = document.getElementById("loft");
+  if (svg) {
+    const fl = document.querySelector(".floor.loft"), W = svg.parentElement.clientWidth + 28, y0 = fl.offsetTop, h = fl.offsetHeight, ins = +svg.dataset.inset - 4, bot = y0 + h;
+    svg.style.top = "0"; svg.style.height = bot + 6 + "px"; svg.setAttribute("viewBox", `0 0 ${W} ${bot+6}`);
+    const pts = `M0 ${bot} L${ins+14} ${y0} L${W/2} 14 L${W-ins-14} ${y0} L${W} ${bot}`;
+    const cx = W*.7;
+    svg.innerHTML = `<g transform="translate(${cx} 14)"><rect width="28" height="50" fill="var(--wall)"/><rect x="-3" y="-5" width="34" height="7" fill="var(--slab)"/>${["","s2","s3"].map((c,i)=>`<circle class="smoke ${c} ${heating()?"on":""}" cx="14" cy="-9" r="${4+i}"/>`).join("")}</g>
+      <path d="${pts}Z" fill="var(--loft)"/><path d="M${ins+14} ${y0} L${W/2} 14 L${W-ins-14} ${y0}Z" fill="var(--roof2)"/><path d="${pts}" fill="none" stroke="var(--roof)" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/>`;
+  }
+  document.querySelectorAll(".slab").forEach((s) => {
+    const i = s.dataset.slab, row = document.querySelector(`[data-row="${i}"]`), base = s.getBoundingClientRect().left;
+    const cells = [...row.querySelectorAll(".room")], on = !!s.dataset.on, isB = !!s.dataset.b, X0 = 34, multi = document.querySelectorAll(".slab").length > 1;
+    const xs = cells.map((c) => { const b = c.getBoundingClientRect(); return { id:c.dataset.id, x: c.dataset.id==="B" ? b.left-base+34 : b.right-base-64, on: c.dataset.id==="B" ? heating() : flows(c.dataset.id) }; });
+    const b = xs.find((c) => c.id === "B"), others = [...document.querySelectorAll(".slab")].length > 1;
+    let html = "";
+    // stretches between neighbouring points on this slab; each is wet when water has to pass it
+    const pts = [...(multi ? [{ x:X0, shaft:1 }] : []), ...xs].sort((p,q) => p.x-q.x), wetElse = [...document.querySelectorAll(".slab")].some((o) => o !== s && o.querySelector && o.dataset.wet === "1");
+    const src = isB ? pts.findIndex((p) => p.id === "B") : 0;
+    for (let k=0;k<pts.length-1;k++) {
+      const right = k >= src, need = right ? pts.slice(k+1).some((p) => p.on && p.id!=="B") : pts.slice(0,k+1).some((p) => p.shaft ? wetElse : p.on);
+      const st = (o,y) => `left:${pts[k].x+o}px;width:${pts[k+1].x-pts[k].x+5}px;top:${y}px`;
+      html += pipe("h s"+(right?"":" rev"),need,st(0,4)) + pipe("h r"+(right?" rev":""),need,st(9,13));
+    }
+    const cas = document.querySelector('.casing').getBoundingClientRect(), up = s.getBoundingClientRect().top - cas.bottom;
+    xs.forEach((c) => { const isBo = c.id==="B"; html += pipe("v s"+(isBo?"":" rev"),c.on,`left:${c.x}px;top:-${isBo?up:14}px;height:${isBo?up+8:22}px`) + pipe("v r"+(isBo?" rev":""),c.on,`left:${c.x+9}px;top:-${isBo?up:14}px;height:${isBo?up+17:31}px`); });
+    s.innerHTML = `<div class="pp">${html}</div>`;
+  });
+}
+
+
+  return { boiler, room, house, finish, flows };
+})(R, HOUSES);
+
 function detail(id) {
   document.querySelector(".pop")?.remove(); if (!id) return;
-  const card = document.getElementById("card"), hit = document.querySelector(`[data-id="${id}"] .hit`).getBoundingClientRect(), k = card.getBoundingClientRect(), el = document.createElement("div"); el.className = "pop";
+  const card = document.getElementById("card"), hit = (document.querySelector(`[data-id="${id}"] .hit`) || document.querySelector(`[data-id="${id}"]`)).getBoundingClientRect(), k = card.getBoundingClientRect(), el = document.createElement("div"); el.className = "pop";
   const r = R[id], rows = id==="B" ? [["Fire","Modulation","62 %"],["Thermometer","Flow","52°"],["Thermometer","Return","41°"],["Thermometer","Flow limit","55°"]]
     : [["Thermometer","Room sensor",r.c.toFixed(1)+"°"],...r.v.map((p,i) => ["Radiator","Radiator"+(r.v.length>1?" "+(i+1):""),p+" %"]),...(r.coil?[["Pump","Floor pump","running"]]:[]),...(r.win!==undefined?[[r.win?"WindowOpenVariant":"WindowClosedVariant","Window",r.win?"open":"closed"]]:[])];
   el.innerHTML = `<h3>${id==="B"?"Boiler":r.n}<button aria-label="Close">×</button></h3><p>${id==="B"?"Heating":r.c.toFixed(1)+"° → "+r.t+"° · "+r.why}</p>${rows.map(([i,n,v]) => `<div class="dev">${I(i)}<span>${n}</span><span class="v">${v}</span></div>`).join("")}`;
@@ -229,12 +422,21 @@ function render() {
   bar.innerHTML = Object.entries(CHOICES).map(([a,v]) => `<div>${a[0].toUpperCase()+a.slice(1)}: ${Object.entries(v).map(([id,t]) => `<button data-k="${a}" data-v="${id}" class="${O[a]===id?"on":""}">${t}</button>`).join("")}</div>`).join("");
   const all = HOUSES[O.house].flatMap((x) => x[2]).filter((x) => x!=="B"), top = R.living, has = all.includes("living");
   k.innerHTML = `<div class="head"><div class="hi">${I("Fire")}</div><div class="ht"><small>Heating</small><b>Living Room</b><p>${top.c}° → ${top.t}° · boiler heating · 62 %</p></div>
-    <div class="facts"><div><b>5.8°</b><span>Outdoor</span></div><div><b>${all.filter((x)=>["winner","calls"].includes(R[x].k)).length} of ${all.length}</b><span>Rooms asking</span></div></div></div><div id="h"></div>`;
-  const h = document.getElementById("h"); h.innerHTML = build(h.clientWidth).svg;
-  h.querySelectorAll(".rm").forEach((e) => { e.onclick = () => detail(e.dataset.id); e.onkeydown = (v) => { if (v.key==="Enter"||v.key===" ") { v.preventDefault(); detail(e.dataset.id); } }; });
+    <div class="facts"><div><b>5.8°</b><span>Outdoor</span></div><div><b>${all.filter((x)=>["winner","calls"].includes(R[x].k)).length} of ${all.length}</b><span>Rooms asking</span></div></div>
+    <div class="sw">${O.layout==="house" && !phone ? `<div class="seg" role="group" aria-label="View">${["2d","3d"].map((v) => `<button data-k="view" data-v="${v}" aria-pressed="${O.view===v}">${v.toUpperCase()}</button>`).join("")}</div>` : ""}
+      <button class="lay" data-k="layout" data-v="${O.layout==="house"?"tiles":"house"}" title="${O.layout==="house"?"Show as tiles":"Show as a house"}" aria-label="${O.layout==="house"?"Show as tiles":"Show as a house"}">${I(O.layout==="house"?"Tiles":"Home")}</button></div></div><div id="h"></div>`;
+  // A phone always gets 2D; the choice for 3D stays remembered for a wider card
+  const h = document.getElementById("h"), view = phone ? "2d" : O.view;
+  if (O.layout === "house" && view === "3d") h.innerHTML = build(h.clientWidth).svg;
+  else {
+    h.className = "flat" + (O.layout==="house" && O.pipes==="on" ? " pipes" : "");
+    h.innerHTML = O.layout === "tiles" ? `<div class="today">${FLAT.boiler()}<div class="grid">${all.map(FLAT.room).join("")}</div></div>` : FLAT.house(h.clientWidth);
+    if (O.layout === "house") { h.querySelectorAll(".slab").forEach((s) => s.dataset.wet = [...h.querySelectorAll(`[data-row="${s.dataset.slab}"] .room`)].some((r) => FLAT.flows(r.dataset.id)) ? "1" : ""); FLAT.finish(); }
+  }
+  h.querySelectorAll(".rm, .room").forEach((e) => { e.onclick = () => detail(e.dataset.id); e.onkeydown = (v) => { if (v.key==="Enter"||v.key===" ") { v.preventDefault(); detail(e.dataset.id); } }; });
   if (O.open) detail(O.open);
 }
-document.getElementById("bar").onclick = (e) => { const b = e.target.closest("button"); if (b) { O[b.dataset.k] = b.dataset.v; O.open = ""; render(); } };
+document.body.onclick = (e) => { const b = e.target.closest("button[data-k]"); if (b) { O[b.dataset.k] = b.dataset.v; O.open = ""; render(); } };
 addEventListener("resize", render); render();
 </script>
 </body>
