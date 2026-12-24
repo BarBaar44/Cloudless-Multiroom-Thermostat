@@ -226,6 +226,7 @@ function radiator(a,y,z,on,pct) {
 }
 
 function build(w) {
+  w = Math.max(w, 1230);   // a narrower card shows the same drawing a bit smaller, down to 960 px
   const phone = false, H0 = HOUSES[O.house], D = 300, H = 234, SL = 22, LW = 44, RW = 12, PW = 8, m = 34;
   // the widest house that fits the card
   const W = Math.floor(solve(300, 2400, (n) => { mx = n/2; my = D/2; return P(n+m,D+m,0)[0] - P(-m,-14,0)[0] < w-6; })), cols = Math.max(1, Math.floor((W-LW-RW)/315));
@@ -330,7 +331,7 @@ for (const y of [D*.16,D*.58]) o += side(W,y,z0+H*.76,`<rect x="-4" y="-4" width
   o += poly("var(--roof2)", gab.map((p) => [p[0],yf,p[1]])) + `<polyline points="${pts(...prof.map((p)=>[p[0],yf,p[1]]))}" fill="none" stroke="var(--roof)" stroke-width="${phone?9:12}" stroke-linejoin="round" stroke-linecap="round"/>`;
   // size of the drawing
   const xl = P(-m,g0,0)[0]-2, yt = Math.min(P(W/2,yb,pa[1])[1], P(prof[1][0],yb,prof[1][1])[1], sy-32), yb2 = P(W+m,g0,gz)[1];
-  return { svg:`<svg class="dh" viewBox="${xl} ${yt-4} ${w} ${yb2-yt+8}" style="height:${yb2-yt+8}px"><defs><radialGradient id="glow"><stop offset="0" stop-color="#ff5722" stop-opacity=".55"/><stop offset="1" stop-color="#ff5722" stop-opacity="0"/></radialGradient><linearGradient id="ceil" x2="0" y2="1"><stop offset="0" stop-opacity=".35"/><stop offset="1" stop-opacity="0"/></linearGradient></defs>${o}</svg>` };
+  return { svg:`<svg class="dh" viewBox="${xl} ${yt-4} ${w} ${yb2-yt+8}"><defs><radialGradient id="glow"><stop offset="0" stop-color="#ff5722" stop-opacity=".55"/><stop offset="1" stop-color="#ff5722" stop-opacity="0"/></radialGradient><linearGradient id="ceil" x2="0" y2="1"><stop offset="0" stop-opacity=".35"/><stop offset="1" stop-opacity="0"/></linearGradient></defs>${o}</svg>` };
 }
 
 // ---- The flat house and the tiles, taken over from house-mockup.html
@@ -458,15 +459,16 @@ function render() {
   document.documentElement.dataset.theme = O.theme;
   const f = document.getElementById("frame"), k = document.getElementById("card"), phone = O.width==="phone" || innerWidth < 700;
   f.style.width = innerWidth < 700 ? "100%" : O.width==="phone" ? "390px" : "min(100% - 24px, 1400px)"; f.className = "frame"+(phone?" narrow":"");
+  const wide = k.offsetWidth >= 960;   // 3D needs this much; a phone never gets it
   const bar = document.getElementById("bar"); bar.style.display = O.bar==="off"?"none":"";
   bar.innerHTML = Object.entries(CHOICES).map(([a,v]) => `<div>${a[0].toUpperCase()+a.slice(1)}: ${Object.entries(v).map(([id,t]) => `<button data-k="${a}" data-v="${id}" class="${O[a]===id?"on":""}">${t}</button>`).join("")}</div>`).join("");
   const all = HOUSES[O.house].flatMap((x) => x[2]).filter((x) => x!=="B"), top = R.living, has = all.includes("living");
   k.innerHTML = `<div class="head"><div class="hi">${I("Fire")}</div><div class="ht"><small>Heating</small><b>Living Room</b><p>${top.c}° → ${top.t}° · boiler heating · 62 %</p></div>
     <div class="facts"><div><b>5.8°</b><span>Outdoor</span></div><div><b>${all.filter((x)=>["winner","calls"].includes(R[x].k)).length} of ${all.length}</b><span>Rooms asking</span></div></div>
-    <div class="sw">${O.layout==="house" && !phone ? `<div class="seg" role="group" aria-label="View">${["2d","3d"].map((v) => `<button data-k="view" data-v="${v}" aria-pressed="${O.view===v}">${v.toUpperCase()}</button>`).join("")}</div>` : ""}
+    <div class="sw">${O.layout==="house" && wide ? `<div class="seg" role="group" aria-label="View">${["2d","3d"].map((v) => `<button data-k="view" data-v="${v}" aria-pressed="${O.view===v}">${v.toUpperCase()}</button>`).join("")}</div>` : ""}
       <button class="lay" data-k="layout" data-v="${O.layout==="house"?"tiles":"house"}" title="${O.layout==="house"?"Show as tiles":"Show as a house"}" aria-label="${O.layout==="house"?"Show as tiles":"Show as a house"}">${I(O.layout==="house"?"Tiles":"Home")}</button></div></div><div id="h"></div>`;
-  // A phone always gets 2D; the choice for 3D stays remembered for a wider card
-  const h = document.getElementById("h"), view = phone ? "2d" : O.view;
+  // A narrow card always gets 2D; the choice for 3D stays remembered for a wider card
+  const h = document.getElementById("h"), view = wide ? O.view : "2d";
   FLAT.refresh();
   if (O.layout === "house" && view === "3d") h.innerHTML = build(h.clientWidth).svg;
   else {
