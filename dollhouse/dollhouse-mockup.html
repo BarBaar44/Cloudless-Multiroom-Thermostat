@@ -183,14 +183,22 @@ const FL = "M24 4 C28 16 40 24 40 40 C40 52 33 58 24 58 C15 58 8 52 8 40 C8 30 1
 const wet = (id) => id !== "B" && ["winner","calls","along"].includes(R[id].k);
 const dk = (c,p=78) => `color-mix(in srgb,${c} ${p}%,#000)`, lt = (c,p=86) => `color-mix(in srgb,${c} ${p}%,#fff)`;
 
-// ---- The projection. x = right, y = back, z = up. Seen from the front, 14° to the right and 24° from above.
-// A plane that faces the front stays almost flat, so text on the back wall stays readable.
-const c = Math.cos(.245), s = Math.sin(.245), S = Math.sin(.42), C = Math.cos(.42);
-const P = (x,y,z) => [x*c + y*s, x*s*S - y*c*S - z*C];
+// ---- The camera. x = right, y = back, z = up. Seen from the front, 26° to the right and 21° from above, with
+// perspective: what is further away gets smaller. The angle is a compromise: turned further, a room's side wall
+// covers its back wall, and the text there has no space left.
+const YAW = 26, PITCH = 21, FAR = 6000;
+let mx = 0, my = 0, mz = 0;   // what the camera looks at: the middle of the house
+const rad = (n) => n*Math.PI/180, c = Math.cos(rad(YAW)), s = Math.sin(rad(YAW)), S = Math.sin(rad(PITCH)), C = Math.cos(rad(PITCH));
+const P = (x,y,z) => { x -= mx; y -= my; z -= mz; const k = FAR/(FAR - x*s*C + y*c*C - z*S); return [(x*c + y*s)*k, (x*s*S - y*c*S - z*C)*k]; };
 const pts = (...q) => q.map((p) => P(...p).map((n) => n.toFixed(1)).join()).join(" ");
 const poly = (fill, q, extra="") => `<polygon points="${pts(...q)}" fill="${fill}" ${extra}/>`;
-const front = (x,y,z,inner) => { const [a,b] = P(x,y,z); return `<g transform="matrix(${c} ${s*S} 0 ${C} ${a} ${b})">${inner}</g>`; };   // local: right, down
-const flat = (x,y,z,inner) => { const [a,b] = P(x,y,z); return `<g transform="matrix(${c} ${s*S} ${s} ${-c*S} ${a} ${b})">${inner}</g>`; };   // local: right, back
+// Draws flat things on a wall or the floor: the plane at that spot, as a matrix. p: the corner, u and v: its two directions.
+const plane = (p,u,v,inner) => { const L = 50, at = (d) => P(p[0]+d[0]*L,p[1]+d[1]*L,p[2]+d[2]*L), o = P(...p), a = at(u), b = at(v);
+  return `<g transform="matrix(${[a[0]-o[0],a[1]-o[1],b[0]-o[0],b[1]-o[1]].map((n) => (n/L).toFixed(4)).join(" ")} ${o[0].toFixed(1)} ${o[1].toFixed(1)})">${inner}</g>`; };
+const front = (x,y,z,inner) => plane([x,y,z],[1,0,0],[0,0,-1],inner);   // local: right, down
+const flat = (x,y,z,inner) => plane([x,y,z],[1,0,0],[0,1,0],inner);      // local: right, back
+const side = (x,y,z,inner) => plane([x,y,z],[0,1,0],[0,0,-1],inner);     // local: back, down
+const solve = (lo,hi,ok) => { for (let i=0;i<24;i++) { const m = (lo+hi)/2; if (ok(m)) lo = m; else hi = m; } return lo; };
 const box = (x0,x1,y0,y1,z0,z1,col) => poly(lt(col), [[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]]) + poly(col, [[x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1]]) + poly(dk(col), [[x1,y0,z0],[x1,y1,z0],[x1,y1,z1],[x1,y0,z1]]);
 const shadow = (x0,x1,y0,y1,z) => poly("#000", [[x0-3,y0-5,z],[x1+12,y0-5,z],[x1+12,y1,z],[x0-3,y1,z]], 'opacity=".22"');
 const line = (q,on,col) => { const p = pts(...q); return on ? `<polyline points="${p}" fill="none" stroke="${col}" stroke-width="5" stroke-linejoin="round"/><polyline class="dash" points="${p}" fill="none" stroke="#fff" stroke-opacity=".42" stroke-width="5" stroke-dasharray="9 11"/>` : `<polyline points="${p}" fill="none" stroke="var(--dry)" stroke-width="4" stroke-linejoin="round" opacity=".75"/>`; };
@@ -198,31 +206,35 @@ const line = (q,on,col) => { const p = pts(...q); return on ? `<polyline points=
 function split(ids, cols) { const n = Math.ceil(ids.length/cols), out = []; let a = 0; for (let i=0;i<n;i++) { const k = Math.ceil((ids.length-a)/(n-i)); out.push(ids.slice(a,a+k)); a += k; } return out; }
 
 function furniture(look,x,z,D,w) {
-  const a = "var(--furn)", b = "var(--furn2)", k = D/190; let o = "";
-  const B = (x0,x1,y0,y1,z0,z1,col) => o += box(x+x0*k,x+x1*k,y0*k,y1*k,z+z0*k,z+z1*k,col), sh = (x0,x1,y0,y1) => o += shadow(x+x0*k,x+x1*k,y0*k,y1*k,z);
+  const a = "var(--furn)", b = "var(--furn2)", k = 1.12, kz = 1.1, Y = D*.05; let o = "";
+  const B = (x0,x1,y0,y1,z0,z1,col) => o += box(x+x0*k,x+x1*k,Y+y0*k,Y+y1*k,z+z0*kz,z+z1*kz,col), sh = (x0,x1,y0,y1) => o += shadow(x+x0*k,x+x1*k,Y+y0*k,Y+y1*k,z);
   if (look==="bed") { sh(0,92,38,150); B(0,92,144,150,0,26,b); B(0,92,38,144,0,12,b); B(3,89,42,142,12,19,"var(--paper)"); B(3,89,42,108,19,22,a); B(12,42,118,138,19,25,"#e8e4de"); B(50,80,118,138,19,25,"#e8e4de"); }
-  if (look==="sofa") { o += flat(x-10*k,22*k,z,`<rect width="${190*k}" height="${120*k}" rx="6" fill="var(--furn)" opacity=".28"/>`); sh(0,130,96,140); B(0,130,130,142,0,32,a); B(0,14,98,130,0,24,a); B(14,116,98,130,0,15,lt(a,90)); B(116,130,98,130,0,24,a); sh(36,100,44,72); B(36,100,44,72,12,16,b); B(38,42,45,49,0,12,b); B(94,98,45,49,0,12,b); }
+  if (look==="sofa") { o += flat(x-10*k,Y+22*k,z,`<rect width="${190*k}" height="${120*k}" rx="6" fill="var(--furn)" opacity=".28"/>`); sh(0,130,96,140); B(0,130,130,142,0,32,a); B(0,14,98,130,0,24,a); B(14,116,98,130,0,15,lt(a,90)); B(116,130,98,130,0,24,a); sh(36,100,44,72); B(36,100,44,72,12,16,b); B(38,42,45,49,0,12,b); B(94,98,45,49,0,12,b); }
   if (look==="desk") { sh(0,104,88,136); B(4,8,92,96,0,28,b); B(96,100,92,96,0,28,b); B(4,8,128,132,0,28,b); B(0,104,88,136,28,32,b); B(36,72,122,126,33,52,"#3b3f48"); sh(40,66,48,74); B(50,56,58,64,0,14,"#3b3f48"); B(40,66,48,74,14,19,a); }
   if (look==="counter") { sh(0,104,60,96); B(0,104,60,96,0,30,b); B(-3,107,57,99,30,34,"#d8d4ce"); B(20,34,24,38,0,20,a); B(62,76,24,38,0,20,a); }
-  if (look==="bath") { sh(0,112,70,124); B(0,112,70,124,0,24,"#dfe3e6"); o += flat(x+8*k,78*k,z+24*k,`<rect width="${96*k}" height="${38*k}" rx="${14*k}" fill="#7fb4d6"/>`); }
+  if (look==="bath") { sh(0,112,70,124); B(0,112,70,124,0,24,"#dfe3e6"); o += flat(x+8*k,Y+78*k,z+24*kz,`<rect width="${96*k}" height="${38*k}" rx="${14*k}" fill="#7fb4d6"/>`); }
   return o;
 }
 
-function radiator(x,D,z,on,pct,w=44) {
-  const h = 32, col = on ? "var(--hot)" : "var(--rad)"; let f = "";
-  for (let i=0;i<5;i++) f += `<rect x="${2+i*(w-2)/5}" y="1" width="${w/7.3}" height="${h-2}" rx="1.5" fill="${on?"#fff":"#000"}" opacity=".22"/>`;
-  return (on ? flat(x+w/2,D-22,z,`<ellipse rx="66" ry="48" fill="url(#glow)"/>`)+front(x+w/2,D,z+30,`<ellipse rx="60" ry="44" fill="url(#glow)" opacity=".8"/>`) : "") + shadow(x,x+w,D-16,D-4,z) + box(x,x+w,D-13,D-3,z+7,z+7+h,col) + front(x,D-13,z+7+h,f)
-    + front(x+w/2,D,z+h+17,`<text text-anchor="middle" font-size="12" class="${on?"":"m"}" font-weight="${on?600:400}">${pct} %</text>`);
+// On the side wall, from y to y+w
+function radiator(a,y,z,on,pct) {
+  const w = 74, h = 38, col = on ? "var(--hot)" : "var(--rad)"; let f = "";
+  for (let i=0;i<6;i++) f += `<rect x="${3+i*11.8}" y="2" width="8.6" height="${h-4}" rx="2" fill="${on?"#fff":"#000"}" opacity=".22"/>`;
+  return (on ? flat(a+34,y+w/2,z,`<ellipse rx="80" ry="86" fill="url(#glow)"/>`) + side(a,y+w/2,z+34,`<ellipse rx="86" ry="56" fill="url(#glow)" opacity=".9"/>`) : "")
+    + shadow(a+3,a+12,y,y+w,z) + box(a+3,a+15,y,y+w,z+8,z+8+h,col) + side(a+15,y,z+8+h,f)
+    + front(a+12,y+w*.4,z+h+34,`<text text-anchor="middle" font-size="13" class="${on?"":"m"}" font-weight="${on?600:400}">${pct} %</text>`);
 }
 
 function build(w) {
-  const phone = w < 700, H0 = HOUSES[O.house], D = phone ? 112 : 190, H = phone ? 184 : 218, SL = 22, LW = 44, RW = 12, PW = 8, m = phone ? 12 : 36;
-  const W = Math.floor((w - (D+m)*s - 2) / c - 2*m), hidX = D*s/c, hidZ = D*S/(C*c) + 7, cols = Math.max(1, Math.floor((W-LW-RW)/290));
-  const loft = !phone && H0.length > 1 && H0[0][2].length <= 2, inset = Math.round(W*.13);
+  const phone = false, H0 = HOUSES[O.house], D = 300, H = 234, SL = 22, LW = 44, RW = 12, PW = 8, m = 34;
+  // the widest house that fits the card
+  const W = Math.floor(solve(300, 2400, (n) => { mx = n/2; my = D/2; return P(n+m,D+m,0)[0] - P(-m,-14,0)[0] < w-6; })), cols = Math.max(1, Math.floor((W-LW-RW)/315));
+  const loft = !phone && H0.length > 1 && H0[0][2].length <= Math.min(2,cols), inset = Math.round(W*.13);
   let rows = []; H0.forEach(([name,level,ids],fi) => split(ids,cols).forEach((r,i,all) => rows.push({ name:i?"":name, level, ids:r, loft:fi===0&&loft, thin:i<all.length-1 })));
   rows.reverse();
   const below = rows.filter((r) => r.level < 0).length; let z = -below*(H+SL);
   rows.forEach((r) => { r.z = z + SL; z += H + SL; });
+  mz = z*.4;
   const top = z, bi = rows.findIndex((r) => r.ids.includes("B")), zmin = rows[0].z - SL;
   let o = "";
   // ground: a block of soil with grass on it; a basement sits inside it
@@ -236,54 +248,59 @@ function build(w) {
     o += box(0,W,0,D,z0-SL,z0,"var(--slab)");
     if (r.loft) {
       o += poly("var(--loft)", [[0,D,z0],[W,D,z0],[W-inset+PW,D,zt],[inset-PW,D,zt]]) + poly(dk("var(--floor)",70), [[0,0,z0],[W,0,z0],[W,D,z0],[0,D,z0]]);
-      o += box(x0-PW,x0,0,D,z0,zt,"var(--wall)");
+      o += poly(dk("var(--roof2)",62), [[0,0,z0],[0,D,z0],[inset-PW,D,zt],[inset-PW,0,zt]]) + box(x0-PW,x0,0,D,z0,zt,"var(--wall)");
     } else {
       o += poly("var(--wall)", [[0,0,z0],[LW,0,z0],[LW,0,zt],[0,0,zt]]);
     }
     const n = r.ids.length, cw = (x1-x0-PW*(n-1))/n, sinks = [];
     r.ids.forEach((id,j) => {
-      const a = x0 + j*(cw+PW), b = a+cw, on = wet(id), isB = id==="B", q = isB ? null : R[id];
+      // the camera sees less of the back walls on the left: those rooms get a bit more width
+      const e = n > 1 ? 24*2/(n-1) : 0, a = x0 + j*(cw+PW) + e*(j*(n-1)/2 - j*(j-1)/2), b = a + cw + e*((n-1)/2 - j), on = wet(id), isB = id==="B", q = isB ? null : R[id];
       const paper = on ? "color-mix(in srgb,var(--fire) 9%,var(--paper))" : "var(--paper)";
       let g = poly(paper, [[a,D,z0],[b,D,z0],[b,D,zt],[a,D,zt]]) + poly("var(--floor)", [[a,0,z0],[b,0,z0],[b,D,z0],[a,D,z0]]);
       for (let y=1;y<6;y++) g += poly("none", [[a,D*y/6,z0],[b,D*y/6,z0]], 'stroke="#000" stroke-opacity=".13"');
-      g += front(a,D,zt-hidZ+2,`<rect width="${cw}" height="34" fill="url(#ceil)"/>`);
-      const wx = a+14, wr = b-hidX-10, wz = zt-hidZ;       // what stays visible of the back wall
+      const wx = a+14, mid = z0+H*.4;   // what stays visible of the back wall: left of the next side wall, under the ceiling's front edge
+      const wr = solve(a,b, (x) => P(x,D,mid)[0] < P(b,0,mid)[0]) - 8;
+      const under0 = (x,zz) => { const q = P(x,D,zz), xf = solve(a-400,b+400, (n) => P(n,0,zt)[0] < q[0]); return q[1] > P(xf,0,zt)[1]+8; };
+      const wz = solve(z0,zt, (zz) => under0(wx+40,zz) && under0(wr,zz));
+      g += front(a,D,wz+8,`<rect width="${b-a}" height="40" fill="url(#ceil)"/>`);
       let rad = "", under = "", txt = "";
       if (isB) {
-        const bx = wx+4, bz = z0+36;
+        const bx = wx+2, bz = wz-84;
         sinks.push({ x:bx+18, B:1 });
         if (pipesOn) under += line([[bx+18,D-10,bz],[bx+18,D-10,z0],[bx+18,0,z0]],1,"var(--hot)") + line([[bx+30,0,z0],[bx+30,D-10,z0],[bx+30,D-10,bz]],1,"var(--back)");
         rad += box(bx,bx+52,D-26,D,bz,bz+68,"#d9dadd") + front(bx+7,D-26,bz+62,`<rect width="38" height="46" rx="5" fill="#26262a"/><g transform="translate(5 3) scale(.58 .68)"><g class="fk"><path d="${FL}" fill="#ff5722"/></g><g transform="translate(9 26) scale(.62)"><path d="${FL}" fill="#ffc107"/></g></g>`);
-        const tx = phone ? 82 : 88;
-        txt = front(wx,D,wz,`<text x="${tx-16}" y="26" font-size="17" font-weight="600">Boiler</text><text x="${tx-16}" y="54" font-size="24" font-weight="600" style="fill:var(--fire)">62 %</text>` + [["Flow","52°"],["Return","41°"]].map(([k,v],q) => `<text x="${tx-16+q*62}" y="76" font-size="15" font-weight="600">${v}</text><text x="${tx-16+q*62}" y="91" font-size="12" class="m">${k}</text>`).join(""));
+        txt = front(wx,D,wz,`<text x="74" y="26" font-size="17" font-weight="600">Boiler</text><text x="74" y="54" font-size="24" font-weight="600" style="fill:var(--fire)">62 %</text><text x="74" y="73" font-size="15" font-weight="600">52° / 41°</text><text x="74" y="86" font-size="11.5" class="m">Flow / return</text>`);
       } else {
-        // radiators from the right, the window above them
-        q.v.forEach((p,k) => { const rw = phone&&q.v.length>1 ? 34 : 44, x = wr-rw-2-(q.v.length-1-k)*(cw>420?92:rw+9); sinks.push({ x:x+10, on }); rad += radiator(x,D,z0,on,p,rw);
-          if (pipesOn) under += line([[x+10,0,z0],[x+10,D-10,z0],[x+10,D-10,z0+8]],on,"var(--hot)") + line([[x+21,D-10,z0+8],[x+21,D-10,z0],[x+21,0,z0]],on,"var(--back)"); });
-        if (q.coil) { const x = wr-104, k = D/190; let d = `M0 0 V${20*k}`; for (let y=0;y<4;y++) d += y%2 ? `H0 v${30*k}` : `H100 v${30*k}`; sinks.push({ x, on });
-          under += flat(x+50,D*.45,z0,`<ellipse rx="95" ry="80" fill="url(#glow)"/>`) + flat(x,0,z0,`<path d="${d} H100 V0" fill="none" stroke="${on?"var(--hot)":"var(--dry)"}" stroke-width="6" stroke-linejoin="round" transform="scale(1 1)"/>`); }
-        if (q.win !== undefined) { const ww = 46, wh = phone ? 36 : 44, X = wr-46;
-          rad = front(X,D,wz-10,`<rect x="-3" y="-3" width="${ww+6}" height="${wh+6}" fill="var(--wall)"/><rect width="${ww}" height="${wh}" fill="${q.win?"#0d1a26":"var(--glass)"}"/><path d="M4 ${wh-6}L22 5h8L10 ${wh-6}z" fill="#fff" opacity="${q.win?0:.22}"/>${q.win?"":`<path d="M${ww/2} 0V${wh}" stroke="var(--wall)" stroke-width="3"/>`}`)
-            + (q.win ? poly("var(--glass)", [[X,D,wz-10],[X,D-34,wz-10],[X,D-34,wz-10-wh],[X,D,wz-10-wh]], 'stroke="var(--warn)" stroke-width="2.5" opacity=".9"') : "") + rad; }
+        // the radiators stand against the side wall, one pair of pipes runs along it
+        const rads = q.v.length>1 ? [40,150] : [96];
+        if (q.v.length) { sinks.push({ x:a+20, on });
+          if (pipesOn) { const far = rads[q.v.length-1]+60; under += line([[a+20,0,z0],[a+20,far,z0]],on,"var(--hot)") + line([[a+31,far,z0],[a+31,0,z0]],on,"var(--back)"); }
+          q.v.slice(0,2).map((v,k) => [v,rads[k]]).reverse().forEach(([v,y]) => { rad += radiator(a,y,z0,on,v); }); }
+        if (q.coil) { const x = b-190, k = 1.3; let d = `M0 0 V${20*k}`; for (let y=0;y<4;y++) d += y%2 ? `H0 v${30*k}` : `H100 v${30*k}`; sinks.push({ x, on });
+          under += flat(x+50,D*.4,z0,`<ellipse rx="100" ry="130" fill="url(#glow)"/>`) + flat(x,0,z0,`<path d="${d} H100 V0" fill="none" stroke="${on?"var(--hot)":"var(--dry)"}" stroke-width="6" stroke-linejoin="round" transform="scale(1 1)"/>`); }
+        if (q.win !== undefined) { const ww = wr-wx < 205 ? 32 : 40, wh = 46, X = wr-ww-2;
+          rad = front(X,D,wz-12,`<rect x="-3" y="-3" width="${ww+6}" height="${wh+6}" fill="var(--wall)"/><rect width="${ww}" height="${wh}" fill="${q.win?"#0d1a26":"var(--glass)"}"/><path d="M4 ${wh-6}L22 5h8L10 ${wh-6}z" fill="#fff" opacity="${q.win?0:.22}"/>${q.win?"":`<path d="M${ww/2} 0V${wh}" stroke="var(--wall)" stroke-width="3"/>`}`)
+            + (q.win ? poly("var(--glass)", [[X,D,wz-12],[X,D-46,wz-12],[X,D-46,wz-12-wh],[X,D,wz-12-wh]], 'stroke="var(--warn)" stroke-width="2.5" opacity=".9"') : "") + rad; }
         const bw = KT[q.k].length*6.3+18;
-        txt = front(wx,D,wz,`<text y="26" font-size="17" font-weight="600">${q.n}</text><text y="60" font-size="31" font-weight="600">${q.c.toFixed(1)}°</text><text x="87" y="60" font-size="16" class="m">→ ${q.t}°</text>
+        txt = front(wx,D,wz,`<text y="26" font-size="17" font-weight="600">${q.n}</text><text y="59" font-size="29" font-weight="600">${q.c.toFixed(1)}°</text><text x="80" y="59" font-size="16" class="m">→ ${q.t}°</text>
           <rect y="69" width="${bw}" height="19" rx="9.5" fill="${KC[q.k]}"/><text x="${bw/2}" y="82.5" text-anchor="middle" font-size="11.5" font-weight="600" ${q.k==="winner"?'style="fill:#111"':""}>${KT[q.k]}</text>`);
       }
       // the side wall on the left, in shade
-      const side = poly("var(--paper)", [[a,0,z0],[a,D,z0],[a,D,zt],[a,0,zt]]) + poly("#000", [[a,0,z0],[a,D,z0],[a,D,zt],[a,0,zt]], 'style="opacity:var(--shade)"') + (j ? poly("var(--wall)", [[a-PW,0,z0],[a,0,z0],[a,0,zt],[a-PW,0,zt]]) : "");
-      const fur = !isB && O.furniture==="on" && LOOK[typeOf(id)] ? furniture(LOOK[typeOf(id)], q.v.length>1&&cw>600 ? a+cw*.42 : a+(phone?16:26), z0, D, cw) : "";
-      o += `<g class="rm k-${isB?"B":q.k}" data-id="${id}" tabindex="0" role="button" aria-label="${isB?"Boiler":q.n}">${g}${side}${under}${rad}${txt}${fur}<polygon class="hit" points="${pts([a,0,z0],[b,0,z0],[b,0,zt],[a,0,zt])}"/></g>${isB ? "" : front(wx+q.n.length*9.2+4,D,wz,`<g class="ed" data-edit="${id}" tabindex="0" role="button" aria-label="Edit ${q.n}"><rect x="-6" y="-2" width="44" height="40" rx="10" fill="transparent"/><path transform="translate(7 10) scale(.78)" d="${ICON.Edit}"/></g>`)}`;
+      const swall = poly("var(--paper)", [[a,0,z0],[a,D,z0],[a,D,zt],[a,0,zt]]) + poly("#000", [[a,0,z0],[a,D,z0],[a,D,zt],[a,0,zt]], 'style="opacity:var(--shade)"') + (j ? poly("var(--wall)", [[a-PW,0,z0],[a,0,z0],[a,0,zt],[a-PW,0,zt]]) : "");
+      const fur = !isB && O.furniture==="on" && LOOK[typeOf(id)] ? furniture(LOOK[typeOf(id)], a+(q.v.length?78:26), z0, D, cw) : "";
+      o += `<g class="rm k-${isB?"B":q.k}" data-id="${id}" tabindex="0" role="button" aria-label="${isB?"Boiler":q.n}">${g}${swall}${under}${rad}${txt}${fur}<polygon class="hit" points="${pts([a,0,z0],[b,0,z0],[b,0,zt],[a,0,zt])}"/></g>${isB ? "" : front(wx+q.n.length*9.4+6,D,wz,`<g class="ed" data-edit="${id}" tabindex="0" role="button" aria-label="Edit ${q.n}"><rect x="-6" y="-2" width="44" height="40" rx="10" fill="transparent"/><path transform="translate(7 10) scale(.78)" d="${ICON.Edit}"/></g>`)}`;
     });
     if (r.loft) {
       o += box(x1,x1+PW,0,D,z0,zt,"var(--wall)");
-      if (O.furniture==="on") o += shadow(W-inset+22,W-inset+62,40,80,z0)+box(W-inset+22,W-inset+62,40,80,z0,z0+30,"var(--furn2)");
+      if (O.furniture==="on") o += shadow(W-inset+22,W-inset+62,60,110,z0)+box(W-inset+22,W-inset+62,60,110,z0,z0+34,"var(--furn2)");
     } else {
-      if (r.level >= 0) { o += poly(dk("var(--wall)",82), [[W,0,z0-SL],[W,D,z0-SL],[W,D,zt],[W,0,zt]]);
-        o += poly("var(--glass)", [[W,D*.3,z0+H*.35],[W,D*.7,z0+H*.35],[W,D*.7,z0+H*.75],[W,D*.3,z0+H*.75]], 'stroke="var(--slab)" stroke-width="3"') + poly("var(--slab)", [[W,D*.49,z0+H*.35],[W,D*.51,z0+H*.35],[W,D*.51,z0+H*.75],[W,D*.49,z0+H*.75]]); }
+      if (r.level >= 0) { o += poly(dk("var(--wall)",74), [[W,0,z0-SL],[W,D,z0-SL],[W,D,zt],[W,0,zt]]);
+for (const y of [D*.16,D*.58]) o += side(W,y,z0+H*.76,`<rect x="-4" y="-4" width="${D*.26+8}" height="${H*.4+8}" fill="var(--slab)"/><rect width="${D*.26}" height="${H*.4}" fill="var(--glass)"/><path d="M${D*.13} 0V${H*.4}" stroke="var(--slab)" stroke-width="5"/><path d="M8 ${H*.33}L${D*.09} 8h12L20 ${H*.33}z" fill="#fff" opacity=".16"/>`); }
       o += poly("var(--wall)", [[W-RW,0,z0],[W,0,z0],[W,0,zt],[W-RW,0,zt]]);
       if (r.level < 0) o += poly("var(--soil)", [[W,0,z0-SL],[W+m,0,z0-SL],[W+m,0,zt],[W,0,zt]]) + poly(dk("var(--soil)"), [[W+m,0,z0-SL],[W+m,D+m,z0-SL],[W+m,D+m,zt],[W+m,0,zt]]);
     }
-    if (r.name) o += front(r.loft?inset-PW-10:17,0,z0+(r.loft?H*.42:H/2),`<text transform="rotate(-90)" text-anchor="middle" font-size="12" letter-spacing="1" style="fill:var(--text)">${r.name.toUpperCase()}</text>`);
+    if (r.name) o += front(r.loft?inset-PW-10:17,0,z0+(r.loft?H*.42:H/2),`<text transform="rotate(-90)" text-anchor="middle" font-size="12" letter-spacing="1" style="fill:${r.loft?"#f0e6e0":"var(--text)"}">${r.name.toUpperCase()}</text>`);
     // pipes along the front of the slab
     if (pipesOn) {
       const multi = rows.length > 1, p = [...(multi?[{ x:24, shaft:1, on:i===bi&&wetRow.some((v,k)=>v&&k!==i) }]:[]), ...sinks].sort((q,t)=>q.x-t.x), src = p.findIndex((q) => i===bi ? q.B : q.shaft);
@@ -306,13 +323,13 @@ function build(w) {
     const len = Math.hypot(q[0]-p[0],q[1]-p[1]), n = Math.round(len/26);
     for (let j=1;j<n;j++) { const x = p[0]+(q[0]-p[0])*j/n, zz = p[1]+(q[1]-p[1])*j/n; o += poly("none", [[x,yf,zz],[x,yb,zz]], 'stroke="#000" stroke-opacity=".16" stroke-width="1.5"'); }
   });
-  const ri = prof.findIndex((p) => p[0]===W/2), [pa,pb] = [prof[ri],prof[ri+1]], zr = (x) => pa[1]+(pb[1]-pa[1])*(x-pa[0])/(pb[0]-pa[0]), cx = W*.64, cy = D*.45, cw2 = phone?20:30, cz = pa[1]+(phone?12:26);
+  const ri = prof.findIndex((p) => p[0]===W/2), [pa,pb] = [prof[ri],prof[ri+1]], zr = (x) => pa[1]+(pb[1]-pa[1])*(x-pa[0])/(pb[0]-pa[0]), cx = W*.64, cy = D*.5, cw2 = phone?20:30, cz = pa[1]+(phone?12:26);
   o += poly("var(--wall)", [[cx,cy,zr(cx)],[cx+cw2,cy,zr(cx+cw2)],[cx+cw2,cy,cz],[cx,cy,cz]]) + poly(dk("var(--wall)"), [[cx+cw2,cy,zr(cx+cw2)],[cx+cw2,cy+cw2,zr(cx+cw2)],[cx+cw2,cy+cw2,cz],[cx+cw2,cy,cz]]) + box(cx-4,cx+cw2+4,cy-4,cy+cw2+4,cz,cz+7,"var(--slab)");
   const [sx,sy] = P(cx+cw2/2,cy+cw2/2,cz+14); o += [0,1.3,2.6].map((d,i) => `<circle class="smoke" style="animation-delay:-${d+.6}s" cx="${sx}" cy="${sy}" r="${4+i}"/>`).join("");
   const gab = loft ? prof.slice(1,4) : prof;
   o += poly("var(--roof2)", gab.map((p) => [p[0],yf,p[1]])) + `<polyline points="${pts(...prof.map((p)=>[p[0],yf,p[1]]))}" fill="none" stroke="var(--roof)" stroke-width="${phone?9:12}" stroke-linejoin="round" stroke-linecap="round"/>`;
   // size of the drawing
-  const xl = P(-m,g0,0)[0], yt = Math.min(P(W/2,yb,pa[1])[1], sy-32), yb2 = P(W+m,g0,gz)[1];
+  const xl = P(-m,g0,0)[0]-2, yt = Math.min(P(W/2,yb,pa[1])[1], P(prof[1][0],yb,prof[1][1])[1], sy-32), yb2 = P(W+m,g0,gz)[1];
   return { svg:`<svg class="dh" viewBox="${xl} ${yt-4} ${w} ${yb2-yt+8}" style="height:${yb2-yt+8}px"><defs><radialGradient id="glow"><stop offset="0" stop-color="#ff5722" stop-opacity=".55"/><stop offset="1" stop-color="#ff5722" stop-opacity="0"/></radialGradient><linearGradient id="ceil" x2="0" y2="1"><stop offset="0" stop-opacity=".35"/><stop offset="1" stop-opacity="0"/></linearGradient></defs>${o}</svg>` };
 }
 
