@@ -119,6 +119,8 @@ Where it is going next: [ROADMAP.md](ROADMAP.md).
 
 ## Development
 
+Want to report a bug, try a beta or send a pull request? See [Contributing](CONTRIBUTING.md).
+
 - [`dev/`](dev/README.md): a simulated house (rooms that warm up and cool down, TRVs, a thermostat with a PID like `thermostat.yaml`, a boiler that short cycles like a real one, gas meter and weather) to try everything without hardware, as a Docker container or a VM for Virtual Machine Manager, with a script that sets it all up through the real forms.
 - `tests/`: tests on a real Home Assistant core (`pip install -r requirements_test.txt`, then `pytest --cov`), including `test_sim_house.py`, which runs the integration in a closed loop with the simulated house of `dev/`. CI fails below the coverage floor in `pyproject.toml` and also runs `ruff check`, `ruff format --check`, `mypy`, shellcheck, hassfest and the Marketplace validation. Weekly: mutation tests on the pure logic (`mutmut run`) and the slow sim tests (`pytest -m slow`), weeks of simulated time in which Apply PID advice automatically has to settle.
 - `frontend/`: tests and checks for the card (`npm install`, then `npm test`; `npm run lint`, `npm run format:check`, `npm run typecheck` and `npm run coverage` run in CI).

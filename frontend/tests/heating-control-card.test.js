@@ -229,6 +229,27 @@ test("role follows the integration, not the card's own target test (eco preset)"
   assert.strictEqual(v.winner, "All rooms at target");
 });
 
+test("a room without a temperature is not at target", () => {
+  const rooms = {
+    [OFFICE]: room("Office", null, 20, { role: "reached" }),
+    [HALL]: room("Hallway", 19, 19, { role: "reached" }),
+  };
+  const v = read(render(intHass(rooms)));
+  assert.strictEqual(row(v, "Office").role, "No reading");
+  assert.strictEqual(row(v, "Hallway").role, "Reached");
+  assert.strictEqual(v.winner, "Office has no reading");
+  rooms[HALL] = room("Hallway", null, 19);
+  const both = read(render(intHass(rooms)));
+  assert.strictEqual(row(both, "Hallway").role, "No reading", "also without a role from the integration");
+  assert.strictEqual(both.winner, "2 rooms have no reading");
+  // Off and paused rooms keep saying that, and don't count
+  rooms[OFFICE] = room("Office", null, 20, { role: "off" }, "off");
+  rooms[HALL] = room("Hallway", null, 19, { role: "paused", paused_reason: "window" });
+  const still = read(render(intHass(rooms)));
+  assert.strictEqual(row(still, "Office").role, "Off");
+  assert.strictEqual(still.winner, "Heating paused");
+});
+
 test("no role attribute: card works it out", () => {
   const v = read(
     render(

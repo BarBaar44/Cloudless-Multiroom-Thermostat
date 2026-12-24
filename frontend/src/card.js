@@ -441,6 +441,7 @@ export class HeatingControlCard extends HTMLElement {
       // room does not (it only heats along), so only the first counts as demand.
       calling: inHeat.filter((r) => this._roleOf(r) === "calls_for_heat"),
       waiting: inHeat.filter((r) => this._roleOf(r) === "waiting"),
+      unread: inHeat.filter((r) => !this._pauseReason(r) && num(this._attrs(r.entity).current_temperature) === null),
     };
   }
 
@@ -477,7 +478,7 @@ export class HeatingControlCard extends HTMLElement {
       const temps = w.curr !== null && w.target !== null ? `${fmt(w.curr)}° → ${fmt(w.target)}°` : "";
       e.sub.textContent = [temps, activity].filter(Boolean).join(" · ");
     } else {
-      // No winner: either nothing is set to heat, or every room is at target.
+      // No winner: nothing is set to heat, every room is at target, or a room has no reading.
       e.winner.textContent = idleHeadline(b, h);
       e.sub.textContent = idleSub(h, activity);
     }

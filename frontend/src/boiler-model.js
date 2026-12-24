@@ -233,6 +233,8 @@ export function idleHeadline(b, h) {
   if (h.awayAll) return tr("Heating off · nobody home");
   if (h.allPaused) return tr("Heating paused");
   if (h.calling.length) return roomsText(h.calling, trMark("{room} calls for heat"), trMark("{n} rooms call for heat"));
+  // Not at target: without a temperature that is unknown
+  if (h.unread.length) return roomsText(h.unread, trMark("{room} has no reading"), trMark("{n} rooms have no reading"));
   // On, but nothing drives the boiler now; off is only for off
   return h.waiting.length ? tr("Not heating") : tr("All rooms at target");
 }

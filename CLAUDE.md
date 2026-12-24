@@ -24,7 +24,7 @@ Run from the repo root. Install: `pip install -r requirements_test.txt`, and `cd
 
 - One issue per PR, linked with `Fixes #N` in the PR body. Fixes get the `bug` label. Create the issue first.
 - Branch names: `feat/<issue>-<slug>`, `fix/<issue>-<slug>`, `release/X.Y.Z`. Branch off `main`. Keep PRs small.
-- A user-visible change updates its docs page, `CHANGELOG.md` (Unreleased section) and the Dutch text in the same PR.
+- A user-visible change updates its docs page and the Dutch text in the same PR. Feature and fix PRs do not touch `CHANGELOG.md` (it conflicted every time): put the user-facing text in the PR description under a "Changelog" heading.
 - Dutch strings: write the English and the Dutch together; terms must follow `glossary/`. Bb reviews Dutch; Weblate handles translator edits, so do not hand-fix `nl` files that Weblate owns outside your own change.
 - Naming: the product is "Cloudless Multiroom Thermostat" or "Cloudless", never "Heating".
 - Never lower thresholds, skip tests or loosen lint to get CI green.
@@ -34,7 +34,7 @@ Run from the repo root. Install: `pip install -r requirements_test.txt`, and `cd
 - Fast, small releases. A feature release (2.X) holds at most 5 issues (each with a PR); a patch (2.X.Y) fewer, fixes only. Check the milestone size before adding an issue.
 - When a milestone is full, create the next one (for example 2.3.2 full, new 2.3.3). "Later" is not a dump for unscheduled work; "Waiting for input" is for hardware or tester blockers.
 - Docs- or CI-only issues go in the standing milestone "Repo" (no limit, merged whenever ready, no release slot).
-- Release prep PR "Prepare vX.Y.Z" (branch `release/X.Y.Z`): version in `manifest.json` and the `VERSION` const in `frontend/src/util.js` (then `npm run build`), CHANGELOG Unreleased into a section with a short intro, ROADMAP line. Bb merges, tags and publishes himself.
+- Release prep PR "Prepare vX.Y.Z" (branch `release/X.Y.Z`): version in `manifest.json` and the `VERSION` const in `frontend/src/util.js` (then `npm run build`), the merged PRs' "Changelog" texts (and anything under Unreleased) collected into a CHANGELOG section with a short intro, ROADMAP line. Bb merges, tags and publishes himself.
 
 ## GitHub etiquette
 

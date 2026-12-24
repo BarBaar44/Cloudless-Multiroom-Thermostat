@@ -242,6 +242,25 @@ test("room tiles: role, devices, valve, battery, window and pump", () => {
   assert(attic.includes("TRVunavailable") && attic.includes("Roof windowopen"), attic);
 });
 
+test("a room without a reading says so, on its tile, in the header and in its window", () => {
+  const h = fullHouse();
+  for (const id of ["binary_sensor.ch", "binary_sensor.flame"]) h.states[id] = st("off");
+  for (const id of [LIVING, OFFICE, HALL]) {
+    const s = h.states[id];
+    h.states[id] = st("heat", { ...s.attributes, current_temperature: null, role: "reached", is_winner: false });
+  }
+  for (const layout of ["tiles", "house"]) {
+    const c = render(h, { layout });
+    assert.strictEqual(text($(c, "winner")), "3 rooms have no reading");
+    assert.strictEqual(text(tile(c, OFFICE).querySelector(".obadge.k-unread")), "No reading");
+    const story = text(open(c, OFFICE));
+    assert(story.includes("Office has no temperature reading; its target is 19.5°."), story);
+    assert(!story.includes("Warm enough"), story);
+  }
+  h.states[OFFICE] = st("off", { ...h.states[OFFICE].attributes, role: "off" });
+  assert(text(open(render(h), OFFICE)).includes("Office is off."));
+});
+
 test("minimal setup: On or Off, a medium flame, and nothing for missing sensors", () => {
   const c = render(minimalHouse());
   assert.strictEqual(text($(c, "bstate")), "On");
@@ -706,7 +725,14 @@ test("pipes in the tiles: water up to the last room it flows to, grey beyond", (
   const main = pipes(c, "i.supply.h.on").map(box);
   assert.deepStrictEqual(main[0], [220, 16, 81, 0], "to the Attic's riser");
   assert.deepStrictEqual(pipes(c, "i.supply.h:not(.on)").map(box), [[296, 16, 315, 0]], "on to the Hallway");
-  assert.deepStrictEqual(pipes(c, "i.supply.v:not(.on)").map(box), [[606, 16, 0, 30]], "the Hallway's riser");
+  assert.deepStrictEqual(
+    pipes(c, "i.supply.v:not(.on)").map(box),
+    [
+      [606, 16, 0, 42],
+      [366, 216, 0, 42],
+    ],
+    "the Hallway's riser, and that of the Living Room's closed valve",
+  );
   // The shaft goes down to row 2, the return lies 9 px next to it
   assert(
     pipes(c, "i.supply.v.on")
@@ -720,7 +746,13 @@ test("pipes in the tiles: water up to the last room it flows to, grey beyond", (
   );
   assert.deepStrictEqual(pipes(c, "span").map(text), ["Flow 52°", "Return 42°"]);
   assert.strictEqual(c._pipes.getAttribute("aria-hidden"), "true");
-  assert.strictEqual(pipes(c, ".oheater").length, 0);
+  // Two valves: two radiators, one of them closed
+  const heaters = pipes(c, ".oheater").map((x) => [...box(x).slice(0, 3), x.classList.contains("on")]);
+  assert.deepStrictEqual(heaters.slice(2, 4), [
+    [284, 254, 62, true],
+    [354, 254, 62, false],
+  ]);
+  assert.strictEqual(heaters.length, 5);
 });
 
 test("pipes: the return runs back to the boiler", () => {
@@ -752,6 +784,9 @@ test("pipes follow the valves: closed at 10 % or lower, and the floor pump", () 
   const riser = (left) => pipes(c, "i.supply.v").find((x) => String(box(x).slice(0, 2)) === `${left},216`);
   assert(!riser(296).classList.contains("on"), "both Living Room valves are closed");
   h.states["climate.trv_a"] = st("heat", { valve_position: 11 });
+  c.hass = { ...h };
+  assert(riser(296).classList.contains("on") && !riser(366).classList.contains("on"), "each radiator its own valve");
+  h.states["climate.trv_b"] = st("heat", { hvac_action: "heating" });
   h.states["switch.pump"] = st("on");
   c.hass = { ...h };
   assert(riser(296).classList.contains("on"));
@@ -785,36 +820,66 @@ test("pipe colours: red supply, blue return, deeper with the temperature", () =>
   assert.strictEqual(text($(e, "legend")) + pipes(e).length, "0", "no rooms, no pipes");
 });
 
-test("one tile per row: a branch into the side of each tile", () => {
+test("one tile per row: the mains run into each tile, under its radiators", () => {
   const c = withPlaces(render(fullHouse(), { layout: "tiles" }), true);
   assert($(c, "sys").classList.contains("single"));
-  assert.deepStrictEqual(box(pipes(c, "i.supply.h.on")[0]), [220, 68, 50, 0], "from the boiler into the first tile");
+  assert.deepStrictEqual(box(pipes(c, "i.supply.h.on")[0]), [220, 82, 81, 0], "from the boiler into the first tile");
   assert.strictEqual(pipes(c, "span").length, 0);
   // The boiler above the tiles: its pipe comes down from it
   $(c, "oboiler").getBoundingClientRect = () => ({ left: 0, right: 900, top: -340, bottom: -40 });
   c.hass = { ...c.hass };
-  assert.deepStrictEqual(pipes(c, "i.supply.v.on").map(box)[0], [244, -40, 0, 113]);
+  assert.deepStrictEqual(pipes(c, "i.supply.v.on").map(box)[0], [244, -40, 0, 127]);
 });
 
-test("pipes in the house: through the floors, a shaft on the left, a radiator per room", () => {
+test("pipes in the house: through the floors, a shaft on the left, a radiator per valve", () => {
   w.localStorage.clear();
   const h = withFloors(fullHouse());
   const c = render(h);
   resize(c, 1200);
   withPlaces(c); // [boiler, Attic], [Hallway, Office], [Living Room]
-  assert.strictEqual(pipes(c, ".oheater").length, 4, "none for the boiler");
+  assert.strictEqual(pipes(c, ".oheater").length, 5, "none for the boiler");
   assert.strictEqual(pipes(c, ".oheater.loop").length, 1, "the Hallway has a floor pump");
   assert.strictEqual(pipes(c, ".oheater.on").length, 3);
   const wet = pipes(c, "i.supply.on").map((x) => String(box(x)));
   assert(wet.includes("103,104,0,83"), `down from the boiler: ${wet.join(" ")}`);
   assert(wet.includes("40,182,68,0"), "to the shaft");
   assert(wet.includes("40,182,0,405"), "down the shaft to the ground floor");
-  assert(wet.includes("40,582,351,0"), "to the Living Room");
-  assert.strictEqual(pipes(c, "i.supply.v:not(.on)").length, 1, "only the Hallway's own pipe is dry");
+  assert(wet.includes("40,582,281,0"), "to the Living Room's open valve");
+  assert.strictEqual(
+    pipes(c, "i.supply.v:not(.on)").length,
+    2,
+    "only the Hallway's own pipe and the closed valve's are dry",
+  );
   $(c, "layout").click();
-  assert.strictEqual(pipes(c, ".oheater").length, 0, "the tiles have no radiators");
+  withPlaces(c);
+  assert.strictEqual(pipes(c, ".oheater").length, 5, "the same in the tiles");
   $(c, "layout").click();
-  assert.strictEqual(pipes(c, ".oheater").length, 4);
+  assert.strictEqual(pipes(c, ".oheater").length, 5);
+});
+
+test("radiators get narrower in a room with many valves, and stay inside it", () => {
+  const h = fullHouse();
+  const c = tiled(h);
+  const inLiving = () =>
+    pipes(c, ".oheater")
+      .map(box)
+      .filter(([x, y]) => y === 254 && x < 580);
+  const valves = (n) => {
+    const trvs = Array.from({ length: n }, () => "climate.trv_a");
+    const s = h.states[LIVING];
+    h.states[LIVING] = st("heat", { ...s.attributes, devices: { ...s.attributes.devices, trvs } });
+    c.hass = { ...h };
+    return inLiving();
+  };
+  for (const n of [1, 3, 6]) {
+    const all = valves(n);
+    assert.strictEqual(all.length, n);
+    all.forEach(([x, , width], i) => {
+      assert(x >= 284 && x + width <= 556, `${n}: ${x} + ${width}`);
+      if (i) assert(x >= all[i - 1][0] + all[i - 1][2] + 8, "no overlap");
+    });
+  }
+  assert(valves(20).length < 20, "never more than fit");
 });
 
 test("pipes are measured only after a change of size or layout", () => {

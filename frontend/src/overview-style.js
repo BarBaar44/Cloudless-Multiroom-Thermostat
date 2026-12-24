@@ -100,6 +100,7 @@ export const OVERVIEW_STYLE = `${STYLE}
   .obadge.k-winner { background: var(--hc-fire); color: #111; }
   .obadge.k-along { background: color-mix(in srgb, var(--hc-heat) 25%, transparent); }
   .obadge.k-reached { background: color-mix(in srgb, var(--ov-ok) 25%, transparent); }
+  .obadge.k-unread { background: var(--ov-warn); color: #111; }
   .obadge.k-paused { background: color-mix(in srgb, var(--ov-warn) 25%, transparent); }
   .otemps { justify-content: flex-start; align-items: baseline; gap: 8px; margin: 4px 0 2px -6px; padding: 2px 6px; border-radius: 8px; background: none; color: inherit; font-variant-numeric: tabular-nums; }
   .otemps:hover { background: color-mix(in srgb, var(--primary-text-color) 8%, transparent); }
@@ -201,6 +202,8 @@ export const OVERVIEW_STYLE = `${STYLE}
   ha-card.ov { --supply: color-mix(in srgb, var(--ov-red) var(--supply-deep, 50%), var(--ov-pink)); --return: color-mix(in srgb, var(--ov-blue) var(--return-deep, 50%), var(--ov-sky)); }
   .osys:not(.house) .orooms { padding: 46px 0 0 30px; row-gap: 48px; }
   .osys.single:not(.house) .orooms { padding-top: 0; row-gap: 18px; }
+  .osys:not(.house) .otile { padding-top: 38px; }
+  .osys.single:not(.house) .otile { padding-top: 58px; }
   .opipes { position: absolute; inset: 0; pointer-events: none; }
   .opipes > * { position: absolute; }
   .opipes i { overflow: hidden; border-radius: 2px; background: var(--ov-dry); }
@@ -214,7 +217,7 @@ export const OVERVIEW_STYLE = `${STYLE}
   @keyframes opipeh { to { transform: translateX(28px); } }
   @keyframes opipev { to { transform: translateY(28px); } }
   .opipes span { font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
-  .oheater { width: 62px; height: 24px; fill: var(--ov-dry); }
+  .oheater { height: 24px; fill: var(--ov-dry); }
   .oheater.on { fill: var(--supply); }
   .oheater.loop { fill: none; stroke: var(--ov-dry); stroke-width: 3; }
   .oheater.loop.on { stroke: var(--supply); }

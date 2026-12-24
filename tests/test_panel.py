@@ -35,7 +35,7 @@ async def _system(hass: HomeAssistant, title: str = "Heating", **options) -> Moc
 async def test_menu_item_is_on_by_default(hass: HomeAssistant) -> None:
     await _system(hass)
     item = _panels(hass)[panel.PANEL_PATH]
-    assert item.sidebar_title == "Cloudless"
+    assert item.sidebar_title == "Cloudless Thermostat"
     assert item.require_admin is False
     custom = item.config["_panel_custom"]
     assert custom["name"] == "cloudless-overview-card"
