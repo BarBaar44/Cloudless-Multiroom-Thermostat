@@ -37,7 +37,7 @@
   .lay { width:44px; height:44px; border-radius:12px; background:var(--room); color:var(--muted); display:grid; place-items:center; } .lay svg { width:22px; height:22px; }
   .sw button:hover { color:var(--text); } .sw button:focus-visible { outline:2px solid var(--fire); }
   .narrow .head { gap:10px 12px; } .narrow .ht { flex-basis:150px; } .narrow .facts { order:2; flex-basis:100%; }
-  .flat { container-type:inline-size; }
+  .flat { container-type:inline-size; } .flat .rad { width:auto!important; } .flat .rad svg { width:62px; height:24px; } .flat .rad svg + svg { margin-left:-9px; }
   .flat { --bg:#111214; --card:#1c1c1e; --room:#29292c; --line:#3c3d42; --text:#e8e8ea; --muted:#a3a4ab;
     --wall:#6b5a50; --slab:#54463e; --roof:#8a4532; --roof2:#6e3527; --loft:#221f1f; --soil:#2b241e; --grass:#3d5a35; --sky:#1c1c1e;
     --fire:#ff5722; --ok:#43a047; --warn:#ffa726; --hot:#ff6a3d; --back:#4aa3e8; --dry:#77787f; --stripe:#000; }
@@ -157,9 +157,9 @@ const CHOICES = { house:{ three:"3 floors", one:"1 floor, 8 rooms", four:"4 leve
 
 // All made up. v: valves in %, coil: floor heating, win: window (true = open)
 const R = {
-  living:{ n:"Living Room", c:19.3, t:20.5, k:"winner", why:"Warm · Eco at 22:30", v:[82,64], win:false },
+  living:{ n:"Living Room", c:19.3, t:20.5, k:"winner", why:"Warm · Eco at 22:30", v:[82,64,100], win:false },
   kitchen:{ n:"Kitchen", c:19.6, t:20, k:"calls", why:"Warm · Eco at 22:00", v:[], coil:true },
-  bedroom:{ n:"Bedroom", c:17.4, t:17, k:"along", why:"Eco · Warm at 21:00", v:[20], win:false },
+  bedroom:{ n:"Bedroom", c:17.4, t:17, k:"along", why:"Eco · Warm at 21:00", v:[22,18], win:false },
   bath:{ n:"Bathroom", c:22, t:22, k:"reached", why:"Warm · Eco at 09:00", v:[0] },
   kids:{ n:"Kids Room", c:16.2, t:18, k:"paused", why:"Paused: window open 8 min", v:[0], win:true },
   guest:{ n:"Guest Room", c:15.4, t:15, k:"reached", why:"Eco · no change today", v:[0], win:false },
@@ -217,9 +217,9 @@ function furniture(look,x,z,D,w) {
 }
 
 // On the side wall, from y to y+w
-function radiator(a,y,z,on,pct) {
-  const w = 74, h = 38, col = on ? "var(--hot)" : "var(--rad)"; let f = "";
-  for (let i=0;i<6;i++) f += `<rect x="${3+i*11.8}" y="2" width="8.6" height="${h-4}" rx="2" fill="${on?"#fff":"#000"}" opacity=".22"/>`;
+function radiator(a,y,z,on,pct,w) {
+  const h = 38, col = on ? "var(--hot)" : "var(--rad)"; let f = "";
+  for (let i=0;i<6;i++) f += `<rect x="${3+i*(w-3)/6}" y="2" width="${w/8.6}" height="${h-4}" rx="2" fill="${on?"#fff":"#000"}" opacity=".22"/>`;
   return (on ? flat(a+34,y+w/2,z,`<ellipse rx="80" ry="86" fill="url(#glow)"/>`) + side(a,y+w/2,z+34,`<ellipse rx="86" ry="56" fill="url(#glow)" opacity=".9"/>`) : "")
     + shadow(a+3,a+12,y,y+w,z) + box(a+3,a+15,y,y+w,z+8,z+8+h,col) + side(a+15,y,z+8+h,f)
     + front(a+12,y+w*.4,z+h+34,`<text text-anchor="middle" font-size="13" class="${on?"":"m"}" font-weight="${on?600:400}">${pct} %</text>`);
@@ -274,10 +274,10 @@ function build(w) {
         txt = front(wx,D,wz,`<text x="74" y="26" font-size="17" font-weight="600">Boiler</text><text x="74" y="54" font-size="24" font-weight="600" style="fill:var(--fire)">62 %</text><text x="74" y="73" font-size="15" font-weight="600">52° / 41°</text><text x="74" y="86" font-size="11.5" class="m">Flow / return</text>`);
       } else {
         // the radiators stand against the side wall, one pair of pipes runs along it
-        const rads = q.v.length>1 ? [40,150] : [96];
+        const N = Math.min(q.v.length,4), rw = Math.min(74,(D-24)/N-16), gap = N > 2 ? (D-24)/N : 110, rads = q.v.slice(0,N).map((v,k) => N > 2 ? 16+k*gap : N > 1 ? 40+k*gap : 96);
         if (q.v.length) { sinks.push({ x:a+20, on });
-          if (pipesOn) { const far = rads[q.v.length-1]+60; under += line([[a+20,0,z0],[a+20,far,z0]],on,"var(--hot)") + line([[a+31,far,z0],[a+31,0,z0]],on,"var(--back)"); }
-          q.v.slice(0,2).map((v,k) => [v,rads[k]]).reverse().forEach(([v,y]) => { rad += radiator(a,y,z0,on,v); }); }
+          if (pipesOn) { const far = rads[N-1]+rw*.8; under += line([[a+20,0,z0],[a+20,far,z0]],on,"var(--hot)") + line([[a+31,far,z0],[a+31,0,z0]],on,"var(--back)"); }
+          q.v.slice(0,N).map((v,k) => [v,rads[k]]).reverse().forEach(([v,y]) => { rad += radiator(a,y,z0,on && v>0,v,rw); }); }
         if (q.coil) { const x = b-190, k = 1.3; let d = `M0 0 V${20*k}`; for (let y=0;y<4;y++) d += y%2 ? `H0 v${30*k}` : `H100 v${30*k}`; sinks.push({ x, on });
           under += flat(x+50,D*.4,z0,`<ellipse rx="100" ry="130" fill="url(#glow)"/>`) + flat(x,0,z0,`<path d="${d} H100 V0" fill="none" stroke="${on?"var(--hot)":"var(--dry)"}" stroke-width="6" stroke-linejoin="round" transform="scale(1 1)"/>`); }
         if (q.win !== undefined) { const ww = wr-wx < 205 ? 32 : 40, wh = 46, X = wr-ww-2;
@@ -338,7 +338,7 @@ for (const y of [D*.16,D*.58]) o += side(W,y,z0+H*.76,`<rect x="-4" y="-4" width
 const flatRooms = (rooms) => Object.fromEntries(Object.entries(rooms).map(([id,r]) => [id, { ...r, id, open:wet(id), d:[["Thermometer","Room sensor",r.c.toFixed(1)+"°"], ...r.v.map((p,i) => ["Radiator","Radiator"+(r.v.length>1?" "+(i+1):""),p+" %"]),
     ...(r.coil?[["Pump","Floor pump","running"]]:[]), ...(r.win!==undefined?[[r.win?"WindowOpenVariant":"WindowClosedVariant","Window",r.win?"open":"closed",r.win]]:[])] }]));
 const FLAT = ((rooms, houses) => {
-  let R = flatRooms(rooms);
+  let R = flatRooms(rooms);   // one radiator per valve, next to each other
   const HOUSES = Object.fromEntries(Object.entries(houses).map(([k,f]) => [k,{ f, u:[] }]));
   const KT = { winner:"Drives the boiler", calls:"Calls for heat", along:"Heating along", reached:"Reached", paused:"Paused" };
 const FL = "M24 4 C28 16 40 24 40 40 C40 52 33 58 24 58 C15 58 8 52 8 40 C8 30 14 26 17 18 C19 24 21 24 22 22 C22 14 22 9 24 4 Z";
@@ -476,7 +476,7 @@ function render() {
     h.innerHTML = O.layout === "tiles" ? `<div class="today">${FLAT.boiler()}<div class="grid">${all.map(FLAT.room).join("")}</div></div>` : FLAT.house(h.clientWidth);
     if (O.layout === "house") { h.querySelectorAll(".slab").forEach((s) => s.dataset.wet = [...h.querySelectorAll(`[data-row="${s.dataset.slab}"] .room`)].some((r) => FLAT.flows(r.dataset.id)) ? "1" : ""); FLAT.finish(); }
   }
-  h.querySelectorAll(".room[data-id]:not(.boil)").forEach((e) => { const id = e.dataset.id, ty = typeOf(id), h3 = e.querySelector("h3"); if (ICON["t_"+ty]) h3.insertAdjacentHTML("afterbegin", I("t_"+ty));
+  h.querySelectorAll(".room[data-id]:not(.boil)").forEach((e) => { const id = e.dataset.id, rd = e.querySelector(".rad"); if (R[id].v.length > 1) rd.innerHTML = rd.innerHTML.repeat(R[id].v.length); const ty = typeOf(id), h3 = e.querySelector("h3"); if (ICON["t_"+ty]) h3.insertAdjacentHTML("afterbegin", I("t_"+ty));
     e.querySelector(".th").insertAdjacentHTML("beforeend", `<button class="edb" data-edit="${id}" title="Edit room" aria-label="Edit ${R[id].n}">${I("Edit")}</button>`); });
   h.querySelectorAll("[data-edit]").forEach((e) => { e.onclick = (v) => { v.stopPropagation(); edit(e.dataset.edit); }; e.onkeydown = (v) => { if (v.key==="Enter"||v.key===" ") { v.preventDefault(); v.stopPropagation(); edit(e.dataset.edit); } }; });
   h.querySelectorAll(".rm, .room").forEach((e) => { e.onclick = () => detail(e.dataset.id); e.onkeydown = (v) => { if (v.key==="Enter"||v.key===" ") { v.preventDefault(); detail(e.dataset.id); } }; });
