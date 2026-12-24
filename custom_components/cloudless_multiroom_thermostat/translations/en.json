@@ -1143,13 +1143,21 @@
         }
       }
     },
-    "heating_inputs": {
-      "title": "Heating can't work right in {system}",
-      "description": "These are needed to heat, and are gone, unavailable or quiet:\n{inputs}\n\nWithout the heat source or its switches the boiler can't be started or stopped as the rooms ask; a room without a working temperature sensor heats on an old temperature. Check the device's power, battery and connection, or pick another entity in the system settings or Edit room. This goes away by itself once they work again."
+    "not_found": {
+      "title": "Entities not found in {system}",
+      "description": "The integration uses these, but Home Assistant no longer has them:\n{inputs}\n\nThey were probably renamed or removed. Pick the new entity in Edit room or the system settings."
     },
-    "other_inputs": {
-      "title": "Sensors or TRVs not working in {system}",
-      "description": "These are gone, unavailable or quiet:\n{inputs}\n\nA TRV may not get its target; an external temperature input or sensor select can't keep the TRV on the room temperature; a window sensor can't pause its room; a floor heating pump can't run; presence can't switch to away. Check the device's battery and connection (Zigbee, Wi-Fi), or pick another entity in Edit room or the settings. This goes away by itself once they work again."
+    "unavailable": {
+      "title": "Devices unavailable in {system}",
+      "description": "These have been unavailable for at least 30 minutes:\n{inputs}\n\nCheck each device's power or battery and its connection (Zigbee, Wi-Fi)."
+    },
+    "quiet_sensor": {
+      "title": "Room temperature sensors quiet in {system}",
+      "description": "No report from these for 6 hours or more:\n{inputs}\n\nThe room is heating on an old temperature. Check the sensor's battery and connection."
+    },
+    "quiet_trv": {
+      "title": "TRVs quiet in {system}",
+      "description": "No report from these for 24 hours or more:\n{inputs}\n\nThe TRV may not be receiving its target. Check its battery and Zigbee connection."
     },
     "shadow_learning": {
       "title": "{system} is learning, not controlling yet",
