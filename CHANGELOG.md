@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 2.6.0b3
+
+**Third test version of 2.6.0, not for daily use yet.** Make a Home Assistant backup first. To go back, redownload the latest normal version in HACS.
+
+Changes since 2.6.0b2:
+
+- Rooms in the overview are shorter: the temperature line is left out when it only repeats the big number.
+- In the Boiler graph, the flame, hot water and pump bars have their own strip below the lines.
+- On a phone, the overview starts with the tiles.
+
 ## 2.6.0b2
 
 **Second test version of 2.6.0, not for daily use yet.** Make a Home Assistant backup first. To go back, redownload the latest normal version in HACS.
