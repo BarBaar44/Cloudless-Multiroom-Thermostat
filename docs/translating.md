@@ -64,9 +64,9 @@ Weblate's pull request runs the same CI. Merge it before a pull request that cha
 
 The card follows the language of Home Assistant (`hass.language`): English, and Dutch since [#332](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/332). Any other language shows English.
 
-The card's texts are the third Weblate component, *Card*. The English source is [`frontend/translations/en.json`](../frontend/translations/en.json) and the Dutch is [`nl.json`](../frontend/translations/nl.json) beside it: a flat file, each line the English text of the card and its translation. Translate in Weblate, or edit `nl.json` in a pull request.
+The card's texts are the third Weblate component, *Card*. The English source is [`frontend/translations/en.json`](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/frontend/translations/en.json) and the Dutch is [`nl.json`](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/frontend/translations/nl.json) beside it: a flat file, each line the English text of the card and its translation. Translate in Weblate, or edit `nl.json` in a pull request.
 
 - **A new text in the card:** write `tr("English text")` (with `{room}`-style placeholders for values: `tr("{room} waiting", { room })`) run `npm run i18n:en` in `frontend/` (it adds the text to `en.json`) and add the line `"English text": "Nederlandse tekst"` to `nl.json`, all in the same pull request. A table of texts uses `trMark("English text")` and translates when it shows them. `npm test` fails on a text missing from `en.json` or without Dutch, on a line nothing uses, on different `{placeholders}` and on a forbidden glossary term.
 - **Always wrap `tr()` in `esc()`** inside HTML that is built from strings: `${esc(tr("Close"))}`. The lint rule checks it.
-- **Another language:** add the language in Weblate (it creates `frontend/translations/xx.json`), then import it and add one line to `LANGS` in [`i18n.js`](../frontend/src/i18n.js), and rebuild the card.
+- **Another language:** add the language in Weblate (it creates `frontend/translations/xx.json`), then import it and add one line to `LANGS` in [`i18n.js`](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/frontend/src/i18n.js), and rebuild the card.
 - Numbers keep a decimal point in every language; dates and weekdays follow the language.

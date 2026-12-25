@@ -10,7 +10,7 @@ Rooms, settings, presets and targets are kept. So is the data of the [learning f
 
 ## Read the release notes
 
-Every release on the [releases page](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/releases) carries its section of the [changelog](../CHANGELOG.md). Look for two things:
+Every release on the [releases page](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/releases) carries its section of the [changelog](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/CHANGELOG.md). Look for two things:
 
 - **A change to `thermostat.yaml`.** Some releases need the ESPHome thermostat updated and reflashed (for example the fail safe in v1.5.0). The release notes say so. Copy the changed part into your own config; [Hardware](hardware.md#esphome-opentherm-thermostat-thermostatyaml) explains each block. Values you set in Home Assistant, such as the PID numbers and the flow limit, survive a flash.
 - **A behaviour change.** Anything that changes how the house heats is listed first.
@@ -33,4 +33,4 @@ v2.2.0 replaces the 21:00 evening report with live learning data ([#119](https:/
 - **A Markdown card:** use the `text` attribute of the learning progress, model and boiler minimum power sensors.
 - **The service:** `get_learning_history` returns the records themselves.
 
-What else is planned: the [roadmap](../ROADMAP.md).
+What else is planned: the [roadmap](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/ROADMAP.md).

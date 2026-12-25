@@ -25,7 +25,7 @@ The principle above makes sure I stay in charge of everything that happens withi
 1. **An issue first.** Every change, a fix or a feature, has its own issue that says what and why. Fixes carry the `bug` label.
 2. **A small pull request.** One issue, one pull request, linked with `Fixes #N`. The docs page for anything you see or do changes in the same pull request, and so does the Dutch text for every new English one.
 3. **Quality gates in CI.** Every pull request must pass them before it can merge:
-   - tests on a real Home Assistant core, with at least 97 % coverage in total and more than 95 % in every module, including a closed-loop run against a [simulated house](../dev/README.md)
+   - tests on a real Home Assistant core, with at least 97 % coverage in total and more than 95 % in every module, including a closed-loop run against a [simulated house](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/dev/README.md)
    - `ruff` lint and format, strict `mypy` (every function typed), and a complexity limit per function
    - lint, type check, format check and tests for the card
    - Home Assistant's `hassfest` and the Marketplace validation
@@ -36,12 +36,12 @@ The principle above makes sure I stay in charge of everything that happens withi
 
 ## Releases
 
-Releases are small and frequent. A feature release holds at most five issues and a patch release holds fixes only, so each one is easy to test and easy to roll back. I tag and publish every release myself; publishing attaches the zip file that HACS downloads (the [Release zip](../.github/workflows/release-zip.yaml) workflow). The [changelog](../CHANGELOG.md) says what changed, and the [roadmap](../ROADMAP.md) says what comes next.
+Releases are small and frequent. A feature release holds at most five issues and a patch release holds fixes only, so each one is easy to test and easy to roll back. I tag and publish every release myself; publishing attaches the zip file that HACS downloads (the [Release zip](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/.github/workflows/release-zip.yaml) workflow). The [changelog](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/CHANGELOG.md) says what changed, and the [roadmap](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/ROADMAP.md) says what comes next.
 
 ## Where you can see it
 
 - Commits written by Claude Code are authored by `Claude` and carry a `Co-Authored-By: Claude` line. Pull requests it opens say so at the bottom. Merge commits are mine.
-- The heating's safety rules are in code and tests, not only in docs: a learning feature can never stop the heating, a lost connection to Home Assistant ends in heating off ([`thermostat.yaml`](../thermostat.yaml)), and nothing is written to a boiler that is known to harm it.
+- The heating's safety rules are in code and tests, not only in docs: a learning feature can never stop the heating, a lost connection to Home Assistant ends in heating off ([`thermostat.yaml`](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/thermostat.yaml)), and nothing is written to a boiler that is known to harm it.
 - Machine translation (DeepL on [Weblate](translating.md)) suggests Dutch texts too. A person reviews them before they merge.
 
 ## Why work this way

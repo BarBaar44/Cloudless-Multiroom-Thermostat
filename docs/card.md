@@ -76,7 +76,7 @@ All options are optional:
 | `on_mode` | `heat` |
 | `colors` | see below |
 
-The boiler entity defaults are the names of an ESPHome OpenTherm thermostat ([`thermostat.yaml`](../thermostat.yaml)); point them at your own. Set any entity option to `null` to switch that part off. The card also has a visual editor in the dashboard UI.
+The boiler entity defaults are the names of an ESPHome OpenTherm thermostat ([`thermostat.yaml`](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/thermostat.yaml)); point them at your own. Set any entity option to `null` to switch that part off. The card also has a visual editor in the dashboard UI.
 
 The YAML setup from before the integration (`climate.virtual_thermostat_*`, `sensor.delta_temperature`, `heating_area`, a room's `paused` entity, the 0.2 `climate:` key) is no longer supported. The card ignores those keys and logs a warning in the browser console.
 
@@ -208,7 +208,7 @@ The card follows the language of your Home Assistant profile: English and Dutch.
 
 **The header says "Thermostat offline".** The boiler or flame entity is unavailable: check the thermostat in ESPHome.
 
-**The boiler state never changes.** The boiler entity defaults are the names of an ESPHome OpenTherm thermostat built from [`thermostat.yaml`](../thermostat.yaml). Point the boiler options at your own entities, or set them to `null`.
+**The boiler state never changes.** The boiler entity defaults are the names of an ESPHome OpenTherm thermostat built from [`thermostat.yaml`](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/thermostat.yaml). Point the boiler options at your own entities, or set them to `null`.
 
 **The Boiler view says "No burner history in the recorder".** The boiler and flame entities have no history: check that the recorder keeps them (an `exclude` in `recorder:` drops them), or point `boiler` and `flame` at your own entities.
 
@@ -216,4 +216,4 @@ The card follows the language of your Home Assistant profile: English and Dutch.
 
 ## Development
 
-The card's sources are ES modules in [`frontend/src/`](../frontend/src/), one per part of the card (rows, boiler view, learning view, schedule editor, dialogs, settings editor). `cd frontend && npm install && npm run build` bundles them with esbuild into the one file the integration serves, [`custom_components/cloudless_multiroom_thermostat/www/heating-control-card.js`](../custom_components/cloudless_multiroom_thermostat/www/heating-control-card.js); commit that file with the sources, CI checks that it matches. The tests run in jsdom against the built file: `npm test`.
+The card's sources are ES modules in [`frontend/src/`](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/tree/main/frontend/src/), one per part of the card (rows, boiler view, learning view, schedule editor, dialogs, settings editor). `cd frontend && npm install && npm run build` bundles them with esbuild into the one file the integration serves, [`custom_components/cloudless_multiroom_thermostat/www/heating-control-card.js`](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/custom_components/cloudless_multiroom_thermostat/www/heating-control-card.js); commit that file with the sources, CI checks that it matches. The tests run in jsdom against the built file: `npm test`.
