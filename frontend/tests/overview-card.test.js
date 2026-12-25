@@ -233,6 +233,7 @@ test("room tiles: role, devices, valve, battery, window and pump", () => {
   assert(living.includes("Frontbattery 18%24.1°78%"), living);
   assert(living.includes("Kitchen <b>battery low23.0°closed"), living);
   assert(living.includes("Garden doorsclosed"));
+  assert(!living.includes("Temperature"), "a sensor that repeats the big number is left out");
   assert(tile(c, OFFICE).classList.contains("k-along"));
   assert(text(tile(c, OFFICE)).includes("No room sensor"));
   const hall = text(tile(c, HALL));
@@ -240,6 +241,22 @@ test("room tiles: role, devices, valve, battery, window and pump", () => {
   const attic = text(tile(c, ATTIC));
   assert(tile(c, ATTIC).classList.contains("k-paused") && attic.includes("Paused · window open"));
   assert(attic.includes("TRVunavailable") && attic.includes("Roof windowopen"), attic);
+});
+
+test("a tile's sensor line stays when it adds something; the room window always has it", () => {
+  const line = (change) => {
+    const h = fullHouse();
+    change(h.states["sensor.living_temp"], h);
+    const c = render(h);
+    return [c, tile(c, LIVING).querySelector('.odev[data-e="sensor.living_temp"]')];
+  };
+  const [c, same] = line(() => {});
+  assert.strictEqual(same, null);
+  tile(c, LIVING).querySelector(".oname").click();
+  assert(c.shadowRoot.querySelector('.odetail .odev[data-e="sensor.living_temp"]'));
+  assert(line((s) => (s.state = "22.4"))[1], "a different reading");
+  assert(line((s) => (s.state = "unavailable"))[1], "no reading");
+  assert(line((s) => (s.attributes.battery_level = 10))[1], "a low battery");
 });
 
 test("minimal setup: On or Off, a medium flame, and nothing for missing sensors", () => {
@@ -304,7 +321,9 @@ test("taps: a number opens more-info, a tile its window, buttons go on", () => {
 });
 
 test("a tap on any device of a tile opens the room window, never a valve's thermostat", () => {
-  const c = render(fullHouse());
+  const h = fullHouse();
+  h.states["sensor.living_temp"].state = "20.9"; // differs from the big number, so it has its own line
+  const c = render(h);
   const info = events(c, "hass-more-info");
   const count = tile(c, LIVING).querySelectorAll(".odev").length;
   assert.strictEqual(count, 4);
