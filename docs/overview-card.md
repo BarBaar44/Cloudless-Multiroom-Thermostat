@@ -47,7 +47,7 @@ Set an entity option to `null` to leave that part out.
 
 **The pump** next to the flame turns while the boiler pumps water to the rooms, which it also does without the flame. It stands still and grey when it doesn't, and while it heats tap water. It follows your boiler's *central heating active* signal; without that signal there is no pump icon. If your boiler runs its pump on for a while after central heating stops, the card can't see that.
 
-**A tile per room:** temperature and target, its [role](rooms.md#what-you-see-on-the-card), how far it is below target (the bar is full at 2° short), what the schedule does, and the room's devices: temperature sensor, each radiator valve with its own reading and how far it is open, windows and the floor pump. A battery at 20 % or lower shows in amber. With Flow from the integration, each room also shows the water temperature it asks for.
+**A tile per room:** temperature and target, its [role](rooms.md#what-you-see-on-the-card), how far it is below target (the bar is full at 2° short), what the schedule does, and the room's devices: temperature sensor (only when it adds something: the line is left out while it shows the same as the big number; the room window always lists it), each radiator valve with its own reading and how far it is open, windows and the floor pump. A battery at 20 % or lower shows in amber. With Flow from the integration, each room also shows the water temperature it asks for.
 
 The orange border is the room that drives the boiler; a dashed border is a room that heats along.
 
