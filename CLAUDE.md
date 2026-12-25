@@ -32,7 +32,7 @@ Run from the repo root. Install: `pip install -r requirements_test.txt`, and `cd
 ## Milestones and releases
 
 - Fast, small releases. A feature release (2.X) holds at most 5 issues (each with a PR); a patch (2.X.Y) fewer, fixes only. Check the milestone size before adding an issue.
-- Each feature release has one theme, shown in the milestone title ("v2.8.0 · House card"). Put a new issue in the release whose theme fits.
+- Each feature release has one theme, shown in the milestone title ("v2.8.0 · Expanding the house card"). Put a new issue in the release whose theme fits.
 - When a milestone is full, create the next one (for example 2.3.2 full, new 2.3.3). "Later" is not a dump for unscheduled work; "Waiting for input" is for hardware or tester blockers.
 - Docs- or CI-only issues go in the standing milestone "Repo" (no limit, merged whenever ready, no release slot).
 - Release prep PR "Prepare vX.Y.Z" (branch `release/X.Y.Z`): version in `manifest.json` and the `VERSION` const in `frontend/src/util.js` (then `npm run build`), the merged PRs' "Changelog" texts (and anything under Unreleased) collected into a CHANGELOG section with a short intro, ROADMAP line. Bb merges, tags and publishes himself.

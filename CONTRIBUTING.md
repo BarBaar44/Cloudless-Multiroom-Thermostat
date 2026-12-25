@@ -41,7 +41,7 @@ For the card: `cd frontend && npm install`, then `npm run build:check`, `lint`, 
 Releases are small and come often. Each is a [milestone](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestones), and every open issue has one.
 
 - **Feature release (2.X.0):** at most 5 issues. **Patch release (2.X.Y):** bug fixes only, and fewer. User requests can move an issue into a release, and then another moves out. GitHub's milestone counter also counts pull requests, so it reads higher.
-- **One theme per feature release,** shown in the milestone title (for example "v2.8.0 · House card"). A new issue goes to the release whose theme fits.
+- **One theme per feature release,** shown in the milestone title (for example "v2.8.0 · Expanding the house card"). A new issue goes to the release whose theme fits.
 - **When a milestone is full,** the next one is created, so planned work stays scheduled.
 - **Repo:** changes to docs, CI or upkeep that leave the integration as it is. No limit, merged when ready, no release needed.
 - **Waiting for input:** blocked on hardware or a tester. **Later:** ideas with no plan yet.
