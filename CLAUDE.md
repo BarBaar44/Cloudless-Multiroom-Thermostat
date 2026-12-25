@@ -6,7 +6,7 @@ Cloudless Multiroom Thermostat: a Home Assistant custom integration (Python 3.14
 
 - `custom_components/cloudless_multiroom_thermostat/`: the integration. Pure logic in `logic.py`, `schedule.py`, `decision.py`; learning in `learning/` (`*_core.py` are pure, `runner*.py` run them); HA platforms (`climate.py`, `sensor.py`, ...); `translations/` (en, nl); `manifest.json` (version).
 - `frontend/src/`: the card's sources, ES modules, one per part of the card. The class `HeatingControlCard` is in `card.js`; its other methods live in mixin objects (`rows.js`, `boiler.js`, ...) copied onto it, declared for the type check in `frontend/card-mixins.d.ts`. `npm run build` bundles them into `custom_components/.../www/heating-control-card.js`, the one file the integration serves: never edit that file by hand, rebuild and commit it.
-- `thermostat.yaml`: ESPHome boiler thermostat config. `dev/`: Docker test HA with a simulated house (`dev/README.md`). `docs/`: user docs, one page per topic. `glossary/`: Dutch term list.
+- `thermostat.yaml`: ESPHome boiler thermostat config. `dev/`: Docker test HA with a simulated house (`dev/README.md`). `docs/`: user docs, one page per topic; also the website (`mkdocs.yml`: add a new page to its `nav`; link to files outside `docs/` with a full GitHub address). `glossary/`: Dutch term list.
 - `tests/`: pytest, including closed-loop runs against the simulated house.
 
 ## Commands
