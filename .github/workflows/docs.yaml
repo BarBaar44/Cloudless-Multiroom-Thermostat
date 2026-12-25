@@ -2,8 +2,9 @@ name: Docs website
 
 # Builds docs/ with Zensical (mkdocs.yml). Pull requests only build, so a
 # broken link fails before merging. A published stable release puts the site
-# online; betas don't. Run it by hand to publish another branch or tag (it
-# needs mkdocs.yml, so nothing older than this workflow).
+# online; betas don't. Run it by hand to publish main or a v* tag, picked
+# under "Use workflow from" (nothing older than this workflow). No free-text
+# ref: CodeQL flags that as a cache poisoning risk.
 
 on:
   pull_request:
@@ -15,10 +16,6 @@ on:
   release:
     types: [released]
   workflow_dispatch:
-    inputs:
-      ref:
-        description: Branch or tag to publish (empty = the one picked above)
-        required: false
 
 permissions:
   contents: read
@@ -29,8 +26,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ inputs.ref }}
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
