@@ -199,6 +199,8 @@ export const BoilerMixin = {
         "°",
         this._boilerBands(stats, t0, t1) + this._condLine(lo, hi, pts.return_temp.length),
         c.flow_temp || c.flame || c.boiler,
+        false,
+        this._stripClass(),
       ),
     ];
     if (pts.modulation.length)
@@ -368,10 +370,17 @@ export const BoilerMixin = {
   // The condensing limit as a dotted line, when it falls inside the scale.
   _condLine(lo, hi, hasReturn) {
     if (!hasReturn || CONDENSING_RETURN <= lo || CONDENSING_RETURN >= hi) return "";
-    return `<b class="cond" data-s="cond" style="top:${(((hi - CONDENSING_RETURN) / (hi - lo)) * 100).toFixed(2)}%"></b>`;
+    // Measured over the plot alone, without the strip of bars under it
+    return `<b class="cond" data-s="cond" style="top:calc((100% - var(--strip, 0px)) * ${((hi - CONDENSING_RETURN) / (hi - lo)).toFixed(4)})"></b>`;
   },
 
-  _chart(series, t0, t1, lo, hi, unit, bands, entity, small = false) {
+  // The strip under the temperature lines for the flame and hot water bar, with a second row for the floor
+  // pumps when a room has one. By the entities, not the period shown, so zooming keeps the chart's height.
+  _stripClass() {
+    return this._pumpEntities().length ? "bstrip two" : "bstrip";
+  },
+
+  _chart(series, t0, t1, lo, hi, unit, bands, entity, small = false, strip = "") {
     const H = 100;
     const paths = series
       .filter(([, p]) => p.length)
@@ -381,7 +390,7 @@ export const BoilerMixin = {
       )
       .join("");
     const mid = Math.round((lo + hi) / 2);
-    return `<div class="blane"${small ? ` data-s="${esc(series[0][0])}"` : ""}><div class="baxis"><span>${esc(hi)}${esc(unit)}</span><span>${esc(mid)}${esc(unit)}</span><span>${esc(lo)}${esc(unit)}</span></div><div class="bchart${small ? " small" : ""}" role="button" data-e="${esc(entity || "")}">${bands}<svg viewBox="0 0 100 ${esc(H)}" preserveAspectRatio="none">${paths}</svg></div></div>`;
+    return `<div class="blane ${esc(strip)}"${small ? ` data-s="${esc(series[0][0])}"` : ""}><div class="baxis"><span>${esc(hi)}${esc(unit)}</span><span>${esc(mid)}${esc(unit)}</span><span>${esc(lo)}${esc(unit)}</span></div><div class="bchart${small ? " small" : ""}" role="button" data-e="${esc(entity || "")}">${bands}<svg viewBox="0 0 100 ${esc(H)}" preserveAspectRatio="none">${paths}</svg></div></div>`;
   },
 
   // The legend, each item a toggle: one tap hides or shows that line, band or room role.
