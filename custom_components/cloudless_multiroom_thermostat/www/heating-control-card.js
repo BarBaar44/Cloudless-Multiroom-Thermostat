@@ -4388,7 +4388,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   .row.paused .mode { background: var(--hc-soft); color: var(--hc-heat); opacity: 1; cursor: pointer; }
   .row.unavailable { opacity: .45; }
   /* One room: its Heat/Off sits in the header, the row loses that column. */
-  .gohouse { flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--primary-color, #03a9f4); color: #fff; }
+  .gohouse { flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--hc-soft); color: var(--primary-color, #03a9f4); }
   .gohouse ha-icon { --mdc-icon-size: 18px; }
   .gohouse[hidden] { display: none; }
   #hmode { display: none; flex: none; }
