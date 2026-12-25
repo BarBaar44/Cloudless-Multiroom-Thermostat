@@ -97,6 +97,7 @@
     "Back to schedule": "Terug naar het schema",
     "Changed by hand until {time}, then {back}": "Met de hand gewijzigd tot {time}, daarna {back}",
     "Scheduling off · you control it": "Schema uit · jij bepaalt",
+    "Warms up when another room heats the boiler": "Warmt op als een andere ruimte de ketel laat stoken",
     "the room setting": "de instelling van de ruimte",
     "Keep this for": "Aanhouden voor",
     "no end: the room keeps this": "geen einde: de ruimte houdt dit aan",
@@ -174,7 +175,7 @@
     Paused: "Gepauzeerd",
     Heating: "Verwarming",
     Pumping: "Pompt",
-    "Waiting for heat": "Wacht op warmte",
+    "Waits to heat along": "Wacht om mee te verwarmen",
     Reached: "Bereikt",
     "Pumping along": "Pompt mee",
     "Heating along": "Verwarmt mee",
@@ -1503,7 +1504,7 @@
       { when: st.isWinner, role: trMark("Calls for heat"), icon: "mdi:fire" }
     ];
     const own = [
-      { when: st.own === "waiting", role: trMark("Waiting for heat"), icon: "mdi:timer-sand" },
+      { when: st.own === "waiting", role: trMark("Waits to heat along"), icon: "mdi:timer-sand" },
       { when: st.own === "calls_for_heat", role: trMark("Calls for heat"), icon: "mdi:thermometer-chevron-up" },
       // Without a temperature nobody knows whether it is warm enough; the integration then says reached
       { when: noReading(st), role: trMark("No reading"), icon: "mdi:thermometer-off" },
@@ -1814,7 +1815,7 @@
       const m = a.manual;
       const own = num(a.manual_change_hours) ?? 3;
       const back = manualBack(m, presetMap(a), isOff, a);
-      const sub = m && m.until ? tr("Changed by hand until {time}, then {back}", { time: this._when(m.until), back }) : tr("Scheduling off · you control it");
+      const sub = m && m.until ? tr("Changed by hand until {time}, then {back}", { time: this._when(m.until), back }) : !isOff && a.drives_heat_source === false ? tr("Warms up when another room heats the boiler") : tr("Scheduling off · you control it");
       const until = (h) => tr("until {time}", { time: laterTime(h) });
       const choices = own > 0 ? [["next_change", hoursText(own), `${tr("the room setting")} · ${until(own)}`]] : [];
       [1, 3].filter((h) => h !== own).forEach((h) => choices.push([String(h), hoursText(h), until(h)]));
@@ -2911,7 +2912,7 @@
       this._rowText(r.refs, st, tr(shown), icon);
       this._rowSchedule(r.refs, st);
       this._rowButtons(r.refs, st);
-      this._rowClasses(r, st, { along: along2, waiting: role === "Waiting for heat" });
+      this._rowClasses(r, st, { along: along2, waiting: role === "Waits to heat along" });
     },
     // Everything a room row shows, worked out from the room's state.
     _rowState(r, room, ctx) {
@@ -2952,7 +2953,7 @@
     },
     _rowSchedule(f, st) {
       const a = st.a;
-      const sched = decisionLine(a) || this._schedLine(a, !st.isOff);
+      const sched = decisionLine(a) || this._schedLine(a, !st.isOff, st.follows);
       f.sched.classList.toggle("show", !!sched);
       f.sched.className = `rsched${sched ? ` show ${sched.cls}` : ""}`;
       f.stext.textContent = sched ? sched.text : "";
@@ -2988,7 +2989,7 @@
       cls.toggle("manual", !!st.a.override || !!st.a.manual);
     },
     // The schedule line under a room's role: { text, icon, cls } or null (a room without schedules).
-    _schedLine(a, on = true) {
+    _schedLine(a, on = true, follows = false) {
       const st = a.schedule_state;
       if (st === void 0) return null;
       const P = presetMap(a);
@@ -3005,16 +3006,20 @@
           icon: "mdi:alert",
           cls: "none"
         };
-      if (st === "off") return this._manualLine(a.manual, on, name);
+      if (st === "off") return this._manualLine(a.manual, on, name, follows);
       if (st === "suspended")
         return { text: tr("Suspended · holds {temp}", { temp: degrees(a.temperature) }), icon: "mdi:pause", cls: "susp" };
       if (a.override) return this._overrideLine(a.override, name);
       if (a.sun_assist) return sunLine(a, name);
       return presetLine(a, P, name);
     },
-    // Scheduling off: the room is the user's, maybe with a change by hand that ends.
-    _manualLine(m, on, name) {
-      if (!m) return { text: tr("Scheduling off · you control it"), icon: "mdi:account-cog-outline", cls: "mine" };
+    // Scheduling off: the room is the user's, maybe with a change by hand that ends. A room that only heats
+    // along can't be warmed by hand alone, so it says what it waits for.
+    _manualLine(m, on, name, follows) {
+      if (!m) {
+        const text2 = follows ? tr("Warms up when another room heats the boiler") : tr("Scheduling off · you control it");
+        return { text: text2, icon: "mdi:account-cog-outline", cls: "mine" };
+      }
       const back = m.restore.on ? m.restore.preset ? name(m.restore.preset) : degrees(m.restore.target) : tr("Off");
       const text = m.until ? on ? tr("Until {time}, then {back}", { time: this._when(m.until), back }) : tr("Off until {time}, then {back}", { time: this._when(m.until), back }) : on ? tr("By hand until you change it") : tr("Off until you change it");
       return { text, icon: "mdi:hand-back-right-outline", cls: "manual" };
@@ -5288,7 +5293,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   var KINDS = {
     "Heating along": "along",
     "Pumping along": "along",
-    "Waiting for heat": "waiting",
+    "Waits to heat along": "waiting",
     "Calls for heat": "calls",
     Reached: "reached",
     "No reading": "unread",
@@ -6608,7 +6613,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       };
       const st = this._rowState({ pending: null, timer: null, clear: null, room }, room, ctx);
       const devs = roomDevices(st.a.devices, room.label, hub);
-      const line = decisionLine(st.a) || this._schedLine(st.a, !st.isOff);
+      const line = decisionLine(st.a) || this._schedLine(st.a, !st.isOff, st.follows);
       const badge = badgeOf(st, ctx);
       return {
         entity: room.entity,

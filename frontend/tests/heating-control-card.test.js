@@ -116,7 +116,7 @@ const HALL = "climate.hallway";
 const OFFICE = "climate.office";
 const LIVING = "climate.living_room";
 
-test("waiting room alone: header Not heating, row Waiting for heat, no demand", () => {
+test("waiting room alone: header Not heating, row Waits to heat along, no demand", () => {
   const v = read(
     render(
       intHass({
@@ -130,7 +130,7 @@ test("waiting room alone: header Not heating, row Waiting for heat, no demand", 
   assert.strictEqual(v.icon, "mdi:fire-off");
   assert(!v.cls("burning"));
   const h = row(v, "Hallway");
-  assert.strictEqual(h.role, "Waiting for heat");
+  assert.strictEqual(h.role, "Waits to heat along");
   assert.strictEqual(h.icon, "mdi:timer-sand");
   assert(h.cls("waiting") && !h.cls("win") && !h.cls("along"));
   assert.strictEqual(row(v, "Office").role, "Reached");
@@ -210,7 +210,7 @@ test("calls_for_heat without a winner: header names it", () => {
   assert.strictEqual(v.winner, "Office calls for heat");
   assert.strictEqual(v.sub, "Boiler idle");
   assert.strictEqual(row(v, "Office").role, "Calls for heat");
-  assert.strictEqual(row(v, "Hallway").role, "Waiting for heat");
+  assert.strictEqual(row(v, "Hallway").role, "Waits to heat along");
 });
 
 test("role follows the integration, not the card's own target test (eco preset)", () => {
@@ -356,7 +356,7 @@ test("a room that only heats along gets a ring, not a filled heat button (2.0.8)
   const v = read(c);
   assert.strictEqual(row(v, "Hallway").role, "Reached · heats along only");
   assert(row(v, "Hallway").cls("follows") && row(v, "Hallway").cls("heat"));
-  assert.strictEqual(row(v, "Office").role, "Waiting for heat");
+  assert.strictEqual(row(v, "Office").role, "Waits to heat along");
   assert(row(v, "Office").cls("follows"));
   assert.strictEqual(row(v, "Living Room").role, "Reached");
   assert(!row(v, "Living Room").cls("follows"));
@@ -378,7 +378,7 @@ test("waiting room during hot water: header Hot water", () => {
   const v = read(render(intHass({ [HALL]: room("Hallway", 17.5, 19, { role: "waiting" }) }, "dhw")));
   assert.strictEqual(v.winner, "Hot water");
   assert.strictEqual(v.icon, "mdi:shower-head");
-  assert.strictEqual(row(v, "Hallway").role, "Waiting for heat");
+  assert.strictEqual(row(v, "Hallway").role, "Waits to heat along");
 });
 
 test("pauses keep their texts, rows editable; all away", () => {
@@ -2481,28 +2481,28 @@ test("shadow mode: what is missing before Control, or ready (#312)", () => {
 test("translations: the card follows hass.language, Dutch first, English for anything else (#332)", () => {
   const h = intHass({ [LIVING]: room("Living Room", 17, 20, { role: "waiting", is_winner: false }) });
   const en = render(h);
-  assert.strictEqual(read(en).rows[0].role, "Waiting for heat");
+  assert.strictEqual(read(en).rows[0].role, "Waits to heat along");
   assert.strictEqual(en._el.title.textContent, "Heating");
   h.language = "nl-NL";
   const nl = render(h);
-  assert.strictEqual(read(nl).rows[0].role, "Wacht op warmte");
+  assert.strictEqual(read(nl).rows[0].role, "Wacht om mee te verwarmen");
   assert.strictEqual(nl._el.title.textContent, "Verwarming");
   assert(read(nl).sub.includes("Ketel in rust"), read(nl).sub);
   // A title typed in the card settings stays as typed
   assert.strictEqual(render(h, { title: "Huis" })._el.title.textContent, "Huis");
   // A language without a translation: English
   h.language = "fr";
-  assert.strictEqual(read(render(h)).rows[0].role, "Waiting for heat");
+  assert.strictEqual(read(render(h)).rows[0].role, "Waits to heat along");
   // The language can change while the card is open: texts and the open tab follow
   h.language = "nl";
   const live = render(h);
   live._view = "learning";
   h.language = "en";
   live.hass = h;
-  assert.strictEqual(read(live).rows[0].role, "Waiting for heat");
+  assert.strictEqual(read(live).rows[0].role, "Waits to heat along");
   h.language = "nl";
   live.hass = h;
-  assert.strictEqual(read(live).rows[0].role, "Wacht op warmte");
+  assert.strictEqual(read(live).rows[0].role, "Wacht om mee te verwarmen");
   h.language = undefined;
   render(h);
 });

@@ -740,7 +740,7 @@ export class CloudlessOverviewCard extends HeatingControlCard {
     };
     const st = this._rowState({ pending: null, timer: null, clear: null, room }, room, ctx);
     const devs = roomDevices(st.a.devices, room.label, hub);
-    const line = decisionLine(st.a) || this._schedLine(st.a, !st.isOff);
+    const line = decisionLine(st.a) || this._schedLine(st.a, !st.isOff, st.follows);
     const badge = badgeOf(st, ctx);
     return {
       entity: room.entity,
