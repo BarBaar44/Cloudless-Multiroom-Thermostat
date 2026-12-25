@@ -2,7 +2,7 @@ import { isBad } from "./boiler-model.js";
 import { tr, trMark } from "./i18n.js";
 import { rowRole } from "./room-model.js";
 import { degrees } from "./schedule-model.js";
-import { INTEGRATION, hhmm, num } from "./util.js";
+import { INTEGRATION, fmt, hhmm, num } from "./util.js";
 
 /* ---------- Overview card (#411): what it shows, worked out from states ---------- */
 
@@ -84,6 +84,12 @@ export function roomDevices(devices, roomLabel, hub) {
     windows: (d.windows || []).map(onOff),
     pump: d.pump ? onOff(d.pump) : null,
   };
+}
+
+/** A tile's sensor line that only says the big number again. A low battery or no reading is news. */
+export function repeatsReading(sensor, shown) {
+  if (!sensor || sensor.gone || sensor.battery !== null || sensor.temp === null) return false;
+  return fmt(sensor.temp) === fmt(shown);
 }
 
 /** Does water of the boiler flow through this room now? An unknown valve counts as open, like in the integration. */

@@ -22,6 +22,7 @@ import {
   roomSteps,
   roomStory,
   waterFlows,
+  repeatsReading,
 } from "./overview-model.js";
 import { pidChanges, pidGains, pidHtml } from "./overview-pid.js";
 import {
@@ -764,7 +765,7 @@ export class CloudlessOverviewCard extends HeatingControlCard {
       <button class="otemps" id="temp-${esc(id)}" data-act="target" title="${esc(tr("Set the temperature and for how long"))}"><b>${fmt(v.a.current_temperature)}°</b><span>→ ${esc(v.isOff ? tr("Off") : degrees(v.a.temperature))}</span></button>
       <div class="ogap"><div style="width:${fmt(short, 0)}%"></div></div>
       <div class="owhy">${esc(v.line)}</div>
-      <div class="odevs">${this._devicesHtml(v)}</div>${this._requestHtml(v.a.flow)}`;
+      <div class="odevs">${this._devicesHtml(v, true)}</div>${this._requestHtml(v.a.flow)}`;
   }
 
   // With Flow from the integration: the water temperature this room asks for.
@@ -775,17 +776,12 @@ export class CloudlessOverviewCard extends HeatingControlCard {
     return `<div class="oreq"><span>${esc(tr("Flow request"))}</span><b class="${f.sets_the_flow ? "sets" : ""}">${esc(text)}</b></div>`;
   }
 
-  _devicesHtml(v) {
+  _devicesHtml(v, tile = false) {
     const { sensor, trvs, windows, pump } = v.devs;
     // Sensors open their history in the room window; a pump is a switch the integration runs, so it doesn't
     const row = (icon, d, value, warn) =>
       `<div class="odev"${d === pump ? "" : ` data-e="${esc(d.id)}"`}><ha-icon icon="${esc(icon)}"></ha-icon><span class="n">${esc(d.name)}${this._batteryHtml(d)}</span><span class="v${d.gone || warn ? " warn" : ""}">${d.gone ? esc(tr("unavailable")) : esc(value)}</span></div>`;
-    const out = [];
-    if (sensor) out.push(row("mdi:thermometer", sensor, sensor.temp === null ? "–" : signed(sensor.temp)));
-    else
-      out.push(
-        `<div class="odev miss"><ha-icon icon="mdi:thermometer-off"></ha-icon><span class="n">${esc(trvs.length ? tr("No room sensor: uses the TRV reading") : tr("No room sensor"))}</span></div>`,
-      );
+    const out = tile && repeatsReading(sensor, v.a.current_temperature) ? [] : [this._sensorHtml(sensor, trvs, row)];
     trvs.forEach((t) => out.push(this._trvHtml(t)));
     windows.forEach((x) =>
       out.push(
@@ -794,6 +790,12 @@ export class CloudlessOverviewCard extends HeatingControlCard {
     );
     if (pump) out.push(row("mdi:pump", pump, pump.on ? tr("running") : tr("off")));
     return out.join("");
+  }
+
+  _sensorHtml(sensor, trvs, row) {
+    if (sensor) return row("mdi:thermometer", sensor, sensor.temp === null ? "–" : signed(sensor.temp));
+    const text = trvs.length ? tr("No room sensor: uses the TRV reading") : tr("No room sensor");
+    return `<div class="odev miss"><ha-icon icon="mdi:thermometer-off"></ha-icon><span class="n">${esc(text)}</span></div>`;
   }
 
   _batteryHtml(d) {
