@@ -119,6 +119,8 @@ With several rooms every room shows its role, and the room the boiler heats for 
 
 <p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-roles.png" alt="Three Cloudless Thermostat Cards: heating with rooms heating along, hot water with a room calling for heat, and everybody away with a window open" width="900"></p>
 
+The blue house button at the top right opens the [overview card](overview-card.md) full screen. It is there while **Cloudless** is in Home Assistant's left-hand menu.
+
 ### Schedules
 
 Each room gets a schedule line and a thin strip for today in its presets' colours, with a now marker. See [Schedules](schedules.md).

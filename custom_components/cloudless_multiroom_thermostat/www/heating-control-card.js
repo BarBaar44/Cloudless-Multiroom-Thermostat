@@ -5,6 +5,7 @@
 (() => {
   // translations/nl.json
   var nl_default = {
+    "Open the overview": "Open het overzicht",
     "Drives the boiler": "Stuurt de ketel aan",
     "Calls for heat": "Vraagt warmte",
     "Heats along": "Verwarmt mee",
@@ -4377,6 +4378,9 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   .row.paused .mode { background: var(--hc-soft); color: var(--hc-heat); opacity: 1; cursor: pointer; }
   .row.unavailable { opacity: .45; }
   /* One room: its Heat/Off sits in the header, the row loses that column. */
+  .gohouse { flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--primary-color, #03a9f4); color: #fff; }
+  .gohouse ha-icon { --mdc-icon-size: 18px; }
+  .gohouse[hidden] { display: none; }
   #hmode { display: none; flex: none; }
   .single #hmode { display: flex; }
   .single .rgrid { grid-template-columns: minmax(0,3fr) minmax(56px,2fr) auto; }
@@ -4624,6 +4628,18 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
     getGridOptions() {
       return { columns: 12, min_columns: 6, rows: "auto" };
     }
+    // Another page of Home Assistant, without reloading it.
+    _goto(path) {
+      this._closeDialog();
+      window.history.pushState(null, "", path);
+      const ev = new Event("location-changed", { bubbles: true, composed: true });
+      ev.detail = { replace: false };
+      window.dispatchEvent(ev);
+    }
+    // The button to the overview, while the integration's menu item is there.
+    _houseLink() {
+      this._el.house.hidden = !(this._hass.panels && this._hass.panels["cloudless-overview"]);
+    }
     _build() {
       this.shadowRoot.innerHTML = `
       <style>${STYLE}</style>
@@ -4638,6 +4654,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
             <div class="flowline" id="flowline"><ha-icon id="drop" icon="mdi:water"></ha-icon><span id="flowText"></span></div>
           </div>
           <button class="mode" id="hmode"><ha-icon id="hmicon" icon="mdi:radiator-off"></ha-icon></button>
+          <button class="gohouse" id="house" title="${esc(tr("Open the overview"))}" aria-label="${esc(tr("Open the overview"))}" hidden><ha-icon icon="mdi:home-thermometer-outline"></ha-icon></button>
         </div>
         <div class="pills" id="pills">
           <button class="pill" id="spill"><ha-icon icon="mdi:clock-outline"></ha-icon><span id="spillText">${esc(tr("Schedule"))}</span></button>
@@ -4665,6 +4682,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
         sub: $("sub"),
         flame: $("flame"),
         hmode: $("hmode"),
+        house: $("house"),
         hmicon: $("hmicon"),
         flowline: $("flowline"),
         flowText: $("flowText"),
@@ -4712,6 +4730,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
         () => this._moreInfo(this._flowHead ? this._config.water_flow : this._winnerEntity)
       );
       $("fault").addEventListener("click", () => this._moreInfo(this._config.fault));
+      $("house").addEventListener("click", () => this._goto("/cloudless-overview"));
       $("hmode").addEventListener("click", () => this._single && this._modeTap(this._single));
       $("flowline").addEventListener("click", (ev) => {
         ev.stopPropagation();
@@ -4799,6 +4818,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       const b = this._boilerStatus();
       const w = this._winnerInfo(house);
       this._winnerEntity = w.entity;
+      this._houseLink();
       const h = this._houseStatus(house, b.chDisabled);
       this._el.title.textContent = this._own.title === void 0 ? tr(this._config.title || "") : this._config.title || "";
       this._headline(b, h, w);
@@ -5770,14 +5790,6 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
           this._closeDialog();
         });
       });
-    }
-    // Another page of Home Assistant, without reloading it.
-    _goto(path) {
-      this._closeDialog();
-      window.history.pushState(null, "", path);
-      const ev = new Event("location-changed", { bubbles: true, composed: true });
-      ev.detail = { replace: false };
-      window.dispatchEvent(ev);
     }
     _historyIds(entityId) {
       const d = this._attrs(entityId).devices || {};
