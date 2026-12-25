@@ -5834,6 +5834,10 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   .odev .v.warn, .odev .low { color: var(--ov-warn); }
   .odev .low { font-size: 12px; margin-left: 4px; }
   .odev.miss { font-style: italic; color: var(--secondary-text-color); }
+  .osets .odev { padding: 4px 6px; }
+  .odev.oset { width: 100%; margin: 0; border: 0; border-radius: 8px; background: var(--hc-soft); color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+  .odev.oset:hover { box-shadow: inset 0 0 0 1px var(--ov-line); }
+  .odev.oset:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
   .ovalve { width: 54px; height: 6px; border-radius: 3px; background: var(--ov-line); overflow: hidden; }
   .ovalve div { height: 100%; background: var(--hc-fire); }
   .oreq { display: flex; justify-content: space-between; margin-top: 8px; font-size: 12px; color: var(--secondary-text-color); }
@@ -6699,7 +6703,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       <div class="ocols">
         <div><h4>${esc(tr("What happens"))}</h4><div class="ostory">${esc(roomStory(v, b, water, P))}</div>${this._readinessHtml(v)}</div>
         <div><h4>${esc(tr("Devices"))}</h4><div class="odevs">${this._devicesHtml(v)}</div>
-          <h4>${esc(tr("Settings"))}</h4><div class="odevs">${this._settingsHtml(v)}</div></div>
+          <h4>${esc(tr("Settings"))}</h4><div class="odevs osets">${this._settingsHtml(v)}</div></div>
       </div>
       <div class="dbtns">${buttons.join("")}</div>`;
     }
@@ -6711,12 +6715,17 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
         none: tr("no schedule"),
         blocked: tr("can't be read")
       };
-      const row = (icon, label, value) => `<div class="odev"><ha-icon icon="${esc(icon)}"></ha-icon><span class="n">${esc(label)}</span><span class="v">${esc(value)}</span></div>`;
+      const row = (icon, label, value, act) => {
+        const tag = act ? "button" : "div";
+        const attrs = act ? ` id="set-${esc(act)}" data-act="${esc(act)}"` : "";
+        const more = act ? `<ha-icon icon="mdi:chevron-right"></ha-icon>` : "";
+        return `<${esc(tag)} class="odev${act ? " oset" : ""}"${[attrs].join("")}><ha-icon icon="${esc(icon)}"></ha-icon><span class="n">${esc(label)}</span><span class="v">${esc(value)}${[more].join("")}</span></${esc(tag)}>`;
+      };
       const drives = v.a.drives_heat_source === false ? tr("no") : tr("yes");
       const sched = states[v.a.schedule_state];
       return [
-        row("mdi:fire", tr("Drives the heat source"), drives),
-        sched ? row("mdi:calendar-clock", tr("Schedule"), sched) : ""
+        row("mdi:fire", tr("Drives the heat source"), drives, this._isAdmin() ? "edit" : ""),
+        sched ? row("mdi:calendar-clock", tr("Schedule"), sched, editable(this._state(v.entity)) ? "schedule" : "") : ""
       ].join("");
     }
     // Heat pump readiness of this room, with the learning feature on (#288).

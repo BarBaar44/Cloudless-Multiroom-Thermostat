@@ -339,6 +339,25 @@ test("taps: a number opens more-info, a tile its window, buttons go on", () => {
   assert(!open(c, LIVING).querySelector('[data-act="edit"]'), "Edit room is for admins");
 });
 
+test("the settings rows of the room window are buttons for who may change them", () => {
+  const h = fullHouse();
+  h.states[LIVING].attributes.schedule = Array.from({ length: 7 }, () => [{ time: "00:00", preset: "warm" }]);
+  const c = render(h);
+  const rows = (d) => [...d.querySelectorAll(".oset")].map((b) => [b.tagName, b.dataset.act]);
+  assert.deepStrictEqual(rows(open(c, LIVING)), [
+    ["BUTTON", "edit"],
+    ["BUTTON", "schedule"],
+  ]);
+  c.shadowRoot.querySelector(".oset[data-act='schedule'] .n").click();
+  assert(c.shadowRoot.querySelector(".dlg .edgrid"), "the schedule editor");
+  c._closeDialog();
+  open(c, LIVING).querySelector(".oset[data-act='edit']").click();
+  assert.strictEqual(w.location.pathname, `/config/integrations/integration/${INT}`);
+  h.user = { is_admin: false };
+  c.hass = h;
+  assert.deepStrictEqual(rows(open(c, LIVING)), [["BUTTON", "schedule"]], "only admins can edit the room");
+});
+
 test("a tap on any device of a tile opens the room window, never a valve's thermostat", () => {
   const h = fullHouse();
   h.states["sensor.living_temp"].state = "20.9"; // differs from the big number, so it has its own line
@@ -354,7 +373,7 @@ test("a tap on any device of a tile opens the room window, never a valve's therm
   c.shadowRoot.querySelector('[data-act="winner"]').click();
   const d = c.shadowRoot.querySelector(".odetail");
   assert(text(d).includes("Living Room"), "the status line opens the room that drives the boiler");
-  d.querySelectorAll(".odev .n").forEach((el) => el.click());
+  d.querySelectorAll(".odev:not(.oset) .n").forEach((el) => el.click());
   assert.deepStrictEqual(
     info.map((x) => x.entityId),
     ["sensor.living_temp", "binary_sensor.door"],
