@@ -223,6 +223,8 @@ def create_heating(api: Api, source: str) -> str:
     sub = "/api/config/config_entries/subentries/flow"
     for room in rest:
         start = api.call("POST", sub, {"handler": [entry_id, "room"]})
+        if start.get("step_id") == "area":  # HA has areas without a room (#362): start from an empty room
+            api.step(sub, start["flow_id"], {})
         for step in room_steps(room):
             done = api.step(sub, start["flow_id"], step)
         if done.get("type") != "create_entry":
