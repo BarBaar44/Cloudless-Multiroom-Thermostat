@@ -3,7 +3,6 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 frontend/node_modules/
-frontend/package-lock.json
 mutants/
 .coverage
 frontend/coverage/
