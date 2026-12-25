@@ -116,7 +116,7 @@ const HALL = "climate.hallway";
 const OFFICE = "climate.office";
 const LIVING = "climate.living_room";
 
-test("waiting room alone: header Not heating, row Waiting for heat, no demand", () => {
+test("waiting room alone: header Not heating, row Waits to heat along, no demand", () => {
   const v = read(
     render(
       intHass({
@@ -130,7 +130,7 @@ test("waiting room alone: header Not heating, row Waiting for heat, no demand", 
   assert.strictEqual(v.icon, "mdi:fire-off");
   assert(!v.cls("burning"));
   const h = row(v, "Hallway");
-  assert.strictEqual(h.role, "Waiting for heat");
+  assert.strictEqual(h.role, "Waits to heat along");
   assert.strictEqual(h.icon, "mdi:timer-sand");
   assert(h.cls("waiting") && !h.cls("win") && !h.cls("along"));
   assert.strictEqual(row(v, "Office").role, "Reached");
@@ -210,7 +210,7 @@ test("calls_for_heat without a winner: header names it", () => {
   assert.strictEqual(v.winner, "Office calls for heat");
   assert.strictEqual(v.sub, "Boiler idle");
   assert.strictEqual(row(v, "Office").role, "Calls for heat");
-  assert.strictEqual(row(v, "Hallway").role, "Waiting for heat");
+  assert.strictEqual(row(v, "Hallway").role, "Waits to heat along");
 });
 
 test("role follows the integration, not the card's own target test (eco preset)", () => {
@@ -335,7 +335,7 @@ test("a room that only heats along gets a ring, not a filled heat button (2.0.8)
   const v = read(c);
   assert.strictEqual(row(v, "Hallway").role, "Reached · heats along only");
   assert(row(v, "Hallway").cls("follows") && row(v, "Hallway").cls("heat"));
-  assert.strictEqual(row(v, "Office").role, "Waiting for heat");
+  assert.strictEqual(row(v, "Office").role, "Waits to heat along");
   assert(row(v, "Office").cls("follows"));
   assert.strictEqual(row(v, "Living Room").role, "Reached");
   assert(!row(v, "Living Room").cls("follows"));
@@ -357,7 +357,7 @@ test("waiting room during hot water: header Hot water", () => {
   const v = read(render(intHass({ [HALL]: room("Hallway", 17.5, 19, { role: "waiting" }) }, "dhw")));
   assert.strictEqual(v.winner, "Hot water");
   assert.strictEqual(v.icon, "mdi:shower-head");
-  assert.strictEqual(row(v, "Hallway").role, "Waiting for heat");
+  assert.strictEqual(row(v, "Hallway").role, "Waits to heat along");
 });
 
 test("pauses keep their texts, rows editable; all away", () => {
@@ -2140,6 +2140,70 @@ test("boiler view: burns, short cycling, condensing, spread, rooms that drove an
   assert.strictEqual(h.ws.length, 6);
 });
 
+test("boiler view: one Floor pump band while any room's pump is on, with a legend toggle (#443)", async () => {
+  const P1 = "switch.living_pump";
+  const P2 = "switch.office_pump";
+  const NOPE = "switch.gone_pump";
+  const pumpHass = (data) => {
+    const h = boilerHass({ data });
+    h.states[LIVING].attributes.devices = { pump: P1 };
+    h.states[OFFICE].attributes.devices = { pump: P2 };
+    h.states[P1] = st("off");
+    h.states[P2] = st("off");
+    return h;
+  };
+  const fetched = async (h) => {
+    const c = render(h);
+    c._view = "boiler";
+    c.hass = h;
+    await new Promise((r) => setTimeout(r, 0));
+    return c;
+  };
+  // Overlapping and touching runs merge into one band: 100 to 60 min ago, and 30 to 10 min ago
+  const data = {
+    [B.boiler]: hist([[1440, "off"]]),
+    [B.flame]: hist([[1440, "off"]]),
+    [P1]: hist([
+      [1440, "off"],
+      [100, "on"],
+      [80, "off"],
+    ]),
+    [P2]: hist([
+      [1440, "off"],
+      [90, "on"],
+      [60, "off"],
+      [30, "on"],
+      [10, "off"],
+    ]),
+  };
+  const h = pumpHass(data);
+  const c = await fetched(h);
+  const ask = h.ws[0].entity_ids;
+  assert(ask.includes(P1) && ask.includes(P2) && !ask.includes(NOPE));
+  const bars = c._el.boilv.querySelectorAll('i.pump[data-s="pump"]');
+  assert.strictEqual(bars.length, 2);
+  assert(c._el.boilv.querySelector('.lg[data-k="pump"]').textContent.includes("Floor pump"));
+  // The bars have their own strip under the temperature lines, two rows with a floor pump
+  assert(c._el.boilv.querySelector(".blane.bstrip.two > .bchart > i.pump"));
+  // Zoomed (#471), the band is placed in the same window as the flow lines and the flame
+  const { start } = c._boilerHist;
+  const at = (min) => start + (1440 - min) * 60000;
+  c._setBoilerView([at(80), at(40)]);
+  const zoomed = c._el.boilv.querySelectorAll('i.pump[data-s="pump"]');
+  assert.strictEqual(zoomed.length, 1);
+  assert(Math.abs(parseFloat(zoomed[0].style.left)) < 0.1, zoomed[0].style.left);
+  assert(Math.abs(parseFloat(zoomed[0].style.width) - 50) < 0.1, zoomed[0].style.width);
+  c._setBoilerView(null);
+  c._el.boilv.querySelector('.lg[data-k="pump"]').click();
+  assert(c._el.boilv.classList.contains("off-pump"));
+  // Pumps that never ran, or rooms without one: no band, no legend item
+  const quiet = await fetched(pumpHass({ ...data, [P1]: hist([[1440, "off"]]), [P2]: hist([[1440, "off"]]) }));
+  assert(!quiet._el.boilv.querySelector("i.pump") && !quiet._el.boilv.querySelector('.lg[data-k="pump"]'));
+  const none = await fetched(boilerHass({ data }));
+  assert(!none._el.boilv.querySelector("i.pump"));
+  assert(none._el.boilv.querySelector(".blane.bstrip:not(.two)"));
+});
+
 test("boiler view: errors, no burner history, no flame, no rooms, no temperatures are said", async () => {
   const run = async (o, config = {}) => {
     const h = boilerHass(o);
@@ -2396,28 +2460,28 @@ test("shadow mode: what is missing before Control, or ready (#312)", () => {
 test("translations: the card follows hass.language, Dutch first, English for anything else (#332)", () => {
   const h = intHass({ [LIVING]: room("Living Room", 17, 20, { role: "waiting", is_winner: false }) });
   const en = render(h);
-  assert.strictEqual(read(en).rows[0].role, "Waiting for heat");
+  assert.strictEqual(read(en).rows[0].role, "Waits to heat along");
   assert.strictEqual(en._el.title.textContent, "Heating");
   h.language = "nl-NL";
   const nl = render(h);
-  assert.strictEqual(read(nl).rows[0].role, "Wacht op warmte");
+  assert.strictEqual(read(nl).rows[0].role, "Wacht om mee te verwarmen");
   assert.strictEqual(nl._el.title.textContent, "Verwarming");
   assert(read(nl).sub.includes("Ketel in rust"), read(nl).sub);
   // A title typed in the card settings stays as typed
   assert.strictEqual(render(h, { title: "Huis" })._el.title.textContent, "Huis");
   // A language without a translation: English
   h.language = "fr";
-  assert.strictEqual(read(render(h)).rows[0].role, "Waiting for heat");
+  assert.strictEqual(read(render(h)).rows[0].role, "Waits to heat along");
   // The language can change while the card is open: texts and the open tab follow
   h.language = "nl";
   const live = render(h);
   live._view = "learning";
   h.language = "en";
   live.hass = h;
-  assert.strictEqual(read(live).rows[0].role, "Waiting for heat");
+  assert.strictEqual(read(live).rows[0].role, "Waits to heat along");
   h.language = "nl";
   live.hass = h;
-  assert.strictEqual(read(live).rows[0].role, "Wacht op warmte");
+  assert.strictEqual(read(live).rows[0].role, "Wacht om mee te verwarmen");
   h.language = undefined;
   render(h);
 });
