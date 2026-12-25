@@ -254,15 +254,6 @@ export class CloudlessOverviewCard extends HeatingControlCard {
     });
   }
 
-  // Another page of Home Assistant, without reloading it.
-  _goto(path) {
-    this._closeDialog();
-    window.history.pushState(null, "", path);
-    const ev = new Event("location-changed", { bubbles: true, composed: true });
-    ev.detail = { replace: false };
-    window.dispatchEvent(ev);
-  }
-
   _historyIds(entityId) {
     const d = this._attrs(entityId).devices || {};
     return [entityId, d.sensor, ...(d.trvs || []), d.pump].filter((id) => id && this._state(id));

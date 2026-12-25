@@ -116,6 +116,22 @@ const HALL = "climate.hallway";
 const OFFICE = "climate.office";
 const LIVING = "climate.living_room";
 
+test("a button to the overview, only while the menu item is there", () => {
+  const h = intHass({ "climate.living": room("Living room", 19, 20) });
+  const c = render(h);
+  const button = c.shadowRoot.getElementById("house");
+  assert(button.hidden, "no menu item, no button");
+  h.panels = { "cloudless-overview": {} };
+  c.hass = h;
+  assert(!button.hidden);
+  const real = w.history.pushState;
+  const paths = [];
+  w.history.pushState = (state, title, path) => paths.push(path);
+  button.click();
+  w.history.pushState = real;
+  assert.deepStrictEqual(paths, ["/cloudless-overview"]);
+});
+
 test("waiting room alone: header Not heating, row Waits to heat along, no demand", () => {
   const v = read(
     render(

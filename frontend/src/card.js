@@ -161,6 +161,20 @@ export class HeatingControlCard extends HTMLElement {
     return { columns: 12, min_columns: 6, rows: "auto" };
   }
 
+  // Another page of Home Assistant, without reloading it.
+  _goto(path) {
+    this._closeDialog();
+    window.history.pushState(null, "", path);
+    const ev = new Event("location-changed", { bubbles: true, composed: true });
+    ev.detail = { replace: false };
+    window.dispatchEvent(ev);
+  }
+
+  // The button to the overview, while the integration's menu item is there.
+  _houseLink() {
+    this._el.house.hidden = !(this._hass.panels && this._hass.panels["cloudless-overview"]);
+  }
+
   _build() {
     this.shadowRoot.innerHTML = `
       <style>${STYLE}</style>
@@ -175,6 +189,7 @@ export class HeatingControlCard extends HTMLElement {
             <div class="flowline" id="flowline"><ha-icon id="drop" icon="mdi:water"></ha-icon><span id="flowText"></span></div>
           </div>
           <button class="mode" id="hmode"><ha-icon id="hmicon" icon="mdi:radiator-off"></ha-icon></button>
+          <button class="gohouse" id="house" title="${esc(tr("Open the overview"))}" aria-label="${esc(tr("Open the overview"))}" hidden><ha-icon icon="mdi:home-thermometer-outline"></ha-icon></button>
         </div>
         <div class="pills" id="pills">
           <button class="pill" id="spill"><ha-icon icon="mdi:clock-outline"></ha-icon><span id="spillText">${esc(tr("Schedule"))}</span></button>
@@ -202,6 +217,7 @@ export class HeatingControlCard extends HTMLElement {
       sub: $("sub"),
       flame: $("flame"),
       hmode: $("hmode"),
+      house: $("house"),
       hmicon: $("hmicon"),
       flowline: $("flowline"),
       flowText: $("flowText"),
@@ -249,6 +265,7 @@ export class HeatingControlCard extends HTMLElement {
       this._moreInfo(this._flowHead ? this._config.water_flow : this._winnerEntity),
     );
     $("fault").addEventListener("click", () => this._moreInfo(this._config.fault));
+    $("house").addEventListener("click", () => this._goto("/cloudless-overview"));
     $("hmode").addEventListener("click", () => this._single && this._modeTap(this._single));
     $("flowline").addEventListener("click", (ev) => {
       ev.stopPropagation();
@@ -350,6 +367,7 @@ export class HeatingControlCard extends HTMLElement {
     const b = this._boilerStatus();
     const w = this._winnerInfo(house);
     this._winnerEntity = w.entity;
+    this._houseLink();
     const h = this._houseStatus(house, b.chDisabled);
 
     // The default title follows the language; a title set in the card configuration stays as typed.
