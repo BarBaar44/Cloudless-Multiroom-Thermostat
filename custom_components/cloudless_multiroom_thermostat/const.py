@@ -32,6 +32,7 @@ DEFAULT_VALVE_GUARD: Final = True
 DEFAULT_VALVE_DELAY_MIN: Final = 5
 # Exercise the TRV valves weekly without firing the boiler (#217)
 CONF_VALVE_EXERCISE: Final = "valve_exercise"
+CONF_SIDEBAR: Final = "sidebar"  # the overview in Home Assistant's left-hand menu
 CONF_NO_SCHEDULE_TEMP: Final = "temperature_without_schedule"
 # Climate heat source only (beta, #255): a number on the thermostat that takes the
 # room temperature it regulates on (EMS-ESP remotetemp), and the select that puts
