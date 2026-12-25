@@ -632,7 +632,7 @@ export class CloudlessOverviewCard extends HeatingControlCard {
       <div class="ocols">
         <div><h4>${esc(tr("What happens"))}</h4><div class="ostory">${esc(roomStory(v, b, water, P))}</div>${this._readinessHtml(v)}</div>
         <div><h4>${esc(tr("Devices"))}</h4><div class="odevs">${this._devicesHtml(v)}</div>
-          <h4>${esc(tr("Settings"))}</h4><div class="odevs">${this._settingsHtml(v)}</div></div>
+          <h4>${esc(tr("Settings"))}</h4><div class="odevs osets">${this._settingsHtml(v)}</div></div>
       </div>
       <div class="dbtns">${buttons.join("")}</div>`;
   }
@@ -645,13 +645,18 @@ export class CloudlessOverviewCard extends HeatingControlCard {
       none: tr("no schedule"),
       blocked: tr("can't be read"),
     };
-    const row = (icon, label, value) =>
-      `<div class="odev"><ha-icon icon="${esc(icon)}"></ha-icon><span class="n">${esc(label)}</span><span class="v">${esc(value)}</span></div>`;
+    // A row that can be changed is a button; it does what the button below it does
+    const row = (icon, label, value, act) => {
+      const tag = act ? "button" : "div";
+      const attrs = act ? ` id="set-${esc(act)}" data-act="${esc(act)}"` : "";
+      const more = act ? `<ha-icon icon="mdi:chevron-right"></ha-icon>` : "";
+      return `<${esc(tag)} class="odev${act ? " oset" : ""}"${[attrs].join("")}><ha-icon icon="${esc(icon)}"></ha-icon><span class="n">${esc(label)}</span><span class="v">${esc(value)}${[more].join("")}</span></${esc(tag)}>`;
+    };
     const drives = v.a.drives_heat_source === false ? tr("no") : tr("yes");
     const sched = states[v.a.schedule_state];
     return [
-      row("mdi:fire", tr("Drives the heat source"), drives),
-      sched ? row("mdi:calendar-clock", tr("Schedule"), sched) : "",
+      row("mdi:fire", tr("Drives the heat source"), drives, this._isAdmin() ? "edit" : ""),
+      sched ? row("mdi:calendar-clock", tr("Schedule"), sched, editable(this._state(v.entity)) ? "schedule" : "") : "",
     ].join("");
   }
 
