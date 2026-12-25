@@ -30,7 +30,7 @@ export function heatingRole(st, ctx) {
     { when: st.isWinner, role: trMark("Calls for heat"), icon: "mdi:fire" },
   ];
   const own = [
-    { when: st.own === "waiting", role: trMark("Waiting for heat"), icon: "mdi:timer-sand" },
+    { when: st.own === "waiting", role: trMark("Waits to heat along"), icon: "mdi:timer-sand" },
     { when: st.own === "calls_for_heat", role: trMark("Calls for heat"), icon: "mdi:thermometer-chevron-up" },
     { when: st.own === "reached", role: trMark("Reached"), icon: "mdi:check" },
     // The heat source runs for another room; the boiler entities only say
