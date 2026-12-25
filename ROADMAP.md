@@ -186,25 +186,86 @@ Released 2026-12-22. Milestone [v2.5.0](https://github.com/BarBaar44/Cloudless-M
 - **v2.5.2, 2026-12-23:** the Learning graphs zoom like the Boiler graph ([#464](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/464)), and learning samples record whether central heating was running ([#466](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/466))
 - **v2.5.3, 2026-12-25:** TRVs count as quiet after 24 hours instead of 6, so healthy ones are no longer reported as not working, and each repair about a sensor or device names one cause ([#483](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/483))
 
-### v2.6: system overview, forecast, upkeep
+### v2.6: system overview
 
-Milestone [v2.6.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/18).
+The whole heating system on one screen. Milestone [v2.6.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/18).
 
 - **Rooms list their devices** ([#410](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/410)): each room reports its TRVs, sensor, windows and floor pump, so the card can show them.
 - **System overview card** ([#411](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/411)): one full-screen card with the boiler, every room and each room's devices, and a detail window that explains what the room is doing and why.
+- **A house or tiles** ([#479](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/479)): show the overview as a house with its floors, or as tiles.
+- **In the menu** ([#475](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/475)): the overview in Home Assistant's left-hand menu, with a switch to turn it off.
 - **Overview pipes** ([#412](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/412)): pipes coloured by water temperature, with moving stripes where water flows.
 - **Floor pump in the Boiler graph** ([#443](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/443)): pump on/off shown in the Boiler graph bar. Fits the overview card.
-- **Forecast and solar gain** ([#284](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/284)): start later, or aim lower, when the forecast says warmth or sun is coming, from what each room learned it gains. Generalises sun assist, and takes over its fixed morning window: the forecast and each room's learned sun gain say which hours count, so no window by sunrise or solar noon is needed.
-- **Maintenance alerts** ([#289](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/289)): a falling boiler pressure trend, TRV batteries running low, and an optional bleed reminder.
 
-### v2.10: gas per room, reports, backup
+### v2.7: quality
+
+No new features. Milestone [v2.7.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/36).
+
+- **Code review and audit** ([#493](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/493)): the whole code base, followed by the fixes picked from it.
+- **A smaller controller** ([#375](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/375)): `controller.py` split into parts for TRVs, valves, pumps and remote temperature.
+- **Home Assistant quality scale Platinum** ([#489](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/489)): strict typing and the remaining rules.
+
+### v2.8: house card
+
+From here on, each feature release has one theme. Milestone [v2.8.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/27).
+
+- **Your own room order** ([#478](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/478)): drag the rooms into place; the same on every screen.
+- **Edit a room on the card** ([#413](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/413), [#414](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/414)): admins change a room's sensors and settings in a popup.
+- **When it will be warm** ([#416](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/416)): the time a room is expected to reach its target.
+- **Home Assistant's colours** ([#496](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/496)): pick a standard colour or your own.
+
+### v2.9: heat pump readiness
+
+Milestone [v2.9.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/21).
+
+- **Room table** ([#435](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/435)): the readiness verdict per room in the card.
+- **Design temperature** ([#436](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/436)): an estimate for cold weather the house has not seen yet.
+- **Export for an installer** ([#437](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/437)): the report as a page to show.
+
+### v2.10: efficiency
 
 Milestone [v2.10.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/26).
 
+- **Stop warm-ups early** ([#459](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/459)): by the predicted coast, so a room lands on target.
+- **Forecast and solar gain** ([#284](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/284)): start later, or aim lower, when the forecast says warmth or sun is coming, from what each room learned it gains. Generalises sun assist, and takes over its fixed morning window: the forecast and each room's learned sun gain say which hours count, so no window by sunrise or solar noon is needed.
 - **Gas per room** ([#285](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/285)): the day's gas split over the rooms by their heat demand. An estimate: gas meters only give a daily total.
 - **Monthly heating report** ([#290](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/290)): gas per degree-day for the month against earlier months and last year, with what changed in between.
+
+### v2.11: guided unlocks
+
+Features that act on the heating are suggested once enough is learned, each with a guided step in Repairs. Milestone [v2.11.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/22).
+
+- **The guided steps** ([#398](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/398), [#399](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/399), [#400](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/400), [#401](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/401)): stop top-ups early, warm by comfort times, the heating curve and applying PID advice.
+- **What's next** ([#402](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/402)): the card shows which unlock is ready and how far the others are.
+
+### v2.12: learning page
+
+Milestone [v2.12.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/25).
+
+- **Clearer learning page** ([#406](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/406), [#405](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/405)): sections, and Kp/Ki/Kd hidden when they are not used.
+- **Flow from the integration** ([#403](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/403)): as a guided unlock.
+
+### v2.13: simpler setup
+
+Milestone [v2.13.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/37).
+
+- **Fewer questions** ([#404](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/404), [#407](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/407), [#408](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/408), [#409](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/409)): what the integration can derive is not asked, and expert settings are tucked away.
+- **Several rooms at once** ([#438](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/438)): pick several Home Assistant areas and confirm on one page.
+
+### v2.14: radiators and upkeep
+
+Milestone [v2.14.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/38).
+
+- **Sensors per heater** ([#415](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/415)): water temperatures and fan speed.
+- **Maintenance alerts** ([#289](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/289)): a falling boiler pressure trend, TRV batteries running low, and an optional bleed reminder.
 - **Export and import settings** ([#291](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/291)): a full backup of settings and learned values to bring back into Home Assistant. Shares its export code with the scrubbed learning data export ([#238](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/238)).
-- **Simpler system settings** ([#408](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/408), [#409](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/409)): the heat source changes only through Reconfigure with tuning collapsed, and comfort times, weather and learning room are derived instead of asked.
+
+### v2.15: 3D house
+
+Milestone [v2.15.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/32).
+
+- **3D view** ([#480](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/480)): the house with depth, next to the flat view.
+- **Room types** ([#486](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/486)): bedroom, bathroom, kitchen and so on.
 
 ## v3: hybrid heat pump, local and controllable
 
