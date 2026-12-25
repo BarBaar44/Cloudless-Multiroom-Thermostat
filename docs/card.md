@@ -6,6 +6,8 @@ Formerly called Heating Control Card. The card type stays `custom:heating-contro
 
 <p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card.png" alt="Cloudless Thermostat Card" width="412"></p>
 
+For the whole system on one screen, see the [Cloudless Overview Card](overview-card.md).
+
 ## When you want it
 
 On any dashboard where you want to see or change the heating. It ships with the integration: no separate install.
@@ -117,6 +119,8 @@ With several rooms every room shows its role, and the room the boiler heats for 
 
 <p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-roles.png" alt="Three Cloudless Thermostat Cards: heating with rooms heating along, hot water with a room calling for heat, and everybody away with a window open" width="900"></p>
 
+The house button at the top right opens the [overview card](overview-card.md) full screen. It is there while **Cloudless** is in Home Assistant's left-hand menu.
+
 ### Schedules
 
 Each room gets a schedule line and a thin strip for today in its presets' colours, with a now marker. See [Schedules](schedules.md).
@@ -130,6 +134,7 @@ Each room gets a schedule line and a thin strip for today in its presets' colour
 | Sun assist · Warm waits, checks 08:00 | [Sun assist](sun-assist.md) holds while the sun warms the room |
 | Sleep → Off (not used here) | A preset this room doesn't use means Off |
 | Scheduling off · you control it | The room is yours, as before v2 |
+| Warms up when another room heats the boiler | Scheduling off for a room that only heats along: it never starts the boiler itself |
 | Until 23:00, then Off | Scheduling off with a change by hand: when it ends and what comes back ([Changes by hand](schedules.md#changes-by-hand)) |
 | Suspended · holds 15° | Schedules are suspended for the house |
 | No schedule · holds 15° | The row is hatched, targets are locked, and it offers **Make schedule** (starts with Warm from 07:00 to 22:00 and Eco the rest of the day, every day) and **Scheduling off** |
@@ -189,7 +194,8 @@ When the boiler entities exist, the card gets a **Boiler** view: what the boiler
 <p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-boiler.png" alt="Boiler view, 24 h: burner time and starts with a short cycling hint, which room drove the boiler, flow and modulation over the day" width="412"></p>
 
 - **The numbers on top:** burner time and number of starts, with the average burn. Six starts or more at under 10 minutes a burn is marked as **short cycling**. **Condensing** is the share of heating time with the return below 55 °C (hot water runs left out): the lower your water, the more the boiler condenses and the less gas it uses. **Flow above return** is the average spread while heating. **Drove the boiler** and **Heated along** say per room how long it was the room that made the boiler run, or got heat while another room did.
-- **The chart:** flow, return and the flow asked for (dashed), demand (central heating active) shaded, the flame along the bottom (amber for hot water), and the 55 °C condensing line.
+- **The chart:** flow, return and the flow asked for (dashed), demand (central heating active) shaded, the flame in a strip under the lines (amber for hot water), and the 55 °C condensing line.
+- **Floor pump:** with [floor heating](rooms.md#floor-heating-pump) (a room's pump switch), a blue bar above the flame, in the same strip, shows when any room's pump was on. Without one, or when no pump ran in the period, it is left out.
 - **Modulation** below it, and a lane per room: drives the boiler, calls for heat, heats along. This comes from the rooms' own role, the same one the Rooms view shows.
 - **Zoom in:** drag across the chart to zoom to that stretch, or ctrl + scroll over it. The numbers on top then count only what you see, so you can zoom into one evening or one burn. Arrows move earlier or later, the magnifier zooms out, the last button shows the whole period again. Zooming uses the history already loaded: for more than 7 days, pick a longer `history_hours`.
 <p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-boiler-zoom.png" alt="Boiler view zoomed in on 11:05 to 15:25, with back, forward, zoom and reset buttons" width="412"></p>
