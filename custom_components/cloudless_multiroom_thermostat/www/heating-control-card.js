@@ -1275,7 +1275,9 @@
           hi,
           "°",
           this._boilerBands(stats, t0, t1) + this._condLine(lo, hi, pts.return_temp.length),
-          c.flow_temp || c.flame || c.boiler
+          c.flow_temp || c.flame || c.boiler,
+          false,
+          this._stripClass()
         )
       ];
       if (pts.modulation.length)
@@ -1418,15 +1420,20 @@
     // The condensing limit as a dotted line, when it falls inside the scale.
     _condLine(lo, hi, hasReturn) {
       if (!hasReturn || CONDENSING_RETURN <= lo || CONDENSING_RETURN >= hi) return "";
-      return `<b class="cond" data-s="cond" style="top:${((hi - CONDENSING_RETURN) / (hi - lo) * 100).toFixed(2)}%"></b>`;
+      return `<b class="cond" data-s="cond" style="top:calc((100% - var(--strip, 0px)) * ${((hi - CONDENSING_RETURN) / (hi - lo)).toFixed(4)})"></b>`;
     },
-    _chart(series, t0, t1, lo, hi, unit, bands, entity, small = false) {
+    // The strip under the temperature lines for the flame and hot water bar, with a second row for the floor
+    // pumps when a room has one. By the entities, not the period shown, so zooming keeps the chart's height.
+    _stripClass() {
+      return this._pumpEntities().length ? "bstrip two" : "bstrip";
+    },
+    _chart(series, t0, t1, lo, hi, unit, bands, entity, small = false, strip = "") {
       const H = 100;
       const paths = series.filter(([, p]) => p.length).map(
         ([cls, p]) => `<path class="${esc(cls)}" data-s="${esc(cls)}" d="${linePath(p, t0, t1, lo, hi, H, cls === "set")}"></path>`
       ).join("");
       const mid = Math.round((lo + hi) / 2);
-      return `<div class="blane"${small ? ` data-s="${esc(series[0][0])}"` : ""}><div class="baxis"><span>${esc(hi)}${esc(unit)}</span><span>${esc(mid)}${esc(unit)}</span><span>${esc(lo)}${esc(unit)}</span></div><div class="bchart${small ? " small" : ""}" role="button" data-e="${esc(entity || "")}">${bands}<svg viewBox="0 0 100 ${esc(H)}" preserveAspectRatio="none">${paths}</svg></div></div>`;
+      return `<div class="blane ${esc(strip)}"${small ? ` data-s="${esc(series[0][0])}"` : ""}><div class="baxis"><span>${esc(hi)}${esc(unit)}</span><span>${esc(mid)}${esc(unit)}</span><span>${esc(lo)}${esc(unit)}</span></div><div class="bchart${small ? " small" : ""}" role="button" data-e="${esc(entity || "")}">${bands}<svg viewBox="0 0 100 ${esc(H)}" preserveAspectRatio="none">${paths}</svg></div></div>`;
     },
     // The legend, each item a toggle: one tap hides or shows that line, band or room role.
     _boilerLegend(pts, rooms) {
@@ -4250,14 +4257,16 @@ ${Object.values(COLORS).map(([v, d]) => `    ${v}: ${d};`).join("\n")}
   .boilv { display: flex; flex-direction: column; gap: 8px; }
 ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }`).join("\n")}
   .blane { display: grid; grid-template-columns: 40px 1fr; gap: 6px; font-size: 10px; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
-  .bchart { position: relative; height: 150px; border-radius: 6px; background: var(--hc-soft); overflow: hidden; cursor: crosshair; touch-action: pan-y; user-select: none; }
+  .blane.bstrip { --strip: 19px; }
+  .blane.bstrip.two { --strip: 33px; }
+  .bchart { position: relative; height: calc(150px + var(--strip, 0px)); border-radius: 6px; background: var(--hc-soft); overflow: hidden; cursor: crosshair; touch-action: pan-y; user-select: none; }
   .bchart > .bsel { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--primary-text-color) 18%, transparent); border-left: 1px solid var(--primary-text-color); border-right: 1px solid var(--primary-text-color); pointer-events: none; }
   .bzoom { display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
   .bzoom span { flex: 1; }
   .bzoom .zb { width: 34px; height: 34px; border-radius: 10px; background: var(--hc-soft); color: var(--primary-text-color); }
   .bzoom .zb ha-icon { --mdc-icon-size: 20px; }
   .bchart.small { height: 50px; }
-  .bchart svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .bchart svg { position: absolute; top: 0; left: 0; width: 100%; height: calc(100% - var(--strip, 0px)); }
   .bchart path { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
   .bchart path.flow { stroke: var(--hc-fire); }
   .bchart path.ret { stroke: var(--hc-water); }
@@ -4267,8 +4276,8 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   .bchart > i { position: absolute; }
   .bchart > i.dem { top: 0; bottom: 0; background: color-mix(in srgb, var(--hc-fire) 14%, transparent); }
   .bchart > i.fire, .bchart > i.dhw { bottom: 3px; height: 8px; border-radius: 2px; }
-  .bchart > i.pump { bottom: 14px; height: 8px; border-radius: 2px; }
-  .baxis { display: flex; flex-direction: column; justify-content: space-between; text-align: right; }
+  .bchart > i.pump { bottom: 17px; height: 8px; border-radius: 2px; }
+  .baxis { display: flex; flex-direction: column; justify-content: space-between; text-align: right; padding-bottom: var(--strip, 0px); }
   .boilv .ticks { margin-left: 46px; }
   .blegend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--secondary-text-color); }
   .blegend .lg { display: inline-flex; align-items: center; min-height: 28px; padding: 0 8px; border-radius: 14px; font-size: 12px; color: var(--primary-text-color); background: var(--hc-soft); }
@@ -5252,6 +5261,10 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       pump: d.pump ? onOff(d.pump) : null
     };
   }
+  function repeatsReading(sensor, shown) {
+    if (!sensor || sensor.gone || sensor.battery !== null || sensor.temp === null) return false;
+    return fmt(sensor.temp) === fmt(shown);
+  }
   function waterFlows(devs, b) {
     if (!(b.heating || b.pumping)) return false;
     if (devs.pump) return devs.pump.on !== false;
@@ -5625,6 +5638,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   .owhy { min-height: 16px; margin-bottom: 8px; font-size: 12px; color: var(--secondary-text-color); }
   .odevs { display: grid; gap: 6px; }
   .otile .odevs { padding-top: 8px; border-top: 1px solid var(--ov-line); }
+  .otile .odevs:empty { display: none; }
   .odev { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 6px; font-size: 13px; --mdc-icon-size: 16px; }
   .odev ha-icon { color: var(--secondary-text-color); }
   .odev .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -6331,7 +6345,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       <button class="otemps" id="temp-${esc(id)}" data-act="target" title="${esc(tr("Set the temperature and for how long"))}"><b>${fmt(v.a.current_temperature)}°</b><span>→ ${esc(v.isOff ? tr("Off") : degrees(v.a.temperature))}</span></button>
       <div class="ogap"><div style="width:${fmt(short, 0)}%"></div></div>
       <div class="owhy">${esc(v.line)}</div>
-      <div class="odevs">${this._devicesHtml(v)}</div>${this._requestHtml(v.a.flow)}`;
+      <div class="odevs">${this._devicesHtml(v, true)}</div>${this._requestHtml(v.a.flow)}`;
     }
     // With Flow from the integration: the water temperature this room asks for.
     _requestHtml(f) {
@@ -6340,15 +6354,10 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       const text = f.sets_the_flow ? tr("{n} · sets the flow", { n }) : n;
       return `<div class="oreq"><span>${esc(tr("Flow request"))}</span><b class="${f.sets_the_flow ? "sets" : ""}">${esc(text)}</b></div>`;
     }
-    _devicesHtml(v) {
+    _devicesHtml(v, tile = false) {
       const { sensor, trvs, windows, pump } = v.devs;
       const row = (icon, d, value, warn) => `<div class="odev"${d === pump ? "" : ` data-e="${esc(d.id)}"`}><ha-icon icon="${esc(icon)}"></ha-icon><span class="n">${esc(d.name)}${this._batteryHtml(d)}</span><span class="v${d.gone || warn ? " warn" : ""}">${d.gone ? esc(tr("unavailable")) : esc(value)}</span></div>`;
-      const out = [];
-      if (sensor) out.push(row("mdi:thermometer", sensor, sensor.temp === null ? "–" : signed(sensor.temp)));
-      else
-        out.push(
-          `<div class="odev miss"><ha-icon icon="mdi:thermometer-off"></ha-icon><span class="n">${esc(trvs.length ? tr("No room sensor: uses the TRV reading") : tr("No room sensor"))}</span></div>`
-        );
+      const out = tile && repeatsReading(sensor, v.a.current_temperature) ? [] : [this._sensorHtml(sensor, trvs, row)];
       trvs.forEach((t) => out.push(this._trvHtml(t)));
       windows.forEach(
         (x) => out.push(
@@ -6357,6 +6366,11 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       );
       if (pump) out.push(row("mdi:pump", pump, pump.on ? tr("running") : tr("off")));
       return out.join("");
+    }
+    _sensorHtml(sensor, trvs, row) {
+      if (sensor) return row("mdi:thermometer", sensor, sensor.temp === null ? "–" : signed(sensor.temp));
+      const text = trvs.length ? tr("No room sensor: uses the TRV reading") : tr("No room sensor");
+      return `<div class="odev miss"><ha-icon icon="mdi:thermometer-off"></ha-icon><span class="n">${esc(text)}</span></div>`;
     }
     _batteryHtml(d) {
       if (d.battery === null) return "";

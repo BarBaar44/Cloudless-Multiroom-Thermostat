@@ -109,6 +109,7 @@ export const OVERVIEW_STYLE = `${STYLE}
   .owhy { min-height: 16px; margin-bottom: 8px; font-size: 12px; color: var(--secondary-text-color); }
   .odevs { display: grid; gap: 6px; }
   .otile .odevs { padding-top: 8px; border-top: 1px solid var(--ov-line); }
+  .otile .odevs:empty { display: none; }
   .odev { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 6px; font-size: 13px; --mdc-icon-size: 16px; }
   .odev ha-icon { color: var(--secondary-text-color); }
   .odev .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
