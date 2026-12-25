@@ -232,14 +232,16 @@ ${Object.values(COLORS)
   .boilv { display: flex; flex-direction: column; gap: 8px; }
 ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }`).join("\n")}
   .blane { display: grid; grid-template-columns: 40px 1fr; gap: 6px; font-size: 10px; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
-  .bchart { position: relative; height: 150px; border-radius: 6px; background: var(--hc-soft); overflow: hidden; cursor: crosshair; touch-action: pan-y; user-select: none; }
+  .blane.bstrip { --strip: 19px; }
+  .blane.bstrip.two { --strip: 33px; }
+  .bchart { position: relative; height: calc(150px + var(--strip, 0px)); border-radius: 6px; background: var(--hc-soft); overflow: hidden; cursor: crosshair; touch-action: pan-y; user-select: none; }
   .bchart > .bsel { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--primary-text-color) 18%, transparent); border-left: 1px solid var(--primary-text-color); border-right: 1px solid var(--primary-text-color); pointer-events: none; }
   .bzoom { display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
   .bzoom span { flex: 1; }
   .bzoom .zb { width: 34px; height: 34px; border-radius: 10px; background: var(--hc-soft); color: var(--primary-text-color); }
   .bzoom .zb ha-icon { --mdc-icon-size: 20px; }
   .bchart.small { height: 50px; }
-  .bchart svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .bchart svg { position: absolute; top: 0; left: 0; width: 100%; height: calc(100% - var(--strip, 0px)); }
   .bchart path { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
   .bchart path.flow { stroke: var(--hc-fire); }
   .bchart path.ret { stroke: var(--hc-water); }
@@ -249,7 +251,8 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   .bchart > i { position: absolute; }
   .bchart > i.dem { top: 0; bottom: 0; background: color-mix(in srgb, var(--hc-fire) 14%, transparent); }
   .bchart > i.fire, .bchart > i.dhw { bottom: 3px; height: 8px; border-radius: 2px; }
-  .baxis { display: flex; flex-direction: column; justify-content: space-between; text-align: right; }
+  .bchart > i.pump { bottom: 17px; height: 8px; border-radius: 2px; }
+  .baxis { display: flex; flex-direction: column; justify-content: space-between; text-align: right; padding-bottom: var(--strip, 0px); }
   .boilv .ticks { margin-left: 46px; }
   .blegend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--secondary-text-color); }
   .blegend .lg { display: inline-flex; align-items: center; min-height: 28px; padding: 0 8px; border-radius: 14px; font-size: 12px; color: var(--primary-text-color); background: var(--hc-soft); }
@@ -257,6 +260,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   .blegend i { display: inline-block; width: 12px; height: 4px; border-radius: 2px; margin-right: 4px; vertical-align: 3px; }
   .bchart > i.fire, .blegend i.fire, .blegend i.flow { background: var(--hc-fire); }
   .bchart > i.dhw, .blegend i.dhw { background: var(--hc-dhw); }
+  .bchart > i.pump, .blegend i.pump { background: var(--hc-water); }
   .blegend i.ret { background: var(--hc-water); }
   .blegend i.mod { background: var(--hc-accent); }
   .blegend i.set { height: 0; border-top: 2px dashed var(--primary-text-color); opacity: .6; }
@@ -269,7 +273,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   .rlane i.passenger, .blegend i.passenger { background: repeating-linear-gradient(135deg, var(--hc-heat) 0 3px, transparent 3px 6px); opacity: .7; }
   .blegend i.winner, .blegend i.calls_for_heat, .blegend i.passenger { height: 10px; vertical-align: -1px; }
   .blegend i.cond { height: 0; border-top: 2px dotted var(--hc-water); }
-  .blegend i.fire, .blegend i.dhw, .blegend i.dem { height: 10px; vertical-align: -1px; }
+  .blegend i.fire, .blegend i.dhw, .blegend i.dem, .blegend i.pump { height: 10px; vertical-align: -1px; }
   .blegend i.dem { background: color-mix(in srgb, var(--hc-fire) 25%, transparent); }
   .coming h4 { margin: 4px 0 0; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--secondary-text-color); font-weight: 500; }
   .citem { display: grid; grid-template-columns: 46px 10px 1fr; gap: 8px; align-items: center; font-size: 13px; }
@@ -353,6 +357,9 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   .row.paused .mode { background: var(--hc-soft); color: var(--hc-heat); opacity: 1; cursor: pointer; }
   .row.unavailable { opacity: .45; }
   /* One room: its Heat/Off sits in the header, the row loses that column. */
+  .gohouse { flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--hc-soft); color: var(--primary-color, #03a9f4); }
+  .gohouse ha-icon { --mdc-icon-size: 18px; }
+  .gohouse[hidden] { display: none; }
   #hmode { display: none; flex: none; }
   .single #hmode { display: flex; }
   .single .rgrid { grid-template-columns: minmax(0,3fr) minmax(56px,2fr) auto; }

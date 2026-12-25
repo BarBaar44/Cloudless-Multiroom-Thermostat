@@ -26,6 +26,7 @@ Each room is a device with these entities.
 | `is_winner` | `true` while this room drives the heat source |
 | `drives_heat_source` | The room's **Drives the heat source** setting (always `false` for a bypass room). See [Rooms](rooms.md#drives-the-heat-source) |
 | `bypass` | `true` for a room set to **Always open (bypass)**. See [Rooms](rooms.md#always-open-bypass) |
+| `devices` | The room's own devices as entity ids: `trvs` (list), `sensor` (temperature sensor), `windows` (list, empty without window sensors or with the Windows feature off) and `pump` (the [floor heating pump](rooms.md#floor-heating-pump), or none) |
 | `external_sensor_ignored` | `true` while a TRV external sensor select is not on its remote option and the room sensor works. See [Rooms](rooms.md#trv-external-sensor-selects) |
 | `schedule_state` | `active` (follows its schedule), `none` (no schedule: holds the Temperature without schedule), `off` (scheduling off), `suspended`, `blocked` (schedule file can't be used). See [Schedules](schedules.md) |
 | `next_change` | Next schedule change: `at` (local time), `preset` and `mode` (`at`, or `by` for a comfort time), or none |
@@ -85,7 +86,8 @@ The heating system is a device with these entities.
 | `delta` | Target minus temperature |
 | `present` | `false` while everybody is away (see [Away](away.md)) |
 | `valves_closed` | `true` while every TRV is closed and the heat request is stopped (see [Closed valves](how-it-works.md#closed-valves)) |
-| `boiler_entities` | The flow (`flow_temp`), return (`return_temp`) and flow setpoint (`flow_setpoint`) entities the integration knows, for the card's Boiler view when its own options are not set |
+| `boiler_entities` | The boiler entities the integration knows from its settings, for the card's Boiler view and the [overview card](overview-card.md) when their own options are not set: `flow_temp`, `return_temp`, `flow_setpoint`, `boiler` (central heating active), `hot_water`, `flame`, `flow_limit`, `outdoor`, and the boiler PID's `kp`, `ki` and `kd` |
+| `heat_source` | The heat source's `type` (`climate`, `switch` or `otgw`) and `entity`, for the overview card |
 
 **Learning features** add sensors to the heating system when they are switched on: gas per degree-day, night prediction, last warm-up overshoot, PID advice, warm-up, learning progress, heat-up model, hold profile, heating curve learned and boiler minimum power, plus the learning events entity (see [Live sensors and events](learning.md#live-sensors-and-events)) and the **Export learning data** button `button.<system>_export_learning_data` (see [Share your learning data](share-learning-data.md)). Their states and attributes are in [Learning features](learning.md#where-each-feature-stands). They also add diagnostic sensors with long-term statistics for the numbers worth following over a season (see [Long-term statistics](learning.md#long-term-statistics)).
 

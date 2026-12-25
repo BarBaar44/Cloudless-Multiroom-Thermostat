@@ -27,6 +27,8 @@ Nothing here controls real hardware. The `heating_sim` integration fakes everyth
 
 Rooms: Living Room (3 TRVs, garden door), Office, Sports Room, Master Bedroom (2 TRVs, window) and Attic (no TRVs, only adds demand). These five are added to the heating system by `setup_heating.py`.
 
+The sim also gives Home Assistant three floors and puts the rooms and the boiler (in the attic) on them, so the overview card can show a house. It only does so while there are no floors at all.
+
 Two spare rooms are simulated but not added, so you can try "Add room" in the UI with real entities to pick:
 
 | Spare room | Temperature sensor | TRVs | External inputs | Window |
@@ -169,7 +171,7 @@ It creates "Sim heating" the v2 way: setup with the heat source and the first ro
 
 ## Things to try
 
-- **Schedules (v2).** Open **Cloudless** in the sidebar: it holds the Cloudless Thermostat Card, set up for the sim (`config/heating-dashboard.yaml`). On another dashboard: Add card > Cloudless Thermostat Card. Rooms shows each room's schedule line and today strip; Today shows the whole house and what comes next; Week shows one room's week. Tap a day to edit (drag on a wide screen, a list on a phone), **Presets…** for the presets dialog, tap a target for **Keep this until**. At speed 30 a day passes in 48 minutes, so switch points come by quickly.
+- **Schedules (v2).** Open **Cloudless** in the sidebar: it holds the Cloudless Thermostat Card, set up for the sim (`config/heating-dashboard.yaml`). On another dashboard: Add card > Cloudless Thermostat Card. Rooms shows each room's schedule line and today strip; Today shows the whole house and what comes next; Week shows one room's week. The **Overview** view next to it is the [overview card](../docs/overview-card.md). Tap a day to edit (drag on a wide screen, a list on a phone), **Presets…** for the presets dialog, tap a target for **Keep this until**. At speed 30 a day passes in 48 minutes, so switch points come by quickly.
 - **Rooms without a schedule:** add the Guest Room or the Bathroom with Add room and pick **Scheduling off**, or try the upgrade path below.
 - **Suspend and guest mode:** the header pills. Turn off `input_boolean.sim_somebody_home` with a change by hand on a room: it ends at once, unless Keep when everyone is away was ticked; with guest mode on nothing pauses.
 - **Sun assist:** the Office waits for the sun at 08:00 on a sunny, mild forecast and checks its temperature an hour later (Configure > Sun assist).

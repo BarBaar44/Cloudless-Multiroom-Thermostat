@@ -22,9 +22,11 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.discovery import async_load_platform
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import slugify
 
+from .floors import async_create_floors
 from .model import House, SimRoom, SimTrv
 
 _LOGGER = logging.getLogger(__name__)
@@ -211,5 +213,12 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     for platform in PLATFORMS:
         hass.async_create_task(async_load_platform(hass, platform, DOMAIN, {}, config))
     async_track_time_interval(hass, sim.tick, timedelta(seconds=conf["tick_seconds"]))
+
+    @callback
+    def create_floors(_hass: HomeAssistant) -> None:
+        async_create_floors(hass)
+
+    # Once everything is up, so the entities are in the registry
+    async_at_started(hass, create_floors)
     _LOGGER.warning("heating_sim: %d fake rooms. Test only.", len(sim.rooms))
     return True

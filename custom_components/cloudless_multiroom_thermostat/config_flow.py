@@ -91,6 +91,7 @@ from .const import (
     CONF_PUMP_RETURN,
     CONF_PUMP_RUN,
     CONF_ROOM_NAME,
+    CONF_SIDEBAR,
     CONF_SKIP_UNCHANGED,
     CONF_SOURCE_CONTROL,
     CONF_SOURCE_ROOM_TEMP,
@@ -776,7 +777,8 @@ class SettingsOptionsFlow(OptionsFlow):
         source = heat_source_schema(
             current[CONF_HEAT_SOURCE_TYPE], flow_open=bool(current.get(CONF_FLOW_CONTROL)), gains=asks_gains(current)
         )
-        schema = vol.Schema({**source.schema, **SETTINGS_SCHEMA.schema})
+        menu = {vol.Required(CONF_SIDEBAR, default=True): selector.BooleanSelector()}
+        schema = vol.Schema({**source.schema, **SETTINGS_SCHEMA.schema, **menu})
         if user_input is not None:
             changes = flatten(user_input)
             fields = field_names(schema)
