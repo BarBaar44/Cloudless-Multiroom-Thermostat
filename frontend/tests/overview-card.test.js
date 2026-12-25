@@ -233,6 +233,7 @@ test("room tiles: role, devices, valve, battery, window and pump", () => {
   assert(living.includes("Frontbattery 18%24.1°78%"), living);
   assert(living.includes("Kitchen <b>battery low23.0°closed"), living);
   assert(living.includes("Garden doorsclosed"));
+  assert(!living.includes("Temperature"), "a sensor that repeats the big number is left out");
   assert(tile(c, OFFICE).classList.contains("k-along"));
   assert(text(tile(c, OFFICE)).includes("No room sensor"));
   const hall = text(tile(c, HALL));
@@ -259,6 +260,22 @@ test("a room without a reading says so, on its tile, in the header and in its wi
   }
   h.states[OFFICE] = st("off", { ...h.states[OFFICE].attributes, role: "off" });
   assert(text(open(render(h), OFFICE)).includes("Office is off."));
+});
+
+test("a tile's sensor line stays when it adds something; the room window always has it", () => {
+  const line = (change) => {
+    const h = fullHouse();
+    change(h.states["sensor.living_temp"], h);
+    const c = render(h);
+    return [c, tile(c, LIVING).querySelector('.odev[data-e="sensor.living_temp"]')];
+  };
+  const [c, same] = line(() => {});
+  assert.strictEqual(same, null);
+  tile(c, LIVING).querySelector(".oname").click();
+  assert(c.shadowRoot.querySelector('.odetail .odev[data-e="sensor.living_temp"]'));
+  assert(line((s) => (s.state = "22.4"))[1], "a different reading");
+  assert(line((s) => (s.state = "unavailable"))[1], "no reading");
+  assert(line((s) => (s.attributes.battery_level = 10))[1], "a low battery");
 });
 
 test("minimal setup: On or Off, a medium flame, and nothing for missing sensors", () => {
@@ -323,7 +340,9 @@ test("taps: a number opens more-info, a tile its window, buttons go on", () => {
 });
 
 test("a tap on any device of a tile opens the room window, never a valve's thermostat", () => {
-  const c = render(fullHouse());
+  const h = fullHouse();
+  h.states["sensor.living_temp"].state = "20.9"; // differs from the big number, so it has its own line
+  const c = render(h);
   const info = events(c, "hass-more-info");
   const count = tile(c, LIVING).querySelectorAll(".odev").length;
   assert.strictEqual(count, 4);
@@ -672,7 +691,7 @@ test("house layout: rooms without a floor wait under the house", () => {
 test("house layout: rows follow the width, one room per row on a phone", () => {
   const h = withFloors(fullHouse(), { ground: 0 });
   for (const id of [OFFICE, HALL, ATTIC]) h.entities[id].area_id = "a_ground";
-  const c = render(h);
+  const c = render(h, { layout: "house" });
   const counts = () => rowsOf(c).map((r) => r.length);
   resize(c, 1600);
   assert.deepStrictEqual(counts(), [5]);
@@ -933,6 +952,31 @@ test("the layout switch is remembered on this device, until the card's setting c
   w.localStorage.setItem("cloudless-overview-layout", "{broken");
   assert(isHouse(render(h)), "unreadable: as if nothing was chosen");
   w.localStorage.clear();
+});
+
+test("a phone starts with the tiles, unless the house was chosen or set", () => {
+  w.localStorage.clear();
+  const h = withFloors(fullHouse());
+  const c = render(h);
+  const at = (width) => {
+    resize(c, width);
+    return isHouse(c) ? "house" : "tiles";
+  };
+  assert.strictEqual(at(700), "house");
+  assert.strictEqual(at(360), "tiles");
+  assert.strictEqual($(c, "layout").title, "Show as a house");
+  assert.strictEqual(at(900), "tiles", "a phone on its side");
+  assert.strictEqual(at(360), "tiles");
+  assert.strictEqual(at(960), "house", "a window made wide again");
+  assert.strictEqual(at(360), "tiles");
+  $(c, "layout").click();
+  assert(isHouse(c), "the button wins");
+  assert.strictEqual(at(900), "house");
+  assert.strictEqual(at(360), "house");
+  w.localStorage.clear();
+  const set = render(h, { layout: "house" });
+  resize(set, 360);
+  assert(isHouse(set), "the card's setting wins");
 });
 
 test("a link to the documentation in both layouts, for everyone", () => {

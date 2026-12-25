@@ -32,7 +32,7 @@ None are needed: the card finds the rooms and their devices by itself, and takes
 
 | Option | Default |
 |---|---|
-| `layout` | `auto`: a house as soon as your rooms have floors in Home Assistant, else tiles. Or always `house` or `tiles` |
+| `layout` | `auto`: a house as soon as your rooms have floors in Home Assistant, else tiles. On a phone always tiles. Or always `house` or `tiles` |
 | `outdoor` | The outdoor temperature on the learning page. A temperature sensor or a weather entity |
 | `flow_limit` | The boiler's maximum flow temperature on the learning page |
 
@@ -40,7 +40,7 @@ Set an entity option to `null` to leave that part out.
 
 ## What you see on the card
 
-**House or tiles:** the button at the top right switches between the two layouts below. Your device remembers it, so a small tablet can show tiles and a big screen the house. A change of the card's `layout` setting counts again after that.
+**House or tiles:** the button at the top right switches between the two layouts below. A phone starts with the tiles, because little is left of the house when the rooms are under each other; turning the phone does not change the layout. Your device remembers what you choose, so a small tablet can show tiles and a big screen the house. A change of the card's `layout` setting counts again after that.
 
 **On top** is the same status line as on the other card, with a few facts next to it: outdoor temperature, water pressure, tap water while it flows, how many rooms ask for heat, and who controls the boiler (**Boiler PID**: the boiler's own thermostat, **Flow PID**: [Flow from the integration](how-it-works.md), **On/off**: a switch).
 
@@ -50,7 +50,7 @@ Set an entity option to `null` to leave that part out.
 
 **The pump** next to the flame turns while the boiler pumps water to the rooms, which it also does without the flame. It stands still and grey when it doesn't, and while it heats tap water. It follows your boiler's *central heating active* signal; without that signal there is no pump icon. If your boiler runs its pump on for a while after central heating stops, the card can't see that.
 
-**A tile per room:** temperature and target, its [role](rooms.md#what-you-see-on-the-card), how far it is below target (the bar is full at 2° short), what the schedule does, and the room's devices: temperature sensor, each radiator valve with its own reading and how far it is open, windows and the floor pump. A battery at 20 % or lower shows in amber. With Flow from the integration, each room also shows the water temperature it asks for.
+**A tile per room:** temperature and target, its [role](rooms.md#what-you-see-on-the-card), how far it is below target (the bar is full at 2° short), what the schedule does, and the room's devices: temperature sensor (only when it adds something: the line is left out while it shows the same as the big number; the room window always lists it), each radiator valve with its own reading and how far it is open, windows and the floor pump. A battery at 20 % or lower shows in amber. With Flow from the integration, each room also shows the water temperature it asks for.
 
 The orange border is the room that drives the boiler; a dashed border is a room that heats along.
 

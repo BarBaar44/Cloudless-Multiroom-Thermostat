@@ -2204,6 +2204,8 @@ test("boiler view: one Floor pump band while any room's pump is on, with a legen
   const bars = c._el.boilv.querySelectorAll('i.pump[data-s="pump"]');
   assert.strictEqual(bars.length, 2);
   assert(c._el.boilv.querySelector('.lg[data-k="pump"]').textContent.includes("Floor pump"));
+  // The bars have their own strip under the temperature lines, two rows with a floor pump
+  assert(c._el.boilv.querySelector(".blane.bstrip.two > .bchart > i.pump"));
   // Zoomed (#471), the band is placed in the same window as the flow lines and the flame
   const { start } = c._boilerHist;
   const at = (min) => start + (1440 - min) * 60000;
@@ -2220,6 +2222,7 @@ test("boiler view: one Floor pump band while any room's pump is on, with a legen
   assert(!quiet._el.boilv.querySelector("i.pump") && !quiet._el.boilv.querySelector('.lg[data-k="pump"]'));
   const none = await fetched(boilerHass({ data }));
   assert(!none._el.boilv.querySelector("i.pump"));
+  assert(none._el.boilv.querySelector(".blane.bstrip:not(.two)"));
 });
 
 test("boiler view: errors, no burner history, no flame, no rooms, no temperatures are said", async () => {
