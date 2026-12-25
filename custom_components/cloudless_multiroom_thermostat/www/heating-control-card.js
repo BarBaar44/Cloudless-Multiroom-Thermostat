@@ -1152,7 +1152,9 @@
           hi,
           "°",
           this._boilerBands(stats, t0, t1) + this._condLine(lo, hi, pts.return_temp.length),
-          c.flow_temp || c.flame || c.boiler
+          c.flow_temp || c.flame || c.boiler,
+          false,
+          this._stripClass()
         )
       ];
       if (pts.modulation.length)
@@ -1295,15 +1297,20 @@
     // The condensing limit as a dotted line, when it falls inside the scale.
     _condLine(lo, hi, hasReturn) {
       if (!hasReturn || CONDENSING_RETURN <= lo || CONDENSING_RETURN >= hi) return "";
-      return `<b class="cond" data-s="cond" style="top:${((hi - CONDENSING_RETURN) / (hi - lo) * 100).toFixed(2)}%"></b>`;
+      return `<b class="cond" data-s="cond" style="top:calc((100% - var(--strip, 0px)) * ${((hi - CONDENSING_RETURN) / (hi - lo)).toFixed(4)})"></b>`;
     },
-    _chart(series, t0, t1, lo, hi, unit, bands, entity, small = false) {
+    // The strip under the temperature lines for the flame and hot water bar, with a second row for the floor
+    // pumps when a room has one. By the entities, not the period shown, so zooming keeps the chart's height.
+    _stripClass() {
+      return this._pumpEntities().length ? "bstrip two" : "bstrip";
+    },
+    _chart(series, t0, t1, lo, hi, unit, bands, entity, small = false, strip = "") {
       const H = 100;
       const paths = series.filter(([, p]) => p.length).map(
         ([cls, p]) => `<path class="${esc(cls)}" data-s="${esc(cls)}" d="${linePath(p, t0, t1, lo, hi, H, cls === "set")}"></path>`
       ).join("");
       const mid = Math.round((lo + hi) / 2);
-      return `<div class="blane"${small ? ` data-s="${esc(series[0][0])}"` : ""}><div class="baxis"><span>${esc(hi)}${esc(unit)}</span><span>${esc(mid)}${esc(unit)}</span><span>${esc(lo)}${esc(unit)}</span></div><div class="bchart${small ? " small" : ""}" role="button" data-e="${esc(entity || "")}">${bands}<svg viewBox="0 0 100 ${esc(H)}" preserveAspectRatio="none">${paths}</svg></div></div>`;
+      return `<div class="blane ${esc(strip)}"${small ? ` data-s="${esc(series[0][0])}"` : ""}><div class="baxis"><span>${esc(hi)}${esc(unit)}</span><span>${esc(mid)}${esc(unit)}</span><span>${esc(lo)}${esc(unit)}</span></div><div class="bchart${small ? " small" : ""}" role="button" data-e="${esc(entity || "")}">${bands}<svg viewBox="0 0 100 ${esc(H)}" preserveAspectRatio="none">${paths}</svg></div></div>`;
     },
     // The legend, each item a toggle: one tap hides or shows that line, band or room role.
     _boilerLegend(pts, rooms) {
@@ -4127,14 +4134,16 @@ ${Object.values(COLORS).map(([v, d]) => `    ${v}: ${d};`).join("\n")}
   .boilv { display: flex; flex-direction: column; gap: 8px; }
 ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }`).join("\n")}
   .blane { display: grid; grid-template-columns: 40px 1fr; gap: 6px; font-size: 10px; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
-  .bchart { position: relative; height: 150px; border-radius: 6px; background: var(--hc-soft); overflow: hidden; cursor: crosshair; touch-action: pan-y; user-select: none; }
+  .blane.bstrip { --strip: 19px; }
+  .blane.bstrip.two { --strip: 33px; }
+  .bchart { position: relative; height: calc(150px + var(--strip, 0px)); border-radius: 6px; background: var(--hc-soft); overflow: hidden; cursor: crosshair; touch-action: pan-y; user-select: none; }
   .bchart > .bsel { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--primary-text-color) 18%, transparent); border-left: 1px solid var(--primary-text-color); border-right: 1px solid var(--primary-text-color); pointer-events: none; }
   .bzoom { display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
   .bzoom span { flex: 1; }
   .bzoom .zb { width: 34px; height: 34px; border-radius: 10px; background: var(--hc-soft); color: var(--primary-text-color); }
   .bzoom .zb ha-icon { --mdc-icon-size: 20px; }
   .bchart.small { height: 50px; }
-  .bchart svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .bchart svg { position: absolute; top: 0; left: 0; width: 100%; height: calc(100% - var(--strip, 0px)); }
   .bchart path { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
   .bchart path.flow { stroke: var(--hc-fire); }
   .bchart path.ret { stroke: var(--hc-water); }
@@ -4144,8 +4153,8 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   .bchart > i { position: absolute; }
   .bchart > i.dem { top: 0; bottom: 0; background: color-mix(in srgb, var(--hc-fire) 14%, transparent); }
   .bchart > i.fire, .bchart > i.dhw { bottom: 3px; height: 8px; border-radius: 2px; }
-  .bchart > i.pump { bottom: 14px; height: 8px; border-radius: 2px; }
-  .baxis { display: flex; flex-direction: column; justify-content: space-between; text-align: right; }
+  .bchart > i.pump { bottom: 17px; height: 8px; border-radius: 2px; }
+  .baxis { display: flex; flex-direction: column; justify-content: space-between; text-align: right; padding-bottom: var(--strip, 0px); }
   .boilv .ticks { margin-left: 46px; }
   .blegend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--secondary-text-color); }
   .blegend .lg { display: inline-flex; align-items: center; min-height: 28px; padding: 0 8px; border-radius: 14px; font-size: 12px; color: var(--primary-text-color); background: var(--hc-soft); }
