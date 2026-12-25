@@ -541,7 +541,10 @@ class CloudlessMultiroomThermostatFlow(ConfigFlow, domain=DOMAIN):
                 errors["base"] = "already_configured"
             else:
                 data, options = replace_source(entry, source_type, flatten(user_input), field_names(schema))
-                return self.async_update_reload_and_abort(entry, data=data, options=options)
+                # A running system has an update listener that reloads it, and asking for
+                # a reload as well is deprecated. One that failed to start has none.
+                finish = self.async_update_and_abort if entry.update_listeners else self.async_update_reload_and_abort
+                return finish(entry, data=data, options=options)
         values = flatten(user_input) if user_input is not None else self._preselect
         return self.async_show_form(
             step_id="heat_source",
