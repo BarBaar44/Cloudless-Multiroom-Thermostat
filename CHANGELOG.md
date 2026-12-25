@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 2.5.3
+
+A fix for false repairs: healthy TRVs are no longer reported as not working after a few quiet hours. Nothing changes in how your heating works.
+
+- **Fix: healthy TRVs are no longer reported as quiet** ([#483](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/483)). A TRV now counts as quiet after 24 hours instead of 6. Room temperature sensors stay at 6 hours. A dead TRV that does not turn unavailable is therefore reported after a day.
+
+- **Each repair about a broken sensor or device names one cause** ([#483](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/483)). The two general repairs are replaced by one per cause, each with what to do: entities not found, devices unavailable, quiet room sensors and quiet TRVs.
+
 ## 2.5.2
 
 A small update: you can zoom in on the Learning graphs, and the learning data records a bit more. Nothing changes in how your heating works.
