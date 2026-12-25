@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
@@ -68,6 +69,7 @@ from .const import (
     CONF_CH_SWITCH,
     CONF_DRIVES_SOURCE,
     CONF_ECO_TEMP,
+    CONF_EMITTER_DT,
     CONF_EMITTER_KW,
     CONF_EXT_SELECT,
     CONF_EXT_TEMP,
@@ -150,6 +152,7 @@ from .logic import (
     clamp,
     excess_plan,
     pump_should_run,
+    radiator_output,
     remote_option,
     round_to_step,
     select_winner,
@@ -167,6 +170,8 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 EXCESS_MAX_WAIT_MIN = 30  # a small room waits at most this long for opted-in rooms (#344)
+WATER_SMOOTH_MIN = 30  # the flow temperature for radiator ratings is averaged over about this long (#507)
+WATER_MIN_TEMP = 25.0  # degC: lower than this is no heat asked, not a water temperature
 EXCESS_MAX_DELTA = 1.0  # and not once it is this many degrees below its target
 
 _BAD_STATES = (None, STATE_UNAVAILABLE, STATE_UNKNOWN, "")
@@ -247,8 +252,13 @@ class Room:
 
     @property
     def emitter_kw(self) -> float | None:
-        """What the room's radiators give, in kW; None when not set."""
+        """What the room's radiators give or are rated at, in kW; None when not set."""
         return _float(self.config.get(CONF_EMITTER_KW))
+
+    @property
+    def emitter_delta_t(self) -> float | None:
+        """The delta T emitter_kw is rated at; None when it is the output at the usual flow temperature."""
+        return _float(self.config.get(CONF_EMITTER_DT))
 
     @property
     def pump(self) -> str | None:
@@ -298,6 +308,7 @@ class HeatingController:
         self.excess = ExcessPlan()  # opted-in rooms taking excess heat, or the small winner waiting (#344)
         self.excess_waiting_room: str | None = None  # the room held back by it
         self._excess_wait_since: float | None = None
+        self._water: tuple[float, float] | None = None  # smoothed flow temperature, when sampled
         self.presence_home = True  # what the presence entity says
         self._was_home = True  # effective, guest mode included: away starts when it turns False
         self.learning: Any = None  # LearningRunner when enabled in options
@@ -971,6 +982,34 @@ class HeatingController:
             return None
         return _float(self.learning.values.get("boiler_min_power", (None, {}))[0])
 
+    def _room_output(self, room: Room) -> float | None:
+        """The room's radiator output now, in kW: a rating with a delta T is converted to the water in use (#507)."""
+        if room.emitter_kw is None or room.emitter_delta_t is None:
+            return room.emitter_kw
+        temp = room.current if room.current is not None else room.warm_temp
+        return radiator_output(room.emitter_kw, room.emitter_delta_t, self._water_temp(), temp)
+
+    def _water_temp(self) -> float:
+        """The flow temperature in use: the requested one, else the measured one, smoothed over WATER_SMOOTH_MIN.
+
+        Values below WATER_MIN_TEMP (no heat asked) are skipped. Before the first one: the flow limit.
+        """
+        entities = self.boiler_entities()
+        for key in ("flow_setpoint", "flow_temp"):
+            state = self.hass.states.get(entities[key]) if key in entities else None
+            value = _float(state.state) if state is not None else None
+            if value is None or value < WATER_MIN_TEMP:
+                continue
+            now = _clock()
+            if self._water is None:
+                self._water = (value, now)
+            else:
+                last, since = self._water
+                weight = 1.0 - math.exp(-(now - since) / (60.0 * WATER_SMOOTH_MIN))
+                self._water = (last + weight * (value - last), now)
+            break
+        return self._water[0] if self._water is not None else self.flow.limit()
+
     def _excess_plan(self) -> ExcessPlan:
         """Which opted-in rooms take the excess heat, or that the small winner waits; empty when nothing applies."""
         if not any(room.takes_excess for room in self.rooms.values()) or self.winner.room_id is None:
@@ -985,7 +1024,7 @@ class HeatingController:
                 self.effective_target(room),
                 room.warm_temp,
                 room.current,
-                room.emitter_kw,
+                self._room_output(room),
                 room.takes_excess,
             )
             for room in self.rooms.values()

@@ -30,6 +30,7 @@ from .const import (
     CONF_COMFORT_FALLBACK,
     CONF_DRIVES_SOURCE,
     CONF_ECO_TEMP,
+    CONF_EMITTER_DT,
     CONF_EMITTER_KW,
     CONF_EXT_SELECT,
     CONF_EXT_TEMP,
@@ -947,6 +948,11 @@ ROOM_ADVANCED: dict[Any, Any] = {
     vol.Optional(CONF_EMITTER_KW): selector.NumberSelector(
         selector.NumberSelectorConfig(
             min=0.1, max=20, step=0.1, mode=selector.NumberSelectorMode.BOX, unit_of_measurement="kW"
+        )
+    ),
+    vol.Optional(CONF_EMITTER_DT): selector.NumberSelector(
+        selector.NumberSelectorConfig(
+            min=10, max=60, step=1, mode=selector.NumberSelectorMode.BOX, unit_of_measurement="°C"
         )
     ),
 }

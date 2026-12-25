@@ -80,7 +80,8 @@ For the short cycling of a small room (#344). A room with a little radiator (a b
 
 Two settings in the room's **Advanced** section stop that:
 
-- **Radiator output** (kW): what the room's radiators give at your usual flow temperature. Empty: the room is never held back and never counted.
+- **Radiator output** (kW): what the room's radiators give at your usual flow temperature, or the rating from their datasheet (then fill in the next field). Empty: the room is never held back and never counted.
+- **Radiator output rated at ΔT** (°C): only for a datasheet rating. It is the difference between the water and the room the rating is given at: 75/65/20 on the datasheet is ΔT 50, 55/45/20 is ΔT 30. The integration converts the rating to the flow temperature in use: the requested (else measured) flow temperature, averaged over about half an hour. A 2 kW radiator rated at ΔT 50 gives about 0.6 kW with 45 °C flow in a 20 °C room.
 - **May take excess heat**: off by default. On for a room that may heat along, such as a hallway.
 
 When the room that drives the boiler has less output than the learned [Boiler minimum power](learning.md#boiler-minimum-power) (together with the other rooms that ask for heat), the integration opens the valves of rooms with **May take excess heat** that are below their warm temperature, the coldest first, until their output reaches the minimum. When the small room is warm, they go back to their own target. When no such room can help, the small room waits instead of starting the boiler: at most 30 minutes, and never when it is a degree or more below its target. Nothing changes until the boiler minimum power is known and every room that asks for heat has a radiator output.

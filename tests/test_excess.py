@@ -8,7 +8,7 @@ from unittest.mock import patch
 import pytest
 from homeassistant.core import HomeAssistant
 
-from custom_components.cloudless_multiroom_thermostat.logic import ExcessPlan, ExcessRoom, excess_plan
+from custom_components.cloudless_multiroom_thermostat.logic import ExcessPlan, ExcessRoom, excess_plan, radiator_output
 
 from .test_integration import _heat, _tick, fake_clock, setup  # noqa: F401
 
@@ -144,3 +144,25 @@ async def test_a_cold_room_never_waits(hass: HomeAssistant, setup) -> None:  # n
         hass.states.async_set("sensor.office_temp", "16.0", {"device_class": "temperature"})
         await _heat(hass, "climate.office")  # 2 degrees below target
         assert hass.states.get("sensor.heating_winning_room").state == "Office"
+
+
+def test_a_datasheet_rating_is_converted_to_the_water_in_use() -> None:
+    assert radiator_output(2.0, 50.0, 75.0, 20.0) == pytest.approx(2.0)  # 75/65/20 is what it was rated at
+    assert radiator_output(2.0, 50.0, 45.0, 20.0) == pytest.approx(0.61, abs=0.01)
+    assert radiator_output(2.0, 50.0, 20.0, 20.0) == 0.0
+
+
+@pytest.mark.parametrize(("flow", "takes"), [("75", False), ("40", True)])
+async def test_a_datasheet_rating_depends_on_the_flow_temperature(hass: HomeAssistant, setup, flow, takes) -> None:  # noqa: F811
+    entry, _ = setup
+    hass.states.async_set("sensor.flow", flow)
+    await _opt_in(hass, entry, "Office", emitter_power=4.0, emitter_delta_t=50)
+    await _opt_in(hass, entry, "Hallway", takes_excess_heat=True, emitter_power=4.0)
+    with (
+        patch(f"{CTL}.HeatingController.boiler_min_power", lambda _self: 3.0),
+        patch(f"{CTL}.HeatingController.boiler_entities", lambda _self: {"flow_temp": "sensor.flow"}),
+    ):
+        await _cold_hallway(hass)
+        await _heat(hass, "climate.office")
+        hallway = hass.states.get("climate.hallway").attributes["decision"]
+        assert ("takes_excess_heat" in hallway["adjustments"]) is takes

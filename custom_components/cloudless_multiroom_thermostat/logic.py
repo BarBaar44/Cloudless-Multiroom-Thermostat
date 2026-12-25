@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
+EXPONENT = 1.3  # radiator output per degree of water above the room, as in learning/readiness_core
+WATER_DROP = 10.0  # degC between flow and return, the usual figure; mean water = flow - half of this
+
 
 @dataclass(frozen=True)
 class RoomDemand:
@@ -122,6 +125,16 @@ def remote_option(options: list[str] | None) -> str | None:
         and not any(word in opt.lower() for word in ("offline", "lost", "fallback"))
     ]
     return candidates[0] if len(candidates) == 1 else None
+
+
+def radiator_output(rated_kw: float, rated_dt: float, flow: float, room: float) -> float:
+    """What radiators rated at rated_kw (at a delta T of rated_dt) give with water at flow degC (#507).
+
+    The delta T of a datasheet is mean water minus room; the mean water is taken
+    to be WATER_DROP / 2 below the flow temperature.
+    """
+    have = max(flow - WATER_DROP / 2 - room, 0.0)
+    return rated_kw * float((have / rated_dt) ** EXPONENT)
 
 
 @dataclass(frozen=True)
