@@ -186,7 +186,7 @@ Released 2026-12-22. Milestone [v2.5.0](https://github.com/BarBaar44/Cloudless-M
 - **v2.5.2, 2026-12-23:** the Learning graphs zoom like the Boiler graph ([#464](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/464)), and learning samples record whether central heating was running ([#466](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/466))
 - **v2.5.3, 2026-12-25:** TRVs count as quiet after 24 hours instead of 6, so healthy ones are no longer reported as not working, and each repair about a sensor or device names one cause ([#483](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/483))
 
-### v2.6: system overview
+### v2.6: initial house card
 
 The whole heating system on one screen. Milestone [v2.6.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/18).
 
@@ -197,7 +197,7 @@ The whole heating system on one screen. Milestone [v2.6.0](https://github.com/Ba
 - **Overview pipes** ([#412](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/412)): pipes coloured by water temperature, with moving stripes where water flows.
 - **Floor pump in the Boiler graph** ([#443](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/443)): pump on/off shown in the Boiler graph bar. Fits the overview card.
 
-### v2.7: quality
+### v2.7: quality check
 
 No new features. Milestone [v2.7.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/36).
 
@@ -205,7 +205,7 @@ No new features. Milestone [v2.7.0](https://github.com/BarBaar44/Cloudless-Multi
 - **A smaller controller** ([#375](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/375)): `controller.py` split into parts for TRVs, valves, pumps and remote temperature.
 - **Home Assistant quality scale Platinum** ([#489](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/489)): strict typing and the remaining rules.
 
-### v2.8: house card
+### v2.8: expanding the house card
 
 From here on, each feature release has one theme. Milestone [v2.8.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/27).
 
