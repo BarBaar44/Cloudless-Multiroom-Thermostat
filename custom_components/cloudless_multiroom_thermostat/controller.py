@@ -255,6 +255,18 @@ class Room:
         """The room's pump switch (floor heating, #324), if it has one."""
         return self.config.get(CONF_PUMP) or None
 
+    def devices(self, windows: bool) -> dict[str, Any]:
+        """The room's devices for the card (#410, #443): TRVs, temperature sensor, window sensors, floor pump.
+
+        Window sensors only count while the window feature is on. Nothing set: an empty list or None.
+        """
+        return {
+            "trvs": list(self.config.get(CONF_TRVS) or []),
+            "sensor": self.config.get(CONF_TEMP_SENSOR) or None,
+            "windows": list(self.config.get(CONF_WINDOWS) or []) if windows else [],
+            "pump": self.pump,
+        }
+
     @property
     def pump_run(self) -> bool:
         """The pump also runs a few minutes once a week, in the valve exercise slot (#324)."""

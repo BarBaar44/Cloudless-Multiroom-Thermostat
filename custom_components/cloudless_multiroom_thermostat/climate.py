@@ -44,6 +44,7 @@ from .const import (
 from .controller import HeatingController, Room
 from .decision import room_decision
 from .entity import room_device_info
+from .features import FEATURE_WINDOWS
 from .schedule import PRESET_OFF, SCHEDULING_OFF, SCHEDULING_ON
 
 # Entities only change the integration's own state; nothing to throttle
@@ -213,6 +214,8 @@ class RoomClimate(ClimateEntity, RestoreEntity):
             "effective_target": ctl.effective_target(room),
             "is_winner": ctl.driving_room_id == room.room_id,
             "drives_heat_source": room.drives,
+            # The room's devices for the card (#410, #443)
+            "devices": room.devices(ctl.feature(FEATURE_WINDOWS)),
             "bypass": room.bypass,
             "external_sensor_ignored": bool(ctl.external_sensor_ignored(room)),
             # Shadow mode (#282): the target is what it would set; the current heating controls the room
