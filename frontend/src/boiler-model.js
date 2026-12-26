@@ -28,6 +28,7 @@ export const ROOM_LANES = [
   ["winner", trMark("Drives the boiler")],
   ["calls_for_heat", trMark("Calls for heat")],
   ["passenger", trMark("Heats along")],
+  ["takes_excess_heat", trMark("Takes excess heat")],
 ];
 
 // What the legend of the Boiler view can hide and show, one tap each.
@@ -38,11 +39,13 @@ export const BOILER_SERIES = [
   "fire",
   "dhw",
   "dem",
+  "pump",
   "mod",
   "cond",
   "winner",
   "calls_for_heat",
   "passenger",
+  "takes_excess_heat",
 ];
 
 // Recorder history (compressed: s = state, a = attributes, lu/lc = seconds) as [ms, value] points,
@@ -89,6 +92,20 @@ export function spansByValue(spans) {
 }
 
 export const spanMs = (spans) => (spans || []).reduce((sum, [a, b]) => sum + (b - a), 0);
+
+// The time any of the given span lists is on, as merged spans (floor pumps of several rooms: any on).
+export function unionSpans(lists) {
+  const out = [];
+  lists
+    .flat()
+    .sort((x, y) => x[0] - y[0])
+    .forEach(([a, b]) => {
+      const last = out[out.length - 1];
+      if (last && a <= last[1]) last[1] = Math.max(last[1], b);
+      else out.push([a, b]);
+    });
+  return out;
+}
 
 // Add [a, b] to merged spans.
 export function addSpan(spans, a, b) {
@@ -218,6 +235,8 @@ export function idleHeadline(b, h) {
   if (h.awayAll) return tr("Heating off · nobody home");
   if (h.allPaused) return tr("Heating paused");
   if (h.calling.length) return roomsText(h.calling, trMark("{room} calls for heat"), trMark("{n} rooms call for heat"));
+  // Not at target: without a temperature that is unknown
+  if (h.unread.length) return roomsText(h.unread, trMark("{room} has no reading"), trMark("{n} rooms have no reading"));
   // On, but nothing drives the boiler now; off is only for off
   return h.waiting.length ? tr("Not heating") : tr("All rooms at target");
 }

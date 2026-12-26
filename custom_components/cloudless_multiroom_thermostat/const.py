@@ -32,6 +32,7 @@ DEFAULT_VALVE_GUARD: Final = True
 DEFAULT_VALVE_DELAY_MIN: Final = 5
 # Exercise the TRV valves weekly without firing the boiler (#217)
 CONF_VALVE_EXERCISE: Final = "valve_exercise"
+CONF_SIDEBAR: Final = "sidebar"  # the overview in Home Assistant's left-hand menu
 CONF_NO_SCHEDULE_TEMP: Final = "temperature_without_schedule"
 # Climate heat source only (beta, #255): a number on the thermostat that takes the
 # room temperature it regulates on (EMS-ESP remotetemp), and the select that puts
@@ -122,8 +123,8 @@ DEFAULT_MIN_TEMP: Final = 5.0
 DEFAULT_MAX_TEMP: Final = 25.0
 DEFAULT_STEP: Final = 0.5
 DEFAULT_MANUAL_HOURS: Final = 3.0
-CONF_TAKES_EXCESS: Final = "takes_excess_heat"  # opt-in: opens along when a small room alone would short cycle (#344)
-CONF_EMITTER_KW: Final = "emitter_power"  # kW the room's radiators give at the usual flow temperature
+CONF_TAKES_EXCESS: Final = "takes_excess_heat"  # may open along when the asking rooms alone short cycle (#509)
+DEFAULT_TAKES_EXCESS: Final = True
 CONF_COMFORT_FALLBACK: Final = "comfort_fallback_minutes"  # early start of a comfort time without a model
 DEFAULT_COMFORT_FALLBACK: Final = 60
 DEFAULT_ECO_TEMP: Final = 15.0

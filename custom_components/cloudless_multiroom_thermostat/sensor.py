@@ -58,6 +58,10 @@ async def async_setup_entry(
             async_add_entities([DecisionSensor(controller, controller.rooms[sub_id])], config_subentry_id=sub_id)
     if controller.learning is not None:
         async_add_entities([LearningSensor(controller, desc) for desc in LEARNING_SENSORS + LEARNING_STAT_SENSORS])
+    if controller.learning is not None and controller.shadow is None:
+        async_add_entities([ExcessHeatSensor(controller)])
+    else:
+        remove_entity(hass, "sensor", f"{controller.entry.entry_id}_excess_heat")
     if controller.learning is not None and controller.settings.get(CONF_LEARN_CURVE):
         async_add_entities([LearningSensor(controller, CURVE_SENSOR)])
     else:
@@ -118,6 +122,8 @@ class WinnerSensor(_SystemSensor):
             "valves_closed": ctl.valve_guard.stopped,
             # What the card's Boiler view draws when its own options are not set (#343)
             "boiler_entities": ctl.boiler_entities(),
+            # The overview card (#411): an on/off source shows On or Off
+            "heat_source": ctl.heat_source(),
         }
 
 
@@ -141,6 +147,31 @@ class ShadowSensor(_SystemSensor):
     def extra_state_attributes(self) -> dict[str, Any]:
         shadow = self._controller.shadow
         return shadow.attributes() if shadow is not None else {}
+
+
+class ExcessHeatSensor(_SystemSensor):
+    """Excess heat (#509): learning, ready, or which rooms take it now and for whom."""
+
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = ["missing_sensors", "learning", "ready", "active"]
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, controller: HeatingController) -> None:
+        super().__init__(controller, "excess_heat")
+
+    @property
+    def native_value(self) -> str:
+        return self._controller.excess_state()
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        ctl = self._controller
+        takers = ctl.excess_takers
+        return {
+            "rooms": [ctl.rooms[r].name for r in takers],
+            "for": ctl.excess_log[takers[0]]["for"] if takers else [],
+            **ctl.learning.excess_attributes(),
+        }
 
 
 class ProcessTemperatureSensor(_SystemSensor):

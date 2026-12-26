@@ -16,7 +16,7 @@ async def test_diagnostics_hold_settings_rooms_and_learning(hass: HomeAssistant)
     diag = await async_get_config_entry_diagnostics(hass, entry)
 
     json.dumps(diag)  # the download is JSON
-    assert diag["entry"]["version"] == "1.2"
+    assert diag["entry"]["version"] == "1.3"
     assert diag["entry"]["options"]["learning"] is True
     assert {r["name"] for r in diag["rooms"].values()} == {"Living", "Office"}
     living = next(r for r in diag["rooms"].values() if r["name"] == "Living")

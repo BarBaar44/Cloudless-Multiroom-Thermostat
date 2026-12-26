@@ -49,6 +49,7 @@ const SAFE_NAMES = new Set([
   "lines",
   "html",
   "STYLE",
+  "OVERVIEW_STYLE",
   "rooms",
   "lab",
   "editor",
