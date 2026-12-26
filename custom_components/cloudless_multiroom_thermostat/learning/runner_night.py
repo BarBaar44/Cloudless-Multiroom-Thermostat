@@ -39,6 +39,7 @@ class NightMixin:
     # --------------------------------------------------------------- nights
     @callback
     def _on_controller_update(self: LearningRunner) -> None:
+        self.watch_burn()
         heating = self._any_heating()
         previous, self._heating_on = self._heating_on, heating
         if previous is None or heating == previous:

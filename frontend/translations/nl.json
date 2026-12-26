@@ -558,5 +558,12 @@
   "{n} rooms have no reading": "Geen meting in {n} ruimtes",
   "Its temperature is unknown, so it asks for nothing until there is a reading.": "De temperatuur is onbekend, dus de ruimte vraagt niets tot er weer een meting is.",
   "{room} is off.": "{room} is uit.",
-  "{room} has no temperature reading; its target is {target}.": "{room} heeft geen temperatuurmeting; de doeltemperatuur is {target}."
+  "{room} has no temperature reading; its target is {target}.": "{room} heeft geen temperatuurmeting; de doeltemperatuur is {target}.",
+  "Takes excess heat": "Krijgt overtollige warmte",
+  "Warms to {temp} · too much heat for {rooms}": "Warmt op tot {temp} · te veel warmte voor {rooms}",
+  "Still warm · took excess heat until {time}": "Nog warm · kreeg overtollige warmte tot {time}",
+  "It asks for nothing itself: it takes heat that would make the boiler switch off.": "De ruimte vraagt zelf niets: ze krijgt warmte waardoor de ketel anders zou uitschakelen.",
+  "From {since} to {until} it took heat that was too much for {rooms} alone.": "Van {since} tot {until} kreeg de ruimte warmte die te veel was voor {rooms} alleen.",
+  "The boiler can't burn low enough for {rooms} alone and would keep switching on and off. So since {since} this room takes the extra heat, up to {temp} at most.": "De ketel kan niet laag genoeg branden voor {rooms} alleen en zou steeds aan en uit gaan. Daarom krijgt deze ruimte sinds {since} de overtollige warmte, tot hooguit {temp}.",
+  "May take excess heat": "Mag overtollige warmte opnemen"
 }

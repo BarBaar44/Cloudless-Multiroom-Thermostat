@@ -18,7 +18,7 @@ Each room is a device with these entities.
 
 | Attribute | Meaning |
 |---|---|
-| `role` | `winner`, `passenger`, `calls_for_heat`, `waiting`, `reached`, `paused` or `off`. See [Rooms](rooms.md#what-you-see-on-the-card) |
+| `role` | `winner`, `passenger`, `calls_for_heat`, `waiting`, `takes_excess_heat`, `reached`, `paused` or `off`. See [Rooms](rooms.md#what-you-see-on-the-card) |
 | `paused_reason` | `window`, `manual` or `away` while paused, otherwise empty |
 | `manual_pause` | `true` after `pause_room`, until `resume_room` |
 | `window_open` | `true` while a window counts as open |
@@ -26,6 +26,8 @@ Each room is a device with these entities.
 | `is_winner` | `true` while this room drives the heat source |
 | `drives_heat_source` | The room's **Drives the heat source** setting (always `false` for a bypass room). See [Rooms](rooms.md#drives-the-heat-source) |
 | `bypass` | `true` for a room set to **Always open (bypass)**. See [Rooms](rooms.md#always-open-bypass) |
+| `takes_excess_heat` | The room's **May take excess heat** setting (always `false` for a bypass room). See [Rooms](rooms.md#may-take-excess-heat) |
+| `excess_heat` | The last time this room took excess heat: `since`, `until` (empty while it still does), `for` (the rooms that couldn't take all the heat) and `up_to` (the temperature it stops at). Empty when it didn't since Home Assistant started |
 | `devices` | The room's own devices as entity ids: `trvs` (list), `sensor` (temperature sensor), `windows` (list, empty without window sensors or with the Windows feature off) and `pump` (the [floor heating pump](rooms.md#floor-heating-pump), or none) |
 | `external_sensor_ignored` | `true` while a TRV external sensor select is not on its remote option and the room sensor works. See [Rooms](rooms.md#trv-external-sensor-selects) |
 | `schedule_state` | `active` (follows its schedule), `none` (no schedule: holds the Temperature without schedule), `off` (scheduling off), `suspended`, `blocked` (schedule file can't be used). See [Schedules](schedules.md) |
@@ -63,7 +65,7 @@ The room's `hvac_action` is heating while it is the winner or a passenger and th
 | `suspended` | Schedules are suspended: the Temperature without schedule |
 | `schedules_blocked` | The schedule file can't be used: the Temperature without schedule |
 
-Attributes: `target` (what goes to the TRVs and the heat source, as `effective_target`), `preset`, `params` (what the rule needs to explain itself: the preset, `until` and `keep_when_away` of a change by hand, `next_change` and `next_preset` of the schedule, `then` of a change by hand with scheduling off, `eco_temperature`, `off_temperature`, `temperature`, or sun assist's `status`, `hold` and `check_at`) and `adjustments`, what applies on top: `shadow` (shadow mode: what it would do, nothing is sent), `winner` (drives the heat source), `overshoot_buffer` (the winner's TRVs get the buffer), `heats_along` (**Drives the heat source** off), `takes_excess_heat` (its valves open for the boiler's excess heat, #344), `waits_for_excess_heat` (a small room held back instead of firing the boiler), `early_stop` (a top-up stopped early by its predicted coast: the heat source gets a lower target), `valves_closed` (every valve closed, the heat request is stopped), `valve_exercise` (its valves are open for the weekly valve exercise), `pump_run` (its floor heating runs for the weekly run), `guest_mode` (nobody home, guest mode keeps the schedule) and `kept_when_away` (a change by hand that stays when everyone leaves).
+Attributes: `target` (what goes to the TRVs and the heat source, as `effective_target`), `preset`, `params` (what the rule needs to explain itself: the preset, `until` and `keep_when_away` of a change by hand, `next_change` and `next_preset` of the schedule, `then` of a change by hand with scheduling off, `eco_temperature`, `off_temperature`, `temperature`, or sun assist's `status`, `hold` and `check_at`) and `adjustments`, what applies on top: `shadow` (shadow mode: what it would do, nothing is sent), `winner` (drives the heat source), `overshoot_buffer` (the winner's TRVs get the buffer), `heats_along` (**Drives the heat source** off), `takes_excess_heat` (its valves are open for heat the asking rooms can't take, see [Rooms](rooms.md#may-take-excess-heat)), `early_stop` (a top-up stopped early by its predicted coast: the heat source gets a lower target), `valves_closed` (every valve closed, the heat request is stopped), `valve_exercise` (its valves are open for the weekly valve exercise), `pump_run` (its floor heating runs for the weekly run), `guest_mode` (nobody home, guest mode keeps the schedule) and `kept_when_away` (a change by hand that stays when everyone leaves).
 
 ## System entities
 
@@ -74,6 +76,7 @@ The heating system is a device with these entities.
 | `sensor.<system>_winning_room` | The name of the room that drives the heat source, or `Off` |
 | `sensor.<system>_winning_room_temperature` | That room's temperature. The process value for a firmware PID such as [`thermostat.yaml`](hardware.md#esphome-opentherm-thermostat-thermostatyaml) |
 | `sensor.<system>_shadow_report` | Only in [shadow mode](shadow-mode.md): the day of the trial. Attributes: `started`, `heating_from` (`flame`, `ch_active`, `heat_source` or none), `week` (the last 7 days: `house` and per room), `days` (each of the last 7 days, with `compared`: minutes the integration would have started (`first`) and stopped (`last`) later, negative is earlier), `flags`, `would` (the last writes it would have made), `today` (per room and `_house`, 96 quarters of an hour: minutes it would heat, minutes heated) and `readiness` (before Control: `ready`, `missing` (`no_heating_sensor`, `learning_off`), `rooms` still learning with their `warm_ups`, `needed`) and `estimates` (`true` once gas per degree-day is proven; then `week.house.estimate` has `m3_per_hour` and `difference_m3`) |
+| `sensor.<system>_excess_heat` | With the learning features on: `learning`, `ready` (it knows rooms that are too small for the boiler), `active` (another room takes the excess heat now) or `missing_sensors`. Attributes: `rooms` (who takes it now), `for` (the rooms that ask), `missing` (the settings it needs), `burns` and `short_burns` (last 30 days) and `too_small_alone` (the rooms, or rooms together, that make the boiler short cycle). See [Rooms](rooms.md#may-take-excess-heat) |
 | `sensor.<system>_delta_temperature_legacy` | Disabled by default. The winner as one JSON state (`area`, `target`, `curr`, `delta`) for dashboards that expect that format |
 
 **Attributes of `sensor.<system>_winning_room`:**
@@ -128,4 +131,4 @@ The integration serves the [Cloudless Thermostat Card](card.md) at `/cloudless_m
 
 ## Files
 
-Learning features data: `config/cloudless_multiroom_thermostat/<entry id>/`: warm-ups (`episodes.jsonl`, with the minute samples of each next to it), nights (`nights.jsonl`), gas days, heat-up model (`heatup.jsonl`), hold profile (`hold.jsonl`), heating curve (`curve.jsonl`) and state files. See [Data and privacy](learning.md#data-and-privacy).
+Learning features data: `config/cloudless_multiroom_thermostat/<entry id>/`: warm-ups (`episodes.jsonl`, with the minute samples of each next to it), nights (`nights.jsonl`), gas days, heat-up model (`heatup.jsonl`), hold profile (`hold.jsonl`), heating curve (`curve.jsonl`), burns of the last 30 days (`excess.jsonl`) and state files. See [Data and privacy](learning.md#data-and-privacy).

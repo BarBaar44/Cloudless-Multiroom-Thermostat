@@ -198,7 +198,7 @@ class RoomClimate(ClimateEntity, RestoreEntity):
             return HVACAction.OFF
         if self._controller.shadow is not None:
             return HVACAction.IDLE  # shadow mode heats nothing (#282)
-        if role in ("winner", "passenger") and self._controller.source_running():
+        if role in ("winner", "passenger", "takes_excess_heat") and self._controller.source_running():
             return HVACAction.HEATING
         return HVACAction.IDLE
 
@@ -217,6 +217,9 @@ class RoomClimate(ClimateEntity, RestoreEntity):
             # The room's devices for the card (#410, #443)
             "devices": room.devices(ctl.feature(FEATURE_WINDOWS)),
             "bypass": room.bypass,
+            # Excess heat (#509): may it, and its last time (since, until, for whom, up to what)
+            "takes_excess_heat": room.takes_excess,
+            "excess_heat": ctl.excess_log.get(room.room_id),
             "external_sensor_ignored": bool(ctl.external_sensor_ignored(room)),
             # Shadow mode (#282): the target is what it would set; the current heating controls the room
             "shadow": ctl.shadow is not None,

@@ -97,8 +97,7 @@
               "flow_kd": "PID Kd (°C aanvoer per °C/s)",
               "manual_change_hours": "Handmatig aanpassen duurt",
               "comfort_fallback_minutes": "Comforttijd: start zonder model",
-              "takes_excess_heat": "Mag overtollige warmte opnemen",
-              "emitter_power": "Radiatorvermogen"
+              "takes_excess_heat": "Mag overtollige warmte opnemen"
             },
             "data_description": {
               "overshoot_buffer": "Wordt alleen aan de TRV-doeltemperaturen toegevoegd als deze ruimte de CV aanstuurt.",
@@ -107,8 +106,7 @@
               "flow_kd": "Leeg: de PID-waarden van het systeem (alleen bij Aanvoertemperatuur vanuit de integratie).",
               "manual_change_hours": "Alleen als het schema is uitgeschakeld. Een handmatige wijziging (dashboard, Home Assistant, een automatisering) duurt zoveel uur en daarna keert de ruimte terug naar de oude stand, inclusief 'uit'. 0: het blijft zo totdat je het weer verandert. Ruimtes met een schema beëindigen een wijziging bij het volgende schakelmoment.",
               "comfort_fallback_minutes": "Alleen voor schakelmomenten die op tijd warm moeten zijn (Warm by in de Cloudless Thermostat Card). Zolang de ruimte nog niet heeft geleerd hoe lang de opwarming duurt (leerfuncties, minstens 5 opwarmingen in de buitentemperatuurband van die dag), begint de ruimte zoveel minuten voor het schakelmoment. Daarna volgt de start het opwarmmodel van de ruimte.",
-              "takes_excess_heat": "Standaard uit. Aan: als een kleine ruimte alleen de ketel onder zijn minimumvermogen zou laten branden, gaan de kranen van deze ruimte ook open zolang ze onder haar warm-temperatuur zit, zodat de brander de warmte kwijt kan. Handig voor een ruimte die mag meeverwarmen, zoals een hal.",
-              "emitter_power": "Wat de radiatoren van deze ruimte afgeven bij de gebruikelijke aanvoertemperatuur, in kW. Samen met het geleerde minimumvermogen van de ketel bepaalt dit of deze ruimte het minimum van de brander alleen aankan. Leeg: de ruimte wacht nooit."
+              "takes_excess_heat": "Standaard aan. Als de ruimtes die warmte vragen te klein zijn voor de ketel, gaat die om de paar minuten aan en uit. Cloudless leert dit van de brander en opent dan ook deze ruimte, zolang die onder haar warm-temperatuur zit. De status van de ruimte vertelt het als dat gebeurt. Zet uit voor een ruimte die nooit vanzelf warm mag worden."
             }
           }
         }
@@ -232,7 +230,7 @@
           "learn_member_id": "Optioneel: de OpenTherm member ID van de ketel, een getal dat de fabrikant aangeeft (met thermostat.yaml de sensor Boiler member ID). Staat op de sensor Minimaal vermogen ketel; later gebruikt om een ketelprofiel voor te stellen, dat je altijd zelf bevestigt.",
           "learn_max_capacity": "Optioneel: het maximale vermogen van de ketel in kW zoals hij het meldt (met thermostat.yaml de sensor Boiler maximum capacity). Samen met de minimale modulatie levert dat het minimale vermogen van de ketel op.",
           "learn_min_modulation": "Optioneel: de minimale modulatie van de ketel in % zoals hij die meldt (met thermostat.yaml de sensor Boiler minimum modulation).",
-          "learn_min_power": "Laat leeg: gemeten tijdens opwarmfasen waarbij de ketel in- en uitschakelt omdat de ruimte minder dan de kleinste vlam nodig heeft. Stel dit alleen in om de waarde uit de ketelhandleiding vast te leggen (minimale belasting, in kW). Zonder deze instelling wordt de waarde bepaald door een ketel die zijn maximale capaciteit en minimale modulatie rapporteert; anders wordt deze gemeten. Wordt weergegeven op de sensor voor minimaal vermogen van de ketel; bufferruimtes zullen deze waarde later gebruiken.",
+          "learn_min_power": "Laat leeg: gemeten tijdens opwarmfasen waarbij de ketel in- en uitschakelt omdat de ruimte minder dan de kleinste vlam nodig heeft. Stel dit alleen in om de waarde uit de ketelhandleiding vast te leggen (minimale belasting, in kW). Zonder deze instelling wordt de waarde bepaald door een ketel die zijn maximale capaciteit en minimale modulatie rapporteert; anders wordt deze gemeten. Wordt weergegeven op de sensor voor minimaal vermogen van de ketel.",
           "learn_dhw_setpoint": "Optioneel: een sensor die de instelling voor de warmwatertemperatuur van de ketel weergeeft. Kies een sensor, geen getal of schuifbalk die je kunt aanpassen: als Home Assistant deze waarde kan wijzigen, stuurt de thermostaat deze mogelijk door naar de ketel, en sommige ketels stoppen dan met werken. Alleen lezen, nooit schrijven. Opgeslagen per gasdag; een wijziging is een leergebeurtenis.",
           "learn_kp": "Kp, Ki en Kd van de ESPHome-PID in thermostat.yaml (of invoergetal-helpers die ze volgen). Met alle drie ingesteld krijgen opwarmingen afstemadvies. Niet gebruikt met de aan/uit-schakelaar, de OpenTherm Gateway of getallen uit andere firmware: hun schaal is anders. Zie Eisen aan de thermostaat (docs/thermostat.md in de repository).",
           "learn_integral": "Optionele PID-integraalsensor (ESPHome geeft dit weer als x100).",
@@ -433,8 +431,7 @@
                 "flow_kd": "PID Kd (°C aanvoer per °C/s)",
                 "manual_change_hours": "Handmatig aanpassen duurt",
                 "comfort_fallback_minutes": "Comforttijd: start zonder model",
-                "takes_excess_heat": "Mag overtollige warmte opnemen",
-                "emitter_power": "Radiatorvermogen"
+                "takes_excess_heat": "Mag overtollige warmte opnemen"
               },
               "data_description": {
                 "overshoot_buffer": "Wordt alleen aan de TRV-doeltemperaturen toegevoegd als deze ruimte de CV aanstuurt.",
@@ -443,8 +440,7 @@
                 "flow_kd": "Leeg: de PID-waarden van het systeem (alleen bij Aanvoertemperatuur vanuit de integratie).",
                 "manual_change_hours": "Alleen als het schema is uitgeschakeld. Een handmatige wijziging (dashboard, Home Assistant, een automatisering) duurt zoveel uur en daarna keert de ruimte terug naar de oude stand, inclusief 'uit'. 0: het blijft zo totdat je het weer verandert. Ruimtes met een schema beëindigen een wijziging bij het volgende schakelmoment.",
                 "comfort_fallback_minutes": "Alleen voor schakelmomenten die op tijd warm moeten zijn (Warm by in de Cloudless Thermostat Card). Zolang de ruimte nog niet heeft geleerd hoe lang de opwarming duurt (leerfuncties, minstens 5 opwarmingen in de buitentemperatuurband van die dag), begint de ruimte zoveel minuten voor het schakelmoment. Daarna volgt de start het opwarmmodel van de ruimte.",
-                "takes_excess_heat": "Standaard uit. Aan: als een kleine ruimte alleen de ketel onder zijn minimumvermogen zou laten branden, gaan de kranen van deze ruimte ook open zolang ze onder haar warm-temperatuur zit, zodat de brander de warmte kwijt kan. Handig voor een ruimte die mag meeverwarmen, zoals een hal.",
-                "emitter_power": "Wat de radiatoren van deze ruimte afgeven bij de gebruikelijke aanvoertemperatuur, in kW. Samen met het geleerde minimumvermogen van de ketel bepaalt dit of deze ruimte het minimum van de brander alleen aankan. Leeg: de ruimte wacht nooit."
+                "takes_excess_heat": "Standaard aan. Als de ruimtes die warmte vragen te klein zijn voor de ketel, gaat die om de paar minuten aan en uit. Cloudless leert dit van de brander en opent dan ook deze ruimte, zolang die onder haar warm-temperatuur zit. De status van de ruimte vertelt het als dat gebeurt. Zet uit voor een ruimte die nooit vanzelf warm mag worden."
               }
             }
           }
@@ -475,8 +471,7 @@
                 "flow_kd": "PID Kd (°C aanvoer per °C/s)",
                 "manual_change_hours": "Handmatig aanpassen duurt",
                 "comfort_fallback_minutes": "Comforttijd: start zonder model",
-                "takes_excess_heat": "Mag overtollige warmte opnemen",
-                "emitter_power": "Radiatorvermogen"
+                "takes_excess_heat": "Mag overtollige warmte opnemen"
               },
               "data_description": {
                 "overshoot_buffer": "Wordt alleen aan de TRV-doeltemperaturen toegevoegd als deze ruimte de CV aanstuurt.",
@@ -485,8 +480,7 @@
                 "flow_kd": "Leeg: de PID-waarden van het systeem (alleen bij Aanvoertemperatuur vanuit de integratie).",
                 "manual_change_hours": "Alleen als het schema is uitgeschakeld. Een handmatige wijziging (dashboard, Home Assistant, een automatisering) duurt zoveel uur en daarna keert de ruimte terug naar de oude stand, inclusief 'uit'. 0: het blijft zo totdat je het weer verandert. Ruimtes met een schema beëindigen een wijziging bij het volgende schakelmoment.",
                 "comfort_fallback_minutes": "Alleen voor schakelmomenten die op tijd warm moeten zijn (Warm by in de Cloudless Thermostat Card). Zolang de ruimte nog niet heeft geleerd hoe lang de opwarming duurt (leerfuncties, minstens 5 opwarmingen in de buitentemperatuurband van die dag), begint de ruimte zoveel minuten voor het schakelmoment. Daarna volgt de start het opwarmmodel van de ruimte.",
-                "takes_excess_heat": "Standaard uit. Aan: als een kleine ruimte alleen de ketel onder zijn minimumvermogen zou laten branden, gaan de kranen van deze ruimte ook open zolang ze onder haar warm-temperatuur zit, zodat de brander de warmte kwijt kan. Handig voor een ruimte die mag meeverwarmen, zoals een hal.",
-                "emitter_power": "Wat de radiatoren van deze ruimte afgeven bij de gebruikelijke aanvoertemperatuur, in kW. Samen met het geleerde minimumvermogen van de ketel bepaalt dit of deze ruimte het minimum van de brander alleen aankan. Leeg: de ruimte wacht nooit."
+                "takes_excess_heat": "Standaard aan. Als de ruimtes die warmte vragen te klein zijn voor de ketel, gaat die om de paar minuten aan en uit. Cloudless leert dit van de brander en opent dan ook deze ruimte, zolang die onder haar warm-temperatuur zit. De status van de ruimte vertelt het als dat gebeurt. Zet uit voor een ruimte die nooit vanzelf warm mag worden."
               }
             }
           }
@@ -736,6 +730,15 @@
       },
       "learn_boiler_min_power": {
         "name": "Minimale vermogen van de ketel"
+      },
+      "excess_heat": {
+        "name": "Overtollige warmte",
+        "state": {
+          "missing_sensors": "Sensoren ontbreken",
+          "learning": "Leert",
+          "ready": "Klaar",
+          "active": "Gaat naar een andere ruimte"
+        }
       },
       "shadow_report": {
         "name": "Schaduwrapport"
@@ -1132,7 +1135,7 @@
         "step": {
           "init": {
             "title": "Brandervlam voor {system}",
-            "description": "De leerfuncties staan aan, maar er is geen sensor voor de brandervlam ingesteld. Zonder die is pendelen in de opwarmingen niet te zien, en kan het gas van de dag niet verdeeld worden over warm water en verwarming.\n\nKies hieronder de vlamsensor (OpenTherm Gateway, thermostat.yaml en EMS-ESP hebben er een). Hij komt in de instellingen van de leerfuncties, waar je hem later kunt wijzigen.",
+            "description": "De leerfuncties staan aan, maar er is geen sensor voor de brandervlam ingesteld. Zonder die kan Cloudless niet leren wanneer je ketel pendelt en de overtollige warmte naar een andere ruimte sturen, en kan het gas van de dag niet verdeeld worden over warm water en verwarming.\n\nKies hieronder de vlamsensor (OpenTherm Gateway, thermostat.yaml en EMS-ESP hebben er een). Hij komt in de instellingen van de leerfuncties, waar je hem later kunt wijzigen.",
             "data": {
               "learn_flame": "Brandervlam"
             }

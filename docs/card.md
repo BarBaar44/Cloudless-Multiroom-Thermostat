@@ -135,6 +135,8 @@ Each room gets a schedule line and a thin strip for today in its presets' colour
 | Sleep → Off (not used here) | A preset this room doesn't use means Off |
 | Scheduling off · you control it | The room is yours, as before v2 |
 | Warms up when another room heats the boiler | Scheduling off for a room that only heats along: it never starts the boiler itself |
+| Warms to 18° · too much heat for Office | The Office alone can't take the boiler's smallest flame, so this room takes the rest, up to its warm temperature ([excess heat](rooms.md#may-take-excess-heat)) |
+| Still warm · took excess heat until 08:20 | Why the room is above its target, up to three hours afterwards |
 | Until 23:00, then Off | Scheduling off with a change by hand: when it ends and what comes back ([Changes by hand](schedules.md#changes-by-hand)) |
 | Suspended · holds 15° | Schedules are suspended for the house |
 | No schedule · holds 15° | The row is hatched, targets are locked, and it offers **Make schedule** (starts with Warm from 07:00 to 22:00 and Eco the rest of the day, every day) and **Scheduling off** |

@@ -30,7 +30,6 @@ from .const import (
     CONF_COMFORT_FALLBACK,
     CONF_DRIVES_SOURCE,
     CONF_ECO_TEMP,
-    CONF_EMITTER_KW,
     CONF_EXT_SELECT,
     CONF_EXT_TEMP,
     CONF_FLOW_CONTROL,
@@ -131,6 +130,7 @@ from .const import (
     DEFAULT_OFF_TEMP,
     DEFAULT_SKIP_UNCHANGED,
     DEFAULT_STEP,
+    DEFAULT_TAKES_EXCESS,
     DEFAULT_TRV_BY_HAND,
     DEFAULT_VALVE_DELAY_MIN,
     DEFAULT_VALVE_GUARD,
@@ -398,7 +398,7 @@ class CloudlessMultiroomThermostatFlow(ConfigFlow, domain=DOMAIN):
     """Create a heating system."""
 
     VERSION = 1
-    MINOR_VERSION = 2  # 1.2: the experimental settings are called learning settings
+    MINOR_VERSION = 3  # 1.2: experimental settings became learning settings; 1.3: excess heat is learned (#509)
 
     def __init__(self) -> None:
         self._data: dict[str, Any] = {}
@@ -945,12 +945,7 @@ ROOM_ADVANCED: dict[Any, Any] = {
             min=0, max=240, step=15, mode=selector.NumberSelectorMode.BOX, unit_of_measurement="min"
         )
     ),
-    vol.Required(CONF_TAKES_EXCESS, default=False): selector.BooleanSelector(),
-    vol.Optional(CONF_EMITTER_KW): selector.NumberSelector(
-        selector.NumberSelectorConfig(
-            min=0.1, max=20, step=0.1, mode=selector.NumberSelectorMode.BOX, unit_of_measurement="kW"
-        )
-    ),
+    vol.Required(CONF_TAKES_EXCESS, default=DEFAULT_TAKES_EXCESS): selector.BooleanSelector(),
 }
 
 

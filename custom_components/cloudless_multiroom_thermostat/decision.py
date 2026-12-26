@@ -183,7 +183,8 @@ def _adjustments(ctl: HeatingController, room: Room) -> list[str]:
             out.append("overshoot_buffer")
     if not room.drives:
         out.append("heats_along")
-    out.extend(_excess(ctl, room))
+    if room.room_id in ctl.excess_takers:
+        out.append("takes_excess_heat")  # its valves open for the heat the asking rooms can't take (#509)
     if ctl.early_stop(room.room_id):
         out.append("early_stop")
     if ctl.exercise.room_id == room.room_id:
@@ -195,15 +196,6 @@ def _adjustments(ctl: HeatingController, room: Room) -> list[str]:
     if not ctl.present and ctl.scheduler.keeps_when_away(room):
         out.append("kept_when_away")
     return out
-
-
-def _excess(ctl: HeatingController, room: Room) -> list[str]:
-    """Excess heat (#344): this room opens along with a small room, or is the small room that waits."""
-    if room.room_id in ctl.excess.takers:
-        return ["takes_excess_heat"]
-    if ctl.excess.waiting and ctl.excess_waiting_room == room.room_id:
-        return ["waits_for_excess_heat"]
-    return []
 
 
 def _exercised(ctl: HeatingController, room: Room) -> list[str]:

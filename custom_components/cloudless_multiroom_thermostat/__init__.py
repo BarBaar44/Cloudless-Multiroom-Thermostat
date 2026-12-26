@@ -24,6 +24,7 @@ from .const import (
     CONF_INITIAL_SCHEDULE,
     CONF_LEARN_DIYLESS,
     CONF_LEARNING,
+    CONF_TAKES_EXCESS,
     CONF_WARM_TEMP,
     DEFAULT_ECO_TEMP,
     DEFAULT_WARM_TEMP,
@@ -37,6 +38,7 @@ from .const import (
     SERVICE_SET_GUEST_MODE,
     SERVICE_SET_PRESETS,
     SERVICE_SUSPEND_SCHEDULES,
+    SUBENTRY_ROOM,
 )
 from .controller import HeatingController, remote_issue_id
 from .diyless import DiylessTelemetry, diyless_mac
@@ -253,7 +255,27 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             return {"new_unique_id": f"{entry.entry_id}_learn_{reg.unique_id.removeprefix(old)}"}
 
         await er.async_migrate_entries(hass, entry.entry_id, _unique_id)
+    if entry.minor_version < 3:
+        _migrate_excess(hass, entry)
+        hass.config_entries.async_update_entry(entry, minor_version=3)
     return True
+
+
+def _migrate_excess(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """1.3: excess heat is learned (#509): no radiator output, and every room may take it.
+
+    Unless some room was opted in before: then the choice was made, and it stays.
+    """
+    rooms = [sub for sub in entry.subentries.values() if sub.subentry_type == SUBENTRY_ROOM]
+    chosen = any(sub.data.get(CONF_TAKES_EXCESS) for sub in rooms)
+    for sub in rooms:
+        data = {k: v for k, v in sub.data.items() if k != "emitter_power"}
+        if not chosen:
+            data.pop(CONF_TAKES_EXCESS, None)  # back to the default, on
+        else:
+            data[CONF_TAKES_EXCESS] = bool(data.get(CONF_TAKES_EXCESS))
+        if data != sub.data:
+            hass.config_entries.async_update_subentry(entry, sub, data=data)
 
 
 def _learning_keys(settings: Mapping[str, Any]) -> dict[str, Any]:

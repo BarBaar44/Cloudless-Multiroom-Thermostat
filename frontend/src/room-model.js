@@ -35,6 +35,7 @@ export function heatingRole(st, ctx) {
   const own = [
     { when: st.own === "waiting", role: trMark("Waits to heat along"), icon: "mdi:timer-sand" },
     { when: st.own === "calls_for_heat", role: trMark("Calls for heat"), icon: "mdi:thermometer-chevron-up" },
+    { when: st.own === "takes_excess_heat", role: trMark("Takes excess heat"), icon: "mdi:radiator", along: true },
     // Without a temperature nobody knows whether it is warm enough; the integration then says reached
     { when: noReading(st), role: trMark("No reading"), icon: "mdi:thermometer-off" },
     { when: st.own === "reached", role: trMark("Reached"), icon: "mdi:check" },
@@ -98,7 +99,25 @@ export function decisionLine(a) {
       icon: "mdi:snowflake-thermometer",
       cls: "frost",
     };
-  return null;
+  return excessLine(a);
+}
+
+const WARM_AFTER_MS = 3 * 3600000; // a room stays warm a while after it took excess heat
+const WARM_ABOVE = 0.5; // degrees above its target that raise the question why
+
+// A room that warms up on heat it didn't ask for says for whom (#509); afterwards, while it is
+// still warmer than its target, that this is where the warmth came from. Null otherwise.
+export function excessLine(a) {
+  const x = a.excess_heat;
+  if (!x) return null;
+  const line = { icon: "mdi:heat-wave", cls: "excess" };
+  if (!x.until) {
+    const what = { temp: degrees(x.up_to), rooms: (x.for || []).join(", ") };
+    return { ...line, text: tr("Warms to {temp} · too much heat for {rooms}", what) };
+  }
+  const above = (num(a.current_temperature) ?? 0) - (num(a.temperature) ?? Infinity);
+  if (Date.now() - new Date(x.until).getTime() > WARM_AFTER_MS || above < WARM_ABOVE) return null;
+  return { ...line, text: tr("Still warm · took excess heat until {time}", { time: hhmm(x.until) }) };
 }
 
 // Sun assist waits for the forecast or holds the preset back.

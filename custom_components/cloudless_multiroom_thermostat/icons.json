@@ -98,6 +98,13 @@
       },
       "learn_base_per_day": {
         "default": "mdi:fire"
+      },
+      "excess_heat": {
+        "default": "mdi:heat-wave",
+        "state": {
+          "active": "mdi:radiator",
+          "missing_sensors": "mdi:help-circle-outline"
+        }
       }
     }
   },

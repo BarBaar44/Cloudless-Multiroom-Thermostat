@@ -118,6 +118,8 @@ ${Object.values(COLORS)
   .tab { flex: 1; height: 34px; border-radius: 8px; background: transparent; color: var(--secondary-text-color); font-size: 13px; font-weight: 500; }
   .tab.on { background: color-mix(in srgb, var(--primary-text-color) 14%, transparent); color: var(--primary-text-color); font-weight: 600; }
   .rsched { cursor: pointer; }
+  .rsched.excess { align-items: flex-start; }
+  .rsched.excess, .rsched.excess .stext { white-space: normal; overflow: visible; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; }
   .chip { min-height: 34px; padding: 0 12px; border-radius: 17px; font-size: 12px; font-weight: 500; background: var(--hc-soft); color: var(--primary-text-color); border: 1px solid transparent; }
   .chip.on { background: var(--hc-accent); color: #1c1c1c; font-weight: 600; }
@@ -270,8 +272,9 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   .rlane span { position: absolute; left: 2px; top: 0; line-height: 18px; font-size: 11px; color: var(--primary-text-color); white-space: nowrap; padding: 0 4px; border-radius: 3px; background: color-mix(in srgb, var(--card-background-color, #fff) 70%, transparent); }
   .rlane i.winner, .blegend i.winner { background: var(--hc-heat); }
   .rlane i.calls_for_heat, .blegend i.calls_for_heat { background: color-mix(in srgb, var(--hc-heat) 45%, transparent); }
+  .rlane i.takes_excess_heat, .blegend i.takes_excess_heat { background: repeating-linear-gradient(90deg, var(--hc-heat) 0 2px, transparent 2px 5px); opacity: .7; }
   .rlane i.passenger, .blegend i.passenger { background: repeating-linear-gradient(135deg, var(--hc-heat) 0 3px, transparent 3px 6px); opacity: .7; }
-  .blegend i.winner, .blegend i.calls_for_heat, .blegend i.passenger { height: 10px; vertical-align: -1px; }
+  .blegend i.winner, .blegend i.calls_for_heat, .blegend i.passenger, .blegend i.takes_excess_heat { height: 10px; vertical-align: -1px; }
   .blegend i.cond { height: 0; border-top: 2px dotted var(--hc-water); }
   .blegend i.fire, .blegend i.dhw, .blegend i.dem, .blegend i.pump { height: 10px; vertical-align: -1px; }
   .blegend i.dem { background: color-mix(in srgb, var(--hc-fire) 25%, transparent); }

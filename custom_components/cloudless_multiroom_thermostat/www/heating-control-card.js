@@ -564,7 +564,14 @@
     "{n} rooms have no reading": "Geen meting in {n} ruimtes",
     "Its temperature is unknown, so it asks for nothing until there is a reading.": "De temperatuur is onbekend, dus de ruimte vraagt niets tot er weer een meting is.",
     "{room} is off.": "{room} is uit.",
-    "{room} has no temperature reading; its target is {target}.": "{room} heeft geen temperatuurmeting; de doeltemperatuur is {target}."
+    "{room} has no temperature reading; its target is {target}.": "{room} heeft geen temperatuurmeting; de doeltemperatuur is {target}.",
+    "Takes excess heat": "Krijgt overtollige warmte",
+    "Warms to {temp} · too much heat for {rooms}": "Warmt op tot {temp} · te veel warmte voor {rooms}",
+    "Still warm · took excess heat until {time}": "Nog warm · kreeg overtollige warmte tot {time}",
+    "It asks for nothing itself: it takes heat that would make the boiler switch off.": "De ruimte vraagt zelf niets: ze krijgt warmte waardoor de ketel anders zou uitschakelen.",
+    "From {since} to {until} it took heat that was too much for {rooms} alone.": "Van {since} tot {until} kreeg de ruimte warmte die te veel was voor {rooms} alleen.",
+    "The boiler can't burn low enough for {rooms} alone and would keep switching on and off. So since {since} this room takes the extra heat, up to {temp} at most.": "De ketel kan niet laag genoeg branden voor {rooms} alleen en zou steeds aan en uit gaan. Daarom krijgt deze ruimte sinds {since} de overtollige warmte, tot hooguit {temp}.",
+    "May take excess heat": "Mag overtollige warmte opnemen"
   };
 
   // src/i18n.js
@@ -661,7 +668,16 @@
     closed_valves: trMark("heating on while every valve was closed"),
     nobody_home: trMark("heating on with nobody home")
   };
-  var ROLES = ["winner", "passenger", "calls_for_heat", "waiting", "reached", "paused", "off"];
+  var ROLES = [
+    "winner",
+    "passenger",
+    "calls_for_heat",
+    "waiting",
+    "takes_excess_heat",
+    "reached",
+    "paused",
+    "off"
+  ];
   var DEFAULTS = {
     title: trMark("Heating"),
     // null: every room climate of the integration, sorted by name.
@@ -984,7 +1000,8 @@
   var ROOM_LANES = [
     ["winner", trMark("Drives the boiler")],
     ["calls_for_heat", trMark("Calls for heat")],
-    ["passenger", trMark("Heats along")]
+    ["passenger", trMark("Heats along")],
+    ["takes_excess_heat", trMark("Takes excess heat")]
   ];
   var BOILER_SERIES = [
     "flow",
@@ -998,7 +1015,8 @@
     "cond",
     "winner",
     "calls_for_heat",
-    "passenger"
+    "passenger",
+    "takes_excess_heat"
   ];
   function histPoints(list, pick2 = (p) => p.s) {
     return (list || []).map((p) => [Math.round(Number(p.lu ?? p.lc) * 1e3), String(pick2(p))]).filter(([t]) => !isNaN(t)).sort((a, b) => a[0] - b[0]);
@@ -1507,6 +1525,7 @@
     const own = [
       { when: st.own === "waiting", role: trMark("Waits to heat along"), icon: "mdi:timer-sand" },
       { when: st.own === "calls_for_heat", role: trMark("Calls for heat"), icon: "mdi:thermometer-chevron-up" },
+      { when: st.own === "takes_excess_heat", role: trMark("Takes excess heat"), icon: "mdi:radiator", along: true },
       // Without a temperature nobody knows whether it is warm enough; the integration then says reached
       { when: noReading(st), role: trMark("No reading"), icon: "mdi:thermometer-off" },
       { when: st.own === "reached", role: trMark("Reached"), icon: "mdi:check" },
@@ -1558,7 +1577,21 @@
         icon: "mdi:snowflake-thermometer",
         cls: "frost"
       };
-    return null;
+    return excessLine(a);
+  }
+  var WARM_AFTER_MS = 3 * 36e5;
+  var WARM_ABOVE = 0.5;
+  function excessLine(a) {
+    const x = a.excess_heat;
+    if (!x) return null;
+    const line = { icon: "mdi:heat-wave", cls: "excess" };
+    if (!x.until) {
+      const what = { temp: degrees(x.up_to), rooms: (x.for || []).join(", ") };
+      return { ...line, text: tr("Warms to {temp} · too much heat for {rooms}", what) };
+    }
+    const above = (num(a.current_temperature) ?? 0) - (num(a.temperature) ?? Infinity);
+    if (Date.now() - new Date(x.until).getTime() > WARM_AFTER_MS || above < WARM_ABOVE) return null;
+    return { ...line, text: tr("Still warm · took excess heat until {time}", { time: hhmm(x.until) }) };
   }
   function sunLine(a, name) {
     const pending = a.sun_assist.status === "pending";
@@ -4163,6 +4196,8 @@ ${Object.values(COLORS).map(([v, d]) => `    ${v}: ${d};`).join("\n")}
   .tab { flex: 1; height: 34px; border-radius: 8px; background: transparent; color: var(--secondary-text-color); font-size: 13px; font-weight: 500; }
   .tab.on { background: color-mix(in srgb, var(--primary-text-color) 14%, transparent); color: var(--primary-text-color); font-weight: 600; }
   .rsched { cursor: pointer; }
+  .rsched.excess { align-items: flex-start; }
+  .rsched.excess, .rsched.excess .stext { white-space: normal; overflow: visible; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; }
   .chip { min-height: 34px; padding: 0 12px; border-radius: 17px; font-size: 12px; font-weight: 500; background: var(--hc-soft); color: var(--primary-text-color); border: 1px solid transparent; }
   .chip.on { background: var(--hc-accent); color: #1c1c1c; font-weight: 600; }
@@ -4315,8 +4350,9 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   .rlane span { position: absolute; left: 2px; top: 0; line-height: 18px; font-size: 11px; color: var(--primary-text-color); white-space: nowrap; padding: 0 4px; border-radius: 3px; background: color-mix(in srgb, var(--card-background-color, #fff) 70%, transparent); }
   .rlane i.winner, .blegend i.winner { background: var(--hc-heat); }
   .rlane i.calls_for_heat, .blegend i.calls_for_heat { background: color-mix(in srgb, var(--hc-heat) 45%, transparent); }
+  .rlane i.takes_excess_heat, .blegend i.takes_excess_heat { background: repeating-linear-gradient(90deg, var(--hc-heat) 0 2px, transparent 2px 5px); opacity: .7; }
   .rlane i.passenger, .blegend i.passenger { background: repeating-linear-gradient(135deg, var(--hc-heat) 0 3px, transparent 3px 6px); opacity: .7; }
-  .blegend i.winner, .blegend i.calls_for_heat, .blegend i.passenger { height: 10px; vertical-align: -1px; }
+  .blegend i.winner, .blegend i.calls_for_heat, .blegend i.passenger, .blegend i.takes_excess_heat { height: 10px; vertical-align: -1px; }
   .blegend i.cond { height: 0; border-top: 2px dotted var(--hc-water); }
   .blegend i.fire, .blegend i.dhw, .blegend i.dem, .blegend i.pump { height: 10px; vertical-align: -1px; }
   .blegend i.dem { background: color-mix(in srgb, var(--hc-fire) 25%, transparent); }
@@ -5313,6 +5349,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   var KINDS = {
     "Heating along": "along",
     "Pumping along": "along",
+    "Takes excess heat": "excess",
     "Waits to heat along": "waiting",
     "Calls for heat": "calls",
     Reached: "reached",
@@ -5361,6 +5398,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
     winner: trMark("It needs the most heat, so it drives the boiler."),
     calls: trMark("Below target, so it asks for heat."),
     along: trMark("It warms along while another room drives the boiler."),
+    excess: trMark("It asks for nothing itself: it takes heat that would make the boiler switch off."),
     waiting: trMark("Below target, but it never starts the boiler: it waits until another room heats."),
     reached: trMark("Warm enough: it asks for nothing."),
     unread: trMark("Its temperature is unknown, so it asks for nothing until there is a reading."),
@@ -5411,14 +5449,33 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       { label: tr("Water in → out"), ...waterStep(v, b, water) }
     ];
   }
-  function roomStory(v, b, water, P) {
+  var RECENT_MS = 12 * 36e5;
+  function excessStory(a) {
+    const x = a.excess_heat;
+    if (!x) return "";
+    const names = { rooms: (x.for || []).join(", "), temp: degrees(x.up_to), since: hhmm(x.since), until: hhmm(x.until) };
+    if (x.until) {
+      if (Date.now() - new Date(x.until).getTime() > RECENT_MS) return "";
+      return tr("From {since} to {until} it took heat that was too much for {rooms} alone.", names);
+    }
+    return tr(
+      "The boiler can't burn low enough for {rooms} alone and would keep switching on and off. So since {since} this room takes the extra heat, up to {temp} at most.",
+      names
+    );
+  }
+  function standing(v) {
     const now = num(v.a.current_temperature);
     const names = { room: v.label, now: degrees(now), target: degrees(v.a.temperature) };
     const off = now === null ? trMark("{room} is off.") : trMark("{room} is {now} and off.");
     const on = now === null ? trMark("{room} has no temperature reading; its target is {target}.") : trMark("{room} is {now} and its target is {target}.");
-    const out = [tr(v.isOff ? off : on, names)];
+    return tr(v.isOff ? off : on, names);
+  }
+  function roomStory(v, b, water, P) {
+    const out = [standing(v)];
     if (!v.isOff) out.push(targetWhy(v.a, P));
-    if (v.kind !== "off") out.push(tr(NEED_WHY[v.kind]));
+    const excess = excessStory(v.a);
+    if (v.kind !== "off" && v.kind !== "excess") out.push(tr(NEED_WHY[v.kind]));
+    if (excess) out.push(excess);
     const ask = v.a.flow && num(v.a.flow.request);
     if (ask > 0) out.push(tr("It asks for water of {n}°.", { n: Math.round(ask) }));
     if (!v.flows) out.push(dryWhy(v, b));
@@ -5831,14 +5888,14 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   .orooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 18px; align-items: start; }
   .otile { padding: 12px 14px; border-radius: 14px; background: var(--hc-soft); border: 2px solid transparent; cursor: pointer; min-width: 0; }
   .otile.k-winner { border-color: var(--hc-fire); }
-  .otile.k-along { border: 2px dashed var(--ov-along); }
+  .otile.k-along, .otile.k-excess { border: 2px dashed var(--ov-along); }
   .otile.k-paused { opacity: .75; }
   .otile.k-off { opacity: .55; }
   .oth { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .oname { display: block; min-width: 0; background: none; color: inherit; font-size: 16px; font-weight: 600; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .obadge { flex: none; max-width: 60%; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: var(--ov-line); color: var(--primary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .obadge.k-winner { background: var(--hc-fire); color: #111; }
-  .obadge.k-along { background: color-mix(in srgb, var(--hc-heat) 25%, transparent); }
+  .obadge.k-along, .obadge.k-excess { background: color-mix(in srgb, var(--hc-heat) 25%, transparent); }
   .obadge.k-reached { background: color-mix(in srgb, var(--ov-ok) 25%, transparent); }
   .obadge.k-unread { background: var(--ov-warn); color: #111; }
   .obadge.k-paused { background: color-mix(in srgb, var(--ov-warn) 25%, transparent); }
@@ -6166,7 +6223,8 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
         history: () => this._goto(`/history?entity_id=${encodeURIComponent(this._historyIds(room).join(","))}`),
         layout: () => this._switchLayout(),
         areas: () => this._goto("/config/areas/dashboard"),
-        edit: () => this._goto(`/config/integrations/integration/${INTEGRATION}`)
+        edit: () => this._goto(`/config/integrations/integration/${INTEGRATION}`),
+        excess: () => this._goto(`/config/integrations/integration/${INTEGRATION}`)
       };
       acts[name]();
     }
@@ -6742,6 +6800,12 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       const sched = states[v.a.schedule_state];
       return [
         row("mdi:fire", tr("Drives the heat source"), drives, this._isAdmin() ? "edit" : ""),
+        v.a.takes_excess_heat === void 0 ? "" : row(
+          "mdi:heat-wave",
+          tr("May take excess heat"),
+          v.a.takes_excess_heat ? tr("yes") : tr("no"),
+          this._isAdmin() ? "excess" : ""
+        ),
         sched ? row("mdi:calendar-clock", tr("Schedule"), sched, editable(this._state(v.entity)) ? "schedule" : "") : ""
       ].join("");
     }

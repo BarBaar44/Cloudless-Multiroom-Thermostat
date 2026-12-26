@@ -205,6 +205,7 @@ export class CloudlessOverviewCard extends HeatingControlCard {
       layout: () => this._switchLayout(),
       areas: () => this._goto("/config/areas/dashboard"),
       edit: () => this._goto(`/config/integrations/integration/${INTEGRATION}`),
+      excess: () => this._goto(`/config/integrations/integration/${INTEGRATION}`),
     };
     acts[name]();
   }
@@ -863,6 +864,14 @@ export class CloudlessOverviewCard extends HeatingControlCard {
     const sched = states[v.a.schedule_state];
     return [
       row("mdi:fire", tr("Drives the heat source"), drives, this._isAdmin() ? "edit" : ""),
+      v.a.takes_excess_heat === undefined
+        ? ""
+        : row(
+            "mdi:heat-wave",
+            tr("May take excess heat"),
+            v.a.takes_excess_heat ? tr("yes") : tr("no"),
+            this._isAdmin() ? "excess" : "",
+          ),
       sched ? row("mdi:calendar-clock", tr("Schedule"), sched, editable(this._state(v.entity)) ? "schedule" : "") : "",
     ].join("");
   }

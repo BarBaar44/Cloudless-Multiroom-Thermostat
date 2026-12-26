@@ -351,6 +351,37 @@ test("a room that only heats along says what it waits for, not that you control 
   assert(t.includes("Scheduling off · you control it"), t);
 });
 
+test("a room that takes excess heat says why, now and afterwards (#509)", () => {
+  const h = fullHouse();
+  const ago = (min) => new Date(Date.now() - min * 60000).toISOString();
+  const hall = h.states[HALL].attributes;
+  const excess = { since: ago(40), until: null, for: ["Office"], up_to: 21 };
+  Object.assign(hall, { role: "takes_excess_heat", takes_excess_heat: true, excess_heat: excess });
+  hall.decision = { reason: "schedule", preset: null, params: {}, adjustments: ["takes_excess_heat"] };
+  let c = render(h);
+  let t = text(tile(c, HALL));
+  assert(t.includes("Takes excess heat") && t.includes("Warms to 21° · too much heat for Office"), t);
+  assert(tile(c, HALL).classList.contains("k-excess"));
+  t = text(open(c, HALL));
+  assert(t.includes("The boiler can't burn low enough for Office alone"), t);
+  assert(t.includes("up to 21° at most") && /May take excess heat ?yes/.test(t), t);
+
+  hall.role = "reached";
+  hall.current_temperature = 20.8;
+  hall.excess_heat = { ...excess, until: ago(5) };
+  c = render(h);
+  assert(text(tile(c, HALL)).includes("Still warm · took excess heat until"));
+  t = text(open(c, HALL));
+  assert(t.includes("it took heat that was too much for Office alone"), t);
+
+  hall.excess_heat = { ...excess, until: ago(4 * 60) }; // the tile is done with it, the window not yet
+  c = render(h);
+  assert(!text(tile(c, HALL)).includes("Still warm"));
+  assert(text(open(c, HALL)).includes("too much for Office alone"));
+  hall.excess_heat = { ...excess, until: ago(13 * 60) };
+  assert(!text(open(render(h), HALL)).includes("too much for Office alone"));
+});
+
 test("the settings rows of the room window are buttons for who may change them", () => {
   const h = fullHouse();
   h.states[LIVING].attributes.schedule = Array.from({ length: 7 }, () => [{ time: "00:00", preset: "warm" }]);

@@ -9,6 +9,8 @@ the PID advice is written to the Kp/Ki numbers (autotune). It
   from the hourly forecast (night_core);
 * splits each day's gas into hot water and heating and reports heating gas
   per degree-day (gas_core);
+* learns from the burns which rooms are too small for the boiler's minimum
+  power, so the controller can open another one (excess_core);
 * keeps live sensors (models, learning progress, minimum power) up to date
   and fires learning events for an automation to notify from (#119).
 
@@ -70,7 +72,7 @@ from ..const import (
 from ..decision import SCHEDULE, room_decision
 from ..flow import GAIN_STEPS
 from ..util import parse_dt
-from . import autotune, curve_core, gas_core, heatup_core, hold_core, night_core, store, tuner_core
+from . import autotune, curve_core, excess_core, gas_core, heatup_core, hold_core, night_core, store, tuner_core
 from .records import Episode
 from .runner_common import _LOGGER, EPISODE_MAX_GAP_MIN, EPISODE_SAVE_MIN, _num, signal_learning
 from .runner_curve import CurveMixin
@@ -79,6 +81,7 @@ if TYPE_CHECKING:
     from ..controller import HeatingController, Room
 
 
+from .runner_excess import ExcessMixin
 from .runner_gas import GasMixin
 from .runner_live import LiveMixin
 from .runner_night import NightMixin
@@ -103,7 +106,7 @@ def _fitted_starts(records: list[dict[str, Any]], episodes: list[Episode]) -> se
     return {r["start"] for r in records} - stale
 
 
-class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
+class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin, ExcessMixin):
     """Observe-only diagnostics for one heating system."""
 
     # Declared here, so the mixins that set them don't each infer a narrower type
@@ -122,6 +125,7 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
         self.f_hold = f"{self.dir}/hold.jsonl"
         self.f_early_stop = f"{self.dir}/early_stop.json"  # the early stop factor per room (#164)
         self.f_curve = f"{self.dir}/curve.jsonl"
+        self.f_excess = f"{self.dir}/excess.jsonl"  # the burns that say which rooms are too small (#509)
         self.f_night_state = f"{self.dir}/night_state.json"
         self.f_gas_days = f"{self.dir}/gas_days.jsonl"
         self.f_episode_state = f"{self.dir}/episode_state.json"
@@ -161,6 +165,8 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
         # The night in progress is saved every sample (long, restarts likely).
         self._night = None
         self._heating_on: bool | None = None
+        self.burns = []
+        self._burn_watch = excess_core.BurnWatch()
         # Serialises read-modify-write of the night state file
         self._night_lock = asyncio.Lock()
         # Serialises the live refresh (after a start, a warm-up, a night, at 21:00)
@@ -529,6 +535,7 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
     async def async_start(self) -> None:
         await self._async_resume_episode()
         await self._async_publish_stored()
+        await self._async_start_excess()
         self._unsubs.append(async_track_time_interval(self.hass, self._async_tick, timedelta(seconds=60)))
         self._unsubs.append(
             async_track_time_interval(self.hass, self._async_night_sample, timedelta(minutes=night_core.SAMPLE_MIN))
@@ -610,6 +617,7 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
     async def _async_tick(self, _now: Any = None) -> None:
         await self._async_episode_tick()
         self._update_early_stop()
+        self.ctl.check_excess()
         await self._async_curve_tick()
 
     def early_stop(self, room_id: str | None) -> float:

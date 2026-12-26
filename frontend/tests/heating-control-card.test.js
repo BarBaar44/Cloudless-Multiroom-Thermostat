@@ -656,6 +656,20 @@ test("weekly run: valve exercise and floor heating run say why, before other lin
   assert(schedLine(c, "Office").cls.includes("exercise"));
 });
 
+test("a room that takes excess heat says for whom (#509)", () => {
+  const excess = { since: new Date().toISOString(), until: null, for: ["Office", "Bath"], up_to: 19 };
+  const decision = { reason: "schedule", target: 15, params: {}, adjustments: ["takes_excess_heat"] };
+  const c = render(
+    intHass({
+      [LIVING]: room("Living Room", 18, 15, sched({ role: "takes_excess_heat", excess_heat: excess, decision })),
+      [OFFICE]: room("Office", 18, 19, sched({ role: "winner", is_winner: true, excess_heat: null })),
+    }),
+  );
+  const line = schedLine(c, "Living Room");
+  assert.strictEqual(line.text, "Warms to 19° · too much heat for Office, Bath");
+  assert(line.cls.includes("excess"));
+});
+
 test("Boiler view takes flow, return and flow setpoint from the integration; card options win (#343)", () => {
   const known = {
     flow_temp: "sensor.attic_flow",
