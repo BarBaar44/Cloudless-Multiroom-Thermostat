@@ -106,7 +106,7 @@
               "flow_kd": "Empty: the system's PID values (Flow from the integration only).",
               "manual_change_hours": "Only with scheduling off. A change by hand (card, Home Assistant, an automation) ends after this many hours and the room goes back to how it was before, off included. 0: it lasts until you change it again. Rooms with a schedule end a change at the next schedule change.",
               "comfort_fallback_minutes": "Only for switch points set to warm by. Until the room has learned how long its warm-up takes (learning features, at least 5 warm-ups in the outdoor band of the day), it starts this many minutes before the switch point. Once learned, the start follows the room's heat-up model.",
-              "takes_excess_heat": "On by default. When the rooms that ask for heat are too small for the boiler, it switches on and off every few minutes. Cloudless learns this from the burner, and then opens this room too while it is below its warm temperature. The room's status says so when it happens. Turn off for a room that must never warm up by itself."
+              "takes_excess_heat": "On by default. When the rooms that ask for heat are too small for the boiler, it switches on and off every few minutes. Cloudless learns this from the burner, and then opens this room too up to its warm temperature, and never warmer than the target of the room that drives the boiler. The room's status says so when it happens. Turn off for a room that must never warm up by itself."
             }
           }
         }
@@ -440,7 +440,7 @@
                 "flow_kd": "Empty: the system's PID values (Flow from the integration only).",
                 "manual_change_hours": "Only with scheduling off. A change by hand (card, Home Assistant, an automation) ends after this many hours and the room goes back to how it was before, off included. 0: it lasts until you change it again. Rooms with a schedule end a change at the next schedule change.",
                 "comfort_fallback_minutes": "Only for switch points set to warm by. Until the room has learned how long its warm-up takes (learning features, at least 5 warm-ups in the outdoor band of the day), it starts this many minutes before the switch point. Once learned, the start follows the room's heat-up model.",
-                "takes_excess_heat": "On by default. When the rooms that ask for heat are too small for the boiler, it switches on and off every few minutes. Cloudless learns this from the burner, and then opens this room too while it is below its warm temperature. The room's status says so when it happens. Turn off for a room that must never warm up by itself."
+                "takes_excess_heat": "On by default. When the rooms that ask for heat are too small for the boiler, it switches on and off every few minutes. Cloudless learns this from the burner, and then opens this room too up to its warm temperature, and never warmer than the target of the room that drives the boiler. The room's status says so when it happens. Turn off for a room that must never warm up by itself."
               }
             }
           }
@@ -480,7 +480,7 @@
                 "flow_kd": "Empty: the system's PID values (Flow from the integration only).",
                 "manual_change_hours": "Only with scheduling off. A change by hand (card, Home Assistant, an automation) ends after this many hours and the room goes back to how it was before, off included. 0: it lasts until you change it again. Rooms with a schedule end a change at the next schedule change.",
                 "comfort_fallback_minutes": "Only for switch points set to warm by. Until the room has learned how long its warm-up takes (learning features, at least 5 warm-ups in the outdoor band of the day), it starts this many minutes before the switch point. Once learned, the start follows the room's heat-up model.",
-                "takes_excess_heat": "On by default. When the rooms that ask for heat are too small for the boiler, it switches on and off every few minutes. Cloudless learns this from the burner, and then opens this room too while it is below its warm temperature. The room's status says so when it happens. Turn off for a room that must never warm up by itself."
+                "takes_excess_heat": "On by default. When the rooms that ask for heat are too small for the boiler, it switches on and off every few minutes. Cloudless learns this from the burner, and then opens this room too up to its warm temperature, and never warmer than the target of the room that drives the boiler. The room's status says so when it happens. Turn off for a room that must never warm up by itself."
               }
             }
           }
@@ -737,7 +737,8 @@
           "missing_sensors": "Missing sensors",
           "learning": "Learning",
           "ready": "Ready",
-          "active": "Going to another room"
+          "active": "Going to another room",
+          "no_room": "No room can take it"
         }
       },
       "shadow_report": {
@@ -1111,6 +1112,10 @@
     "valves_closed": {
       "title": "Heat request of {system} stopped: every valve is closed",
       "description": "Rooms ask for heat, but every TRV has said it is closed for a while: {trvs}. The heat request is stopped so the boiler doesn't fire into a closed circuit, and comes back as soon as a valve opens.\n\nCommon causes: a TRV that fell back to its own sensor (a Sonoff TRVZB does after 2 hours without an external temperature), a stuck valve, or a house where every radiator has a TRV and there is no bypass. One room set to Always open (bypass) keeps a way through."
+    },
+    "excess_no_room": {
+      "title": "Boiler of {system} keeps switching on and off",
+      "description": "{rooms} can't take all the heat of the boiler's smallest flame, so the boiler stops and starts every few minutes. Cloudless would open another room for the extra heat, but no room could take it: they are warm enough already, switched off, or not allowed to.\n\nThis costs some gas and wears the boiler, but the rooms still get warm. What can help:\n- turn on May take excess heat for more rooms (room settings, Advanced);\n- give rooms that may take it a higher Warm temperature, or the leading room a higher target: no room gets warmer than either;\n- let small rooms warm up at the same time as a bigger one, in the schedule.\n\nThis message goes away by itself after a day without it."
     },
     "no_outdoor": {
       "title": "No outdoor temperature in {system}",

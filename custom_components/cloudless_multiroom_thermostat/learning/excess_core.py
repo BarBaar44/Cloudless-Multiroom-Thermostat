@@ -24,6 +24,7 @@ SHORT_BURN_MIN = 10.0  # shorter counts as short cycling, as in the card's Boile
 OVER_REQUEST = 2.0  # degC the water passed the request by when the boiler stopped itself
 SHORT_NEEDED = 3  # short burns before a combination of rooms counts as too small
 RECENT = 12  # the latest burns that say something about a combination
+STUCK_HOURS = 24  # short burns no other room could prevent, this recent, are reported
 KEEP_DAYS = 30  # older burns are forgotten, so a changed house is learned again
 SAME_FLOW = 2.5  # degC of requested flow that counts as the same
 
@@ -127,8 +128,8 @@ def too_small(burns: list[Burn], rooms: frozenset[str], request: float | None) -
 
 def takers(
     burns: list[Burn], asking: frozenset[str], candidates: list[str], kept: tuple[str, ...], request: float | None
-) -> tuple[str, ...]:
-    """The rooms to open besides the asking ones, so the boiler can keep burning.
+) -> tuple[str, ...] | None:
+    """The rooms to open besides the asking ones, so the boiler can keep burning; None when no room can help.
 
     kept are the rooms already open for these same asking rooms: they stay, also
     when the request changes a little. The next candidates join while the
@@ -139,9 +140,16 @@ def takers(
     waiting = [c for c in candidates if c not in kept]
     while too_small(burns, asking | set(chosen), request):
         if not waiting:
-            return ()
+            return None
         chosen.append(waiting.pop(0))
     return tuple(chosen)
+
+
+def stuck(burns: list[Burn], now: datetime) -> list[str]:
+    """The asking rooms of the last short burn no other room could prevent; empty while those are rare."""
+    since = now - timedelta(hours=STUCK_HOURS)
+    found = [b for b in burns if b.get("stuck") and datetime.fromisoformat(b["t"]) >= since]
+    return list(found[-1]["rooms"]) if len(found) >= SHORT_NEEDED else []
 
 
 def learned(burns: list[Burn]) -> list[list[str]]:

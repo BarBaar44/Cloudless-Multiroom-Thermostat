@@ -103,7 +103,8 @@
         "default": "mdi:heat-wave",
         "state": {
           "active": "mdi:radiator",
-          "missing_sensors": "mdi:help-circle-outline"
+          "missing_sensors": "mdi:help-circle-outline",
+          "no_room": "mdi:alert-outline"
         }
       }
     }

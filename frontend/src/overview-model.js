@@ -1,6 +1,6 @@
 import { isBad } from "./boiler-model.js";
 import { tr, trMark } from "./i18n.js";
-import { rowRole } from "./room-model.js";
+import { noRoomForExcess, rowRole } from "./room-model.js";
 import { degrees } from "./schedule-model.js";
 import { INTEGRATION, fmt, hhmm, num } from "./util.js";
 
@@ -249,6 +249,10 @@ const RECENT_MS = 12 * 3600000; // how long the room window tells about excess h
 
 /** Why a room warms up, or did, on heat it didn't ask for (#509); empty when it didn't. */
 export function excessStory(a) {
+  if (noRoomForExcess(a))
+    return tr(
+      "The boiler can't burn low enough for this room, and no other room can take the extra heat now: they are warm enough, off, or not allowed to. So the boiler switches on and off more often.",
+    );
   const x = a.excess_heat;
   if (!x) return "";
   const names = { rooms: (x.for || []).join(", "), temp: degrees(x.up_to), since: hhmm(x.since), until: hhmm(x.until) };

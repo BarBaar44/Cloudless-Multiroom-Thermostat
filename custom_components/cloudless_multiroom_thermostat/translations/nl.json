@@ -106,7 +106,7 @@
               "flow_kd": "Leeg: de PID-waarden van het systeem (alleen bij Aanvoertemperatuur vanuit de integratie).",
               "manual_change_hours": "Alleen als het schema is uitgeschakeld. Een handmatige wijziging (dashboard, Home Assistant, een automatisering) duurt zoveel uur en daarna keert de ruimte terug naar de oude stand, inclusief 'uit'. 0: het blijft zo totdat je het weer verandert. Ruimtes met een schema beëindigen een wijziging bij het volgende schakelmoment.",
               "comfort_fallback_minutes": "Alleen voor schakelmomenten die op tijd warm moeten zijn (Warm by in de Cloudless Thermostat Card). Zolang de ruimte nog niet heeft geleerd hoe lang de opwarming duurt (leerfuncties, minstens 5 opwarmingen in de buitentemperatuurband van die dag), begint de ruimte zoveel minuten voor het schakelmoment. Daarna volgt de start het opwarmmodel van de ruimte.",
-              "takes_excess_heat": "Standaard aan. Als de ruimtes die warmte vragen te klein zijn voor de ketel, gaat die om de paar minuten aan en uit. Cloudless leert dit van de brander en opent dan ook deze ruimte, zolang die onder haar warm-temperatuur zit. De status van de ruimte vertelt het als dat gebeurt. Zet uit voor een ruimte die nooit vanzelf warm mag worden."
+              "takes_excess_heat": "Standaard aan. Als de ruimtes die warmte vragen te klein zijn voor de ketel, gaat die om de paar minuten aan en uit. Cloudless leert dit van de brander en opent dan ook deze ruimte, tot haar warm-temperatuur en nooit warmer dan de doeltemperatuur van de ruimte die de ketel aanstuurt. De status van de ruimte vertelt het als dat gebeurt. Zet uit voor een ruimte die nooit vanzelf warm mag worden."
             }
           }
         }
@@ -440,7 +440,7 @@
                 "flow_kd": "Leeg: de PID-waarden van het systeem (alleen bij Aanvoertemperatuur vanuit de integratie).",
                 "manual_change_hours": "Alleen als het schema is uitgeschakeld. Een handmatige wijziging (dashboard, Home Assistant, een automatisering) duurt zoveel uur en daarna keert de ruimte terug naar de oude stand, inclusief 'uit'. 0: het blijft zo totdat je het weer verandert. Ruimtes met een schema beëindigen een wijziging bij het volgende schakelmoment.",
                 "comfort_fallback_minutes": "Alleen voor schakelmomenten die op tijd warm moeten zijn (Warm by in de Cloudless Thermostat Card). Zolang de ruimte nog niet heeft geleerd hoe lang de opwarming duurt (leerfuncties, minstens 5 opwarmingen in de buitentemperatuurband van die dag), begint de ruimte zoveel minuten voor het schakelmoment. Daarna volgt de start het opwarmmodel van de ruimte.",
-                "takes_excess_heat": "Standaard aan. Als de ruimtes die warmte vragen te klein zijn voor de ketel, gaat die om de paar minuten aan en uit. Cloudless leert dit van de brander en opent dan ook deze ruimte, zolang die onder haar warm-temperatuur zit. De status van de ruimte vertelt het als dat gebeurt. Zet uit voor een ruimte die nooit vanzelf warm mag worden."
+                "takes_excess_heat": "Standaard aan. Als de ruimtes die warmte vragen te klein zijn voor de ketel, gaat die om de paar minuten aan en uit. Cloudless leert dit van de brander en opent dan ook deze ruimte, tot haar warm-temperatuur en nooit warmer dan de doeltemperatuur van de ruimte die de ketel aanstuurt. De status van de ruimte vertelt het als dat gebeurt. Zet uit voor een ruimte die nooit vanzelf warm mag worden."
               }
             }
           }
@@ -480,7 +480,7 @@
                 "flow_kd": "Leeg: de PID-waarden van het systeem (alleen bij Aanvoertemperatuur vanuit de integratie).",
                 "manual_change_hours": "Alleen als het schema is uitgeschakeld. Een handmatige wijziging (dashboard, Home Assistant, een automatisering) duurt zoveel uur en daarna keert de ruimte terug naar de oude stand, inclusief 'uit'. 0: het blijft zo totdat je het weer verandert. Ruimtes met een schema beëindigen een wijziging bij het volgende schakelmoment.",
                 "comfort_fallback_minutes": "Alleen voor schakelmomenten die op tijd warm moeten zijn (Warm by in de Cloudless Thermostat Card). Zolang de ruimte nog niet heeft geleerd hoe lang de opwarming duurt (leerfuncties, minstens 5 opwarmingen in de buitentemperatuurband van die dag), begint de ruimte zoveel minuten voor het schakelmoment. Daarna volgt de start het opwarmmodel van de ruimte.",
-                "takes_excess_heat": "Standaard aan. Als de ruimtes die warmte vragen te klein zijn voor de ketel, gaat die om de paar minuten aan en uit. Cloudless leert dit van de brander en opent dan ook deze ruimte, zolang die onder haar warm-temperatuur zit. De status van de ruimte vertelt het als dat gebeurt. Zet uit voor een ruimte die nooit vanzelf warm mag worden."
+                "takes_excess_heat": "Standaard aan. Als de ruimtes die warmte vragen te klein zijn voor de ketel, gaat die om de paar minuten aan en uit. Cloudless leert dit van de brander en opent dan ook deze ruimte, tot haar warm-temperatuur en nooit warmer dan de doeltemperatuur van de ruimte die de ketel aanstuurt. De status van de ruimte vertelt het als dat gebeurt. Zet uit voor een ruimte die nooit vanzelf warm mag worden."
               }
             }
           }
@@ -737,7 +737,8 @@
           "missing_sensors": "Sensoren ontbreken",
           "learning": "Leert",
           "ready": "Klaar",
-          "active": "Gaat naar een andere ruimte"
+          "active": "Gaat naar een andere ruimte",
+          "no_room": "Geen ruimte kan het opnemen"
         }
       },
       "shadow_report": {
@@ -1111,6 +1112,10 @@
     "valves_closed": {
       "title": "Warmtevraag van {system} gestopt: alle kranen zijn dicht",
       "description": "Ruimtes vragen om warmte, maar elke TRV meldt al een tijdje dat hij dicht is: {trvs}. De warmtevraag is gestopt zodat de ketel niet stookt op een dicht circuit, en komt terug zodra een kraan opengaat.\n\nVeelvoorkomende oorzaken: een TRV die terugviel op zijn eigen sensor (een Sonoff TRVZB doet dat na 2 uur zonder externe temperatuur), een vastzittende kraan, of een huis waar elke radiator een TRV heeft en er geen bypass is. Eén ruimte op Altijd open (bypass) houdt een weg open."
+    },
+    "excess_no_room": {
+      "title": "De ketel van {system} gaat steeds aan en uit",
+      "description": "{rooms} kan niet alle warmte van de kleinste vlam van de ketel kwijt, dus de ketel stopt en start om de paar minuten. Cloudless zou voor de overtollige warmte een andere ruimte openen, maar geen enkele ruimte kon die opnemen: ze zijn al warm genoeg, staan uit, of mogen het niet.\n\nDit kost wat gas en laat de ketel slijten, maar de ruimtes worden wel warm. Dit kan helpen:\n- zet Mag overtollige warmte opnemen aan voor meer ruimtes (instellingen van de ruimte, Geavanceerd);\n- geef ruimtes die het mogen een hogere warm-temperatuur, of de leidende ruimte een hogere doeltemperatuur: geen ruimte wordt warmer dan een van beide;\n- laat kleine ruimtes in het schema tegelijk met een grotere ruimte opwarmen.\n\nDeze melding verdwijnt vanzelf na een dag zonder dit probleem."
     },
     "no_outdoor": {
       "title": "Geen buitentemperatuur in {system}",

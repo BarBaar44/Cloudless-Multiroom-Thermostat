@@ -153,7 +153,7 @@ class ExcessHeatSensor(_SystemSensor):
     """Excess heat (#509): learning, ready, or which rooms take it now and for whom."""
 
     _attr_device_class = SensorDeviceClass.ENUM
-    _attr_options = ["missing_sensors", "learning", "ready", "active"]
+    _attr_options = ["missing_sensors", "learning", "ready", "active", "no_room"]
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     def __init__(self, controller: HeatingController) -> None:

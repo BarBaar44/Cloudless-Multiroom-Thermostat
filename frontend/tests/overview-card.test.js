@@ -382,6 +382,14 @@ test("a room that takes excess heat says why, now and afterwards (#509)", () => 
   assert(!text(open(render(h), HALL)).includes("too much for Office alone"));
 });
 
+test("the leading room says when no room can take the boiler's extra heat (#509)", () => {
+  const h = fullHouse();
+  h.states[LIVING].attributes.decision.adjustments = ["winner", "no_room_for_excess_heat"];
+  const c = render(h);
+  assert(text(tile(c, LIVING)).includes("Boiler switches on and off · no room for its extra heat"));
+  assert(text(open(c, LIVING)).includes("no other room can take the extra heat now"));
+});
+
 test("the settings rows of the room window are buttons for who may change them", () => {
   const h = fullHouse();
   h.states[LIVING].attributes.schedule = Array.from({ length: 7 }, () => [{ time: "00:00", preset: "warm" }]);

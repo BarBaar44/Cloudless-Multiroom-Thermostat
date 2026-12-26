@@ -171,7 +171,7 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
-EXCESS_MARGIN = 0.5  # a room joins to take excess heat only this far below its warm temperature (#509)
+EXCESS_MARGIN = 0.5  # a room joins to take excess heat only this far below where it stops (#509)
 
 _BAD_STATES = (None, STATE_UNAVAILABLE, STATE_UNKNOWN, "")
 
@@ -307,6 +307,7 @@ class HeatingController:
         self.rooms: dict[str, Room] = {}
         self.winner = Winner(None, WINNER_OFF, self.off_temp, None, 0.0)
         self.excess_takers: tuple[str, ...] = ()  # rooms open for heat the asking rooms can't take (#509)
+        self.excess_stuck = False  # the asking rooms are too small and no other room can take the rest now
         self._excess_for: frozenset[str] = frozenset()  # the asking rooms they were opened for
         self.excess_log: dict[str, dict[str, Any]] = {}  # per room: its last time, so the card can say why it is warm
         self.presence_home = True  # what the presence entity says
@@ -959,7 +960,7 @@ class HeatingController:
         for room in self.rooms.values():
             target = self.effective_target(room)
             if room.room_id in self.excess_takers:
-                target = max(target, room.warm_temp)  # the valves open for the boiler's excess heat
+                target = max(target, self._excess_limit(room))  # the valves open for the boiler's excess heat
             is_winner = self.winner.room_id == room.room_id
             for trv in room.config.get(CONF_TRVS) or []:
                 if room.bypass:
@@ -984,6 +985,7 @@ class HeatingController:
             self.flow.update(demands)
             await self.flow.async_send(force)
         self._update_trv_repair()
+        self._update_excess_repair()
         self._sync_remote_temperature(force)
         self._notify()
 
@@ -1002,11 +1004,15 @@ class HeatingController:
         """The rooms the boiler heats now: the asking ones and those taking its excess heat."""
         return self._asking() | set(self.excess_takers)
 
+    def _excess_limit(self, room: Room) -> float:
+        """Where a room stops taking excess heat: its warm temperature, never above the leading room's target."""
+        return min(room.warm_temp, self.winner.target)
+
     def _can_take(self, room: Room, kept: bool) -> bool:
         """Whether a room may warm up on heat it didn't ask for.
 
         Never a room that is off, paused, or on a preset that means Off, and only up to its
-        warm temperature. Once open it stays until it is there.
+        limit. Once open it stays until it is there.
         """
         if not room.takes_excess or not self.is_heating(room) or room.current is None:
             return False
@@ -1014,21 +1020,23 @@ class HeatingController:
             return False  # Off, heating against frost
         if not (room.config.get(CONF_TRVS) or room.pump):
             return False  # always open: nothing to add
-        return room.current < room.warm_temp - (0.0 if kept else EXCESS_MARGIN)
+        return room.current < self._excess_limit(room) - (0.0 if kept else EXCESS_MARGIN)
 
-    def _plan_excess(self) -> tuple[str, ...]:
-        """The rooms to open for heat the asking rooms are known not to take, coldest first."""
+    def _plan_excess(self) -> tuple[str, ...] | None:
+        """The rooms to open for heat the asking rooms are known not to take, coldest first; None: none can help."""
         if self.learning is None or self.shadow is not None or self.winner.room_id is None or not self.present:
             return ()
         asking = self._asking()
         before = self.excess_takers if asking == self._excess_for else ()
         able = [r for r in self.rooms.values() if r.room_id not in asking and self._can_take(r, r.room_id in before)]
-        able.sort(key=lambda r: (r.current or 0.0) - r.warm_temp)
+        able.sort(key=lambda r: (r.current or 0.0) - self._excess_limit(r))
         ids = [r.room_id for r in able]
-        return tuple(self.learning.excess_takers(asking, ids, tuple(r for r in before if r in ids)))
+        plan: tuple[str, ...] | None = self.learning.excess_takers(asking, ids, tuple(r for r in before if r in ids))
+        return plan
 
-    def _set_excess(self, takers: tuple[str, ...]) -> None:
+    def _set_excess(self, plan: tuple[str, ...] | None) -> None:
         """Open these rooms, and keep per room when and for whom."""
+        self.excess_stuck, takers = plan is None, plan or ()
         asking = self._asking()
         now = dt_util.now().isoformat(timespec="seconds")
         names = sorted(self.rooms[r].name for r in asking)
@@ -1039,20 +1047,38 @@ class HeatingController:
             if room_id not in self.excess_takers:
                 self.excess_log[room_id] = {"since": now, "until": None}
                 _LOGGER.info("%s takes excess heat: too little for the boiler: %s", self.rooms[room_id].name, names)
-            self.excess_log[room_id].update({"for": names, "up_to": self.rooms[room_id].warm_temp})
+            self.excess_log[room_id].update({"for": names, "up_to": self._excess_limit(self.rooms[room_id])})
         self.excess_takers, self._excess_for = takers, asking
 
     def _with_excess(self, demand: RoomDemand) -> RoomDemand:
-        """A room taking excess heat, as if it asked for its warm temperature: its floor pump runs too."""
+        """A room taking excess heat, as if it asked for the heat up to its limit: its floor pump runs too."""
         if demand.room_id not in self.excess_takers:
             return demand
-        return replace(demand, target=self.rooms[demand.room_id].warm_temp)
+        return replace(demand, target=self._excess_limit(self.rooms[demand.room_id]))
 
     @callback
     def check_excess(self) -> None:
         """Every minute: the requested flow changes without the rooms changing."""
-        if self._started and self._plan_excess() != self.excess_takers:
+        now = None if self.excess_stuck else self.excess_takers
+        if self._started and self._plan_excess() != now:
             self.request_recompute()
+
+    def _update_excess_repair(self) -> None:
+        """Tell the user when the boiler keeps short cycling and no room can take the heat."""
+        issue_id = f"excess_no_room_{self.entry.entry_id}"
+        rooms = self.learning.excess_stuck_rooms() if self.learning is not None and self.shadow is None else []
+        if not rooms:
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+            return
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            issue_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="excess_no_room",
+            translation_placeholders={"system": self.entry.title, "rooms": ", ".join(rooms)},
+        )
 
     def excess_state(self) -> str:
         """What the excess heat sensor says."""
@@ -1060,6 +1086,8 @@ class HeatingController:
             return "active"
         if self.learning is None or self.learning.excess_missing():
             return "missing_sensors"
+        if self.excess_stuck:
+            return "no_room"
         return "ready" if self.learning.excess_attributes()["too_small_alone"] else "learning"
 
     async def _async_flow_tick(self, _now: Any = None) -> None:

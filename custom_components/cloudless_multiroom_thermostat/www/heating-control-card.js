@@ -571,7 +571,9 @@
     "It asks for nothing itself: it takes heat that would make the boiler switch off.": "De ruimte vraagt zelf niets: ze krijgt warmte waardoor de ketel anders zou uitschakelen.",
     "From {since} to {until} it took heat that was too much for {rooms} alone.": "Van {since} tot {until} kreeg de ruimte warmte die te veel was voor {rooms} alleen.",
     "The boiler can't burn low enough for {rooms} alone and would keep switching on and off. So since {since} this room takes the extra heat, up to {temp} at most.": "De ketel kan niet laag genoeg branden voor {rooms} alleen en zou steeds aan en uit gaan. Daarom krijgt deze ruimte sinds {since} de overtollige warmte, tot hooguit {temp}.",
-    "May take excess heat": "Mag overtollige warmte opnemen"
+    "May take excess heat": "Mag overtollige warmte opnemen",
+    "Boiler switches on and off · no room for its extra heat": "Ketel gaat aan en uit · geen ruimte voor de overtollige warmte",
+    "The boiler can't burn low enough for this room, and no other room can take the extra heat now: they are warm enough, off, or not allowed to. So the boiler switches on and off more often.": "De ketel kan niet laag genoeg branden voor deze ruimte, en geen andere ruimte kan de overtollige warmte nu opnemen: ze zijn warm genoeg, staan uit, of mogen het niet. Daarom gaat de ketel vaker aan en uit."
   };
 
   // src/i18n.js
@@ -1579,9 +1581,16 @@
       };
     return excessLine(a);
   }
+  var noRoomForExcess = (a) => ((a.decision || {}).adjustments || []).includes("no_room_for_excess_heat");
   var WARM_AFTER_MS = 3 * 36e5;
   var WARM_ABOVE = 0.5;
   function excessLine(a) {
+    if (noRoomForExcess(a))
+      return {
+        text: tr("Boiler switches on and off · no room for its extra heat"),
+        icon: "mdi:alert-outline",
+        cls: "excess"
+      };
     const x = a.excess_heat;
     if (!x) return null;
     const line = { icon: "mdi:heat-wave", cls: "excess" };
@@ -5451,6 +5460,10 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   }
   var RECENT_MS = 12 * 36e5;
   function excessStory(a) {
+    if (noRoomForExcess(a))
+      return tr(
+        "The boiler can't burn low enough for this room, and no other room can take the extra heat now: they are warm enough, off, or not allowed to. So the boiler switches on and off more often."
+      );
     const x = a.excess_heat;
     if (!x) return "";
     const names = { rooms: (x.for || []).join(", "), temp: degrees(x.up_to), since: hhmm(x.since), until: hhmm(x.until) };

@@ -83,9 +83,13 @@ Cloudless learns by itself when that is needed; you don't fill in radiator sizes
 - **Too small:** the boiler stopped itself within 10 minutes, with the water at least 2 °C above what was asked, while heat was still asked for. After three such burns with the same rooms open (or more rooms), those rooms count as too small together at that water temperature.
 - **Enough:** a burn of 10 minutes or more.
 
-When rooms that are known to be too small ask for heat, Cloudless also opens another room: the one furthest below its **warm temperature**, and a next one when that turns out not to be enough. When every room it may open together is still too little, it opens none, so no room warms up for nothing. It forgets burns after 30 days, so a new radiator or boiler is learned again.
+When rooms that are known to be too small ask for heat, Cloudless also opens another room: the one furthest below where it may go, and a next one when that turns out not to be enough. A room that reaches its limit closes, and the next one takes over. When every room it may open together is still too little, it opens none, so no room warms up for nothing.
 
-**A room that gets this heat warms up although it didn't ask for it.** It goes up to its warm temperature at most, its own target and schedule stay as they are, and it says why:
+**When no room can take the heat**, the boiler keeps switching on and off, and Cloudless says so: at the room that drives the boiler (*Boiler switches on and off · no room for its extra heat*), on the Excess heat sensor (**No room can take it**), and after three such burns within 24 hours in a repair (**Settings > System > Repairs**) with what can help. The room itself still gets warm. The repair goes away after a day without it.
+
+Cloudless forgets burns after 30 days, so a new radiator or boiler is learned again.
+
+**A room that gets this heat warms up although it didn't ask for it.** It goes up to its own **warm temperature** at most, and never above the target of the room that drives the boiler: with the Office at 17.5° a hallway stops at 17.5°, also when its warm temperature is 18°. (The radiator is still warm when the valve closes, so it can drift a little past that.) Its own target and schedule stay as they are, and it says why:
 
 - the card shows **Takes excess heat**, with *Warms to 18° · too much heat for Office*, and for up to three hours afterwards *Still warm · took excess heat until 08:20*;
 - a tap on the room in the [overview](overview-card.md) explains it in full, up to 12 hours afterwards (until Home Assistant restarts);

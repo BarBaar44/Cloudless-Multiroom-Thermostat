@@ -102,12 +102,21 @@ export function decisionLine(a) {
   return excessLine(a);
 }
 
+// The leading room is too small for the boiler, and no other room can take the rest now.
+export const noRoomForExcess = (a) => ((a.decision || {}).adjustments || []).includes("no_room_for_excess_heat");
+
 const WARM_AFTER_MS = 3 * 3600000; // a room stays warm a while after it took excess heat
 const WARM_ABOVE = 0.5; // degrees above its target that raise the question why
 
 // A room that warms up on heat it didn't ask for says for whom (#509); afterwards, while it is
 // still warmer than its target, that this is where the warmth came from. Null otherwise.
 export function excessLine(a) {
+  if (noRoomForExcess(a))
+    return {
+      text: tr("Boiler switches on and off · no room for its extra heat"),
+      icon: "mdi:alert-outline",
+      cls: "excess",
+    };
   const x = a.excess_heat;
   if (!x) return null;
   const line = { icon: "mdi:heat-wave", cls: "excess" };
