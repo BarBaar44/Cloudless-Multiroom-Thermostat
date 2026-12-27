@@ -138,3 +138,23 @@ async def test_heat_source_of_another_system_is_refused(hass: HomeAssistant, no_
     assert result["reason"] == "reconfigure_successful"
     assert entry.data["hysteresis"] == 0.5
     no_reload.assert_called_once()
+
+
+@pytest.mark.parametrize("new_entity", ["switch.other", "switch.boiler"])
+async def test_running_system_reloads_without_a_deprecation(
+    hass: HomeAssistant, caplog: pytest.LogCaptureFixture, new_entity: str
+) -> None:
+    """The update listener reloads a running system; asking for a reload too is deprecated (#504)."""
+    entry = _entry(hass, {"heat_source_type": "switch", "heat_source_entity": "switch.boiler", "hysteresis": 0.3})
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    result = await _pick_type(hass, entry, "switch")
+    with patch("homeassistant.config_entries.ConfigEntries.async_reload") as reload:
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"heat_source_entity": new_entity, "hysteresis": 0.3}
+        )
+        await hass.async_block_till_done()
+    assert result["reason"] == "reconfigure_successful"
+    assert entry.data["heat_source_entity"] == new_entity
+    assert reload.call_count == (new_entity != "switch.boiler")  # nothing changed: nothing to reload
+    assert "has an update listener" not in caplog.text
