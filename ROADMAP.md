@@ -210,10 +210,10 @@ No new features. Milestone [v2.7.0](https://github.com/BarBaar44/Cloudless-Multi
 
 From here on, each feature release has one theme. Milestone [v2.8.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/27).
 
-- **Your own room order** ([#478](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/478)): drag the rooms into place; the same on every screen.
 - **Edit a room on the card** ([#413](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/413), [#414](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/414)): admins change a room's sensors and settings in a popup.
 - **When it will be warm** ([#416](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/416)): the time a room is expected to reach its target.
 - **Excess heat** ([#509](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/509)): the integration learns which rooms make the boiler short cycle, and you choose where the extra heat goes.
+- **A clear next step after setup** ([#524](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/524)): the last setup screen links to the house card.
 
 ### v2.9: settings in the card
 
@@ -229,6 +229,7 @@ Milestone [v2.10.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/
 
 - **Two pages, then the card** ([#519](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/519), [#520](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/520)): Home Assistant asks for the heat source; the card guides you through the rest, up to Start heating.
 - **Rooms from your areas** ([#438](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/438)): tick your Home Assistant areas and confirm once.
+- **Your own room order** ([#478](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/478)): drag the rooms into place; the same on every screen.
 - **Short menus** ([#521](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/521)): Home Assistant's menus keep only what you need when the card can't be used.
 
 ### v2.11: heat pump readiness
