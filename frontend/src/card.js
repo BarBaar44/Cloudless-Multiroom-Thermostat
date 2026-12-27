@@ -69,6 +69,7 @@
 import { BoilerMixin } from "./boiler.js";
 import { idleHeadline, idleSub, isBad, isOffState, isOnState } from "./boiler-model.js";
 import { DialogsMixin } from "./dialogs.js";
+import { ExcessMixin } from "./excess.js";
 import { LearningMixin } from "./learning.js";
 import { PresetsMixin } from "./presets.js";
 import { waterKind } from "./room-model.js";
@@ -170,9 +171,23 @@ export class HeatingControlCard extends HTMLElement {
     window.dispatchEvent(ev);
   }
 
-  // The button to the overview, while the integration's menu item is there.
-  _houseLink() {
-    this._el.house.hidden = !(this._hass.panels && this._hass.panels["cloudless-overview"]);
+  // The button to the overview, while the integration's menu item is there. It turns into a blinking
+  // exclamation mark when a room has heat it can't take (#509).
+  _houseLink(house) {
+    const el = this._el.house;
+    const alerts = this._excessAlerts(house).map((r) => r.label);
+    const text = alerts.length
+      ? tr("Excess heat of {rooms}: choose where it goes", { rooms: alerts.join(", ") })
+      : tr("Open the overview");
+    el.hidden = !alerts.length && !this._hasOverview();
+    el.classList.toggle("xalert", alerts.length > 0);
+    el.firstElementChild.setAttribute("icon", alerts.length ? "mdi:exclamation-thick" : "mdi:home-thermometer-outline");
+    el.title = text;
+    el.setAttribute("aria-label", text);
+  }
+
+  _hasOverview() {
+    return !!(this._hass.panels && this._hass.panels["cloudless-overview"]);
   }
 
   _build() {
@@ -265,7 +280,9 @@ export class HeatingControlCard extends HTMLElement {
       this._moreInfo(this._flowHead ? this._config.water_flow : this._winnerEntity),
     );
     $("fault").addEventListener("click", () => this._moreInfo(this._config.fault));
-    $("house").addEventListener("click", () => this._goto("/cloudless-overview"));
+    $("house").addEventListener("click", () =>
+      this._el.house.classList.contains("xalert") ? this._excessTap() : this._goto("/cloudless-overview"),
+    );
     $("hmode").addEventListener("click", () => this._single && this._modeTap(this._single));
     $("flowline").addEventListener("click", (ev) => {
       ev.stopPropagation();
@@ -367,7 +384,7 @@ export class HeatingControlCard extends HTMLElement {
     const b = this._boilerStatus();
     const w = this._winnerInfo(house);
     this._winnerEntity = w.entity;
-    this._houseLink();
+    this._houseLink(house);
     const h = this._houseStatus(house, b.chDisabled);
 
     // The default title follows the language; a title set in the card configuration stays as typed.
@@ -676,6 +693,7 @@ for (const part of [
   ScheduleDragMixin,
   ScheduleListMixin,
   DialogsMixin,
+  ExcessMixin,
 ]) {
   for (const [key, value] of Object.entries(part)) {
     Object.defineProperty(HeatingControlCard.prototype, key, { value, writable: true, configurable: true });

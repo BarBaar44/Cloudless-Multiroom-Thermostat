@@ -96,9 +96,7 @@
               "flow_ki": "PID Ki (°C flow per °C per second)",
               "flow_kd": "PID Kd (°C flow per °C/s)",
               "manual_change_hours": "Change by hand lasts",
-              "comfort_fallback_minutes": "Comfort time: start without a model",
-              "takes_excess_heat": "May take excess heat",
-              "emitter_power": "Radiator output"
+              "comfort_fallback_minutes": "Comfort time: start without a model"
             },
             "data_description": {
               "overshoot_buffer": "Added to the TRV targets only while this room drives the heat source.",
@@ -106,9 +104,7 @@
               "flow_ki": "Empty: the system's PID values (Flow from the integration only).",
               "flow_kd": "Empty: the system's PID values (Flow from the integration only).",
               "manual_change_hours": "Only with scheduling off. A change by hand (card, Home Assistant, an automation) ends after this many hours and the room goes back to how it was before, off included. 0: it lasts until you change it again. Rooms with a schedule end a change at the next schedule change.",
-              "comfort_fallback_minutes": "Only for switch points set to warm by. Until the room has learned how long its warm-up takes (learning features, at least 5 warm-ups in the outdoor band of the day), it starts this many minutes before the switch point. Once learned, the start follows the room's heat-up model.",
-              "takes_excess_heat": "Off by default. On: when a small room alone would make the boiler fire below its minimum power, this room's valves open too, while it is below its warm temperature, so the burner has somewhere to put the heat. Good for a room that heats along, such as a hallway.",
-              "emitter_power": "What this room's radiators give at the usual flow temperature, in kW. Together with the learned boiler minimum power it tells whether this room can take the burner's minimum alone. Empty: the room is never held back."
+              "comfort_fallback_minutes": "Only for switch points set to warm by. Until the room has learned how long its warm-up takes (learning features, at least 5 warm-ups in the outdoor band of the day), it starts this many minutes before the switch point. Once learned, the start follows the room's heat-up model."
             }
           }
         }
@@ -232,7 +228,7 @@
           "learn_member_id": "Optional: the boiler's OpenTherm member ID, a number that identifies its maker (with thermostat.yaml the Boiler member ID sensor). Shown on the Boiler minimum power sensor; later used to suggest a boiler profile, which you always confirm.",
           "learn_max_capacity": "Optional: the boiler's maximum capacity in kW as it reports it (with thermostat.yaml the Boiler maximum capacity sensor). With the minimum modulation it gives the boiler minimum power.",
           "learn_min_modulation": "Optional: the boiler's minimum modulation in % as it reports it (with thermostat.yaml the Boiler minimum modulation sensor).",
-          "learn_min_power": "Leave empty: measured from warm-ups where the boiler cycles because the room needs less than its smallest flame. Set it only to pin the value from the boiler manual (minimum load, in kW). Without it, a boiler that reports its maximum capacity and minimum modulation gives the value; otherwise it is measured. Shown on the Boiler minimum power sensor; buffer rooms will use it later.",
+          "learn_min_power": "Leave empty: measured from warm-ups where the boiler cycles because the room needs less than its smallest flame. Set it only to pin the value from the boiler manual (minimum load, in kW). Without it, a boiler that reports its maximum capacity and minimum modulation gives the value; otherwise it is measured. Shown on the Boiler minimum power sensor.",
           "learn_dhw_setpoint": "Optional: a sensor that shows the boiler's hot water temperature setting. Pick a sensor, not a number or slider you can change: if Home Assistant can change this value, the thermostat may send it to the boiler, and some boilers stop working when that happens. Only read, never written. Stored with each gas day; a change is a Learning event.",
           "learn_kp": "Kp, Ki and Kd of the ESPHome PID in thermostat.yaml (or input number helpers that mirror it). With all three set, warm-ups get tuning advice. Not used with the On/off switch, the OpenTherm Gateway, or numbers from other firmware: their scale differs. See Thermostat requirements (docs/thermostat.md in the repository).",
           "learn_integral": "Optional PID integral sensor (ESPHome reports it x100).",
@@ -432,9 +428,7 @@
                 "flow_ki": "PID Ki (°C flow per °C per second)",
                 "flow_kd": "PID Kd (°C flow per °C/s)",
                 "manual_change_hours": "Change by hand lasts",
-                "comfort_fallback_minutes": "Comfort time: start without a model",
-                "takes_excess_heat": "May take excess heat",
-                "emitter_power": "Radiator output"
+                "comfort_fallback_minutes": "Comfort time: start without a model"
               },
               "data_description": {
                 "overshoot_buffer": "Added to the TRV targets only while this room drives the heat source.",
@@ -442,9 +436,7 @@
                 "flow_ki": "Empty: the system's PID values (Flow from the integration only).",
                 "flow_kd": "Empty: the system's PID values (Flow from the integration only).",
                 "manual_change_hours": "Only with scheduling off. A change by hand (card, Home Assistant, an automation) ends after this many hours and the room goes back to how it was before, off included. 0: it lasts until you change it again. Rooms with a schedule end a change at the next schedule change.",
-                "comfort_fallback_minutes": "Only for switch points set to warm by. Until the room has learned how long its warm-up takes (learning features, at least 5 warm-ups in the outdoor band of the day), it starts this many minutes before the switch point. Once learned, the start follows the room's heat-up model.",
-                "takes_excess_heat": "Off by default. On: when a small room alone would make the boiler fire below its minimum power, this room's valves open too, while it is below its warm temperature, so the burner has somewhere to put the heat. Good for a room that heats along, such as a hallway.",
-                "emitter_power": "What this room's radiators give at the usual flow temperature, in kW. Together with the learned boiler minimum power it tells whether this room can take the burner's minimum alone. Empty: the room is never held back."
+                "comfort_fallback_minutes": "Only for switch points set to warm by. Until the room has learned how long its warm-up takes (learning features, at least 5 warm-ups in the outdoor band of the day), it starts this many minutes before the switch point. Once learned, the start follows the room's heat-up model."
               }
             }
           }
@@ -474,9 +466,7 @@
                 "flow_ki": "PID Ki (°C flow per °C per second)",
                 "flow_kd": "PID Kd (°C flow per °C/s)",
                 "manual_change_hours": "Change by hand lasts",
-                "comfort_fallback_minutes": "Comfort time: start without a model",
-                "takes_excess_heat": "May take excess heat",
-                "emitter_power": "Radiator output"
+                "comfort_fallback_minutes": "Comfort time: start without a model"
               },
               "data_description": {
                 "overshoot_buffer": "Added to the TRV targets only while this room drives the heat source.",
@@ -484,9 +474,7 @@
                 "flow_ki": "Empty: the system's PID values (Flow from the integration only).",
                 "flow_kd": "Empty: the system's PID values (Flow from the integration only).",
                 "manual_change_hours": "Only with scheduling off. A change by hand (card, Home Assistant, an automation) ends after this many hours and the room goes back to how it was before, off included. 0: it lasts until you change it again. Rooms with a schedule end a change at the next schedule change.",
-                "comfort_fallback_minutes": "Only for switch points set to warm by. Until the room has learned how long its warm-up takes (learning features, at least 5 warm-ups in the outdoor band of the day), it starts this many minutes before the switch point. Once learned, the start follows the room's heat-up model.",
-                "takes_excess_heat": "Off by default. On: when a small room alone would make the boiler fire below its minimum power, this room's valves open too, while it is below its warm temperature, so the burner has somewhere to put the heat. Good for a room that heats along, such as a hallway.",
-                "emitter_power": "What this room's radiators give at the usual flow temperature, in kW. Together with the learned boiler minimum power it tells whether this room can take the burner's minimum alone. Empty: the room is never held back."
+                "comfort_fallback_minutes": "Only for switch points set to warm by. Until the room has learned how long its warm-up takes (learning features, at least 5 warm-ups in the outdoor band of the day), it starts this many minutes before the switch point. Once learned, the start follows the room's heat-up model."
               }
             }
           }
@@ -737,6 +725,16 @@
       "learn_boiler_min_power": {
         "name": "Boiler minimum power"
       },
+      "excess_heat": {
+        "name": "Excess heat",
+        "state": {
+          "missing_sensors": "Missing sensors",
+          "learning": "Learning",
+          "ready": "Ready",
+          "active": "Going to another room",
+          "action_needed": "Choose rooms on the dashboard"
+        }
+      },
       "shadow_report": {
         "name": "Shadow report"
       }
@@ -877,6 +875,20 @@
         }
       }
     },
+    "set_excess_rooms": {
+      "name": "Set rooms for excess heat",
+      "description": "Choose which rooms take the heat that is too much for this room, so the boiler doesn't keep switching on and off. The choice is remembered.",
+      "fields": {
+        "rooms": {
+          "name": "Rooms",
+          "description": "Per room climate how warm it may get: same (no warmer than the target of the room this action is for), a temperature, or unlimited. Empty: no rooms."
+        },
+        "warn": {
+          "name": "Warn again",
+          "description": "On (default): the dashboard warns when the chosen rooms can't take it all, or when no rooms are chosen. Off: no more warnings for this room."
+        }
+      }
+    },
     "set_guest_mode": {
       "name": "Set guest mode",
       "description": "Treat the house as occupied, whatever presence says, so every room runs its schedule (for visitors Home Assistant doesn't track).",
@@ -978,6 +990,9 @@
     },
     "no_week": {
       "message": "{room} has no schedule to turn on: send a week"
+    },
+    "excess_room": {
+      "message": "{entity} can't take heat that is too much for {room}: choose other rooms of the same heating system, not one that is always open"
     },
     "override_target_or_preset": {
       "message": "Give a temperature or a preset, not both"
@@ -1132,7 +1147,7 @@
         "step": {
           "init": {
             "title": "Burner flame for {system}",
-            "description": "The learning features are on, but no burner flame sensor is set. Without it, short cycling can't be seen in the warm-ups, and the day's gas can't be split into hot water and heating.\n\nPick the flame sensor below (OpenTherm Gateway, thermostat.yaml and EMS-ESP have one). It goes into the learning settings, where you can change it later.",
+            "description": "The learning features are on, but no burner flame sensor is set. Without it, Cloudless can't see when your boiler short cycles, or send its excess heat to the rooms you choose, and the day's gas can't be split into hot water and heating.\n\nPick the flame sensor below (OpenTherm Gateway, thermostat.yaml and EMS-ESP have one). It goes into the learning settings, where you can change it later.",
             "data": {
               "learn_flame": "Burner flame"
             }

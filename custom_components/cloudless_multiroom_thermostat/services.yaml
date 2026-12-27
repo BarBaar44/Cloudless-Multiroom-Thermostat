@@ -101,6 +101,20 @@ set_override:
       default: false
       selector:
         boolean:
+set_excess_rooms:
+  target:
+    entity:
+      integration: cloudless_multiroom_thermostat
+      domain: climate
+  fields:
+    rooms:
+      required: true
+      selector:
+        object:
+    warn:
+      default: true
+      selector:
+        boolean:
 set_guest_mode:
   fields:
     config_entry_id:

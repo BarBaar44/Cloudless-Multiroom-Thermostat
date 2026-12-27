@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
@@ -68,7 +69,6 @@ from .const import (
     CONF_CH_SWITCH,
     CONF_DRIVES_SOURCE,
     CONF_ECO_TEMP,
-    CONF_EMITTER_KW,
     CONF_EXT_SELECT,
     CONF_EXT_TEMP,
     CONF_FLOW_SETPOINT,
@@ -101,7 +101,6 @@ from .const import (
     CONF_SOURCE_CONTROL,
     CONF_SOURCE_ROOM_TEMP,
     CONF_STEP,
-    CONF_TAKES_EXCESS,
     CONF_TEMP_SENSOR,
     CONF_TRV_BY_HAND,
     CONF_TRVS,
@@ -148,15 +147,13 @@ from .const import (
     WRITE_GRACE_S,
     signal_update,
 )
+from .excess import ExcessHeat
 from .exercise import OPEN_FOR, QUIET_BEFORE_CHANGE, ValveExercise, due, quiet_hour
 from .features import FEATURE_PRESENCE, FEATURE_WINDOWS, feature_on
 from .logic import (
-    ExcessPlan,
-    ExcessRoom,
     RoomDemand,
     Winner,
     clamp,
-    excess_plan,
     pump_should_run,
     remote_option,
     round_to_step,
@@ -174,8 +171,6 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
-EXCESS_MAX_WAIT_MIN = 30  # a small room waits at most this long for opted-in rooms (#344)
-EXCESS_MAX_DELTA = 1.0  # and not once it is this many degrees below its target
 
 _BAD_STATES = (None, STATE_UNAVAILABLE, STATE_UNKNOWN, "")
 
@@ -249,16 +244,6 @@ class Room:
         return not self.bypass and bool(self.config.get(CONF_DRIVES_SOURCE, DEFAULT_DRIVES_SOURCE))
 
     @property
-    def takes_excess(self) -> bool:
-        """Opted in: opens along when a small room alone can't take the boiler's minimum output (#344)."""
-        return not self.bypass and bool(self.config.get(CONF_TAKES_EXCESS, False))
-
-    @property
-    def emitter_kw(self) -> float | None:
-        """What the room's radiators give, in kW; None when not set."""
-        return _float(self.config.get(CONF_EMITTER_KW))
-
-    @property
     def pump(self) -> str | None:
         """The room's pump switch (floor heating, #324), if it has one."""
         return self.config.get(CONF_PUMP) or None
@@ -315,9 +300,6 @@ class HeatingController:
         self.entry = entry
         self.rooms: dict[str, Room] = {}
         self.winner = Winner(None, WINNER_OFF, self.off_temp, None, 0.0)
-        self.excess = ExcessPlan()  # opted-in rooms taking excess heat, or the small winner waiting (#344)
-        self.excess_waiting_room: str | None = None  # the room held back by it
-        self._excess_wait_since: float | None = None
         self.presence_home = True  # what the presence entity says
         self._was_home = True  # effective, guest mode included: away starts when it turns False
         self.learning: Any = None  # LearningRunner when enabled in options
@@ -350,8 +332,8 @@ class HeatingController:
         self.trv_checks = TrvChecks()
         self.valve_guard = ValveGuard()
         self._valve_timer: CALLBACK_TYPE | None = None
-        self._excess_timer: CALLBACK_TYPE | None = None
         self.exercise = ValveExercise(hass, entry.entry_id)
+        self.excess = ExcessHeat(hass, self)
         self._exercise_timer: CALLBACK_TYPE | None = None
         self._pump_for_heat: set[str] = set()  # rooms whose pump runs for heat (#324)
         self._pump_known: set[str] = set()
@@ -513,6 +495,8 @@ class HeatingController:
             if self.source_running():
                 return "passenger"
             return "calls_for_heat" if room.drives else "waiting"
+        if room.room_id in self.excess.takers:
+            return "takes_excess_heat"
         return "reached"
 
     def legacy_json(self) -> str:
@@ -653,7 +637,6 @@ class HeatingController:
                 room._window_timer = None
         self._debouncer.async_cancel()
         self._arm_valve_timer(None)
-        self._arm_excess_timer(None)
         if self._exercise_timer is not None:
             self._exercise_timer()
             self._exercise_timer = None
@@ -957,33 +940,29 @@ class HeatingController:
             for room in self.rooms.values()
         ]
         self.winner = select_winner(demands, self.off_temp, self.winner.current)
-        self.excess = self._excess_plan()
-        self.excess_waiting_room = self.winner.room_id if self.excess.waiting else None
-        if self.excess.waiting:
-            # A small room alone would make the boiler fire below its minimum: it waits (#344)
-            demands = [replace(d, heating=False) if d.room_id == self.winner.room_id else d for d in demands]
-            self.winner = select_winner(demands, self.off_temp, self.winner.current)
         if self._valves_closed():
             # Every valve closed for too long: no heat request into a closed circuit (#186)
             demands = [replace(d, heating=False) for d in demands]
             self.winner = Winner(None, WINNER_OFF, self.off_temp, self.winner.current, 0.0)
+        self.excess.update()
         self._exercise_step()
         _LOGGER.debug("Recompute: winner %s target %s", self.winner.name, self.winner.target)
 
         for room in self.rooms.values():
             target = self.effective_target(room)
-            if room.room_id in self.excess.takers:
-                target = max(target, room.warm_temp)  # the valves open for the boiler's excess heat
+            limit = self.excess.limit(room.room_id)
+            if limit is not None and math.isfinite(limit):
+                target = max(target, limit)  # the valves open for the boiler's excess heat
             is_winner = self.winner.room_id == room.room_id
             for trv in room.config.get(CONF_TRVS) or []:
                 if room.bypass:
                     await self._sync_bypass(trv, force)
-                elif self.exercise.room_id == room.room_id:
+                elif self.exercise.room_id == room.room_id or limit == math.inf:
                     await self._sync_open(trv, force)
                 else:
                     await self._sync_trv(trv, target, is_winner, room.buffer, force)
 
-        await self._sync_pumps(demands)
+        await self._sync_pumps([self.excess.with_excess(d) for d in demands])
         # A top-up stopped early by its predicted coast: the heat source gets a lower target,
         # the TRVs keep the room's own (#164)
         cut = self.early_stop(self.winner.room_id)
@@ -1000,57 +979,6 @@ class HeatingController:
         self._update_trv_repair()
         self._sync_remote_temperature(force)
         self._notify()
-
-    # --------------------------------------------- excess heat (#344)
-    def boiler_min_power(self) -> float | None:
-        """The boiler's minimum output in kW as learned or set on the learning page; None while unknown."""
-        if self.learning is None:
-            return None
-        return _float(self.learning.values.get("boiler_min_power", (None, {}))[0])
-
-    def _excess_plan(self) -> ExcessPlan:
-        """Which opted-in rooms take the excess heat, or that the small winner waits; empty when nothing applies."""
-        if not any(room.takes_excess for room in self.rooms.values()) or self.winner.room_id is None:
-            self._excess_wait_since = None
-            self._arm_excess_timer(None)
-            return ExcessPlan()
-        rooms = [
-            ExcessRoom(
-                room.room_id,
-                self.is_heating(room),
-                room.drives,
-                self.effective_target(room),
-                room.warm_temp,
-                room.current,
-                room.emitter_kw,
-                room.takes_excess,
-            )
-            for room in self.rooms.values()
-        ]
-        plan = excess_plan(self.winner.room_id, rooms, self.boiler_min_power())
-        if not plan.waiting:
-            self._excess_wait_since = None
-            self._arm_excess_timer(None)
-            return plan
-        now = _clock()
-        if self._excess_wait_since is None:
-            self._excess_wait_since = now
-            self._arm_excess_timer(60.0 * EXCESS_MAX_WAIT_MIN)  # the wait ends by itself, whatever the sensors do
-        if now - self._excess_wait_since >= 60.0 * EXCESS_MAX_WAIT_MIN or self.winner.delta >= EXCESS_MAX_DELTA:
-            return ExcessPlan()  # waited long enough, or too cold: the room gets its heat
-        return plan
-
-    def _arm_excess_timer(self, seconds: float | None) -> None:
-        if self._excess_timer is not None:
-            self._excess_timer()
-            self._excess_timer = None
-        if seconds is not None:
-            self._excess_timer = async_call_later(self.hass, seconds + 1, self._excess_due)
-
-    @callback
-    def _excess_due(self, _now: Any) -> None:
-        self._excess_timer = None
-        self.request_recompute()
 
     async def _async_flow_tick(self, _now: Any = None) -> None:
         """Every minute: step the PID per room on the last demands and send the request again."""
