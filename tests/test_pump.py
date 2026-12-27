@@ -251,3 +251,11 @@ async def test_form_wants_minutes_or_return_not_both(hass: HomeAssistant, setup)
     assert result["reason"] == "reconfigure_successful"  # 0 is a choice: no overrun
     await hass.async_block_till_done()
     assert entry.subentries[office.subentry_id].data["pump_overrun_minutes"] == 0
+
+
+async def test_room_lists_its_pump_for_the_card(hass: HomeAssistant, setup) -> None:
+    """The card draws the floor pump in the Boiler graph from the room's devices attribute (#443)."""
+    entry, _calls = setup
+    assert hass.states.get("climate.office").attributes["devices"] == {"pump": None}
+    await _pump_on(hass, entry)
+    assert hass.states.get("climate.office").attributes["devices"] == {"pump": PUMP}
