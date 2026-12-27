@@ -94,7 +94,7 @@ export function repeatsReading(sensor, shown) {
 
 /** Does water of the boiler flow through this room now? An unknown valve counts as open, like in the integration. */
 export function waterFlows(devs, b) {
-  if (!(b.heating || b.pumping)) return false;
+  if (b.fault || !(b.heating || b.pumping)) return false;
   if (devs.pump) return devs.pump.on !== false;
   return !devs.trvs.length || devs.trvs.some((t) => t.open !== false);
 }
@@ -106,6 +106,7 @@ const KINDS = {
   "Waits to heat along": "waiting",
   "Calls for heat": "calls",
   Reached: "reached",
+  "No reading": "unread",
   Off: "off",
   Unavailable: "off",
 };
@@ -170,6 +171,7 @@ const NEED_WHY = {
   along: trMark("It warms along while another room drives the boiler."),
   waiting: trMark("Below target, but it never starts the boiler: it waits until another room heats."),
   reached: trMark("Warm enough: it asks for nothing."),
+  unread: trMark("Its temperature is unknown, so it asks for nothing until there is a reading."),
   paused: trMark("While paused it asks for nothing."),
   off: trMark("While off it asks for nothing."),
 };
@@ -214,7 +216,7 @@ function askStep(v) {
 function dryWhy(v, b) {
   if (b.offline) return tr("The boiler's status is unknown.");
   if (b.dhw) return tr("The boiler makes hot water first.");
-  if (!(b.heating || b.pumping)) return tr("The boiler isn't running for the rooms.");
+  if (b.fault || !(b.heating || b.pumping)) return tr("The boiler isn't running for the rooms.");
   return v.devs.pump ? tr("The floor pump is off.") : tr("Every valve in this room is closed.");
 }
 
@@ -244,10 +246,13 @@ export function roomSteps(v, b, water, P) {
 /** The same in one plain paragraph. */
 export function roomStory(v, b, water, P) {
   const now = num(v.a.current_temperature);
-  const names = { room: v.label, now: now === null ? "–" : degrees(now), target: degrees(v.a.temperature) };
-  const out = [
-    v.isOff ? tr("{room} is {now} and off.", names) : tr("{room} is {now} and its target is {target}.", names),
-  ];
+  const names = { room: v.label, now: degrees(now), target: degrees(v.a.temperature) };
+  const off = now === null ? trMark("{room} is off.") : trMark("{room} is {now} and off.");
+  const on =
+    now === null
+      ? trMark("{room} has no temperature reading; its target is {target}.")
+      : trMark("{room} is {now} and its target is {target}.");
+  const out = [tr(v.isOff ? off : on, names)];
   if (!v.isOff) out.push(targetWhy(v.a, P));
   if (v.kind !== "off") out.push(tr(NEED_WHY[v.kind]));
   const ask = v.a.flow && num(v.a.flow.request);
