@@ -33,7 +33,7 @@ export function heatingRole(st, ctx) {
     { when: st.isWinner, role: trMark("Calls for heat"), icon: "mdi:fire" },
   ];
   const own = [
-    { when: st.own === "waiting", role: trMark("Waiting for heat"), icon: "mdi:timer-sand" },
+    { when: st.own === "waiting", role: trMark("Waits to heat along"), icon: "mdi:timer-sand" },
     { when: st.own === "calls_for_heat", role: trMark("Calls for heat"), icon: "mdi:thermometer-chevron-up" },
     // Without a temperature nobody knows whether it is warm enough; the integration then says reached
     { when: noReading(st), role: trMark("No reading"), icon: "mdi:thermometer-off" },

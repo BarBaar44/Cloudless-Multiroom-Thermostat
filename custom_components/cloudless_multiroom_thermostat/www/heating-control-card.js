@@ -5,6 +5,7 @@
 (() => {
   // translations/nl.json
   var nl_default = {
+    "Open the overview": "Open het overzicht",
     "Drives the boiler": "Stuurt de ketel aan",
     "Calls for heat": "Vraagt warmte",
     "Heats along": "Verwarmt mee",
@@ -97,6 +98,7 @@
     "Back to schedule": "Terug naar het schema",
     "Changed by hand until {time}, then {back}": "Met de hand gewijzigd tot {time}, daarna {back}",
     "Scheduling off · you control it": "Schema uit · jij bepaalt",
+    "Warms up when another room heats the boiler": "Warmt op als een andere ruimte de ketel laat stoken",
     "the room setting": "de instelling van de ruimte",
     "Keep this for": "Aanhouden voor",
     "no end: the room keeps this": "geen einde: de ruimte houdt dit aan",
@@ -174,7 +176,7 @@
     Paused: "Gepauzeerd",
     Heating: "Verwarming",
     Pumping: "Pompt",
-    "Waiting for heat": "Wacht op warmte",
+    "Waits to heat along": "Wacht om mee te verwarmen",
     Reached: "Bereikt",
     "Pumping along": "Pompt mee",
     "Heating along": "Verwarmt mee",
@@ -1503,7 +1505,7 @@
       { when: st.isWinner, role: trMark("Calls for heat"), icon: "mdi:fire" }
     ];
     const own = [
-      { when: st.own === "waiting", role: trMark("Waiting for heat"), icon: "mdi:timer-sand" },
+      { when: st.own === "waiting", role: trMark("Waits to heat along"), icon: "mdi:timer-sand" },
       { when: st.own === "calls_for_heat", role: trMark("Calls for heat"), icon: "mdi:thermometer-chevron-up" },
       // Without a temperature nobody knows whether it is warm enough; the integration then says reached
       { when: noReading(st), role: trMark("No reading"), icon: "mdi:thermometer-off" },
@@ -1814,7 +1816,7 @@
       const m = a.manual;
       const own = num(a.manual_change_hours) ?? 3;
       const back = manualBack(m, presetMap(a), isOff, a);
-      const sub = m && m.until ? tr("Changed by hand until {time}, then {back}", { time: this._when(m.until), back }) : tr("Scheduling off · you control it");
+      const sub = m && m.until ? tr("Changed by hand until {time}, then {back}", { time: this._when(m.until), back }) : !isOff && a.drives_heat_source === false ? tr("Warms up when another room heats the boiler") : tr("Scheduling off · you control it");
       const until = (h) => tr("until {time}", { time: laterTime(h) });
       const choices = own > 0 ? [["next_change", hoursText(own), `${tr("the room setting")} · ${until(own)}`]] : [];
       [1, 3].filter((h) => h !== own).forEach((h) => choices.push([String(h), hoursText(h), until(h)]));
@@ -2911,7 +2913,7 @@
       this._rowText(r.refs, st, tr(shown), icon);
       this._rowSchedule(r.refs, st);
       this._rowButtons(r.refs, st);
-      this._rowClasses(r, st, { along: along2, waiting: role === "Waiting for heat" });
+      this._rowClasses(r, st, { along: along2, waiting: role === "Waits to heat along" });
     },
     // Everything a room row shows, worked out from the room's state.
     _rowState(r, room, ctx) {
@@ -2952,7 +2954,7 @@
     },
     _rowSchedule(f, st) {
       const a = st.a;
-      const sched = decisionLine(a) || this._schedLine(a, !st.isOff);
+      const sched = decisionLine(a) || this._schedLine(a, !st.isOff, st.follows);
       f.sched.classList.toggle("show", !!sched);
       f.sched.className = `rsched${sched ? ` show ${sched.cls}` : ""}`;
       f.stext.textContent = sched ? sched.text : "";
@@ -2988,7 +2990,7 @@
       cls.toggle("manual", !!st.a.override || !!st.a.manual);
     },
     // The schedule line under a room's role: { text, icon, cls } or null (a room without schedules).
-    _schedLine(a, on = true) {
+    _schedLine(a, on = true, follows = false) {
       const st = a.schedule_state;
       if (st === void 0) return null;
       const P = presetMap(a);
@@ -3005,16 +3007,20 @@
           icon: "mdi:alert",
           cls: "none"
         };
-      if (st === "off") return this._manualLine(a.manual, on, name);
+      if (st === "off") return this._manualLine(a.manual, on, name, follows);
       if (st === "suspended")
         return { text: tr("Suspended · holds {temp}", { temp: degrees(a.temperature) }), icon: "mdi:pause", cls: "susp" };
       if (a.override) return this._overrideLine(a.override, name);
       if (a.sun_assist) return sunLine(a, name);
       return presetLine(a, P, name);
     },
-    // Scheduling off: the room is the user's, maybe with a change by hand that ends.
-    _manualLine(m, on, name) {
-      if (!m) return { text: tr("Scheduling off · you control it"), icon: "mdi:account-cog-outline", cls: "mine" };
+    // Scheduling off: the room is the user's, maybe with a change by hand that ends. A room that only heats
+    // along can't be warmed by hand alone, so it says what it waits for.
+    _manualLine(m, on, name, follows) {
+      if (!m) {
+        const text2 = follows ? tr("Warms up when another room heats the boiler") : tr("Scheduling off · you control it");
+        return { text: text2, icon: "mdi:account-cog-outline", cls: "mine" };
+      }
       const back = m.restore.on ? m.restore.preset ? name(m.restore.preset) : degrees(m.restore.target) : tr("Off");
       const text = m.until ? on ? tr("Until {time}, then {back}", { time: this._when(m.until), back }) : tr("Off until {time}, then {back}", { time: this._when(m.until), back }) : on ? tr("By hand until you change it") : tr("Off until you change it");
       return { text, icon: "mdi:hand-back-right-outline", cls: "manual" };
@@ -4396,6 +4402,9 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   .row.paused .mode { background: var(--hc-soft); color: var(--hc-heat); opacity: 1; cursor: pointer; }
   .row.unavailable { opacity: .45; }
   /* One room: its Heat/Off sits in the header, the row loses that column. */
+  .gohouse { flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--hc-soft); color: var(--primary-color, #03a9f4); }
+  .gohouse ha-icon { --mdc-icon-size: 18px; }
+  .gohouse[hidden] { display: none; }
   #hmode { display: none; flex: none; }
   .single #hmode { display: flex; }
   .single .rgrid { grid-template-columns: minmax(0,3fr) minmax(56px,2fr) auto; }
@@ -4643,6 +4652,18 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
     getGridOptions() {
       return { columns: 12, min_columns: 6, rows: "auto" };
     }
+    // Another page of Home Assistant, without reloading it.
+    _goto(path) {
+      this._closeDialog();
+      window.history.pushState(null, "", path);
+      const ev = new Event("location-changed", { bubbles: true, composed: true });
+      ev.detail = { replace: false };
+      window.dispatchEvent(ev);
+    }
+    // The button to the overview, while the integration's menu item is there.
+    _houseLink() {
+      this._el.house.hidden = !(this._hass.panels && this._hass.panels["cloudless-overview"]);
+    }
     _build() {
       this.shadowRoot.innerHTML = `
       <style>${STYLE}</style>
@@ -4657,6 +4678,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
             <div class="flowline" id="flowline"><ha-icon id="drop" icon="mdi:water"></ha-icon><span id="flowText"></span></div>
           </div>
           <button class="mode" id="hmode"><ha-icon id="hmicon" icon="mdi:radiator-off"></ha-icon></button>
+          <button class="gohouse" id="house" title="${esc(tr("Open the overview"))}" aria-label="${esc(tr("Open the overview"))}" hidden><ha-icon icon="mdi:home-thermometer-outline"></ha-icon></button>
         </div>
         <div class="pills" id="pills">
           <button class="pill" id="spill"><ha-icon icon="mdi:clock-outline"></ha-icon><span id="spillText">${esc(tr("Schedule"))}</span></button>
@@ -4684,6 +4706,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
         sub: $("sub"),
         flame: $("flame"),
         hmode: $("hmode"),
+        house: $("house"),
         hmicon: $("hmicon"),
         flowline: $("flowline"),
         flowText: $("flowText"),
@@ -4731,6 +4754,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
         () => this._moreInfo(this._flowHead ? this._config.water_flow : this._winnerEntity)
       );
       $("fault").addEventListener("click", () => this._moreInfo(this._config.fault));
+      $("house").addEventListener("click", () => this._goto("/cloudless-overview"));
       $("hmode").addEventListener("click", () => this._single && this._modeTap(this._single));
       $("flowline").addEventListener("click", (ev) => {
         ev.stopPropagation();
@@ -4818,6 +4842,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       const b = this._boilerStatus();
       const w = this._winnerInfo(house);
       this._winnerEntity = w.entity;
+      this._houseLink();
       const h = this._houseStatus(house, b.chDisabled);
       this._el.title.textContent = this._own.title === void 0 ? tr(this._config.title || "") : this._config.title || "";
       this._headline(b, h, w);
@@ -5288,7 +5313,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   var KINDS = {
     "Heating along": "along",
     "Pumping along": "along",
-    "Waiting for heat": "waiting",
+    "Waits to heat along": "waiting",
     "Calls for heat": "calls",
     Reached: "reached",
     "No reading": "unread",
@@ -5834,6 +5859,10 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   .odev .v.warn, .odev .low { color: var(--ov-warn); }
   .odev .low { font-size: 12px; margin-left: 4px; }
   .odev.miss { font-style: italic; color: var(--secondary-text-color); }
+  .osets .odev { padding: 4px 6px; }
+  .odev.oset { width: 100%; margin: 0; border: 0; border-radius: 8px; background: var(--hc-soft); color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+  .odev.oset:hover { box-shadow: inset 0 0 0 1px var(--ov-line); }
+  .odev.oset:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
   .ovalve { width: 54px; height: 6px; border-radius: 3px; background: var(--ov-line); overflow: hidden; }
   .ovalve div { height: 100%; background: var(--hc-fire); }
   .oreq { display: flex; justify-content: space-between; margin-top: 8px; font-size: 12px; color: var(--secondary-text-color); }
@@ -6181,14 +6210,6 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
           this._closeDialog();
         });
       });
-    }
-    // Another page of Home Assistant, without reloading it.
-    _goto(path) {
-      this._closeDialog();
-      window.history.pushState(null, "", path);
-      const ev = new Event("location-changed", { bubbles: true, composed: true });
-      ev.detail = { replace: false };
-      window.dispatchEvent(ev);
     }
     _historyIds(entityId) {
       const d = this._attrs(entityId).devices || {};
@@ -6604,7 +6625,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       };
       const st = this._rowState({ pending: null, timer: null, clear: null, room }, room, ctx);
       const devs = roomDevices(st.a.devices, room.label, hub);
-      const line = decisionLine(st.a) || this._schedLine(st.a, !st.isOff);
+      const line = decisionLine(st.a) || this._schedLine(st.a, !st.isOff, st.follows);
       const badge = badgeOf(st, ctx);
       return {
         entity: room.entity,
@@ -6699,7 +6720,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       <div class="ocols">
         <div><h4>${esc(tr("What happens"))}</h4><div class="ostory">${esc(roomStory(v, b, water, P))}</div>${this._readinessHtml(v)}</div>
         <div><h4>${esc(tr("Devices"))}</h4><div class="odevs">${this._devicesHtml(v)}</div>
-          <h4>${esc(tr("Settings"))}</h4><div class="odevs">${this._settingsHtml(v)}</div></div>
+          <h4>${esc(tr("Settings"))}</h4><div class="odevs osets">${this._settingsHtml(v)}</div></div>
       </div>
       <div class="dbtns">${buttons.join("")}</div>`;
     }
@@ -6711,12 +6732,17 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
         none: tr("no schedule"),
         blocked: tr("can't be read")
       };
-      const row = (icon, label, value) => `<div class="odev"><ha-icon icon="${esc(icon)}"></ha-icon><span class="n">${esc(label)}</span><span class="v">${esc(value)}</span></div>`;
+      const row = (icon, label, value, act) => {
+        const tag = act ? "button" : "div";
+        const attrs = act ? ` id="set-${esc(act)}" data-act="${esc(act)}"` : "";
+        const more = act ? `<ha-icon icon="mdi:chevron-right"></ha-icon>` : "";
+        return `<${esc(tag)} class="odev${act ? " oset" : ""}"${[attrs].join("")}><ha-icon icon="${esc(icon)}"></ha-icon><span class="n">${esc(label)}</span><span class="v">${esc(value)}${[more].join("")}</span></${esc(tag)}>`;
+      };
       const drives = v.a.drives_heat_source === false ? tr("no") : tr("yes");
       const sched = states[v.a.schedule_state];
       return [
-        row("mdi:fire", tr("Drives the heat source"), drives),
-        sched ? row("mdi:calendar-clock", tr("Schedule"), sched) : ""
+        row("mdi:fire", tr("Drives the heat source"), drives, this._isAdmin() ? "edit" : ""),
+        sched ? row("mdi:calendar-clock", tr("Schedule"), sched, editable(this._state(v.entity)) ? "schedule" : "") : ""
       ].join("");
     }
     // Heat pump readiness of this room, with the learning feature on (#288).

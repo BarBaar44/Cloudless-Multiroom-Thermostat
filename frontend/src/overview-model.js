@@ -103,7 +103,7 @@ export function waterFlows(devs, b) {
 const KINDS = {
   "Heating along": "along",
   "Pumping along": "along",
-  "Waiting for heat": "waiting",
+  "Waits to heat along": "waiting",
   "Calls for heat": "calls",
   Reached: "reached",
   "No reading": "unread",

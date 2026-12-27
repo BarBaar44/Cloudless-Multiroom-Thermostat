@@ -119,6 +119,8 @@ With several rooms every room shows its role, and the room the boiler heats for 
 
 <p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-roles.png" alt="Three Cloudless Thermostat Cards: heating with rooms heating along, hot water with a room calling for heat, and everybody away with a window open" width="900"></p>
 
+The house button at the top right opens the [overview card](overview-card.md) full screen. It is there while **Cloudless** is in Home Assistant's left-hand menu.
+
 ### Schedules
 
 Each room gets a schedule line and a thin strip for today in its presets' colours, with a now marker. See [Schedules](schedules.md).
@@ -132,6 +134,7 @@ Each room gets a schedule line and a thin strip for today in its presets' colour
 | Sun assist · Warm waits, checks 08:00 | [Sun assist](sun-assist.md) holds while the sun warms the room |
 | Sleep → Off (not used here) | A preset this room doesn't use means Off |
 | Scheduling off · you control it | The room is yours, as before v2 |
+| Warms up when another room heats the boiler | Scheduling off for a room that only heats along: it never starts the boiler itself |
 | Until 23:00, then Off | Scheduling off with a change by hand: when it ends and what comes back ([Changes by hand](schedules.md#changes-by-hand)) |
 | Suspended · holds 15° | Schedules are suspended for the house |
 | No schedule · holds 15° | The row is hatched, targets are locked, and it offers **Make schedule** (starts with Warm from 07:00 to 22:00 and Eco the rest of the day, every day) and **Scheduling off** |

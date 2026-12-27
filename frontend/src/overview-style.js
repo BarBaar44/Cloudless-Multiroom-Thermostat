@@ -119,6 +119,10 @@ export const OVERVIEW_STYLE = `${STYLE}
   .odev .v.warn, .odev .low { color: var(--ov-warn); }
   .odev .low { font-size: 12px; margin-left: 4px; }
   .odev.miss { font-style: italic; color: var(--secondary-text-color); }
+  .osets .odev { padding: 4px 6px; }
+  .odev.oset { width: 100%; margin: 0; border: 0; border-radius: 8px; background: var(--hc-soft); color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+  .odev.oset:hover { box-shadow: inset 0 0 0 1px var(--ov-line); }
+  .odev.oset:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
   .ovalve { width: 54px; height: 6px; border-radius: 3px; background: var(--ov-line); overflow: hidden; }
   .ovalve div { height: 100%; background: var(--hc-fire); }
   .oreq { display: flex; justify-content: space-between; margin-top: 8px; font-size: 12px; color: var(--secondary-text-color); }
