@@ -1,0 +1,66 @@
+site_name: Cloudless Multiroom Thermostat
+site_url: https://barbaar44.github.io/Cloudless-Multiroom-Thermostat/
+repo_url: https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat
+repo_name: BarBaar44/Cloudless-Multiroom-Thermostat
+edit_uri: edit/main/docs/
+strict: true
+exclude_docs: |
+  README.md
+theme:
+  name: material
+  logo: icon.svg
+  favicon: icon.svg
+  features:
+    - content.action.edit
+    - navigation.footer
+    - navigation.sections
+    - navigation.top
+    - search.highlight
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle: {icon: material/weather-night, name: Switch to dark mode}
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle: {icon: material/weather-sunny, name: Switch to light mode}
+markdown_extensions:
+  - tables
+  - pymdownx.superfences
+  - pymdownx.quotes:
+      callouts: true
+  # Heading anchors like GitHub's, so the same #links work in both places.
+  - toc:
+      permalink: true
+      slugify: !!python/object/apply:pymdownx.slugs.slugify {kwds: {case: lower}}
+nav:
+  - Start:
+      - Home: index.md
+      - Getting started: getting-started.md
+      - How it works: how-it-works.md
+  - Your rooms:
+      - Rooms: rooms.md
+      - Schedules: schedules.md
+      - Away: away.md
+      - Windows: windows.md
+      - Sun assist: sun-assist.md
+  - Dashboard:
+      - Card: card.md
+  - Boiler and hardware:
+      - Hardware: hardware.md
+      - Thermostat requirements: thermostat.md
+      - Boiler notes: boiler-notes.md
+  - Learning:
+      - Learning features: learning.md
+      - Shadow mode: shadow-mode.md
+      - Share your learning data: share-learning-data.md
+  - Help:
+      - Troubleshooting: troubleshooting.md
+      - Upgrading: upgrading.md
+      - Upgrading to v2.0: upgrade-v2.md
+  - Look up:
+      - Reference: reference.md
+  - Contribute:
+      - How this is built: how-we-work.md
+      - Translating: translating.md
+      - Contributing: https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/CONTRIBUTING.md
+      - Test setup: https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/dev/README.md

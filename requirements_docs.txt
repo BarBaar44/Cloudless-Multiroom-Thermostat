@@ -1,0 +1,2 @@
+# Builds the docs website (.github/workflows/docs.yaml). Dependabot keeps it current.
+zensical==0.1.8

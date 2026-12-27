@@ -73,6 +73,6 @@ Each cause has its own repair. It is an error when something needed to heat is i
        custom_components.cloudless_multiroom_thermostat: debug
    ```
 
-3. **Try it in the simulated house.** [`dev/`](../dev/README.md) runs the integration against a simulated house, without touching your heating.
+3. **Try it in the simulated house.** [`dev/`](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/dev/README.md) runs the integration against a simulated house, without touching your heating.
 
 When you open an issue, add the version, the heat source type, what you expected, what happened, and the debug log.

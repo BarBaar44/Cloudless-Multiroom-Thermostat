@@ -18,7 +18,7 @@ What the integration talks to, and the hardware it was built and tested on. Any 
 
 ## OpenTherm hardware for ESPHome
 
-Any of these runs the ESPHome OpenTherm component, so [`thermostat.yaml`](../thermostat.yaml) works on it with your board's pins in `opentherm:`. Only the DIYLess thermostat is tested with this integration; the others use the same component and are listed so you have a choice when one is out of stock.
+Any of these runs the ESPHome OpenTherm component, so [`thermostat.yaml`](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/thermostat.yaml) works on it with your board's pins in `opentherm:`. Only the DIYLess thermostat is tested with this integration; the others use the same component and are listed so you have a choice when one is out of stock.
 
 | Hardware | What you get | Notes |
 |---|---|---|
@@ -33,7 +33,7 @@ Using one of the untested boards? A note in an issue with the pins that worked h
 
 ## ESPHome OpenTherm thermostat (`thermostat.yaml`)
 
-[`thermostat.yaml`](../thermostat.yaml) is the ESPHome config for the DIYLess OpenTherm thermostat, from `opentherm:` on. On a Master OpenTherm Shield or another adapter, set your board's pins in `opentherm:`; the rest stays the same. Building your own config instead: [Thermostat requirements](thermostat.md) lists what each part is for and the minimal YAML. Use it with the **Climate entity** heat source: the integration sets the PID climate's target to the winner's target, and the firmware reads the winner's temperature as its process value.
+[`thermostat.yaml`](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/thermostat.yaml) is the ESPHome config for the DIYLess OpenTherm thermostat, from `opentherm:` on. On a Master OpenTherm Shield or another adapter, set your board's pins in `opentherm:`; the rest stays the same. Building your own config instead: [Thermostat requirements](thermostat.md) lists what each part is for and the minimal YAML. Use it with the **Climate entity** heat source: the integration sets the PID climate's target to the winner's target, and the firmware reads the winner's temperature as its process value.
 
 - **`opentherm:`** OpenTherm master on GPIO 21 (in) and 22 (out), central heating enabled. The hot water enable flag is sent as off; this combi boiler still makes hot water on demand, at the setpoint set on its own panel.
 - **`output:`** `t_set` is the boiler's target flow temperature on a fixed 0 to 100 °C range (`zero_means_zero`, so 0 means boiler off). The PID drives `ch_flow_request`, which writes its output times the flow limit to `t_set`. The limit is the **Central heating max flow temperature** number (default 40 °C), set from Home Assistant without reflashing. Don't rely on the boiler's panel maximum or `auto_max_value` instead: on the ATAG here `auto_max_value` left the range at 0 to 100, and the boiler followed requests up to its own bound of 50 °C with its panel maximum at 40. Point the learning features' **Boiler maximum flow temperature** field at this number.
@@ -52,7 +52,7 @@ The hardware this was built and tested on. None of it is required: any TRV and t
 | Component | Choice | Why |
 |---|---|---|
 | Boiler | Atag E325ec (2015) | Supports OpenTherm out of the box |
-| Thermostat | [DIYLess OpenTherm thermostat](https://diyless.com/product/opentherm-thermostat) with custom ESPHome ([`thermostat.yaml`](../thermostat.yaml)) | Full local control over the PID loop and the OpenTherm bus |
+| Thermostat | [DIYLess OpenTherm thermostat](https://diyless.com/product/opentherm-thermostat) with custom ESPHome ([`thermostat.yaml`](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/thermostat.yaml)) | Full local control over the PID loop and the OpenTherm bus |
 | TRVs | [Sonoff TRVZB](https://sonoff.tech/en-nl/products/sonoff-zigbee-thermostatic-radiator-valve) and [Shelly BLU TRV](https://www.shelly.com/products/shelly-blu-trv-single-pack) | Sonoff where it fits; Shelly where space is tight |
 | Room sensors | Xiaomi/Aqara [LYWSD03MMC](https://www.zigbee2mqtt.io/devices/LYWSD03MMC-z.html), reflashed with Zigbee firmware | Cheap, tiny, battery powered, on the same local Zigbee mesh as the TRVs |
 | Radiator booster fans | Custom "DBE" ESPHome boards ([BarBaar44/ESPHome/DBE](https://github.com/BarBaar44/ESPHome/tree/main/DBE)) | Push air through the radiator fins to get more heat out of the same water temperature |

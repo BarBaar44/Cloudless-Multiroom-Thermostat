@@ -4,7 +4,7 @@ What the integration needs from the thermostat that drives your boiler, what eac
 
 **In one sentence:** for full multi-room control the thermostat must regulate on the integration's **Winning room temperature** and accept the winner's target; everything else on this page makes the learning features work, or makes the heating safer.
 
-**Preferred:** an ESPHome OpenTherm thermostat with [`thermostat.yaml`](../thermostat.yaml). It covers every row below. Two ways to get the hardware:
+**Preferred:** an ESPHome OpenTherm thermostat with [`thermostat.yaml`](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/thermostat.yaml). It covers every row below. Two ways to get the hardware:
 
 - a [DIYLess Master OpenTherm Shield](https://diyless.com/product/master-opentherm-shield) on a WeMos D1 mini ESP32, with your own pins in `opentherm:`;
 - a [DIYLess OpenTherm thermostat](https://diyless.com/product/opentherm-thermostat), ready built. The integration is built and tested on it, but it is not always in stock.
@@ -55,7 +55,7 @@ Any other OpenTherm adapter with an ESP32 works the same way; [OpenTherm hardwar
 
 ## Build your own ESPHome config
 
-For a DIYLess board (or any ESP32 with an OpenTherm adapter) where you keep your own config and add what the integration needs. Every snippet below is an excerpt of [`thermostat.yaml`](../thermostat.yaml), which passes `esphome config` as a whole. Keep the IDs, or change them everywhere they are used.
+For a DIYLess board (or any ESP32 with an OpenTherm adapter) where you keep your own config and add what the integration needs. Every snippet below is an excerpt of [`thermostat.yaml`](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/thermostat.yaml), which passes `esphome config` as a whole. Keep the IDs, or change them everywhere they are used.
 
 ### 1. OpenTherm hub
 
@@ -285,7 +285,7 @@ Which PID decides the flow temperature, and what it starts with, depends on the 
 
 **Flow from the integration (PID per room)** (system settings, off by default, [#82](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/82)) moves the PID into the integration: every room calculates the flow temperature it needs, and the heat source gets the highest request of the rooms that drive it. The thermostat then only passes a flow setpoint to the boiler, so the PID values and their scale are the same whatever thermostat you have. Rooms that heat along only never set the flow. Existing installs keep the firmware PID until you turn it on.
 
-- **ESPHome with `thermostat.yaml`** ([#202](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/202)): flash the current [`thermostat.yaml`](../thermostat.yaml), which adds the number *Central heating flow setpoint* and the switch *Central heating flow setpoint mode*. Point **Flow setpoint** at the number and **Flow setpoint mode** at the switch: the integration turns the mode on at start and off when the heating system stops, so the firmware PID takes over again. The setpoint is capped at the flow limit, and 5 minutes without a new value means 0 (boiler off).
+- **ESPHome with `thermostat.yaml`** ([#202](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/202)): flash the current [`thermostat.yaml`](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/thermostat.yaml), which adds the number *Central heating flow setpoint* and the switch *Central heating flow setpoint mode*. Point **Flow setpoint** at the number and **Flow setpoint mode** at the switch: the integration turns the mode on at start and off when the heating system stops, so the firmware PID takes over again. The setpoint is capped at the flow limit, and 5 minutes without a new value means 0 (boiler off).
 - **DIYLess with its stock firmware** ([#203](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/203)): point **Flow setpoint** at its manual mode climate (the target boiler temperature). It gets heat with the request as its target, or off when no room needs heat. To check on a real DIYLess: we tested this against Home Assistant only.
 - **OpenTherm Gateway** ([#204](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/204)): nothing more to set. The request goes out as the control setpoint override (`opentherm_gw.set_control_setpoint`) of the gateway the heat source belongs to; 0 hands control back to the room thermostat, also when the heating system stops.
 
@@ -481,4 +481,4 @@ Running EMS-ESP with a room thermostat? Try it and tell us how your thermostat f
 
 ---
 
-Related: [Learning features](learning.md), [Cloudless Thermostat Card](card.md), [`thermostat.yaml`](../thermostat.yaml).
+Related: [Learning features](learning.md), [Cloudless Thermostat Card](card.md), [`thermostat.yaml`](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/thermostat.yaml).

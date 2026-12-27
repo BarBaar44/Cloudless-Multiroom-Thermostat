@@ -6,7 +6,7 @@ Cloudless Multiroom Thermostat: a Home Assistant custom integration (Python 3.14
 
 - `custom_components/cloudless_multiroom_thermostat/`: the integration. Pure logic in `logic.py`, `schedule.py`, `decision.py`; learning in `learning/` (`*_core.py` are pure, `runner*.py` run them); HA platforms (`climate.py`, `sensor.py`, ...); `translations/` (en, nl); `manifest.json` (version).
 - `frontend/src/`: the card's sources, ES modules, one per part of the card. The class `HeatingControlCard` is in `card.js`; its other methods live in mixin objects (`rows.js`, `boiler.js`, ...) copied onto it, declared for the type check in `frontend/card-mixins.d.ts`. `npm run build` bundles them into `custom_components/.../www/heating-control-card.js`, the one file the integration serves: never edit that file by hand, rebuild and commit it.
-- `thermostat.yaml`: ESPHome boiler thermostat config. `dev/`: Docker test HA with a simulated house (`dev/README.md`). `docs/`: user docs, one page per topic. `glossary/`: Dutch term list.
+- `thermostat.yaml`: ESPHome boiler thermostat config. `dev/`: Docker test HA with a simulated house (`dev/README.md`). `docs/`: user docs, one page per topic; also the website (`mkdocs.yml`: add a new page to its `nav`; link to files outside `docs/` with a full GitHub address). `glossary/`: Dutch term list.
 - `tests/`: pytest, including closed-loop runs against the simulated house.
 
 ## Commands
@@ -32,6 +32,7 @@ Run from the repo root. Install: `pip install -r requirements_test.txt`, and `cd
 ## Milestones and releases
 
 - Fast, small releases. A feature release (2.X) holds at most 5 issues (each with a PR); a patch (2.X.Y) fewer, fixes only. Check the milestone size before adding an issue.
+- Each feature release has one theme, shown in the milestone title ("v2.8.0 · Expanding the house card"). Put a new issue in the release whose theme fits.
 - When a milestone is full, create the next one (for example 2.3.2 full, new 2.3.3). "Later" is not a dump for unscheduled work; "Waiting for input" is for hardware or tester blockers.
 - Docs- or CI-only issues go in the standing milestone "Repo" (no limit, merged whenever ready, no release slot).
 - Release prep PR "Prepare vX.Y.Z" (branch `release/X.Y.Z`): version in `manifest.json` and the `VERSION` const in `frontend/src/util.js` (then `npm run build`), the merged PRs' "Changelog" texts (and anything under Unreleased) collected into a CHANGELOG section with a short intro, ROADMAP line. Bb merges, tags and publishes himself.

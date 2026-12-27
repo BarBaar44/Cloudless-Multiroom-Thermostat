@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 2.6.0b4
+
+**Last test version of 2.6.0, not for daily use yet.** Make a Home Assistant backup first. To go back, redownload the latest normal version in HACS.
+
+Changes since 2.6.0b3:
+
+- The settings rows in the overview's room window can be clicked.
+- A room that only heats along says what it waits for.
+- The Heating card has a button that opens the overview.
+
 ## 2.6.0b3
 
 **Third test version of 2.6.0, not for daily use yet.** Make a Home Assistant backup first. To go back, redownload the latest normal version in HACS.
@@ -29,6 +39,14 @@ Changes since 2.6.0b1:
 - A new **Cloudless overview** in the left-hand menu: the whole system on one screen, as tiles or as a house, with pipes that show the water's temperature and flow. See [Overview card](docs/overview-card.md). You can switch the menu item off in the integration settings.
 - The Boiler graph shows when a floor heating pump was on.
 - Includes the fix for false "TRV quiet" repairs.
+
+## 2.5.3
+
+A fix for false repairs: healthy TRVs are no longer reported as not working after a few quiet hours. Nothing changes in how your heating works.
+
+- **Fix: healthy TRVs are no longer reported as quiet** ([#483](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/483)). A TRV now counts as quiet after 24 hours instead of 6. Room temperature sensors stay at 6 hours. A dead TRV that does not turn unavailable is therefore reported after a day.
+
+- **Each repair about a broken sensor or device names one cause** ([#483](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/483)). The two general repairs are replaced by one per cause, each with what to do: entities not found, devices unavailable, quiet room sensors and quiet TRVs.
 
 ## 2.5.2
 

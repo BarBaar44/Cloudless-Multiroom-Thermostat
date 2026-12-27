@@ -71,6 +71,8 @@ Set a room to Heat and give it a target above its temperature: it becomes the wi
 
 ## Documentation
 
+Easier to read, with a menu and search: **[the documentation website](https://barbaar44.github.io/Cloudless-Multiroom-Thermostat/)**. It shows the latest stable release.
+
 | Page | What it covers |
 |---|---|
 | [Getting started](docs/getting-started.md) | What you need, install, the heating system settings, your first room |
