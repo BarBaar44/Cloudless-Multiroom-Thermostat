@@ -125,7 +125,7 @@ export const RowsMixin = {
     this._rowText(r.refs, st, tr(shown), icon);
     this._rowSchedule(r.refs, st);
     this._rowButtons(r.refs, st);
-    this._rowClasses(r, st, { along, waiting: role === "Waiting for heat" });
+    this._rowClasses(r, st, { along, waiting: role === "Waits to heat along" });
   },
 
   // Everything a room row shows, worked out from the room's state.
@@ -175,7 +175,7 @@ export const RowsMixin = {
 
   _rowSchedule(f, st) {
     const a = st.a;
-    const sched = decisionLine(a) || this._schedLine(a, !st.isOff);
+    const sched = decisionLine(a) || this._schedLine(a, !st.isOff, st.follows);
     f.sched.classList.toggle("show", !!sched);
     f.sched.className = `rsched${sched ? ` show ${sched.cls}` : ""}`;
     f.stext.textContent = sched ? sched.text : "";
@@ -214,7 +214,7 @@ export const RowsMixin = {
   },
 
   // The schedule line under a room's role: { text, icon, cls } or null (a room without schedules).
-  _schedLine(a, on = true) {
+  _schedLine(a, on = true, follows = false) {
     const st = a.schedule_state;
     if (st === undefined) return null;
     const P = presetMap(a);
@@ -231,7 +231,7 @@ export const RowsMixin = {
         icon: "mdi:alert",
         cls: "none",
       };
-    if (st === "off") return this._manualLine(a.manual, on, name);
+    if (st === "off") return this._manualLine(a.manual, on, name, follows);
     if (st === "suspended")
       return { text: tr("Suspended · holds {temp}", { temp: degrees(a.temperature) }), icon: "mdi:pause", cls: "susp" };
     if (a.override) return this._overrideLine(a.override, name);
@@ -239,9 +239,13 @@ export const RowsMixin = {
     return presetLine(a, P, name);
   },
 
-  // Scheduling off: the room is the user's, maybe with a change by hand that ends.
-  _manualLine(m, on, name) {
-    if (!m) return { text: tr("Scheduling off · you control it"), icon: "mdi:account-cog-outline", cls: "mine" };
+  // Scheduling off: the room is the user's, maybe with a change by hand that ends. A room that only heats
+  // along can't be warmed by hand alone, so it says what it waits for.
+  _manualLine(m, on, name, follows) {
+    if (!m) {
+      const text = follows ? tr("Warms up when another room heats the boiler") : tr("Scheduling off · you control it");
+      return { text, icon: "mdi:account-cog-outline", cls: "mine" };
+    }
     // A change by hand ends and the room goes back to how it was
     // Short enough for a phone row: the hand icon says by hand, the target shows the value
     const back = m.restore.on ? (m.restore.preset ? name(m.restore.preset) : degrees(m.restore.target)) : tr("Off");

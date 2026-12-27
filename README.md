@@ -83,6 +83,7 @@ Easier to read, with a menu and search: **[the documentation website](https://ba
 | [Away](docs/away.md) | What happens when everybody leaves |
 | [Windows](docs/windows.md) | Open window detection per room |
 | [Cloudless Thermostat Card](docs/card.md) | The dashboard card and its options |
+| [Cloudless Overview Card](docs/overview-card.md) | The whole system on one screen, and why each room is heating |
 | [Learning features](docs/learning.md) | Optional features that learn how your house heats |
 | [Share your learning data](docs/share-learning-data.md) | Send anonymized data when something needs improving, step by step |
 | [Hardware](docs/hardware.md) | Heat sources, DIYLess, `thermostat.yaml`, TRVs and sensors |

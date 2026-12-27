@@ -88,3 +88,20 @@ views:
               - entity: sensor.sim_boiler_flow_request
                 name: Requested
             grid_options: {columns: full}
+  # The whole system on one screen (Cloudless Overview Card, #411)
+  - title: Overview
+    path: overview
+    type: panel
+    cards:
+      - type: custom:cloudless-overview-card
+        boiler: binary_sensor.sim_central_heating_active
+        hot_water: binary_sensor.sim_hot_water_active
+        flame: binary_sensor.sim_boiler_flame
+        modulation: sensor.sim_boiler_relative_modulation
+        ch_enabled: switch.sim_ch_enabled
+        flow_temp: sensor.sim_boiler_water_temperature
+        return_temp: sensor.sim_boiler_return_water_temperature
+        flow_setpoint: sensor.sim_boiler_flow_request
+        outdoor: sensor.sim_outdoor_temperature
+        fault: null
+        pressure: null
