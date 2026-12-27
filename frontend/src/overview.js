@@ -205,7 +205,7 @@ export class CloudlessOverviewCard extends HeatingControlCard {
       layout: () => this._switchLayout(),
       areas: () => this._goto("/config/areas/dashboard"),
       edit: () => this._goto(`/config/integrations/integration/${INTEGRATION}`),
-      excess: () => this._goto(`/config/integrations/integration/${INTEGRATION}`),
+      excess: () => this._excessDialog(room),
     };
     acts[name]();
   }
@@ -527,11 +527,12 @@ export class CloudlessOverviewCard extends HeatingControlCard {
     this._views = new Map(rooms.map((r) => [r.entity, this._roomView(r, b, hub)]));
     this._views.forEach((v, id) => {
       const el = this._tiles.get(id);
-      el.className = `otile k-${v.kind}${v.flows ? " flows" : ""}`;
+      el.className = `otile k-${v.kind}${v.flows ? " flows" : ""}${v.a.excess_alert ? " xwarned" : ""}`;
       this._put(el, this._tileHtml(v));
     });
     this._status = b;
     this._drawPipes();
+    this._showAlert();
     this._renderDetail();
   }
 
@@ -753,11 +754,27 @@ export class CloudlessOverviewCard extends HeatingControlCard {
   _tileHtml(v) {
     const id = v.entity.replace(/\W/g, "-");
     const short = v.isOff || v.gap === null ? 0 : Math.max(0, Math.min(1, v.gap / 2)) * 100;
-    return `<div class="oth"><button class="oname" id="name-${esc(id)}">${esc(v.label)}</button><span class="obadge k-${esc(v.kind)}">${esc(v.badge)}</span></div>
+    return `<div class="oth"><button class="oname" id="name-${esc(id)}">${esc(v.label)}</button>${this._alertHtml(v)}<span class="obadge k-${esc(v.kind)}">${esc(v.badge)}</span></div>
       <button class="otemps" id="temp-${esc(id)}" data-act="target" title="${esc(tr("Set the temperature and for how long"))}"><b>${fmt(v.a.current_temperature)}°</b><span>→ ${esc(v.isOff ? tr("Off") : degrees(v.a.temperature))}</span></button>
       <div class="ogap"><div style="width:${fmt(short, 0)}%"></div></div>
       <div class="owhy">${esc(v.line)}</div>
       <div class="odevs">${this._devicesHtml(v, true)}</div>${this._requestHtml(v.a.flow)}`;
+  }
+
+  // Heat this room can't take, and nobody chose yet where it goes (#509): opens that choice.
+  _alertHtml(v) {
+    if (!v.a.excess_alert) return "";
+    const text = tr("Excess heat of {room}: choose where it goes", { room: v.label });
+    return `<button class="xalert" id="alert-${esc(v.entity.replace(/\W/g, "-"))}" data-act="excess" title="${esc(text)}" aria-label="${esc(text)}"><ha-icon icon="mdi:exclamation-thick"></ha-icon></button>`;
+  }
+
+  // Coming from the alert on the other card: the room that has it into view, once.
+  _showAlert() {
+    if (window.location.hash !== "#excess") return;
+    const id = [...this._views.keys()].find((k) => this._views.get(k).a.excess_alert);
+    if (!id) return;
+    window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+    this._tiles.get(id).scrollIntoView?.({ block: "center" });
   }
 
   // With Flow from the integration: the water temperature this room asks for.
@@ -832,6 +849,7 @@ export class CloudlessOverviewCard extends HeatingControlCard {
     const buttons = [
       editable(this._state(v.entity)) ? btnHtml("schedule", tr("Schedule")) : "",
       btnHtml("history", tr("History")),
+      v.a.excess_alert ? btnHtml("excess", tr("Choose rooms"), " xpick") : "",
       this._isAdmin() ? btnHtml("edit", tr("Edit room"), " primary") : "",
     ];
     return `<div class="dhead"><div class="dtitle">${esc(v.label)}</div><span class="obadge k-${esc(v.kind)}">${esc(v.badge)}</span>
@@ -864,14 +882,9 @@ export class CloudlessOverviewCard extends HeatingControlCard {
     const sched = states[v.a.schedule_state];
     return [
       row("mdi:fire", tr("Drives the heat source"), drives, this._isAdmin() ? "edit" : ""),
-      v.a.takes_excess_heat === undefined
+      v.a.excess_alert === undefined
         ? ""
-        : row(
-            "mdi:heat-wave",
-            tr("May take excess heat"),
-            v.a.takes_excess_heat ? tr("yes") : tr("no"),
-            this._isAdmin() ? "excess" : "",
-          ),
+        : row("mdi:heat-wave", tr("Excess heat goes to"), this._excessSummary(v.a), "excess"),
       sched ? row("mdi:calendar-clock", tr("Schedule"), sched, editable(this._state(v.entity)) ? "schedule" : "") : "",
     ].join("");
   }

@@ -617,7 +617,7 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin, ExcessMixin):
     async def _async_tick(self, _now: Any = None) -> None:
         await self._async_episode_tick()
         self._update_early_stop()
-        self.ctl.check_excess()
+        self.ctl.excess.check()
         await self._async_curve_tick()
 
     def early_stop(self, room_id: str | None) -> float:

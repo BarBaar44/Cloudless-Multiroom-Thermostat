@@ -95,7 +95,6 @@ from .const import (
     CONF_SOURCE_CONTROL,
     CONF_SOURCE_ROOM_TEMP,
     CONF_STEP,
-    CONF_TAKES_EXCESS,
     CONF_TEMP_SENSOR,
     CONF_TRV_BY_HAND,
     CONF_TRVS,
@@ -130,7 +129,6 @@ from .const import (
     DEFAULT_OFF_TEMP,
     DEFAULT_SKIP_UNCHANGED,
     DEFAULT_STEP,
-    DEFAULT_TAKES_EXCESS,
     DEFAULT_TRV_BY_HAND,
     DEFAULT_VALVE_DELAY_MIN,
     DEFAULT_VALVE_GUARD,
@@ -945,7 +943,6 @@ ROOM_ADVANCED: dict[Any, Any] = {
             min=0, max=240, step=15, mode=selector.NumberSelectorMode.BOX, unit_of_measurement="min"
         )
     ),
-    vol.Required(CONF_TAKES_EXCESS, default=DEFAULT_TAKES_EXCESS): selector.BooleanSelector(),
 }
 
 

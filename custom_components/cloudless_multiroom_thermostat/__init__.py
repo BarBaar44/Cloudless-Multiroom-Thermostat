@@ -24,7 +24,6 @@ from .const import (
     CONF_INITIAL_SCHEDULE,
     CONF_LEARN_DIYLESS,
     CONF_LEARNING,
-    CONF_TAKES_EXCESS,
     CONF_WARM_TEMP,
     DEFAULT_ECO_TEMP,
     DEFAULT_WARM_TEMP,
@@ -38,10 +37,10 @@ from .const import (
     SERVICE_SET_GUEST_MODE,
     SERVICE_SET_PRESETS,
     SERVICE_SUSPEND_SCHEDULES,
-    SUBENTRY_ROOM,
 )
 from .controller import HeatingController, remote_issue_id
 from .diyless import DiylessTelemetry, diyless_mac
+from .excess import async_remove as async_remove_excess
 from .exercise import ValveExercise
 from .frontend import async_remove_frontend, async_setup_frontend
 from .panel import async_update_panel
@@ -262,18 +261,9 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 def _migrate_excess(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """1.3: excess heat is learned (#509): no radiator output, and every room may take it.
-
-    Unless some room was opted in before: then the choice was made, and it stays.
-    """
-    rooms = [sub for sub in entry.subentries.values() if sub.subentry_type == SUBENTRY_ROOM]
-    chosen = any(sub.data.get(CONF_TAKES_EXCESS) for sub in rooms)
-    for sub in rooms:
-        data = {k: v for k, v in sub.data.items() if k != "emitter_power"}
-        if not chosen:
-            data.pop(CONF_TAKES_EXCESS, None)  # back to the default, on
-        else:
-            data[CONF_TAKES_EXCESS] = bool(data.get(CONF_TAKES_EXCESS))
+    """1.3: excess heat is learned, and where it goes is chosen on the card (#509): both room settings go."""
+    for sub in entry.subentries.values():
+        data = {k: v for k, v in sub.data.items() if k not in ("emitter_power", "takes_excess_heat")}
         if data != sub.data:
             hass.config_entries.async_update_subentry(entry, sub, data=data)
 
@@ -334,6 +324,7 @@ async def _async_load_schedules(hass: HomeAssistant, entry: CMTConfigEntry, cont
     heating: the values then stay with the room until the file can be used.
     """
     await controller.exercise.async_load()
+    await controller.excess.async_load()
     store = ScheduleStore(hass, entry.entry_id)
     controller.schedules = store
     await store.async_load(
@@ -416,9 +407,9 @@ async def async_remove_entry(hass: HomeAssistant, entry: CMTConfigEntry) -> None
     """Remove the system's schedules, and the card's dashboard resource with the last system."""
     await ScheduleStore(hass, entry.entry_id).async_remove()
     await ValveExercise(hass, entry.entry_id).async_remove()
+    await async_remove_excess(hass, entry.entry_id)
     await async_remove_shadow(hass, entry.entry_id)
-    excess_id = f"excess_no_room_{entry.entry_id}"
-    for issue_id in (*issue_ids(entry.entry_id), remote_issue_id(entry.entry_id), excess_id):
+    for issue_id in (*issue_ids(entry.entry_id), remote_issue_id(entry.entry_id)):
         ir.async_delete_issue(hass, DOMAIN, issue_id)
     await async_update_panel(hass)
     if not any(e.entry_id != entry.entry_id for e in hass.config_entries.async_entries(DOMAIN)):

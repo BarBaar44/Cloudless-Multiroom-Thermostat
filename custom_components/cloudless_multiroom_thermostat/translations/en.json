@@ -96,8 +96,7 @@
               "flow_ki": "PID Ki (°C flow per °C per second)",
               "flow_kd": "PID Kd (°C flow per °C/s)",
               "manual_change_hours": "Change by hand lasts",
-              "comfort_fallback_minutes": "Comfort time: start without a model",
-              "takes_excess_heat": "May take excess heat"
+              "comfort_fallback_minutes": "Comfort time: start without a model"
             },
             "data_description": {
               "overshoot_buffer": "Added to the TRV targets only while this room drives the heat source.",
@@ -105,8 +104,7 @@
               "flow_ki": "Empty: the system's PID values (Flow from the integration only).",
               "flow_kd": "Empty: the system's PID values (Flow from the integration only).",
               "manual_change_hours": "Only with scheduling off. A change by hand (card, Home Assistant, an automation) ends after this many hours and the room goes back to how it was before, off included. 0: it lasts until you change it again. Rooms with a schedule end a change at the next schedule change.",
-              "comfort_fallback_minutes": "Only for switch points set to warm by. Until the room has learned how long its warm-up takes (learning features, at least 5 warm-ups in the outdoor band of the day), it starts this many minutes before the switch point. Once learned, the start follows the room's heat-up model.",
-              "takes_excess_heat": "On by default. When the rooms that ask for heat are too small for the boiler, it switches on and off every few minutes. Cloudless learns this from the burner, and then opens this room too up to its warm temperature, and never warmer than the target of the room that drives the boiler. The room's status says so when it happens. Turn off for a room that must never warm up by itself."
+              "comfort_fallback_minutes": "Only for switch points set to warm by. Until the room has learned how long its warm-up takes (learning features, at least 5 warm-ups in the outdoor band of the day), it starts this many minutes before the switch point. Once learned, the start follows the room's heat-up model."
             }
           }
         }
@@ -430,8 +428,7 @@
                 "flow_ki": "PID Ki (°C flow per °C per second)",
                 "flow_kd": "PID Kd (°C flow per °C/s)",
                 "manual_change_hours": "Change by hand lasts",
-                "comfort_fallback_minutes": "Comfort time: start without a model",
-                "takes_excess_heat": "May take excess heat"
+                "comfort_fallback_minutes": "Comfort time: start without a model"
               },
               "data_description": {
                 "overshoot_buffer": "Added to the TRV targets only while this room drives the heat source.",
@@ -439,8 +436,7 @@
                 "flow_ki": "Empty: the system's PID values (Flow from the integration only).",
                 "flow_kd": "Empty: the system's PID values (Flow from the integration only).",
                 "manual_change_hours": "Only with scheduling off. A change by hand (card, Home Assistant, an automation) ends after this many hours and the room goes back to how it was before, off included. 0: it lasts until you change it again. Rooms with a schedule end a change at the next schedule change.",
-                "comfort_fallback_minutes": "Only for switch points set to warm by. Until the room has learned how long its warm-up takes (learning features, at least 5 warm-ups in the outdoor band of the day), it starts this many minutes before the switch point. Once learned, the start follows the room's heat-up model.",
-                "takes_excess_heat": "On by default. When the rooms that ask for heat are too small for the boiler, it switches on and off every few minutes. Cloudless learns this from the burner, and then opens this room too up to its warm temperature, and never warmer than the target of the room that drives the boiler. The room's status says so when it happens. Turn off for a room that must never warm up by itself."
+                "comfort_fallback_minutes": "Only for switch points set to warm by. Until the room has learned how long its warm-up takes (learning features, at least 5 warm-ups in the outdoor band of the day), it starts this many minutes before the switch point. Once learned, the start follows the room's heat-up model."
               }
             }
           }
@@ -470,8 +466,7 @@
                 "flow_ki": "PID Ki (°C flow per °C per second)",
                 "flow_kd": "PID Kd (°C flow per °C/s)",
                 "manual_change_hours": "Change by hand lasts",
-                "comfort_fallback_minutes": "Comfort time: start without a model",
-                "takes_excess_heat": "May take excess heat"
+                "comfort_fallback_minutes": "Comfort time: start without a model"
               },
               "data_description": {
                 "overshoot_buffer": "Added to the TRV targets only while this room drives the heat source.",
@@ -479,8 +474,7 @@
                 "flow_ki": "Empty: the system's PID values (Flow from the integration only).",
                 "flow_kd": "Empty: the system's PID values (Flow from the integration only).",
                 "manual_change_hours": "Only with scheduling off. A change by hand (card, Home Assistant, an automation) ends after this many hours and the room goes back to how it was before, off included. 0: it lasts until you change it again. Rooms with a schedule end a change at the next schedule change.",
-                "comfort_fallback_minutes": "Only for switch points set to warm by. Until the room has learned how long its warm-up takes (learning features, at least 5 warm-ups in the outdoor band of the day), it starts this many minutes before the switch point. Once learned, the start follows the room's heat-up model.",
-                "takes_excess_heat": "On by default. When the rooms that ask for heat are too small for the boiler, it switches on and off every few minutes. Cloudless learns this from the burner, and then opens this room too up to its warm temperature, and never warmer than the target of the room that drives the boiler. The room's status says so when it happens. Turn off for a room that must never warm up by itself."
+                "comfort_fallback_minutes": "Only for switch points set to warm by. Until the room has learned how long its warm-up takes (learning features, at least 5 warm-ups in the outdoor band of the day), it starts this many minutes before the switch point. Once learned, the start follows the room's heat-up model."
               }
             }
           }
@@ -738,7 +732,7 @@
           "learning": "Learning",
           "ready": "Ready",
           "active": "Going to another room",
-          "no_room": "No room can take it"
+          "action_needed": "Choose rooms on the dashboard"
         }
       },
       "shadow_report": {
@@ -881,6 +875,20 @@
         }
       }
     },
+    "set_excess_rooms": {
+      "name": "Set rooms for excess heat",
+      "description": "Choose which rooms take the heat that is too much for this room, so the boiler doesn't keep switching on and off. The choice is remembered.",
+      "fields": {
+        "rooms": {
+          "name": "Rooms",
+          "description": "Per room climate how warm it may get: same (no warmer than the target of the room this action is for), a temperature, or unlimited. Empty: no rooms."
+        },
+        "warn": {
+          "name": "Warn again",
+          "description": "On (default): the dashboard warns when the chosen rooms can't take it all, or when no rooms are chosen. Off: no more warnings for this room."
+        }
+      }
+    },
     "set_guest_mode": {
       "name": "Set guest mode",
       "description": "Treat the house as occupied, whatever presence says, so every room runs its schedule (for visitors Home Assistant doesn't track).",
@@ -982,6 +990,9 @@
     },
     "no_week": {
       "message": "{room} has no schedule to turn on: send a week"
+    },
+    "excess_room": {
+      "message": "{entity} can't take heat that is too much for {room}: choose other rooms of the same heating system, not one that is always open"
     },
     "override_target_or_preset": {
       "message": "Give a temperature or a preset, not both"
@@ -1113,10 +1124,6 @@
       "title": "Heat request of {system} stopped: every valve is closed",
       "description": "Rooms ask for heat, but every TRV has said it is closed for a while: {trvs}. The heat request is stopped so the boiler doesn't fire into a closed circuit, and comes back as soon as a valve opens.\n\nCommon causes: a TRV that fell back to its own sensor (a Sonoff TRVZB does after 2 hours without an external temperature), a stuck valve, or a house where every radiator has a TRV and there is no bypass. One room set to Always open (bypass) keeps a way through."
     },
-    "excess_no_room": {
-      "title": "Boiler of {system} keeps switching on and off",
-      "description": "{rooms} can't take all the heat of the boiler's smallest flame, so the boiler stops and starts every few minutes. Cloudless would open another room for the extra heat, but no room could take it: they are warm enough already, switched off, or not allowed to.\n\nThis costs some gas and wears the boiler, but the rooms still get warm. What can help:\n- turn on May take excess heat for more rooms (room settings, Advanced);\n- give rooms that may take it a higher Warm temperature, or the leading room a higher target: no room gets warmer than either;\n- let small rooms warm up at the same time as a bigger one, in the schedule.\n\nThis message goes away by itself after a day without it."
-    },
     "no_outdoor": {
       "title": "No outdoor temperature in {system}",
       "fix_flow": {
@@ -1140,7 +1147,7 @@
         "step": {
           "init": {
             "title": "Burner flame for {system}",
-            "description": "The learning features are on, but no burner flame sensor is set. Without it, Cloudless can't learn when your boiler short cycles and send its excess heat to another room, and the day's gas can't be split into hot water and heating.\n\nPick the flame sensor below (OpenTherm Gateway, thermostat.yaml and EMS-ESP have one). It goes into the learning settings, where you can change it later.",
+            "description": "The learning features are on, but no burner flame sensor is set. Without it, Cloudless can't see when your boiler short cycles, or send its excess heat to the rooms you choose, and the day's gas can't be split into hot water and heating.\n\nPick the flame sensor below (OpenTherm Gateway, thermostat.yaml and EMS-ESP have one). It goes into the learning settings, where you can change it later.",
             "data": {
               "learn_flame": "Burner flame"
             }

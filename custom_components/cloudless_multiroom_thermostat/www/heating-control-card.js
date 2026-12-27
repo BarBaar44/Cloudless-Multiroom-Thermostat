@@ -570,10 +570,32 @@
     "Still warm · took excess heat until {time}": "Nog warm · kreeg overtollige warmte tot {time}",
     "It asks for nothing itself: it takes heat that would make the boiler switch off.": "De ruimte vraagt zelf niets: ze krijgt warmte waardoor de ketel anders zou uitschakelen.",
     "From {since} to {until} it took heat that was too much for {rooms} alone.": "Van {since} tot {until} kreeg de ruimte warmte die te veel was voor {rooms} alleen.",
-    "The boiler can't burn low enough for {rooms} alone and would keep switching on and off. So since {since} this room takes the extra heat, up to {temp} at most.": "De ketel kan niet laag genoeg branden voor {rooms} alleen en zou steeds aan en uit gaan. Daarom krijgt deze ruimte sinds {since} de overtollige warmte, tot hooguit {temp}.",
-    "May take excess heat": "Mag overtollige warmte opnemen",
-    "Boiler switches on and off · no room for its extra heat": "Ketel gaat aan en uit · geen ruimte voor de overtollige warmte",
-    "The boiler can't burn low enough for this room, and no other room can take the extra heat now: they are warm enough, off, or not allowed to. So the boiler switches on and off more often.": "De ketel kan niet laag genoeg branden voor deze ruimte, en geen andere ruimte kan de overtollige warmte nu opnemen: ze zijn warm genoeg, staan uit, of mogen het niet. Daarom gaat de ketel vaker aan en uit."
+    "Excess heat of {rooms}: choose where it goes": "Overtollige warmte van {rooms}: kies waar die heen gaat",
+    "Excess heat of {room}: choose where it goes": "Overtollige warmte van {room}: kies waar die heen gaat",
+    "not chosen": "niet gekozen",
+    "no room": "geen ruimte",
+    "The rooms you chose can't take all the heat, so the boiler still switches on and off. Choose more rooms or let them get warmer.": "De gekozen ruimtes kunnen niet alle warmte opnemen, dus de ketel gaat nog steeds aan en uit. Kies meer ruimtes of laat ze warmer worden.",
+    "The boiler can't burn low enough for {room} alone, so it can keep switching on and off. Choose the rooms that take the extra heat. They only open when it is needed, and your choice is remembered.": "De ketel kan niet laag genoeg branden voor {room} alleen en kan daardoor steeds aan en uit gaan. Kies de ruimtes die de overtollige warmte opnemen. Ze gaan alleen open als het nodig is, en je keuze wordt onthouden.",
+    "Excess heat of {room}": "Overtollige warmte van {room}",
+    "No other room has a valve that can close.": "Geen andere ruimte heeft een kraan die dicht kan.",
+    "Keep warning me about this room": "Blijf waarschuwen voor deze ruimte",
+    "Off: no more alerts, also when no room is chosen.": "Uit: geen waarschuwingen meer, ook niet als er geen ruimte gekozen is.",
+    "{temp} · off: takes heat only while it is on": "{temp} · uit: neemt alleen warmte op als de ruimte aan staat",
+    "Same as {room} ({temp})": "Gelijk aan {room} ({temp})",
+    "A temperature": "Een temperatuur",
+    "No maximum": "Geen maximum",
+    "Warms to": "Warmt op tot",
+    "Maximum temperature": "Maximumtemperatuur",
+    "This room keeps warming up for as long as {room} asks for heat.": "Deze ruimte blijft opwarmen zolang {room} warmte vraagt.",
+    "The boiler can't burn low enough for this room alone, so it keeps switching on and off. Choose which rooms take the extra heat.": "De ketel kan niet laag genoeg branden voor deze ruimte alleen en gaat daardoor steeds aan en uit. Kies welke ruimtes de overtollige warmte opnemen.",
+    "The boiler can't burn low enough for this room, and the rooms you chose can't take all the extra heat. So the boiler still switches on and off.": "De ketel kan niet laag genoeg branden voor deze ruimte, en de gekozen ruimtes kunnen niet alle overtollige warmte opnemen. Daarom gaat de ketel nog steeds aan en uit.",
+    "The boiler can't burn low enough for {rooms} alone and would keep switching on and off. So since {since} this room takes the extra heat, as you chose, without a maximum.": "De ketel kan niet laag genoeg branden voor {rooms} alleen en zou steeds aan en uit gaan. Daarom krijgt deze ruimte sinds {since} de overtollige warmte, zoals je hebt gekozen, zonder maximum.",
+    "The boiler can't burn low enough for {rooms} alone and would keep switching on and off. So since {since} this room takes the extra heat, as you chose, up to {temp} at most.": "De ketel kan niet laag genoeg branden voor {rooms} alleen en zou steeds aan en uit gaan. Daarom krijgt deze ruimte sinds {since} de overtollige warmte, zoals je hebt gekozen, tot hooguit {temp}.",
+    "Choose rooms": "Ruimtes kiezen",
+    "Excess heat goes to": "Overtollige warmte gaat naar",
+    "Warms up without a maximum · too much heat for {rooms}": "Warmt op zonder maximum · te veel warmte voor {rooms}",
+    "Too small for the boiler · choose rooms for the extra heat": "Te klein voor de ketel · kies ruimtes voor de overtollige warmte",
+    "Too small for the boiler · the chosen rooms can't take it all": "Te klein voor de ketel · de gekozen ruimtes kunnen niet alles opnemen"
   };
 
   // src/i18n.js
@@ -1581,22 +1603,23 @@
       };
     return excessLine(a);
   }
-  var noRoomForExcess = (a) => ((a.decision || {}).adjustments || []).includes("no_room_for_excess_heat");
+  var NO_MAXIMUM = trMark("Warms up without a maximum · too much heat for {rooms}");
   var WARM_AFTER_MS = 3 * 36e5;
   var WARM_ABOVE = 0.5;
+  var alertLine = (alert) => ({
+    text: alert === "choose" ? tr("Too small for the boiler · choose rooms for the extra heat") : tr("Too small for the boiler · the chosen rooms can't take it all"),
+    icon: "mdi:alert-outline",
+    cls: "excess"
+  });
   function excessLine(a) {
-    if (noRoomForExcess(a))
-      return {
-        text: tr("Boiler switches on and off · no room for its extra heat"),
-        icon: "mdi:alert-outline",
-        cls: "excess"
-      };
+    if (a.excess_alert) return alertLine(a.excess_alert);
     const x = a.excess_heat;
     if (!x) return null;
     const line = { icon: "mdi:heat-wave", cls: "excess" };
     if (!x.until) {
       const what = { temp: degrees(x.up_to), rooms: (x.for || []).join(", ") };
-      return { ...line, text: tr("Warms to {temp} · too much heat for {rooms}", what) };
+      const text = num(x.up_to) === null ? NO_MAXIMUM : trMark("Warms to {temp} · too much heat for {rooms}");
+      return { ...line, text: tr(text, what) };
     }
     const above = (num(a.current_temperature) ?? 0) - (num(a.temperature) ?? Infinity);
     if (Date.now() - new Date(x.until).getTime() > WARM_AFTER_MS || above < WARM_ABOVE) return null;
@@ -2071,6 +2094,104 @@
       const ev = new Event("hass-more-info", { bubbles: true, composed: true });
       ev.detail = { entityId };
       this.dispatchEvent(ev);
+    }
+  };
+
+  // src/excess.js
+  var LOWEST = 5;
+  var HIGHEST = 35;
+  var canTake = (a) => {
+    const d = a.devices || {};
+    return !a.bypass && ((d.trvs || []).length > 0 || !!d.pump);
+  };
+  var ExcessMixin = {
+    // The rooms the user should look at: nothing chosen yet, or the chosen rooms can't take it all.
+    _excessAlerts(rooms) {
+      return rooms.filter((r) => this._attrs(r.entity).excess_alert);
+    },
+    // From this card to the overview, which shows the room; without that page straight to the choice.
+    _excessTap() {
+      if (this._hasOverview()) this._goto("/cloudless-overview#excess");
+      else this._excessDialog(this._excessAlerts(this._houseRooms(this._rooms()))[0].entity);
+    },
+    // What is chosen, in a few words, for the room window.
+    _excessSummary(a) {
+      const c = a.excess_choice;
+      if (!c) return tr("not chosen");
+      const names = Object.keys(c.rooms).map((id) => this._attrs(id).friendly_name || id);
+      return names.join(", ") || tr("no room");
+    },
+    _excessDialog(entityId) {
+      const a = this._attrs(entityId);
+      const all = this._houseRooms(this._rooms());
+      const lead = (all.find((r) => r.entity === entityId) || {}).label || a.friendly_name;
+      const target = num(a.effective_target ?? a.temperature) ?? 20;
+      const chosen = a.excess_choice || { rooms: {}, warn: true };
+      const rooms = all.filter((r) => r.entity !== entityId && canTake(this._attrs(r.entity)));
+      const why = a.excess_alert === "not_enough" ? tr(
+        "The rooms you chose can't take all the heat, so the boiler still switches on and off. Choose more rooms or let them get warmer."
+      ) : tr(
+        "The boiler can't burn low enough for {room} alone, so it can keep switching on and off. Choose the rooms that take the extra heat. They only open when it is needed, and your choice is remembered.",
+        { room: lead }
+      );
+      const html = `${this._head(tr("Excess heat of {room}", { room: lead }), "")}
+      <div class="hint">${esc(why)}</div>
+      <div class="xrooms">${rooms.map((r) => this._excessRoomHtml(r, chosen.rooms[r.entity], lead, target)).join("")}</div>
+      ${rooms.length ? "" : `<div class="hint">${esc(tr("No other room has a valve that can close."))}</div>`}
+      <label class="opt"><input type="checkbox" class="xwarn"${chosen.warn ? " checked" : ""}><span><b>${esc(tr("Keep warning me about this room"))}</b>
+        <small>${esc(tr("Off: no more alerts, also when no room is chosen."))}</small></span></label>
+      <div class="dbtns"><button class="btn cancel">${esc(tr("Cancel"))}</button><button class="btn primary save">${esc(tr("Save"))}</button></div>`;
+      this._openDialog(html, (d) => this._wireExcess(d, entityId, !!a.excess_choice));
+    },
+    _excessRoomHtml(r, limit, lead, target) {
+      const s = this._state(r.entity);
+      const now = degrees(this._attrs(r.entity).current_temperature);
+      const own = typeof limit === "number";
+      const kind = own ? "own" : limit || "same";
+      const optHtml = (value, text) => `<option value="${esc(value)}"${value === kind ? " selected" : ""}>${esc(text)}</option>`;
+      const small = s && s.state === "off" ? tr("{temp} · off: takes heat only while it is on", { temp: now }) : now;
+      const options = [
+        optHtml("same", tr("Same as {room} ({temp})", { room: lead, temp: degrees(target) })),
+        optHtml("own", tr("A temperature")),
+        optHtml("unlimited", tr("No maximum"))
+      ];
+      return `<div class="xroom" data-x="${esc(r.entity)}">
+      <label class="opt"><input type="checkbox" class="xon"${limit === void 0 ? "" : " checked"}><span><b>${esc(r.label)}</b><small>${esc(small)}</small></span></label>
+      <div class="xmax"><label><span>${esc(tr("Warms to"))}</span><select>${options.join("")}</select></label>
+        <label class="xown"><input type="text" inputmode="decimal" aria-label="${esc(tr("Maximum temperature"))}" value="${fmt(own ? limit : target)}"><span>°</span></label></div>
+      <div class="hint xhot">${esc(tr("This room keeps warming up for as long as {room} asks for heat.", { room: lead }))}</div>
+    </div>`;
+    },
+    _wireExcess(d, entityId, decided) {
+      const rows = [...d.querySelectorAll(".xroom")].map((el) => ({
+        el,
+        id: el.dataset.x,
+        on: el.querySelector(".xon"),
+        kind: el.querySelector("select"),
+        own: el.querySelector(".xown input")
+      }));
+      const warn = d.querySelector(".xwarn");
+      const save = d.querySelector(".save");
+      const limitOf = (r) => r.kind.value === "own" ? typedTemp(r.own.value) : r.kind.value;
+      const wrong = (v) => v === null || typeof v === "number" && (v < LOWEST || v > HIGHEST);
+      const show = () => {
+        rows.forEach((r) => {
+          r.el.querySelector(".xmax").hidden = !r.on.checked;
+          r.el.querySelector(".xown").hidden = r.kind.value !== "own";
+          r.el.querySelector(".xhot").hidden = !r.on.checked || r.kind.value !== "unlimited";
+        });
+        const picked = rows.filter((r) => r.on.checked);
+        save.disabled = picked.some((r) => wrong(limitOf(r))) || !picked.length && warn.checked && !decided;
+      };
+      d.addEventListener("input", show);
+      d.addEventListener("change", show);
+      d.querySelector(".cancel").addEventListener("click", () => this._closeDialog());
+      save.addEventListener("click", () => {
+        const rooms = Object.fromEntries(rows.filter((r) => r.on.checked).map((r) => [r.id, limitOf(r)]));
+        this._call(INTEGRATION, "set_excess_rooms", { entity_id: entityId, rooms, warn: warn.checked });
+        this._closeDialog();
+      });
+      show();
     }
   };
 
@@ -4450,6 +4571,19 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   .gohouse { flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--hc-soft); color: var(--primary-color, #03a9f4); }
   .gohouse ha-icon { --mdc-icon-size: 18px; }
   .gohouse[hidden] { display: none; }
+  .xalert { flex: none; width: 32px; height: 32px; border-radius: 50%; background: #ffd600; color: #1c1c1c; animation: xblink 1.2s ease-in-out infinite; }
+  .xalert ha-icon { --mdc-icon-size: 20px; }
+  @keyframes xblink { 0%, 55%, 100% { opacity: 1; } 75% { opacity: .15; } }
+  @media (prefers-reduced-motion: reduce) { .xalert { animation: none; } }
+  .xrooms { display: flex; flex-direction: column; gap: 4px; }
+  .xmax { display: flex; align-items: center; gap: 8px; margin: 8px 0 10px 30px; }
+  .xmax label { display: flex; align-items: center; gap: 8px; font-size: 13px; min-width: 0; }
+  .xmax select, .xmax input { min-width: 0; height: 40px; box-sizing: border-box; font: inherit; font-size: 14px; background: var(--hc-soft); color: inherit; border: 1px solid transparent; border-radius: 10px; padding: 0 8px; }
+  .xmax option { background: var(--card-background-color, #1c1c1c); color: var(--primary-text-color); }
+  .xmax input { width: 64px; text-align: right; }
+  .xmax[hidden], .xown[hidden], .xhot[hidden] { display: none; }
+  .xhot { margin: 0 0 10px 30px; }
+  .btn:disabled { opacity: .5; cursor: default; }
   #hmode { display: none; flex: none; }
   .single #hmode { display: flex; }
   .single .rgrid { grid-template-columns: minmax(0,3fr) minmax(56px,2fr) auto; }
@@ -4705,9 +4839,20 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       ev.detail = { replace: false };
       window.dispatchEvent(ev);
     }
-    // The button to the overview, while the integration's menu item is there.
-    _houseLink() {
-      this._el.house.hidden = !(this._hass.panels && this._hass.panels["cloudless-overview"]);
+    // The button to the overview, while the integration's menu item is there. It turns into a blinking
+    // exclamation mark when a room has heat it can't take (#509).
+    _houseLink(house) {
+      const el = this._el.house;
+      const alerts = this._excessAlerts(house).map((r) => r.label);
+      const text = alerts.length ? tr("Excess heat of {rooms}: choose where it goes", { rooms: alerts.join(", ") }) : tr("Open the overview");
+      el.hidden = !alerts.length && !this._hasOverview();
+      el.classList.toggle("xalert", alerts.length > 0);
+      el.firstElementChild.setAttribute("icon", alerts.length ? "mdi:exclamation-thick" : "mdi:home-thermometer-outline");
+      el.title = text;
+      el.setAttribute("aria-label", text);
+    }
+    _hasOverview() {
+      return !!(this._hass.panels && this._hass.panels["cloudless-overview"]);
     }
     _build() {
       this.shadowRoot.innerHTML = `
@@ -4799,7 +4944,10 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
         () => this._moreInfo(this._flowHead ? this._config.water_flow : this._winnerEntity)
       );
       $("fault").addEventListener("click", () => this._moreInfo(this._config.fault));
-      $("house").addEventListener("click", () => this._goto("/cloudless-overview"));
+      $("house").addEventListener(
+        "click",
+        () => this._el.house.classList.contains("xalert") ? this._excessTap() : this._goto("/cloudless-overview")
+      );
       $("hmode").addEventListener("click", () => this._single && this._modeTap(this._single));
       $("flowline").addEventListener("click", (ev) => {
         ev.stopPropagation();
@@ -4887,7 +5035,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       const b = this._boilerStatus();
       const w = this._winnerInfo(house);
       this._winnerEntity = w.entity;
-      this._houseLink();
+      this._houseLink(house);
       const h = this._houseStatus(house, b.chDisabled);
       this._el.title.textContent = this._own.title === void 0 ? tr(this._config.title || "") : this._config.title || "";
       this._headline(b, h, w);
@@ -5148,7 +5296,8 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
     ScheduleEditorMixin,
     ScheduleDragMixin,
     ScheduleListMixin,
-    DialogsMixin
+    DialogsMixin,
+    ExcessMixin
   ]) {
     for (const [key, value] of Object.entries(part)) {
       Object.defineProperty(HeatingControlCard.prototype, key, { value, writable: true, configurable: true });
@@ -5458,12 +5607,17 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       { label: tr("Water in → out"), ...waterStep(v, b, water) }
     ];
   }
+  var ALERTS = {
+    choose: trMark(
+      "The boiler can't burn low enough for this room alone, so it keeps switching on and off. Choose which rooms take the extra heat."
+    ),
+    not_enough: trMark(
+      "The boiler can't burn low enough for this room, and the rooms you chose can't take all the extra heat. So the boiler still switches on and off."
+    )
+  };
   var RECENT_MS = 12 * 36e5;
   function excessStory(a) {
-    if (noRoomForExcess(a))
-      return tr(
-        "The boiler can't burn low enough for this room, and no other room can take the extra heat now: they are warm enough, off, or not allowed to. So the boiler switches on and off more often."
-      );
+    if (a.excess_alert) return tr(ALERTS[a.excess_alert]);
     const x = a.excess_heat;
     if (!x) return "";
     const names = { rooms: (x.for || []).join(", "), temp: degrees(x.up_to), since: hhmm(x.since), until: hhmm(x.until) };
@@ -5471,10 +5625,12 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       if (Date.now() - new Date(x.until).getTime() > RECENT_MS) return "";
       return tr("From {since} to {until} it took heat that was too much for {rooms} alone.", names);
     }
-    return tr(
-      "The boiler can't burn low enough for {rooms} alone and would keep switching on and off. So since {since} this room takes the extra heat, up to {temp} at most.",
-      names
+    const now = num(x.up_to) === null ? trMark(
+      "The boiler can't burn low enough for {rooms} alone and would keep switching on and off. So since {since} this room takes the extra heat, as you chose, without a maximum."
+    ) : trMark(
+      "The boiler can't burn low enough for {rooms} alone and would keep switching on and off. So since {since} this room takes the extra heat, as you chose, up to {temp} at most."
     );
+    return tr(now, names);
   }
   function standing(v) {
     const now = num(v.a.current_temperature);
@@ -5896,12 +6052,14 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   .opid small { font-size: 12px; color: var(--secondary-text-color); }
   .opid input { width: 110px; height: 44px; box-sizing: border-box; font: inherit; font-size: 16px; text-align: right; background: var(--hc-soft); color: inherit; border: 1px solid transparent; border-radius: 10px; padding: 0 10px; }
   .opid input:focus { border-color: var(--hc-accent); outline: none; }
-  .btn:disabled { opacity: .5; cursor: default; }
 
   .orooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 18px; align-items: start; }
   .otile { padding: 12px 14px; border-radius: 14px; background: var(--hc-soft); border: 2px solid transparent; cursor: pointer; min-width: 0; }
   .otile.k-winner { border-color: var(--hc-fire); }
   .otile.k-along, .otile.k-excess { border: 2px dashed var(--ov-along); }
+  .otile.xwarned { box-shadow: 0 0 0 3px #ffd600; }
+  .oth .xalert { margin-left: auto; }
+  .btn.xpick { background: #ffd600; color: #1c1c1c; }
   .otile.k-paused { opacity: .75; }
   .otile.k-off { opacity: .55; }
   .oth { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
@@ -6237,7 +6395,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
         layout: () => this._switchLayout(),
         areas: () => this._goto("/config/areas/dashboard"),
         edit: () => this._goto(`/config/integrations/integration/${INTEGRATION}`),
-        excess: () => this._goto(`/config/integrations/integration/${INTEGRATION}`)
+        excess: () => this._excessDialog(room)
       };
       acts[name]();
     }
@@ -6520,11 +6678,12 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       this._views = new Map(rooms.map((r) => [r.entity, this._roomView(r, b, hub)]));
       this._views.forEach((v, id) => {
         const el = this._tiles.get(id);
-        el.className = `otile k-${v.kind}${v.flows ? " flows" : ""}`;
+        el.className = `otile k-${v.kind}${v.flows ? " flows" : ""}${v.a.excess_alert ? " xwarned" : ""}`;
         this._put(el, this._tileHtml(v));
       });
       this._status = b;
       this._drawPipes();
+      this._showAlert();
       this._renderDetail();
     }
     // --------------------------------------------------------------- layout
@@ -6716,11 +6875,25 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
     _tileHtml(v) {
       const id = v.entity.replace(/\W/g, "-");
       const short = v.isOff || v.gap === null ? 0 : Math.max(0, Math.min(1, v.gap / 2)) * 100;
-      return `<div class="oth"><button class="oname" id="name-${esc(id)}">${esc(v.label)}</button><span class="obadge k-${esc(v.kind)}">${esc(v.badge)}</span></div>
+      return `<div class="oth"><button class="oname" id="name-${esc(id)}">${esc(v.label)}</button>${this._alertHtml(v)}<span class="obadge k-${esc(v.kind)}">${esc(v.badge)}</span></div>
       <button class="otemps" id="temp-${esc(id)}" data-act="target" title="${esc(tr("Set the temperature and for how long"))}"><b>${fmt(v.a.current_temperature)}°</b><span>→ ${esc(v.isOff ? tr("Off") : degrees(v.a.temperature))}</span></button>
       <div class="ogap"><div style="width:${fmt(short, 0)}%"></div></div>
       <div class="owhy">${esc(v.line)}</div>
       <div class="odevs">${this._devicesHtml(v, true)}</div>${this._requestHtml(v.a.flow)}`;
+    }
+    // Heat this room can't take, and nobody chose yet where it goes (#509): opens that choice.
+    _alertHtml(v) {
+      if (!v.a.excess_alert) return "";
+      const text = tr("Excess heat of {room}: choose where it goes", { room: v.label });
+      return `<button class="xalert" id="alert-${esc(v.entity.replace(/\W/g, "-"))}" data-act="excess" title="${esc(text)}" aria-label="${esc(text)}"><ha-icon icon="mdi:exclamation-thick"></ha-icon></button>`;
+    }
+    // Coming from the alert on the other card: the room that has it into view, once.
+    _showAlert() {
+      if (window.location.hash !== "#excess") return;
+      const id = [...this._views.keys()].find((k) => this._views.get(k).a.excess_alert);
+      if (!id) return;
+      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+      this._tiles.get(id).scrollIntoView?.({ block: "center" });
     }
     // With Flow from the integration: the water temperature this room asks for.
     _requestHtml(f) {
@@ -6783,6 +6956,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       const buttons = [
         editable(this._state(v.entity)) ? btnHtml("schedule", tr("Schedule")) : "",
         btnHtml("history", tr("History")),
+        v.a.excess_alert ? btnHtml("excess", tr("Choose rooms"), " xpick") : "",
         this._isAdmin() ? btnHtml("edit", tr("Edit room"), " primary") : ""
       ];
       return `<div class="dhead"><div class="dtitle">${esc(v.label)}</div><span class="obadge k-${esc(v.kind)}">${esc(v.badge)}</span>
@@ -6813,12 +6987,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       const sched = states[v.a.schedule_state];
       return [
         row("mdi:fire", tr("Drives the heat source"), drives, this._isAdmin() ? "edit" : ""),
-        v.a.takes_excess_heat === void 0 ? "" : row(
-          "mdi:heat-wave",
-          tr("May take excess heat"),
-          v.a.takes_excess_heat ? tr("yes") : tr("no"),
-          this._isAdmin() ? "excess" : ""
-        ),
+        v.a.excess_alert === void 0 ? "" : row("mdi:heat-wave", tr("Excess heat goes to"), this._excessSummary(v.a), "excess"),
         sched ? row("mdi:calendar-clock", tr("Schedule"), sched, editable(this._state(v.entity)) ? "schedule" : "") : ""
       ].join("");
     }

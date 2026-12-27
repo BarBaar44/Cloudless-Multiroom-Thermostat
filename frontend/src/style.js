@@ -363,6 +363,19 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   .gohouse { flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--hc-soft); color: var(--primary-color, #03a9f4); }
   .gohouse ha-icon { --mdc-icon-size: 18px; }
   .gohouse[hidden] { display: none; }
+  .xalert { flex: none; width: 32px; height: 32px; border-radius: 50%; background: #ffd600; color: #1c1c1c; animation: xblink 1.2s ease-in-out infinite; }
+  .xalert ha-icon { --mdc-icon-size: 20px; }
+  @keyframes xblink { 0%, 55%, 100% { opacity: 1; } 75% { opacity: .15; } }
+  @media (prefers-reduced-motion: reduce) { .xalert { animation: none; } }
+  .xrooms { display: flex; flex-direction: column; gap: 4px; }
+  .xmax { display: flex; align-items: center; gap: 8px; margin: 8px 0 10px 30px; }
+  .xmax label { display: flex; align-items: center; gap: 8px; font-size: 13px; min-width: 0; }
+  .xmax select, .xmax input { min-width: 0; height: 40px; box-sizing: border-box; font: inherit; font-size: 14px; background: var(--hc-soft); color: inherit; border: 1px solid transparent; border-radius: 10px; padding: 0 8px; }
+  .xmax option { background: var(--card-background-color, #1c1c1c); color: var(--primary-text-color); }
+  .xmax input { width: 64px; text-align: right; }
+  .xmax[hidden], .xown[hidden], .xhot[hidden] { display: none; }
+  .xhot { margin: 0 0 10px 30px; }
+  .btn:disabled { opacity: .5; cursor: default; }
   #hmode { display: none; flex: none; }
   .single #hmode { display: flex; }
   .single .rgrid { grid-template-columns: minmax(0,3fr) minmax(56px,2fr) auto; }

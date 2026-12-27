@@ -104,7 +104,7 @@
         "state": {
           "active": "mdi:radiator",
           "missing_sensors": "mdi:help-circle-outline",
-          "no_room": "mdi:alert-outline"
+          "action_needed": "mdi:alert-outline"
         }
       }
     }
@@ -136,6 +136,9 @@
     },
     "set_override": {
       "service": "mdi:thermometer-lines"
+    },
+    "set_excess_rooms": {
+      "service": "mdi:heat-wave"
     },
     "set_guest_mode": {
       "service": "mdi:account-clock"

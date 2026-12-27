@@ -1,6 +1,6 @@
 import { isBad } from "./boiler-model.js";
 import { tr, trMark } from "./i18n.js";
-import { noRoomForExcess, rowRole } from "./room-model.js";
+import { rowRole } from "./room-model.js";
 import { degrees } from "./schedule-model.js";
 import { INTEGRATION, fmt, hhmm, num } from "./util.js";
 
@@ -245,14 +245,19 @@ export function roomSteps(v, b, water, P) {
   ];
 }
 
+const ALERTS = {
+  choose: trMark(
+    "The boiler can't burn low enough for this room alone, so it keeps switching on and off. Choose which rooms take the extra heat.",
+  ),
+  not_enough: trMark(
+    "The boiler can't burn low enough for this room, and the rooms you chose can't take all the extra heat. So the boiler still switches on and off.",
+  ),
+};
 const RECENT_MS = 12 * 3600000; // how long the room window tells about excess heat afterwards
 
 /** Why a room warms up, or did, on heat it didn't ask for (#509); empty when it didn't. */
 export function excessStory(a) {
-  if (noRoomForExcess(a))
-    return tr(
-      "The boiler can't burn low enough for this room, and no other room can take the extra heat now: they are warm enough, off, or not allowed to. So the boiler switches on and off more often.",
-    );
+  if (a.excess_alert) return tr(ALERTS[a.excess_alert]);
   const x = a.excess_heat;
   if (!x) return "";
   const names = { rooms: (x.for || []).join(", "), temp: degrees(x.up_to), since: hhmm(x.since), until: hhmm(x.until) };
@@ -260,10 +265,15 @@ export function excessStory(a) {
     if (Date.now() - new Date(x.until).getTime() > RECENT_MS) return "";
     return tr("From {since} to {until} it took heat that was too much for {rooms} alone.", names);
   }
-  return tr(
-    "The boiler can't burn low enough for {rooms} alone and would keep switching on and off. So since {since} this room takes the extra heat, up to {temp} at most.",
-    names,
-  );
+  const now =
+    num(x.up_to) === null
+      ? trMark(
+          "The boiler can't burn low enough for {rooms} alone and would keep switching on and off. So since {since} this room takes the extra heat, as you chose, without a maximum.",
+        )
+      : trMark(
+          "The boiler can't burn low enough for {rooms} alone and would keep switching on and off. So since {since} this room takes the extra heat, as you chose, up to {temp} at most.",
+        );
+  return tr(now, names);
 }
 
 // How warm the room is and what its target is.

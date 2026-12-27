@@ -102,27 +102,31 @@ export function decisionLine(a) {
   return excessLine(a);
 }
 
-// The leading room is too small for the boiler, and no other room can take the rest now.
-export const noRoomForExcess = (a) => ((a.decision || {}).adjustments || []).includes("no_room_for_excess_heat");
-
+const NO_MAXIMUM = trMark("Warms up without a maximum · too much heat for {rooms}");
 const WARM_AFTER_MS = 3 * 3600000; // a room stays warm a while after it took excess heat
 const WARM_ABOVE = 0.5; // degrees above its target that raise the question why
+
+// A room that is too small for the boiler, and what the user can do about it (#509).
+const alertLine = (alert) => ({
+  text:
+    alert === "choose"
+      ? tr("Too small for the boiler · choose rooms for the extra heat")
+      : tr("Too small for the boiler · the chosen rooms can't take it all"),
+  icon: "mdi:alert-outline",
+  cls: "excess",
+});
 
 // A room that warms up on heat it didn't ask for says for whom (#509); afterwards, while it is
 // still warmer than its target, that this is where the warmth came from. Null otherwise.
 export function excessLine(a) {
-  if (noRoomForExcess(a))
-    return {
-      text: tr("Boiler switches on and off · no room for its extra heat"),
-      icon: "mdi:alert-outline",
-      cls: "excess",
-    };
+  if (a.excess_alert) return alertLine(a.excess_alert);
   const x = a.excess_heat;
   if (!x) return null;
   const line = { icon: "mdi:heat-wave", cls: "excess" };
   if (!x.until) {
     const what = { temp: degrees(x.up_to), rooms: (x.for || []).join(", ") };
-    return { ...line, text: tr("Warms to {temp} · too much heat for {rooms}", what) };
+    const text = num(x.up_to) === null ? NO_MAXIMUM : trMark("Warms to {temp} · too much heat for {rooms}");
+    return { ...line, text: tr(text, what) };
   }
   const above = (num(a.current_temperature) ?? 0) - (num(a.temperature) ?? Infinity);
   if (Date.now() - new Date(x.until).getTime() > WARM_AFTER_MS || above < WARM_ABOVE) return null;

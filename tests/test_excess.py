@@ -10,18 +10,19 @@ import pytest
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigSubentryData
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import issue_registry as ir
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.cloudless_multiroom_thermostat.const import DOMAIN
+from custom_components.cloudless_multiroom_thermostat.excess import store_key
 from custom_components.cloudless_multiroom_thermostat.learning import store
 from custom_components.cloudless_multiroom_thermostat.learning.excess_core import (
     BurnWatch,
     Reading,
+    alert,
     learned,
     recent,
-    stuck,
-    takers,
     too_small,
 )
 from custom_components.cloudless_multiroom_thermostat.logic import RoomDemand
@@ -137,29 +138,25 @@ def test_old_burns_are_forgotten() -> None:
     assert recent([_burn("a", days_ago=31), _burn("a", days_ago=1)], NOW) == [_burn("a", days_ago=1)]
 
 
-def test_rooms_open_one_at_a_time_until_it_is_enough() -> None:
-    small = [_burn("a")] * 3
-    assert takers([], _set_of("a"), [B, C], (), 40.0) == ()  # nothing learned: nothing opens
-    assert takers(small, _set_of("a"), [B, C], (), 40.0) == (B,)
-    assert takers(small + [_burn("ab")] * 3, _set_of("a"), [B, C], (), 40.0) == (B, C)
-    assert takers(small, _set_of("a"), [], (), 40.0) is None
-    # Even all of them are too little: no room warms up for nothing
-    assert takers(small + [_burn("abc")] * 3, _set_of("a"), [B, C], (), 40.0) is None
-    # The first one got as warm as it may: the next takes over
-    assert takers(small, _set_of("a"), [C], (), 40.0) == (C,)
+def _led(burn: dict[str, Any], **kw: Any) -> dict[str, Any]:
+    return {**burn, "lead": "a", "needed": True, **kw}
 
 
-def test_an_open_room_stays_when_the_request_rises() -> None:
-    small = [_burn("a", request=30.0)] * 3
-    assert takers(small, _set_of("a"), [B], (), 40.0) == ()
-    assert takers(small, _set_of("a"), [B], (B,), 40.0) == (B,)
+def test_without_a_choice_a_room_known_to_be_too_small_is_reported_for_a_day() -> None:
+    assert alert([_led(_burn("a"))] * 2, "a", None, NOW) is None
+    assert alert([_led(_burn("a"))] * 3, "a", None, NOW) == "choose"
+    assert alert([_led(_burn("a"))] * 3, "b", None, NOW) is None  # another room drove the boiler
+    assert alert([_led(_burn("a", days_ago=1.1))] * 3, "a", None, NOW) is None
+    assert alert([_led(_burn("a"))] * 3 + [_burn("a", short=False)] * 2, "a", None, NOW) is None  # enough by now
 
 
-def test_only_repeated_burns_nobody_could_prevent_are_reported() -> None:
-    helpless = {**_burn("a"), "stuck": True}
-    assert stuck([helpless] * 2 + [_burn("a")] * 5, NOW) == []
-    assert stuck([helpless] * 3, NOW) == ["a"]
-    assert stuck([{**_burn("a", days_ago=2), "stuck": True}] * 3, NOW) == []
+def test_after_a_choice_only_repeated_burns_since_then_are_reported() -> None:
+    chosen = (NOW - timedelta(hours=2)).isoformat()
+    helped = _led(_burn("ab"))
+    assert alert([helped] * 2, "a", chosen, NOW) is None
+    assert alert([helped] * 3, "a", chosen, NOW) == "not_enough"
+    assert alert([_led(_burn("ab", days_ago=0.5))] * 5, "a", chosen, NOW) is None  # before the choice
+    assert alert([_led(_burn("ab"), needed=False)] * 5, "a", chosen, NOW) is None  # other rooms: still learning
 
 
 def test_learned_combinations_for_the_sensor() -> None:
@@ -210,13 +207,22 @@ async def _boiler_sim(
     return house, entry
 
 
+async def _choose(hass: HomeAssistant, rooms: dict[str, Any], source: str = "climate.office", **kw: Any) -> None:
+    data = {"entity_id": source, "rooms": rooms, **kw}
+    await hass.services.async_call(DOMAIN, "set_excess_rooms", data, blocking=True)
+
+
+def _attrs(hass: HomeAssistant, room: str) -> dict[str, Any]:
+    return dict(hass.states.get(f"climate.{room}").attributes)
+
+
 async def _starts(house: SimHouse, freezer: FrozenDateTimeFactory, minutes: int) -> int:
     before = house.house.boiler.starts
     await house.run(freezer, minutes)
     return house.house.boiler.starts - before
 
 
-async def test_the_house_learns_and_the_boiler_stops_short_cycling(
+async def test_the_user_chooses_and_the_boiler_stops_short_cycling(
     hass: HomeAssistant,
     fake_devices,  # noqa: F811
     freezer: FrozenDateTimeFactory,
@@ -224,48 +230,140 @@ async def test_the_house_learns_and_the_boiler_stops_short_cycling(
     house, entry = await _boiler_sim(hass, fake_devices, freezer)
     sensor = "sensor.heating_excess_heat"
     assert hass.states.get(sensor).state == "learning"
-    learning_starts = await _starts(house, freezer, 40)
+    assert _attrs(hass, "office")["excess_alert"] is None
+    learning_starts = await _starts(house, freezer, 60)
     assert learning_starts >= 3
 
+    # It knows, says so, and opens nothing by itself
     state = hass.states.get(sensor)
-    assert state.state == "active"
-    assert state.attributes["rooms"] == ["Hallway"]
-    assert state.attributes["for"] == ["Office"]
+    assert (state.state, state.attributes["alerts"], state.attributes["rooms"]) == ("action_needed", ["Office"], [])
     assert ["Office"] in state.attributes["too_small_alone"]
-    assert house.rooms["hallway"].trvs[0].target == 18.0  # its warm temperature
-    hallway = hass.states.get("climate.hallway")
-    assert hallway.attributes["role"] == "takes_excess_heat"
-    assert hallway.attributes["hvac_action"] == "heating"
-    assert hallway.attributes["temperature"] == 14.0  # its own target is left alone
-    assert "takes_excess_heat" in hallway.attributes["decision"]["adjustments"]
-    log = hallway.attributes["excess_heat"]
-    assert (log["for"], log["up_to"], log["until"]) == (["Office"], 18.0, None)
+    assert (_attrs(hass, "office")["excess_alert"], _attrs(hass, "office")["excess_choice"]) == ("choose", None)
+    assert _attrs(hass, "hallway")["excess_alert"] is None
+    assert house.rooms["hallway"].trvs[0].target == 14.0
 
-    assert await _starts(house, freezer, 40) < learning_starts / 2
+    # The chosen room opens, up to the office's target
+    await _choose(hass, {"climate.hallway": "same"})
+    await house.run(freezer, 2)
+    state = hass.states.get(sensor)
+    assert (state.state, state.attributes["rooms"], state.attributes["for"]) == ("active", ["Hallway"], ["Office"])
+    assert _attrs(hass, "office")["excess_alert"] is None
+    assert _attrs(hass, "office")["excess_choice"] == {"rooms": {"climate.hallway": "same"}, "warn": True}
+    assert house.rooms["hallway"].trvs[0].target == 21.0
+    hallway = _attrs(hass, "hallway")
+    assert (hallway["role"], hallway["hvac_action"]) == ("takes_excess_heat", "heating")
+    assert hallway["temperature"] == 14.0  # its own target is left alone
+    assert "takes_excess_heat" in hallway["decision"]["adjustments"]
+    log = hallway["excess_heat"]
+    assert (log["for"], log["up_to"], log["until"]) == (["Office"], 21.0, None)
+    assert await _starts(house, freezer, 60) < learning_starts / 2
+    assert _attrs(hass, "office")["excess_alert"] is None
 
     # The office is off: the hallway closes, and says when that was
     await hass.services.async_call("climate", "turn_off", {"entity_id": "climate.office"}, blocking=True)
     await house.run(freezer, 2)
     assert house.rooms["hallway"].trvs[0].target == 14.0
-    assert hass.states.get("climate.hallway").attributes["excess_heat"]["until"] is not None
+    assert _attrs(hass, "hallway")["excess_heat"]["until"] is not None
     assert hass.states.get(sensor).state == "ready"
 
-    # What it learned survives a restart
+    # What it learned and what was chosen survive a restart: nobody is asked again
     await hass.config_entries.async_reload(entry.entry_id)
     await house.run(freezer, 1)
     assert hass.states.get(sensor).state == "ready"
+    assert _attrs(hass, "office")["excess_choice"]["rooms"] == {"climate.hallway": "same"}
+    await hass.services.async_call("climate", "turn_on", {"entity_id": "climate.office"}, blocking=True)
+    await _set(hass, "climate.office", 21.0)
+    await house.run(freezer, 3)
+    assert hass.states.get(sensor).state == "active"
 
 
-async def test_a_room_with_the_switch_off_and_a_room_that_is_off_stay_closed(
+async def test_a_maximum_of_its_own_and_no_maximum(
     hass: HomeAssistant,
     fake_devices,  # noqa: F811
     freezer: FrozenDateTimeFactory,
 ) -> None:
-    with patch(f"{CTL}.DEFAULT_TAKES_EXCESS", False):
-        house, _ = await _boiler_sim(hass, fake_devices, freezer)
-        await house.run(freezer, 40)
-        assert hass.states.get("sensor.heating_excess_heat").state == "no_room"  # it knows, but may not
-        assert house.rooms["hallway"].trvs[0].target == 14.0
+    house, entry = await _boiler_sim(hass, fake_devices, freezer)
+    await house.run(freezer, 40)
+    trv = house.rooms["hallway"].trvs[0]
+    await _choose(hass, {"climate.hallway": 18.5})
+    await house.run(freezer, 2)
+    assert trv.target == 18.5
+    house.rooms["hallway"].temperature = 18.6
+    await house.run(freezer, 2)
+    assert trv.target == 14.0  # as warm as it may get
+
+    await _choose(hass, {"climate.hallway": "unlimited"})
+    house.rooms["hallway"].temperature = 24.0
+    await house.run(freezer, 2)
+    highest = hass.states.get("climate.trv_hallway").attributes["max_temp"]
+    assert trv.target == highest  # fully open, however warm it is
+    assert _attrs(hass, "hallway")["excess_heat"]["up_to"] is None
+    ctl = entry.runtime_data
+    hallway = next(r for r in ctl.rooms.values() if r.name == "Hallway")
+    demand = RoomDemand(hallway.room_id, "Hallway", True, 14.0, 24.0, True)
+    assert ctl.excess.with_excess(demand).target == 29.0  # a floor pump runs too
+
+
+async def test_told_again_when_the_chosen_rooms_are_not_enough(
+    hass: HomeAssistant,
+    fake_devices,  # noqa: F811
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    house, _ = await _boiler_sim(hass, fake_devices, freezer)
+    await house.run(freezer, 40)
+    await _choose(hass, {"climate.hallway": 16.0})
+    for _ in range(50):
+        house.rooms["hallway"].temperature = 16.5  # full from the start
+        await house.run(freezer, 1)
+    assert _attrs(hass, "office")["excess_alert"] == "not_enough"
+    assert hass.states.get("sensor.heating_excess_heat").state == "action_needed"
+
+    await _choose(hass, {"climate.hallway": 16.0}, warn=False)
+    await hass.async_block_till_done()
+    assert _attrs(hass, "office")["excess_alert"] is None
+
+    # No rooms, and no warnings either: that is a choice too
+    await _choose(hass, {}, warn=False)
+    await house.run(freezer, 2)
+    assert _attrs(hass, "office")["excess_choice"] == {"rooms": {}, "warn": False}
+    assert _attrs(hass, "office")["excess_alert"] is None
+    # No rooms with warnings on: back to undecided
+    await _choose(hass, {})
+    await house.run(freezer, 2)
+    assert (_attrs(hass, "office")["excess_alert"], _attrs(hass, "office")["excess_choice"]) == ("choose", None)
+
+
+async def test_only_other_rooms_that_can_close_may_be_chosen(
+    hass: HomeAssistant,
+    fake_devices,  # noqa: F811
+    freezer: FrozenDateTimeFactory,
+    entity_registry: er.EntityRegistry,
+) -> None:
+    _, entry = await _boiler_sim(hass, fake_devices, freezer)
+    for wrong in ("climate.office", "climate.nowhere", "sensor.heating_excess_heat"):
+        with pytest.raises(ServiceValidationError):
+            await _choose(hass, {wrong: "same"})
+    ctl = entry.runtime_data
+    living = next(r for r in ctl.rooms.values() if r.name == "Living")
+    living.config = {**living.config, "bypass": True}
+    with pytest.raises(ServiceValidationError):
+        await _choose(hass, {"climate.living": "same"})
+    # A chosen room that is gone, or was made always open later, is left out
+    office = next(r for r in ctl.rooms.values() if r.name == "Office")
+    ctl.excess.choices[office.room_id] = {"rooms": {"gone": "same"}, "warn": True, "since": NOW.isoformat()}
+    assert ctl.excess.choice(office.room_id) is None
+    assert not ctl.excess._can_take(living, 30.0, kept=True)
+
+
+async def test_a_chosen_room_that_is_off_stays_closed(
+    hass: HomeAssistant,
+    fake_devices,  # noqa: F811
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    house, _ = await _boiler_sim(hass, fake_devices, freezer)
+    await _choose(hass, {"climate.living": "unlimited"})
+    await house.run(freezer, 40)
+    assert hass.states.get("climate.living").state == "off"
     assert house.rooms["living"].trvs[0].target == 10.0
 
 
@@ -280,7 +378,8 @@ async def test_nothing_happens_without_boiler_sensors(
     state = hass.states.get("sensor.heating_excess_heat")
     assert state.state == "missing_sensors"
     assert state.attributes["missing"] == ["learn_water", "learn_flow_request"]
-    assert entry.runtime_data.excess_takers == ()
+    assert entry.runtime_data.excess.takers == ()
+    assert "excess_alert" not in _attrs(hass, "office")
 
 
 async def test_nobody_home_and_frost_guard_take_nothing(
@@ -289,17 +388,18 @@ async def test_nobody_home_and_frost_guard_take_nothing(
     freezer: FrozenDateTimeFactory,
 ) -> None:
     house, entry = await _boiler_sim(hass, fake_devices, freezer)
+    await _choose(hass, {"climate.hallway": "same"})
     await house.run(freezer, 40)
     ctl = entry.runtime_data
-    assert ctl._plan_excess() != ()
     hallway = next(r for r in ctl.rooms.values() if r.name == "Hallway")
+    assert ctl.excess._plan() == (True, (hallway.room_id,))
     with patch(f"{CTL}.HeatingController.present", False):
-        assert ctl._plan_excess() == ()
+        assert ctl.excess._plan() == (False, ())
     hallway.preset = "off"
-    assert not ctl._can_take(hallway, kept=True)
+    assert not ctl.excess._can_take(hallway, 21.0, kept=True)
     hallway.preset = None
     hallway.config = {**hallway.config, "trvs": []}
-    assert not ctl._can_take(hallway, kept=True)  # no valve to open
+    assert not ctl.excess._can_take(hallway, 21.0, kept=True)  # no valve to open
 
 
 async def test_old_records_are_dropped_from_the_file(hass: HomeAssistant, fake_devices, freezer) -> None:  # noqa: F811
@@ -331,18 +431,12 @@ async def _upgraded(hass: HomeAssistant, office: dict[str, Any], hallway: dict[s
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     assert entry.minor_version == 3
-    return {r.name: {**r.config, "takes": r.takes_excess} for r in entry.runtime_data.rooms.values()}
+    return {r.name: dict(r.config) for r in entry.runtime_data.rooms.values()}
 
 
-async def test_upgrading_turns_it_on_and_drops_the_radiator_output(hass: HomeAssistant) -> None:
-    rooms = await _upgraded(hass, {"takes_excess_heat": False, "emitter_power": 1.0}, {"takes_excess_heat": False})
-    assert all(room["takes"] for room in rooms.values())
-    assert "emitter_power" not in rooms["Office"]
-
-
-async def test_upgrading_keeps_a_choice_made_before(hass: HomeAssistant) -> None:
-    rooms = await _upgraded(hass, {"takes_excess_heat": False}, {"takes_excess_heat": True})
-    assert [name for name, room in rooms.items() if room["takes"]] == ["Hallway"]
+async def test_upgrading_drops_the_old_room_settings(hass: HomeAssistant) -> None:
+    rooms = await _upgraded(hass, {"takes_excess_heat": False, "emitter_power": 1.0}, {"takes_excess_heat": True})
+    assert not any({"takes_excess_heat", "emitter_power"} & set(room) for room in rooms.values())
 
 
 async def test_what_each_heat_source_needs_and_a_floor_pump_runs_too(
@@ -362,90 +456,20 @@ async def test_what_each_heat_source_needs_and_a_floor_pump_runs_too(
         assert runner.excess_missing() == []
         ctl.flow.request = 35.0
         assert runner._asked_flow() == 35.0
-    # A room that takes excess heat counts as asking for its warm temperature: that starts its pump
-    hallway = next(d for d in ctl.rooms.values() if d.name == "Hallway")
-    demand = RoomDemand(hallway.room_id, "Hallway", True, 14.0, 15.0, True)
-    assert ctl.excess_takers == (hallway.room_id,)
-    assert ctl._with_excess(demand).target == 18.0
+        assert not runner.excess_needed(frozenset())
+    with patch.object(type(runner), "_asked_flow", return_value=None):
+        assert not runner.excess_needed(ctl.excess.asking())  # no request yet: too early to tell
 
 
-async def test_never_warmer_than_the_target_of_the_leading_room(
+async def test_removing_the_system_forgets_the_choice(
     hass: HomeAssistant,
     fake_devices,  # noqa: F811
     freezer: FrozenDateTimeFactory,
+    hass_storage: dict[str, Any],
 ) -> None:
-    house, entry = await _boiler_sim(hass, fake_devices, freezer)
-    await house.run(freezer, 40)
-    assert house.rooms["hallway"].trvs[0].target == 18.0  # the office wants 21: its own warm temperature counts
-    house.rooms["office"].heat_rate = 0.0  # keeps asking, so the hallway gets all the time it wants
-    house.rooms["office"].loss_rate = 0.0
-    house.rooms["office"].temperature = 16.8
-    house.rooms["hallway"].temperature = 16.0
-    await _set(hass, "climate.office", 17.0)
-    await house.run(freezer, 5)
-    assert house.rooms["hallway"].trvs[0].target == 17.0
-    assert hass.states.get("climate.hallway").attributes["excess_heat"]["up_to"] == 17.0
-    warmest = 0.0
-    for _ in range(60):
-        await house.run(freezer, 1)
-        warmest = max(warmest, house.temp("hallway"))
-    assert 16.8 <= warmest <= 17.1
-    assert house.rooms["hallway"].trvs[0].target == 14.0  # it got there: closed again
-    assert entry.runtime_data.winner.name == "Office"
-
-
-async def test_a_third_room_takes_over_and_without_one_the_user_is_told(
-    hass: HomeAssistant,
-    fake_devices,  # noqa: F811
-    freezer: FrozenDateTimeFactory,
-    issue_registry: ir.IssueRegistry,
-) -> None:
-    house, entry = await _boiler_sim(hass, fake_devices, freezer)
-    await house.run(freezer, 40)
-    assert house.rooms["hallway"].trvs[0].target == 18.0
-    # The living room is on too, below its warm temperature of 19 but above its own target
-    house.rooms["living"].temperature = 17.0
-    house.rooms["hallway"].temperature = 18.1  # as warm as it may get
-    await _set(hass, "climate.living", 15.0)
-    await house.run(freezer, 2)
-    state = hass.states.get("sensor.heating_excess_heat")
-    assert (state.state, state.attributes["rooms"]) == ("active", ["Living"])
-    assert house.rooms["hallway"].trvs[0].target == 14.0
-
-    # That one is warm as well: nobody is left
-    issue = (DOMAIN, f"excess_no_room_{entry.entry_id}")
-    for _ in range(80):
-        house.rooms["living"].temperature = 19.1
-        house.rooms["hallway"].temperature = 18.1
-        await house.run(freezer, 1)
-    assert hass.states.get("sensor.heating_excess_heat").state == "no_room"
-    office = hass.states.get("climate.office").attributes["decision"]["adjustments"]
-    assert "no_room_for_excess_heat" in office
-    found = issue_registry.async_get_issue(*issue)
-    assert found is not None
-    assert found.translation_placeholders == {"system": "Heating", "rooms": "Office"}
-
-    # A day without it: the message goes
-    await hass.services.async_call("climate", "turn_off", {"entity_id": "climate.office"}, blocking=True)
-    freezer.tick(timedelta(hours=25))
-    await house.run(freezer, 2)
-    assert issue_registry.async_get_issue(*issue) is None
-
-
-async def test_removing_the_system_removes_the_message(
-    hass: HomeAssistant,
-    fake_devices,  # noqa: F811
-    freezer: FrozenDateTimeFactory,
-    issue_registry: ir.IssueRegistry,
-) -> None:
-    house, entry = await _boiler_sim(hass, fake_devices, freezer)
-    runner = entry.runtime_data.learning
-    now = datetime.now(UTC).isoformat()
-    rid = entry.runtime_data.winner.room_id
-    runner.burns = [{"t": now, "rooms": [rid], "request": 40.0, "minutes": 3.0, "short": True, "stuck": True}] * 3
-    await house.run(freezer, 2)
-    issue = (DOMAIN, f"excess_no_room_{entry.entry_id}")
-    assert issue_registry.async_get_issue(*issue) is not None
+    _, entry = await _boiler_sim(hass, fake_devices, freezer)
+    await _choose(hass, {"climate.hallway": "same"})
+    assert store_key(entry.entry_id) in hass_storage
     await hass.config_entries.async_remove(entry.entry_id)
     await hass.async_block_till_done()
-    assert issue_registry.async_get_issue(*issue) is None
+    assert store_key(entry.entry_id) not in hass_storage

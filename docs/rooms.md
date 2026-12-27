@@ -74,30 +74,41 @@ Turn it off for a room that may be heated but must never make the heat source ru
 - shows as **waiting** while it is below target and nothing else needs heat;
 - still has a schedule: it sets what the room heats to while another room heats. The card labels it **Heats along only** in the Week view and the schedule editor.
 
-### May take excess heat
+### Excess heat
 
-A boiler can't burn below its minimum power. When only a small room asks for heat, its radiator can't take that much: the water gets too hot, the boiler stops itself, and a few minutes later it starts again. That is short cycling: it wastes gas and wears the boiler. Opening one more room gives the heat somewhere to go.
+A boiler can't burn below its minimum power. When only a small room asks for heat, its radiator can't take that much: the water gets too hot, the boiler stops itself, and a few minutes later it starts again. That is short cycling: it wastes gas and wears the boiler. Opening one or more other rooms gives the heat somewhere to go.
 
-Cloudless learns by itself when that is needed; you don't fill in radiator sizes. It looks at every burn:
+**Cloudless finds out when that happens; you choose where the heat goes.** It looks at every burn, so you don't fill in radiator sizes:
 
 - **Too small:** the boiler stopped itself within 10 minutes, with the water at least 2 °C above what was asked, while heat was still asked for. After three such burns with the same rooms open (or more rooms), those rooms count as too small together at that water temperature.
 - **Enough:** a burn of 10 minutes or more.
 
-When rooms that are known to be too small ask for heat, Cloudless also opens another room: the one furthest below where it may go, and a next one when that turns out not to be enough. A room that reaches its limit closes, and the next one takes over. When every room it may open together is still too little, it opens none, so no room warms up for nothing.
+Burns are forgotten after 30 days, so a new radiator or boiler is learned again.
 
-**When no room can take the heat**, the boiler keeps switching on and off, and Cloudless says so: at the room that drives the boiler (*Boiler switches on and off · no room for its extra heat*), on the Excess heat sensor (**No room can take it**), and after three such burns within 24 hours in a repair (**Settings > System > Repairs**) with what can help. The room itself still gets warm. The repair goes away after a day without it.
+**Choosing the rooms**
 
-Cloudless forgets burns after 30 days, so a new radiator or boiler is learned again.
+1. The house button on the [card](card.md) turns into a **blinking yellow exclamation mark**. Tap it to open the [overview](overview-card.md). (Without the overview in the left-hand menu, step 3 opens right away.)
+2. The room that is too small has a yellow border and the same exclamation mark. Tap that.
+3. Tick one or more rooms, and choose for each how warm it may get:
+   - **Same as** the room that is too small (the default): it stops at that room's target, and follows it when the target changes;
+   - **A temperature** of your own;
+   - **No maximum**: it keeps warming up for as long as the other room asks for heat, so it can get a lot warmer than you like.
 
-**A room that gets this heat warms up although it didn't ask for it.** It goes up to its own **warm temperature** at most, and never above the target of the room that drives the boiler: with the Office at 17.5° a hallway stops at 17.5°, also when its warm temperature is 18°. (The radiator is still warm when the valve closes, so it can drift a little past that.) Its own target and schedule stay as they are, and it says why:
+Your choice is remembered per room that is too small. From then on the chosen rooms open by themselves, all of them, but only while the rooms that ask for heat are too small together. To change the choice, tap the room in the overview and then **Excess heat goes to**.
+
+**You are warned again** when the chosen rooms can't take it all: three burns within 24 hours that were still too short. Choose more rooms then, or let them get warmer. An alert goes away by itself 24 hours after the last short burn. Turn off **Keep warning me about this room** if you don't want to be told; with no rooms chosen, the boiler then simply keeps switching on and off. The room itself still gets warm.
+
+**A room that takes this heat warms up although it didn't ask for it.** Its own target and schedule stay as they are. Its radiator is still warm when the valve closes, so it can drift a little past its maximum. It says why:
 
 - the card shows **Takes excess heat**, with *Warms to 18° · too much heat for Office*, and for up to three hours afterwards *Still warm · took excess heat until 08:20*;
-- a tap on the room in the [overview](overview-card.md) explains it in full, up to 12 hours afterwards (until Home Assistant restarts);
-- the **Excess heat** sensor of the heating system shows which rooms get heat now, for which rooms, and what was learned.
+- a tap on the room in the overview explains it in full, up to 12 hours afterwards (until Home Assistant restarts);
+- the **Excess heat** sensor of the heating system shows which rooms get heat now, for which rooms, which rooms have an alert, and what was learned.
 
-A room never gets excess heat when it is off, paused, on a preset that means Off, or while everybody is away. To keep a room out of it always, such as a bedroom you like cool, turn off **May take excess heat** in the room's **Advanced** section. It is on by default. (If you had turned it on for some rooms before v2.7, your choice per room is kept.)
+A chosen room doesn't take heat while it is off, paused, on a preset that means Off, or while everybody is away. When several rooms ask at the same time, the rooms chosen for each of them open; a room chosen twice gets the higher maximum.
 
-**What it needs:** the learning features on, with the **Burner flame**, **Flow water temperature** and **Requested flow temperature** sensors. An on/off heat source needs only the flame, and with [Flow from the integration](how-it-works.md) the request is known already. Without them nothing can be learned and no extra room opens; the Excess heat sensor then says **Missing sensors** and lists them. In shadow mode it does nothing.
+**What it needs:** the learning features on, with the **Burner flame**, **Flow water temperature** and **Requested flow temperature** sensors. An on/off heat source needs only the flame, and with [Flow from the integration](how-it-works.md) the request is known already. Without them nothing can be learned and no alert comes; the Excess heat sensor then says **Missing sensors** and lists them. In shadow mode it does nothing.
+
+**Before this version** a room had the settings **Radiator output** and **May take excess heat**. Both are gone; the first alert asks you to choose instead.
 
 ### TRV external temperature inputs
 
@@ -162,7 +173,7 @@ Each room shows its temperature, target, Heat/Off and its **role**:
 | `passenger` | Below target and heating along while another room drives the heat source |
 | `calls_for_heat` | Below target, but the heat source isn't running yet (with an on/off switch: less than the hysteresis below target) |
 | `waiting` | Below target, but it doesn't drive the heat source and nothing else needs heat |
-| `takes_excess_heat` | At or above its target, and warming up on [heat that is too much for the rooms that ask](#may-take-excess-heat) |
+| `takes_excess_heat` | At or above its target, and warming up on [heat that is too much for the rooms that ask](#excess-heat) |
 | `reached` | At or above its target |
 | `paused` | Set to heat but held off by a window, a manual pause or away |
 | `off` | Set to Off |

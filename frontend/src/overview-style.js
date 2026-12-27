@@ -86,12 +86,14 @@ export const OVERVIEW_STYLE = `${STYLE}
   .opid small { font-size: 12px; color: var(--secondary-text-color); }
   .opid input { width: 110px; height: 44px; box-sizing: border-box; font: inherit; font-size: 16px; text-align: right; background: var(--hc-soft); color: inherit; border: 1px solid transparent; border-radius: 10px; padding: 0 10px; }
   .opid input:focus { border-color: var(--hc-accent); outline: none; }
-  .btn:disabled { opacity: .5; cursor: default; }
 
   .orooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 18px; align-items: start; }
   .otile { padding: 12px 14px; border-radius: 14px; background: var(--hc-soft); border: 2px solid transparent; cursor: pointer; min-width: 0; }
   .otile.k-winner { border-color: var(--hc-fire); }
   .otile.k-along, .otile.k-excess { border: 2px dashed var(--ov-along); }
+  .otile.xwarned { box-shadow: 0 0 0 3px #ffd600; }
+  .oth .xalert { margin-left: auto; }
+  .btn.xpick { background: #ffd600; color: #1c1c1c; }
   .otile.k-paused { opacity: .75; }
   .otile.k-off { opacity: .55; }
   .oth { display: flex; justify-content: space-between; align-items: center; gap: 8px; }

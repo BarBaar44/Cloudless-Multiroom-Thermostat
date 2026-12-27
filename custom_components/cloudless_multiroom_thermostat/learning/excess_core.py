@@ -24,11 +24,14 @@ SHORT_BURN_MIN = 10.0  # shorter counts as short cycling, as in the card's Boile
 OVER_REQUEST = 2.0  # degC the water passed the request by when the boiler stopped itself
 SHORT_NEEDED = 3  # short burns before a combination of rooms counts as too small
 RECENT = 12  # the latest burns that say something about a combination
-STUCK_HOURS = 24  # short burns no other room could prevent, this recent, are reported
+ALERT_HOURS = 24  # an alert stays this long after the last short burn
 KEEP_DAYS = 30  # older burns are forgotten, so a changed house is learned again
 SAME_FLOW = 2.5  # degC of requested flow that counts as the same
 
-Burn = dict[str, Any]  # t (ISO), rooms (sorted ids), request (degC, None for on/off), minutes, short
+Burn = dict[
+    str, Any
+]  # t (ISO), rooms (sorted ids), request (degC, None for on/off), minutes, short; kept by the runner: lead (the room
+# that drove the boiler) and needed (these rooms were known to be too small, so the chosen rooms should have helped)
 
 
 @dataclass(frozen=True)
@@ -126,30 +129,21 @@ def too_small(burns: list[Burn], rooms: frozenset[str], request: float | None) -
     return short >= SHORT_NEEDED and short >= 2 * (len(said) - short)
 
 
-def takers(
-    burns: list[Burn], asking: frozenset[str], candidates: list[str], kept: tuple[str, ...], request: float | None
-) -> tuple[str, ...] | None:
-    """The rooms to open besides the asking ones, so the boiler can keep burning; None when no room can help.
+def alert(burns: list[Burn], lead: str, since: str | None, now: datetime) -> str | None:
+    """What to tell the user about the room that drove the boiler in these burns; None when all is well.
 
-    kept are the rooms already open for these same asking rooms: they stay, also
-    when the request changes a little. The next candidates join while the
-    combination is known to be too small. When even all of them are too few,
-    none opens: they would warm up for nothing.
+    since is when the user chose the rooms that take the rest. Without a choice:
+    "choose" when that room short cycled the boiler in the last day and is known to
+    be too small. With one: "not_enough" when that still happened a few times in
+    the last day, after the choice.
     """
-    chosen = list(kept)
-    waiting = [c for c in candidates if c not in kept]
-    while too_small(burns, asking | set(chosen), request):
-        if not waiting:
-            return None
-        chosen.append(waiting.pop(0))
-    return tuple(chosen)
-
-
-def stuck(burns: list[Burn], now: datetime) -> list[str]:
-    """The asking rooms of the last short burn no other room could prevent; empty while those are rare."""
-    since = now - timedelta(hours=STUCK_HOURS)
-    found = [b for b in burns if b.get("stuck") and datetime.fromisoformat(b["t"]) >= since]
-    return list(found[-1]["rooms"]) if len(found) >= SHORT_NEEDED else []
+    day = now - timedelta(hours=ALERT_HOURS)
+    short = [b for b in burns if b["short"] and b.get("lead") == lead and datetime.fromisoformat(b["t"]) >= day]
+    if since is None:
+        return "choose" if short and too_small(burns, frozenset(short[-1]["rooms"]), short[-1]["request"]) else None
+    chosen = datetime.fromisoformat(since)
+    stuck = [b for b in short if b.get("needed") and datetime.fromisoformat(b["t"]) >= chosen]
+    return "not_enough" if len(stuck) >= SHORT_NEEDED else None
 
 
 def learned(burns: list[Burn]) -> list[list[str]]:

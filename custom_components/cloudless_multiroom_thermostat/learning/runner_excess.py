@@ -79,34 +79,30 @@ class ExcessMixin:
                 dhw=self._is_on(CONF_LEARN_DHW),
                 water=self._float(CONF_LEARN_WATER),
                 request=request,
-                rooms=self.ctl.open_rooms(),
+                rooms=self.ctl.excess.open_rooms(),
                 asked=self.ctl.winner.room_id is not None and (self._on_off or request is not None),
                 on_off=self._on_off,
             )
         )
         if burn is None:
             return
-        if burn["short"] and self.ctl.excess_stuck:
-            burn["stuck"] = True  # known to be too small, and no other room could take the heat
+        burn["lead"], burn["needed"] = self.ctl.winner.room_id, self.ctl.excess.needed
         self.burns = [*excess_core.recent(self.burns, dt_util.now()), burn]
         self.hass.async_create_task(self._io(store.append_episode, self.f_excess, burn), f"{DOMAIN} burn record")
         self.ctl.request_recompute()
 
-    def excess_takers(
-        self: LearningRunner, asking: frozenset[str], candidates: list[str], kept: tuple[str, ...]
-    ) -> tuple[str, ...] | None:
-        """The rooms to open along with the asking ones; None when none can help."""
-        if self.excess_missing():
-            return ()
+    def excess_needed(self: LearningRunner, asking: frozenset[str]) -> bool:
+        """The rooms that ask are known to be too small together for the water asked for now."""
+        if not asking or self.excess_missing():
+            return False
         request = self._asked_flow()
         if request is None and not self._on_off:
-            return kept  # no request yet: too early to tell
-        return excess_core.takers(self.burns, asking, candidates, kept, request)
+            return False  # no request yet: too early to tell
+        return excess_core.too_small(self.burns, asking, request)
 
-    def excess_stuck_rooms(self: LearningRunner) -> list[str]:
-        """The names of the rooms that keep short cycling the boiler while no other room can help."""
-        rooms = self.ctl.rooms
-        return [rooms[r].name for r in excess_core.stuck(self.burns, dt_util.now()) if r in rooms]
+    def excess_alert(self: LearningRunner, lead: str, since: str | None) -> str | None:
+        """What to tell the user about this room (excess_core.alert)."""
+        return None if self.excess_missing() else excess_core.alert(self.burns, lead, since, dt_util.now())
 
     def excess_attributes(self: LearningRunner) -> dict[str, Any]:
         """What was learned, for the sensor."""

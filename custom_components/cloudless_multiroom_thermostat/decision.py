@@ -178,10 +178,12 @@ def _adjustments(ctl: HeatingController, room: Room) -> list[str]:
     """What changes the target on its way to the TRVs and the heat source, or who counts."""
     out = ["shadow"] if ctl.shadow is not None else []  # what it would do; nothing is sent (#282)
     if ctl.winner.room_id == room.room_id:
-        out.extend(_leading(ctl, room))
+        out.append("winner")
+        if room.buffer:
+            out.append("overshoot_buffer")
     if not room.drives:
         out.append("heats_along")
-    if room.room_id in ctl.excess_takers:
+    if room.room_id in ctl.excess.takers:
         out.append("takes_excess_heat")  # its valves open for the heat the asking rooms can't take (#509)
     if ctl.early_stop(room.room_id):
         out.append("early_stop")
@@ -193,16 +195,6 @@ def _adjustments(ctl: HeatingController, room: Room) -> list[str]:
         out.append("guest_mode")
     if not ctl.present and ctl.scheduler.keeps_when_away(room):
         out.append("kept_when_away")
-    return out
-
-
-def _leading(ctl: HeatingController, room: Room) -> list[str]:
-    """What only the room that drives the heat source has."""
-    out = ["winner"]
-    if room.buffer:
-        out.append("overshoot_buffer")
-    if ctl.excess_stuck:
-        out.append("no_room_for_excess_heat")  # too small for the boiler, and no other room can take the rest
     return out
 
 

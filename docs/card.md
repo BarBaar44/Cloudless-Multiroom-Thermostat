@@ -119,7 +119,7 @@ With several rooms every room shows its role, and the room the boiler heats for 
 
 <p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-roles.png" alt="Three Cloudless Thermostat Cards: heating with rooms heating along, hot water with a room calling for heat, and everybody away with a window open" width="900"></p>
 
-The house button at the top right opens the [overview card](overview-card.md) full screen. It is there while **Cloudless** is in Home Assistant's left-hand menu.
+The house button at the top right opens the [overview card](overview-card.md) full screen. It is there while **Cloudless** is in Home Assistant's left-hand menu. It turns into a blinking yellow exclamation mark when a room gets more heat from the boiler than it can take: tap it and [choose where that heat goes](rooms.md#excess-heat).
 
 ### Schedules
 
@@ -135,8 +135,10 @@ Each room gets a schedule line and a thin strip for today in its presets' colour
 | Sleep → Off (not used here) | A preset this room doesn't use means Off |
 | Scheduling off · you control it | The room is yours, as before v2 |
 | Warms up when another room heats the boiler | Scheduling off for a room that only heats along: it never starts the boiler itself |
-| Warms to 18° · too much heat for Office | The Office alone can't take the boiler's smallest flame, so this room takes the rest, up to its warm temperature and never above the Office's target ([excess heat](rooms.md#may-take-excess-heat)) |
-| Boiler switches on and off · no room for its extra heat | This room is too small for the boiler and no other room can take the rest now ([what can help](rooms.md#may-take-excess-heat)) |
+| Warms to 18° · too much heat for Office | The Office alone can't take the boiler's smallest flame, so this room takes the rest, up to the maximum you chose ([excess heat](rooms.md#excess-heat)) |
+| Warms up without a maximum · too much heat for Office | The same, with **No maximum** chosen |
+| Too small for the boiler · choose rooms for the extra heat | The boiler keeps switching on and off for this room. Tap the yellow exclamation mark to [choose where the heat goes](rooms.md#excess-heat) |
+| Too small for the boiler · the chosen rooms can't take it all | You chose rooms, but the boiler still switches on and off: choose more, or let them get warmer |
 | Still warm · took excess heat until 08:20 | Why the room is above its target, up to three hours afterwards |
 | Until 23:00, then Off | Scheduling off with a change by hand: when it ends and what comes back ([Changes by hand](schedules.md#changes-by-hand)) |
 | Suspended · holds 15° | Schedules are suspended for the house |

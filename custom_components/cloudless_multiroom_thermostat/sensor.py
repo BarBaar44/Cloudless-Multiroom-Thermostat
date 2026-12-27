@@ -153,7 +153,7 @@ class ExcessHeatSensor(_SystemSensor):
     """Excess heat (#509): learning, ready, or which rooms take it now and for whom."""
 
     _attr_device_class = SensorDeviceClass.ENUM
-    _attr_options = ["missing_sensors", "learning", "ready", "active", "no_room"]
+    _attr_options = ["missing_sensors", "learning", "action_needed", "active", "ready"]
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     def __init__(self, controller: HeatingController) -> None:
@@ -161,15 +161,16 @@ class ExcessHeatSensor(_SystemSensor):
 
     @property
     def native_value(self) -> str:
-        return self._controller.excess_state()
+        return self._controller.excess.state()
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         ctl = self._controller
-        takers = ctl.excess_takers
+        takers = ctl.excess.takers
         return {
             "rooms": [ctl.rooms[r].name for r in takers],
-            "for": ctl.excess_log[takers[0]]["for"] if takers else [],
+            "for": ctl.excess.log[takers[0]]["for"] if takers else [],
+            "alerts": ctl.excess.alerts(),
             **ctl.learning.excess_attributes(),
         }
 
