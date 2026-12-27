@@ -1,0 +1,130 @@
+# Architecture
+
+What each part of the integration does and why it is shaped that way. For contributors; [How it works](how-it-works.md) explains the same ideas for users.
+
+All paths are under `custom_components/cloudless_multiroom_thermostat/` unless they say otherwise.
+
+## Overview
+
+```mermaid
+flowchart LR
+  sensors["Room sensors, windows,<br>presence, TRV reports"] --> controller
+  scheduler["Scheduler<br>(week, overrides, sun, comfort)"] -->|room target| controller
+  card["Card"] -->|"room climates,<br>integration actions"| scheduler
+  controller["Controller<br>(winner, recompute)"] --> trvs["TRVs and room pumps"]
+  controller --> source["Heat source<br>(relay, climate, OTGW)"]
+  controller --> flow["Flow from the integration<br>(PID per room)"] --> source
+  controller --> learning["Learning<br>(observes)"]
+  learning -.->|only when opted in| source
+```
+
+A **recompute** is the heart of it. Any input that changes asks for one (debounced): the controller picks the room that drives the boiler, then brings every TRV, pump and the heat source in line. It works from the current state of everything, not from the event that triggered it, so a missed or repeated event does no lasting harm.
+
+## Core
+
+**`__init__.py`** sets up one controller per config entry, loads the schedules, starts the optional parts and registers the actions. Schedules load before the entities are created. Optional parts start last and may fail without taking the heating with them. A settings change reloads the whole entry; PID gains written by the advice are the exception.
+
+**`controller.py`** owns the rooms, listens to sensors and drives the devices. Its writes, and those of `flow.py`, each pass through one method, where shadow mode records them instead of sending them. A room is held off with the off temperature, never with the TRV's off mode, because a TRV that is off ignores every setpoint.
+
+**`logic.py`** holds the decisions that need no Home Assistant: winner selection, on/off hysteresis, pumps, TRV targets, excess heat. Kept pure so they can be tested on their own. One winner, because a boiler has one flow temperature; other rooms heat along through their own valves.
+
+**`decision.py`** answers "why does this room have this target". It is derived from the same state as the target, in the same order, and stores nothing, so it cannot drift from what really happens.
+
+**`climate.py`** is the room climate: the single source of truth for what a room wants, restored after a restart. It stays available when its sensor is gone; the room then has no temperature and cannot win.
+
+**`sensor.py`, `binary_sensor.py`, `switch.py`, `button.py`, `event.py`, `entity.py`** expose the controller's state as entities. They hold no logic of their own. Learning results are events and sensors, so users build their own notifications.
+
+## Scheduling
+
+**`schedule.py`** is the data model (presets, weeks, overrides) as pure functions on plain dicts. Everything is keyed on the room id, never the name, so renaming a room loses nothing.
+
+**`schedule_store.py`** keeps that data in a Home Assistant store and not in the config entry, because editing a schedule must never reload the system.
+
+**`scheduler.py`** applies it. It only sets a room's target and preset; away, windows and pauses still act on top, in the controller. If the schedule file cannot be used, rooms hold the temperature without schedule.
+
+**`sun.py`** lets a sunny morning replace a warm-up. It checks once, and an unreadable forecast means heating as scheduled.
+
+**`comfort.py`** starts a "warm by" switch point early, using the room's learned warm-up. Without a model it can trust it uses a fixed lead time and says so.
+
+## Heat source
+
+The controller writes the heat source directly; there is no adapter class per type. A relay is switched with hysteresis. A climate entity or OpenTherm Gateway gets the winner's target.
+
+**`flow.py`** (Flow from the integration) runs a PID per room whose output is a water temperature, and sends the highest request. It exists so ESPHome, stock DIYLess and the OpenTherm Gateway all work without your own automation, with one scale for the gains. The request is repeated every minute so a thermostat with a timeout keeps receiving it. When the system unloads it is set to 0 and control is handed back.
+
+**`diyless.py`** reads boiler telemetry from a DIYLess thermostat over MQTT.
+
+**`thermostat.yaml`** (repository root) is the ESPHome boiler thermostat. Its fail safe lives in the firmware, because it has to work when Home Assistant does not: after 5 minutes without a flow setpoint the flow is 0, and after 5 minutes without an API connection the room temperature becomes unknown, which stops the PID. Stock DIYLess and the OpenTherm Gateway have whatever their own firmware does.
+
+## Valves and TRVs
+
+**`valves.py`** stops the heat request when every valve has been closed for a while, so the boiler never fires into a closed circuit. A TRV that cannot say counts as open: an unknown never stops the heating.
+
+**`exercise.py`** moves valves and pumps about once a week against limescale. It changes only what the TRV gets, not the room's target, so the boiler does not fire for it.
+
+**`trv_check.py`** sorts TRV reports into confirmed, late, clamped, changed by a person, or not confirmed. Battery TRVs answer late and twice; without this a stale report would look like someone turning the knob.
+
+## Setup and help
+
+**`config_flow.py`** creates the system, its settings pages and the rooms (subentries). **`features.py`** makes everything beyond heat source, rooms and schedules a switch; off means no settings page, no entities, no card section, while the values are kept.
+
+**`discovery.py`** suggests values for those forms, only when exactly one entity fits, and the user still confirms. **`const.py`** holds keys and defaults, **`util.py`** small helpers.
+
+**`missing.py`** and **`repairs.py`** report what is missing or silent once it matters, instead of demanding every optional sensor up front.
+
+**`shadow.py`** and **`shadow_core.py`** run the full logic next to your current heating, record what would have been written and compare, so you can judge the integration before it touches anything.
+
+**`diagnostics.py`** is the settings and live state in one download. It holds no secrets, and only the sizes of the learning files.
+
+## Learning (`learning/`)
+
+The rule: it observes. It changes the heating only through features you opt into (applying PID advice, the heating curve, early stop, comfort times, excess heat), and a failure in it must never block heating.
+
+Files named `*_core.py`, plus `autotune.py`, `curve_apply.py`, `progress.py` and `records.py`, are pure Python. **`runner.py`** and `runner_*.py` connect them to Home Assistant: sampling, files, events. The split is what makes the maths testable against a simulated house.
+
+| Module | What it learns or does | Why, or the constraint |
+|---|---|---|
+| `tuner_core` | judges each warm-up, gives PID advice | learns from daily heating, no calibration run |
+| `autotune` | applies the advice | one value at a time, reverts what did not help |
+| `heatup_core` | how fast each room warms up | predicts each warm-up before adding it, so the model has to prove itself |
+| `hold_core` | how far a room coasts after the flame stops | PID gains cannot reach overshoot that happens after the burn |
+| `curve_core`, `curve_apply` | the water temperature the house needs per outdoor band | your own value for a band wins |
+| `night_core` | night cooldown and the morning prediction | observe only |
+| `gas_core` | heating gas per degree-day, hot water split off | raw gas use mostly shows the weather |
+| `readiness_core` | is each room warm with 35 to 45 °C water | a heat pump question, answered from the curve data |
+| `progress` | how far each feature is from proven | thresholds match [Learning features](learning.md) |
+| `export` | anonymized copy of the data | nothing is ever sent; the user shares it or not |
+
+## Card and menu item
+
+The card's sources are in `frontend/src/` (repository root), bundled into one file in `www/`. **`frontend.py`** serves it and registers it as a dashboard resource, so it needs no separate install; **`panel.py`** adds the full screen menu item. Neither may block the heating.
+
+The card holds no heating logic. It changes rooms through their climate entities and the integration's actions, so automations can do the same. One exception: an admin can edit the boiler thermostat's PID numbers from the overview.
+
+## Data on disk
+
+| Data | Where | Version | If it cannot be read |
+|---|---|---|---|
+| Settings and rooms | the config entry | 1.2, migrated on load | a newer major version is refused |
+| Schedules, presets, overrides | `.storage/cloudless_multiroom_thermostat.schedule.<entry>` | 1; backup before each migration | left untouched, scheduling stops, rooms hold the temperature without schedule |
+| Valve exercise, shadow report | their own stores in `.storage/` | see `exercise.py`, `shadow.py` | |
+| Learning records | `cloudless_multiroom_thermostat/<entry>/*.jsonl` | per record: warm-ups 3 (4 with flow control), heating curve 2, others 1 | a broken line is skipped |
+| Learning state | `*.json` in the same folder | | moved aside as `.corrupt-<time>`, the feature starts over |
+| Minute samples | `samples/<month>/*.json.gz` in the same folder | | that warm-up has no samples |
+
+Learning records are only appended (a one-time recalculation after an update replaces a file atomically), and state is written to a temporary file first, so a crash loses at most the line being written. Warm-ups of different schema versions are never compared, because they were measured differently.
+
+## Safety rules the tests hold
+
+| Rule | Tests |
+|---|---|
+| A broken or unreadable learning file does not block heating | `tests/test_learning.py` |
+| Shadow mode writes nothing | `tests/test_shadow.py` |
+| A newer or broken schedule file is never overwritten | `tests/test_schedule_store.py` |
+| No heat request into closed valves, and an unknown valve counts as open | `tests/test_valves.py` |
+| A PID change that does not help is reverted and not tried again | `tests/test_autotune.py` |
+| Card set-up errors never reach the heating | `tests/test_frontend.py` |
+
+## Keeping this page right
+
+Move or add a module, or change a reason given here, and update this page in the same pull request.

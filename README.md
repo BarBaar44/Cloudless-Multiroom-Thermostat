@@ -93,6 +93,7 @@ Easier to read, with a menu and search: **[the documentation website](https://ba
 | [Upgrading to v2.0](docs/upgrade-v2.md) | **Read before installing v2.0:** every room needs a schedule |
 | [Troubleshooting](docs/troubleshooting.md) | Common problems and how to find the cause |
 | [Reference](docs/reference.md) | Every entity, attribute and service |
+| [Architecture](docs/architecture.md) | For contributors: what each part does and why |
 | [Translating](docs/translating.md) | Weblate, the Dutch glossary and the translation checks |
 
 [CHANGELOG.md](CHANGELOG.md) lists what changed per release; [ROADMAP.md](ROADMAP.md) where it is going.
