@@ -79,7 +79,7 @@ export function roomDevices(devices, roomLabel, hub) {
     sensor: d.sensor ? { ...base(d.sensor), temp: num((hub.state(d.sensor) || {}).state) } : null,
     trvs: (d.trvs || []).map((id) => {
       const attrs = (hub.state(id) || { attributes: {} }).attributes;
-      return { ...base(id), temp: num(attrs.current_temperature), ...valveOf(attrs) };
+      return { ...base(id), ...valveOf(attrs) };
     }),
     windows: (d.windows || []).map(onOff),
     pump: d.pump ? onOff(d.pump) : null,
