@@ -1,0 +1,628 @@
+// Tests for the overview card (#411), custom:cloudless-overview-card, in a simulated browser. Run: npm test
+const { JSDOM } = require("jsdom");
+const fs = require("fs");
+const path = require("path");
+const assert = require("assert");
+const { pathToFileURL } = require("url");
+
+const dom = new JSDOM("<!doctype html><body></body>", {
+  runScripts: "outside-only",
+  pretendToBeVisual: true,
+  url: "http://ha.test/",
+});
+const w = dom.window;
+const CARD = path.resolve(
+  __dirname,
+  "../../custom_components/cloudless_multiroom_thermostat/www/heating-control-card.js",
+);
+w.eval(`${fs.readFileSync(CARD, "utf8")}\n//# sourceURL=${pathToFileURL(CARD).href}`);
+const Card = w.customElements.get("cloudless-overview-card");
+assert(Card, "registered");
+
+const INT = "cloudless_multiroom_thermostat";
+const st = (state, attributes = {}) => ({ state: String(state), attributes });
+const LIVING = "climate.living_room";
+const OFFICE = "climate.office";
+const HALL = "climate.hallway";
+const ATTIC = "climate.attic";
+
+function room(name, cur, tgt, attrs = {}, mode = "heat") {
+  const base = { friendly_name: name, current_temperature: cur, temperature: tgt, drives_heat_source: true };
+  return st(mode, { ...base, ...attrs });
+}
+
+/* A full house: OpenTherm boiler, valves in percent, a low battery, an open window and a floor pump. */
+function fullHouse() {
+  const own = (key, extra) => ({ platform: INT, translation_key: key, ...extra });
+  return {
+    language: "en",
+    user: { is_admin: true },
+    states: {
+      "sensor.winner": st("Living Room", {
+        heat_source: { type: "climate", entity: "climate.boiler" },
+        boiler_entities: {
+          boiler: "binary_sensor.ch",
+          hot_water: "binary_sensor.dhw",
+          flame: "binary_sensor.flame",
+          flow_temp: "sensor.flow",
+          return_temp: "sensor.return",
+          flow_limit: "number.limit",
+          outdoor: "weather.home",
+        },
+      }),
+      "binary_sensor.ch": st("on"),
+      "binary_sensor.dhw": st("off"),
+      "binary_sensor.flame": st("on"),
+      "sensor.mod": st(62),
+      "sensor.bar": st(2.1),
+      "binary_sensor.fault": st("off"),
+      "sensor.flow": st(52.4),
+      "sensor.return": st(41.8),
+      "number.limit": st(55),
+      "weather.home": st("cloudy", { temperature: 6.4 }),
+      [LIVING]: room("Living Room", 20.6, 21, {
+        role: "winner",
+        is_winner: true,
+        schedule_state: "active",
+        preset_mode: "warm",
+        presets: [{ id: "warm", name: "Warm", temperature: 21 }],
+        decision: { reason: "schedule", preset: "warm", params: { next_change: "2026-12-23T20:00:00" } },
+        devices: {
+          trvs: ["climate.trv_a", "climate.trv_b"],
+          sensor: "sensor.living_temp",
+          windows: ["binary_sensor.door"],
+          pump: null,
+        },
+      }),
+      "climate.trv_a": st("heat", {
+        friendly_name: "Living Room front",
+        current_temperature: 24.1,
+        valve_position: 78,
+      }),
+      "climate.trv_b": st("heat", { friendly_name: "Kitchen <b>", current_temperature: 23, hvac_action: "idle" }),
+      "sensor.trv_a_battery": st(18, { device_class: "battery" }),
+      "binary_sensor.trv_b_battery": st("on", { device_class: "battery" }),
+      "sensor.living_temp": st(20.6, { friendly_name: "Living Room" }),
+      "binary_sensor.door": st("off", { friendly_name: "Garden doors" }),
+      [OFFICE]: room("Office", 19.4, 19.5, { role: "passenger", devices: { trvs: [], windows: [] } }),
+      [HALL]: room("Hallway", 19.8, 19.8, {
+        role: "reached",
+        devices: { trvs: [], sensor: "sensor.gone", windows: [], pump: "switch.pump" },
+      }),
+      "switch.pump": st("off", { friendly_name: "Floor pump" }),
+      [ATTIC]: room("Attic", 15.1, 18, {
+        role: "paused",
+        paused_reason: "window",
+        decision: { reason: "window", params: {} },
+        devices: { trvs: ["climate.trv_attic"], windows: ["binary_sensor.roof"] },
+      }),
+      "climate.trv_attic": st("unavailable", { friendly_name: "Attic TRV" }),
+      "binary_sensor.roof": st("on", { friendly_name: "Roof window" }),
+      "sensor.ready": st(50, {
+        rooms: [
+          { room_id: "r1", room: "Old name", verdict: "ready", hold_flow: 41.6, cold_tested: true },
+          { room_id: "r2", room: "Office", verdict: "radiator_too_small", radiator_factor: 1.62, cold_tested: false },
+        ],
+      }),
+    },
+    entities: {
+      "sensor.winner": own("winner"),
+      "sensor.ready": own("learn_heat_pump_readiness"),
+      "sensor.mod": own("diyless_modulation"),
+      "sensor.bar": own("diyless_pressure"),
+      "binary_sensor.fault": own("diyless_fault"),
+      [LIVING]: { platform: INT, device_id: "d1" },
+      [OFFICE]: { platform: INT },
+      [HALL]: { platform: INT },
+      [ATTIC]: { platform: INT },
+      "climate.trv_a": { platform: "mqtt", device_id: "ta" },
+      "sensor.trv_a_battery": { platform: "mqtt", device_id: "ta" },
+      "climate.trv_b": { platform: "mqtt", device_id: "tb" },
+      "binary_sensor.trv_b_battery": { platform: "mqtt", device_id: "tb" },
+    },
+    devices: { d1: { identifiers: [[INT, "r1"]] } },
+  };
+}
+
+/* Few sensors: a switch as heat source and rooms on their TRV reading. */
+function minimalHouse(on = true) {
+  return {
+    language: "en",
+    states: {
+      "sensor.winner": st("Living Room", { heat_source: { type: "switch", entity: "switch.boiler" } }),
+      "switch.boiler": st(on ? "on" : "off"),
+      [LIVING]: room("Living Room", 20.6, 21, {
+        role: on ? "winner" : "calls_for_heat",
+        is_winner: on,
+        devices: { trvs: ["climate.trv_a"], sensor: null, windows: [], pump: null },
+      }),
+      "climate.trv_a": st("heat", { friendly_name: "TRV" }),
+    },
+    entities: {
+      "sensor.winner": { platform: INT, translation_key: "winner" },
+      [LIVING]: { platform: INT },
+    },
+  };
+}
+
+function render(h, config) {
+  const c = new Card();
+  w.document.body.appendChild(c);
+  if (config) c.setConfig(config);
+  c.hass = h;
+  return c;
+}
+const text = (el) => el.textContent.replace(/\s+/g, " ").trim();
+const tile = (c, id) => c.shadowRoot.querySelector(`.otile[data-room="${id}"]`);
+const $ = (c, id) => c.shadowRoot.getElementById(id);
+const events = (c, name) => {
+  const seen = [];
+  c.addEventListener(name, (ev) => seen.push(ev.detail));
+  return seen;
+};
+function open(c, id) {
+  tile(c, id).click();
+  return c.shadowRoot.querySelector(".odetail");
+}
+
+let n = 0;
+function test(name, fn) {
+  fn();
+  n++;
+  console.log(`ok ${n} ${name}`);
+}
+
+test("full setup without a configuration: status line, facts and boiler block", () => {
+  const c = render(fullHouse());
+  assert.strictEqual(text($(c, "winner")), "Living Room");
+  assert.strictEqual(text($(c, "sub")), "20.6° → 21.0° · boiler heating · 62%");
+  const facts = text($(c, "facts"));
+  for (const x of ["6.4°Outdoor", "2.1 barPressure", "2 of 4Rooms asking", "Boiler PIDControl"])
+    assert(facts.includes(x), `${x} in ${facts}`);
+  assert(!facts.includes("Tap water"));
+  const lines = text($(c, "blines"));
+  for (const x of [
+    "Modulation62 %",
+    "Flow52.4°",
+    "Return41.8°",
+    "Flow limit55°",
+    "Flow − return10.6°",
+    "Condensingyes",
+  ])
+    assert(lines.includes(x), `${x} in ${lines}`);
+  assert(lines.includes("Hot water off"));
+  assert.strictEqual(text($(c, "bstate")), "Heating");
+});
+
+test("the flame follows the modulation, turns amber for hot water and goes out", () => {
+  const h = fullHouse();
+  const c = render(h);
+  const f = $(c, "burner");
+  assert(f.classList.contains("on") && !f.classList.contains("dhw"));
+  assert.strictEqual(f.style.getPropertyValue("--m"), "0.62");
+  const svg = f.firstElementChild;
+  h.states["binary_sensor.dhw"] = st("on");
+  h.states["sensor.mod"] = st(90);
+  c.hass = h;
+  assert(f.classList.contains("dhw") && f.style.getPropertyValue("--m") === "0.9");
+  assert.strictEqual(f.firstElementChild, svg, "the running animation is not restarted");
+  assert.strictEqual(text($(c, "bstate")), "Hot water");
+  h.states["binary_sensor.dhw"] = st("off");
+  h.states["binary_sensor.flame"] = st("off");
+  c.hass = h;
+  assert(!f.classList.contains("on"));
+  assert.strictEqual(text($(c, "bstate")), "Pumping");
+  assert(!text($(c, "blines")).includes("Condensing"), "no condensing without a flame");
+  h.states["binary_sensor.fault"] = st("on");
+  h.states["binary_sensor.flame"] = st("on");
+  c.hass = h;
+  assert(!f.classList.contains("on"));
+  assert.strictEqual(text($(c, "bstate")), "Fault");
+  assert(!text($(c, "blines")).includes("Modulation"));
+  assert(text(tile(c, LIVING)).includes("Calls for heat"), "nothing drives a boiler with a fault");
+  h.states["binary_sensor.ch"] = st("unavailable");
+  c.hass = h;
+  assert.strictEqual(text($(c, "bstate")), "Offline");
+});
+
+test("room tiles: role, devices, valve, battery, window and pump", () => {
+  const c = render(fullHouse());
+  const living = text(tile(c, LIVING));
+  assert(tile(c, LIVING).classList.contains("k-winner") && living.includes("Drives the boiler"));
+  assert(living.includes("20.6°→ 21°"));
+  assert(living.includes("Frontbattery 18%24.1°78%"), living);
+  assert(living.includes("Kitchen <b>battery low23.0°closed"), living);
+  assert(living.includes("Garden doorsclosed"));
+  assert(!living.includes("Temperature"), "a sensor that repeats the big number is left out");
+  assert(tile(c, OFFICE).classList.contains("k-along"));
+  assert(text(tile(c, OFFICE)).includes("No room sensor"));
+  const hall = text(tile(c, HALL));
+  assert(hall.includes("Reached") && hall.includes("sensor.goneunavailable") && hall.includes("Floor pumpoff"), hall);
+  const attic = text(tile(c, ATTIC));
+  assert(tile(c, ATTIC).classList.contains("k-paused") && attic.includes("Paused · window open"));
+  assert(attic.includes("TRVunavailable") && attic.includes("Roof windowopen"), attic);
+});
+
+test("a tile's sensor line stays when it adds something; the room window always has it", () => {
+  const line = (change) => {
+    const h = fullHouse();
+    change(h.states["sensor.living_temp"], h);
+    const c = render(h);
+    return [c, tile(c, LIVING).querySelector('.odev[data-e="sensor.living_temp"]')];
+  };
+  const [c, same] = line(() => {});
+  assert.strictEqual(same, null);
+  tile(c, LIVING).querySelector(".oname").click();
+  assert(c.shadowRoot.querySelector('.odetail .odev[data-e="sensor.living_temp"]'));
+  assert(line((s) => (s.state = "22.4"))[1], "a different reading");
+  assert(line((s) => (s.state = "unavailable"))[1], "no reading");
+  assert(line((s) => (s.attributes.battery_level = 10))[1], "a low battery");
+});
+
+test("minimal setup: On or Off, a medium flame, and nothing for missing sensors", () => {
+  const c = render(minimalHouse());
+  assert.strictEqual(text($(c, "bstate")), "On");
+  assert.strictEqual($(c, "burner").style.getPropertyValue("--m"), "0.5");
+  assert($(c, "burner").classList.contains("on"));
+  assert.strictEqual(text($(c, "source")), "On/off");
+  assert.strictEqual(text($(c, "blines")), "No flame or temperature sensors");
+  assert.strictEqual(text($(c, "facts")), "1 of 1Rooms askingOn/offControl");
+  const t = text(tile(c, LIVING));
+  assert(t.includes("No room sensor: uses the TRV reading") && t.includes("Drives the boiler"), t);
+  assert(text(open(c, LIVING)).includes("The heat source only knows on and off."));
+  const off = render(minimalHouse(false));
+  assert.strictEqual(text($(off, "bstate")), "Off");
+  assert(!$(off, "burner").classList.contains("on"));
+});
+
+test("a thermostat without boiler sensors: its hvac_action, else the winning room", () => {
+  const h = minimalHouse();
+  h.states["sensor.winner"].attributes.heat_source = { type: "climate", entity: "climate.boiler" };
+  h.states["climate.boiler"] = st("heat", { hvac_action: "idle" });
+  const c = render(h);
+  assert.strictEqual(text($(c, "bstate")), "Off");
+  h.states["climate.boiler"] = st("heat");
+  c.hass = h;
+  assert.strictEqual(text($(c, "bstate")), "On");
+  h.states["climate.boiler"] = st("unavailable");
+  c.hass = h;
+  assert.strictEqual(text($(c, "bstate")), "Offline");
+});
+
+test("taps: a number opens more-info, a tile its window, buttons go on", () => {
+  const h = fullHouse();
+  h.states[LIVING].attributes.schedule = Array.from({ length: 7 }, () => [{ time: "00:00", preset: "warm" }]);
+  const c = render(h);
+  const info = events(c, "hass-more-info");
+  c.shadowRoot.querySelector('#blines [data-e="sensor.flow"]').click();
+  c.shadowRoot.querySelector('[data-act="boiler"]').click();
+  assert.deepStrictEqual(
+    info.map((d) => d.entityId),
+    ["sensor.flow", "binary_sensor.flame"],
+  );
+  assert(!c.shadowRoot.querySelector(".odetail"));
+  let d = open(c, LIVING);
+  d.querySelector('[data-act="history"]').click();
+  assert.strictEqual(w.location.pathname, "/history");
+  assert(decodeURIComponent(w.location.search).endsWith(`${LIVING},sensor.living_temp,climate.trv_a,climate.trv_b`));
+  assert(!c.shadowRoot.querySelector(".odetail"));
+  d = open(c, LIVING);
+  d.querySelector('[data-act="edit"]').click();
+  assert.strictEqual(w.location.pathname, `/config/integrations/integration/${INT}`);
+  d = open(c, LIVING);
+  d.querySelector('[data-act="schedule"]').click();
+  assert(c.shadowRoot.querySelector(".dlg .edgrid"), "the schedule editor");
+  c._closeDialog();
+  open(c, LIVING).dispatchEvent(new w.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  assert(!c.shadowRoot.querySelector(".odetail"));
+  h.user = { is_admin: false };
+  c.hass = h;
+  assert(!open(c, LIVING).querySelector('[data-act="edit"]'), "Edit room is for admins");
+});
+
+test("a room that only heats along says what it waits for, not that you control it", () => {
+  const h = fullHouse();
+  Object.assign(h.states[HALL].attributes, { schedule_state: "off", manual: null, decision: null });
+  Object.assign(h.states[HALL].attributes, { drives_heat_source: false, role: "waiting" });
+  let t = text(tile(render(h), HALL));
+  assert(t.includes("Waits to heat along") && t.includes("Warms up when another room heats the boiler"), t);
+  h.states[HALL].attributes.drives_heat_source = true;
+  h.states[HALL].attributes.role = "calls_for_heat";
+  t = text(tile(render(h), HALL));
+  assert(t.includes("Scheduling off · you control it"), t);
+});
+
+test("the settings rows of the room window are buttons for who may change them", () => {
+  const h = fullHouse();
+  h.states[LIVING].attributes.schedule = Array.from({ length: 7 }, () => [{ time: "00:00", preset: "warm" }]);
+  const c = render(h);
+  const rows = (d) => [...d.querySelectorAll(".oset")].map((b) => [b.tagName, b.dataset.act]);
+  assert.deepStrictEqual(rows(open(c, LIVING)), [
+    ["BUTTON", "edit"],
+    ["BUTTON", "schedule"],
+  ]);
+  c.shadowRoot.querySelector(".oset[data-act='schedule'] .n").click();
+  assert(c.shadowRoot.querySelector(".dlg .edgrid"), "the schedule editor");
+  c._closeDialog();
+  open(c, LIVING).querySelector(".oset[data-act='edit']").click();
+  assert.strictEqual(w.location.pathname, `/config/integrations/integration/${INT}`);
+  h.user = { is_admin: false };
+  c.hass = h;
+  assert.deepStrictEqual(rows(open(c, LIVING)), [["BUTTON", "schedule"]], "only admins can edit the room");
+});
+
+test("a tap on any device of a tile opens the room window, never a valve's thermostat", () => {
+  const h = fullHouse();
+  h.states["sensor.living_temp"].state = "20.9"; // differs from the big number, so it has its own line
+  const c = render(h);
+  const info = events(c, "hass-more-info");
+  const count = tile(c, LIVING).querySelectorAll(".odev").length;
+  assert.strictEqual(count, 4);
+  for (let i = 0; i < count; i++) {
+    tile(c, LIVING).querySelectorAll(".odev .n")[i].click();
+    assert(c.shadowRoot.querySelector(".odetail"), `device ${i}`);
+    c._closeDialog();
+  }
+  c.shadowRoot.querySelector('[data-act="winner"]').click();
+  const d = c.shadowRoot.querySelector(".odetail");
+  assert(text(d).includes("Living Room"), "the status line opens the room that drives the boiler");
+  d.querySelectorAll(".odev:not(.oset) .n").forEach((el) => el.click());
+  assert.deepStrictEqual(
+    info.map((x) => x.entityId),
+    ["sensor.living_temp", "binary_sensor.door"],
+    "in the window only sensors open, not the valves",
+  );
+});
+
+test("a tap on the temperature sets the room's target", () => {
+  const h = fullHouse();
+  const calls = [];
+  h.callService = (...x) => calls.push(x);
+  h.states[HALL].attributes.schedule_state = "none";
+  const c = render(h);
+  tile(c, LIVING).querySelector(".otemps b").click();
+  const d = c.shadowRoot.querySelector(".dlg");
+  assert(!d.classList.contains("odetail") && text(d).includes("Keep this until"), text(d));
+  d.querySelector(".dv input").value = "22";
+  d.querySelector(".set").click();
+  assert.strictEqual(calls.length, 1);
+  assert.deepStrictEqual(calls[0].slice(0, 2), [INT, "set_override"]);
+  assert.strictEqual(calls[0][2].entity_id, LIVING);
+  assert.strictEqual(calls[0][2].temperature, 22);
+  assert(!c.shadowRoot.querySelector(".dlg"));
+  tile(c, HALL).querySelector(".otemps").click();
+  assert(c.shadowRoot.querySelector(".odetail"), "no schedule yet: the window says why");
+});
+
+test("the pump turns apart from the flame, and is left out without a signal", () => {
+  const h = fullHouse();
+  const c = render(h);
+  const pump = $(c, "pump");
+  const look = () => [pump.classList.contains("on"), $(c, "burner").classList.contains("on")];
+  const set = (id, state) => {
+    h.states[id] = st(state);
+    c.hass = h;
+  };
+  assert.deepStrictEqual(look(), [true, true]);
+  const svg = pump.firstElementChild;
+  set("binary_sensor.flame", "off");
+  assert.deepStrictEqual(look(), [true, false], "pumps on without the flame");
+  assert.strictEqual(pump.getAttribute("aria-label"), "Pumping to the rooms");
+  assert.strictEqual(pump.firstElementChild, svg, "the running animation is not restarted");
+  set("binary_sensor.flame", "on");
+  set("binary_sensor.dhw", "on");
+  assert.deepStrictEqual(look(), [false, true], "hot water: nothing goes to the rooms");
+  set("binary_sensor.dhw", "off");
+  set("binary_sensor.ch", "off");
+  assert.strictEqual(pump.getAttribute("aria-label"), "Not pumping to the rooms");
+  set("binary_sensor.ch", "unavailable");
+  assert.strictEqual(pump.style.display, "none");
+  assert.strictEqual($(render(minimalHouse()), "pump").style.display, "none", "no signal: no icon");
+});
+
+test("Boiler PID opens its Kp, Ki and Kd", () => {
+  const h = fullHouse();
+  const calls = [];
+  h.callService = (...x) => calls.push(x);
+  Object.assign(h.states["sensor.winner"].attributes.boiler_entities, { kp: "number.kp", ki: "number.ki" });
+  h.states["number.kp"] = st(1.75, { min: 0, max: 6 });
+  h.states["number.ki"] = st(0.0075, { min: 0, max: 0.05 });
+  const c = render(h);
+  const open = () => {
+    $(c, "fact-mode").click();
+    return c.shadowRoot.querySelector(".dlg");
+  };
+  const type = (input, value) => {
+    input.value = value;
+    input.dispatchEvent(new w.Event("input"));
+  };
+  let d = open();
+  assert(text(d).includes("Boiler PID") && !text(d).includes("Kd"), text(d));
+  const [kp, ki] = d.querySelectorAll("input");
+  assert.deepStrictEqual([kp.value, ki.value], ["1.75", "0.0075"]);
+  type(kp, "9");
+  assert(d.querySelector(".save").disabled, "above the maximum");
+  type(kp, "");
+  assert(d.querySelector(".save").disabled, "empty");
+  type(kp, "1.75");
+  type(ki, "0.008");
+  d.querySelector(".save").click();
+  assert.deepStrictEqual(
+    calls.map((x) => JSON.stringify(x.slice(0, 3))),
+    ['["number","set_value",{"entity_id":"number.ki","value":0.008}]'],
+    "only what changed",
+  );
+  assert(!c.shadowRoot.querySelector(".dlg"));
+  h.user.is_admin = false;
+  c.hass = h;
+  d = open();
+  assert(d.querySelector("input").disabled && !d.querySelector(".save"), "read only without admin rights");
+  d.querySelector(".cancel").click();
+  assert(!c.shadowRoot.querySelector(".dlg"));
+});
+
+test("PID settings elsewhere: the thermostat's device, or the integration for Flow PID", () => {
+  const h = fullHouse();
+  h.states["climate.boiler"] = st("heat");
+  h.entities["climate.boiler"] = { platform: "esphome", device_id: "esp" };
+  const c = render(h);
+  const info = events(c, "hass-more-info");
+  $(c, "fact-mode").click();
+  assert.strictEqual(w.location.pathname, "/config/devices/device/esp");
+  h.user.is_admin = false;
+  c.hass = h;
+  $(c, "fact-mode").click();
+  assert.deepStrictEqual(
+    info.map((x) => x.entityId),
+    ["climate.boiler"],
+  );
+  h.states[LIVING].attributes.flow = { request: 46, p: 31, i: 15, sets_the_flow: true };
+  c.hass = h;
+  assert(!$(c, "fact-mode").dataset.act, "the integration's settings are for administrators");
+  h.user.is_admin = true;
+  c.hass = h;
+  $(c, "fact-mode").click();
+  assert.strictEqual(w.location.pathname, `/config/integrations/integration/${INT}`);
+  assert(!$(render(minimalHouse()), "fact-mode").dataset.act, "an on/off heat source has no PID");
+});
+
+test("room window: the chain, the paragraph, readiness, and it follows the live state", () => {
+  const h = fullHouse();
+  const c = render(h);
+  const d = open(c, LIVING);
+  const steps = [...d.querySelectorAll(".ostep")].map(text);
+  assert.deepStrictEqual(steps, [
+    "1 · Target21°Warm from the schedule, until 20:00.",
+    "2 · Need0.4° shortIt needs the most heat, so it drives the boiler.",
+    "3 · Asks for waterHeatThe boiler's thermostat works out how warm the water must be.",
+    "4 · Water in → out52° → 42°Measured at the boiler: every room gets the same water.",
+  ]);
+  assert(text(d).includes("Living Room is 20.6° and its target is 21°. Warm from the schedule, until 20:00."));
+  assert(text(d).includes("Ready: stays warm with water of 42°."), "found by room id, not by name");
+  h.states["binary_sensor.dhw"] = st("on");
+  h.states[LIVING] = st("heat", { ...h.states[LIVING].attributes, current_temperature: 20.1 });
+  c.hass = h;
+  assert(text(d).includes("0.9° short") && text(d).includes("The boiler makes hot water first."), text(d));
+  c._closeDialog();
+  const office = text(open(c, OFFICE));
+  assert(office.includes("Radiator too small for water of 45°: it would need 1.6 times the output."));
+  assert(office.includes("An estimate: not tested below 0° outside yet."));
+  assert(text(open(c, HALL)).includes("Not enough measurements yet."));
+  h.states["binary_sensor.dhw"] = st("off");
+  c.hass = h;
+  assert(text(open(c, HALL)).includes("The floor pump is off."));
+});
+
+test("why a room has its target, for every reason", () => {
+  const h = fullHouse();
+  const c = render(h);
+  const why = (reason, params = {}, preset = null) => {
+    h.states[OFFICE] = room("Office", 19, 20, { role: "calls_for_heat", decision: { reason, params, preset } });
+    c.hass = h;
+    return open(c, OFFICE).querySelector(".ostep p").textContent;
+  };
+  const at = "2026-12-23T17:30:00";
+  assert.strictEqual(why("override", { until: at }), "Changed by hand, until 17:30.");
+  assert.strictEqual(why("manual", { until: null }), "Changed by hand, until you change it.");
+  assert.strictEqual(why("frost_guard", { off_temperature: 10 }), "Off, but it heats to 10° against frost.");
+  assert.strictEqual(why("away_eco", { eco_temperature: 15 }), "Everyone is away: lowered to 15°.");
+  assert.strictEqual(why("comfort_time", { at }), "Started early, to be warm at 17:30.");
+  assert.strictEqual(why("schedule", {}), "Target from the schedule.");
+  const plain = "bypass off window paused away preset_off sun_assist scheduling_off no_schedule suspended";
+  const texts = `${plain} schedules_blocked`.split(" ").map((r) => why(r));
+  assert(texts.every(Boolean) && new Set(texts).size === texts.length, texts.join(" | "));
+  assert.strictEqual(why("something_new"), "");
+});
+
+test("Flow from the integration: each room's request and the flow asked for", () => {
+  const h = fullHouse();
+  h.states["sensor.winner"].attributes.boiler_entities.flow_setpoint = "number.asked";
+  h.states["number.asked"] = st(46);
+  h.states[LIVING].attributes.flow = { request: 46.2, p: 31, i: 15.2, sets_the_flow: true };
+  h.states[OFFICE].attributes.flow = { request: 31, p: 31, i: 0, sets_the_flow: false };
+  h.states[HALL].attributes.flow = { request: 0, p: 0, i: 0, sets_the_flow: false };
+  const c = render(h);
+  assert(text($(c, "facts")).includes("Flow PID"));
+  assert(text($(c, "blines")).includes("Flow asked46°"));
+  assert(text(tile(c, LIVING)).includes("Flow request46° · sets the flow"));
+  assert(text(tile(c, OFFICE)).includes("Flow request31°"));
+  assert(text(tile(c, HALL)).includes("Flow request—"));
+  assert(text(open(c, LIVING)).includes("31° for the gap now, 15° built up while short."));
+  assert(text(open(c, OFFICE)).includes("Another room asks for warmer water."));
+  assert(text(open(c, HALL)).includes("Asks for no water now."));
+});
+
+test("off room, no water sensors, closed valves and a room that never starts the boiler", () => {
+  const h = fullHouse();
+  h.states[OFFICE] = room("Office", 19, 20, { role: "off", decision: { reason: "off", params: {} } }, "off");
+  h.states[HALL] = room("Hallway", 17, 19, { role: "waiting", drives_heat_source: false });
+  h.states["climate.trv_a"].attributes.valve_position = 10;
+  h.states["sensor.flow"] = st("unknown");
+  const c = render(h);
+  assert(text(tile(c, OFFICE)).includes("→ Off"));
+  assert(text(open(c, OFFICE)).includes("Office is 19° and off."));
+  assert(text(open(c, HALL)).includes("it waits until another room heats"));
+  assert(text(open(c, HALL)).includes("No sensor for the water temperature."));
+  assert(text(open(c, LIVING)).includes("Every valve in this room is closed."));
+  h.states["binary_sensor.ch"] = st("off");
+  h.states["binary_sensor.flame"] = st("off");
+  c.hass = h;
+  assert(text(open(c, HALL)).includes("The boiler isn't running for the rooms."));
+});
+
+test("as a panel of Home Assistant: no setConfig, a menu button on a narrow screen", () => {
+  const c = new Card();
+  w.document.body.appendChild(c);
+  const menu = events(c, "hass-toggle-menu");
+  c.narrow = false;
+  c.hass = fullHouse();
+  c.panel = { config: { _panel_custom: { name: "cloudless-overview-card" }, title: "Cloudless" } };
+  c.hass = fullHouse();
+  assert(c.hasAttribute("panel"));
+  assert.strictEqual(text($(c, "title")), "Cloudless");
+  assert.strictEqual(c._own._panel_custom, undefined);
+  assert.strictEqual(text($(c, "winner")), "Living Room");
+  assert(!$(c, "menu").classList.contains("show"));
+  c.narrow = true;
+  assert($(c, "menu").classList.contains("show"));
+  $(c, "menu").click();
+  assert.strictEqual(menu.length, 1);
+});
+
+test("shadow mode note, a chosen list of rooms, no rooms", () => {
+  const h = fullHouse();
+  h.states[LIVING].attributes.shadow = true;
+  const c = render(h, { thermostats: [OFFICE] });
+  assert($(c, "shadown").classList.contains("show"));
+  assert.strictEqual(c.shadowRoot.querySelectorAll(".otile").length, 1);
+  assert.strictEqual(text($(c, "winner")), "Living Room", "the header speaks for the whole house");
+  const none = render({ states: {}, entities: {} });
+  assert(text($(none, "rooms")).includes("No rooms found"));
+});
+
+test("Dutch, and names are escaped", () => {
+  const h = fullHouse();
+  h.language = "nl";
+  h.states[OFFICE].attributes.friendly_name = "<img src=x>";
+  const c = render(h);
+  assert(text(tile(c, LIVING)).includes("Stuurt de ketel aan"));
+  assert(text($(c, "facts")).includes("Buiten"));
+  assert(text(open(c, LIVING)).includes("Wat er gebeurt"));
+  assert(!c.shadowRoot.querySelector("img"));
+  h.language = "en";
+  c.hass = h;
+  assert(text(tile(c, LIVING)).includes("Drives the boiler"), "follows a language change");
+});
+
+test("card picker entry and its editor", () => {
+  assert(w.customCards.some((x) => x.type === "cloudless-overview-card"));
+  const ed = Card.getConfigElement();
+  const names = ed._schema().map((x) => x.name);
+  for (const k of ["thermostats", "flow_limit", "outdoor", "colors"]) assert(names.includes(k), k);
+  for (const k of ["show_off", "history_hours"]) assert(!names.includes(k), k);
+  assert.deepStrictEqual({ ...new Card().getGridOptions() }, { columns: "full", rows: "auto" });
+  assert.strictEqual(new Card().getCardSize(), 12);
+});
+
+console.log(`\n${n} tests passed`);
+process.exit(0);

@@ -103,7 +103,9 @@ export const DialogsMixin = {
     const sub =
       m && m.until
         ? tr("Changed by hand until {time}, then {back}", { time: this._when(m.until), back })
-        : tr("Scheduling off · you control it");
+        : !isOff && a.drives_heat_source === false
+          ? tr("Warms up when another room heats the boiler")
+          : tr("Scheduling off · you control it");
     const until = (h) => tr("until {time}", { time: laterTime(h) });
     const choices = own > 0 ? [["next_change", hoursText(own), `${tr("the room setting")} · ${until(own)}`]] : [];
     [1, 3].filter((h) => h !== own).forEach((h) => choices.push([String(h), hoursText(h), until(h)]));
