@@ -2,6 +2,8 @@ import { tr, trMark } from "./i18n.js";
 import { degrees, hm, pick } from "./schedule-model.js";
 import { esc, fmt, hhmm, num, pad } from "./util.js";
 
+const lacksReading = (st) => num(st.a.current_temperature) === null;
+
 // A room's role when it is held off, off or unavailable, or null.
 export function stoppedRole(st) {
   return pick(
@@ -16,6 +18,8 @@ export function stoppedRole(st) {
       // a calm "Away", the header says "nobody home" for the whole house.
       { when: st.paused && st.reason === "away", role: trMark("Away"), icon: "mdi:home-export-outline" },
       { when: st.paused, role: trMark("Paused"), icon: "mdi:pause" },
+      // Off, but a missing temperature is still news (and the header counts it)
+      { when: st.isOff && lacksReading(st), role: trMark("No reading"), icon: "mdi:thermometer-off" },
       { when: st.isOff, role: trMark("Off"), icon: "mdi:power" },
     ],
     null,
@@ -23,7 +27,7 @@ export function stoppedRole(st) {
 }
 
 // A heating room that doesn't call for heat, only because its temperature is unknown.
-const noReading = (st) => num(st.a.current_temperature) === null && (st.own === "reached" || (!st.own && !st.below));
+const noReading = (st) => lacksReading(st) && (st.own === "reached" || (!st.own && !st.below));
 
 // A heating room's role: from the winner, the integration's role, or worked out here.
 export function heatingRole(st, ctx) {

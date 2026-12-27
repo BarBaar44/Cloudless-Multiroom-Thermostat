@@ -258,12 +258,18 @@ test("a room without a temperature is not at target", () => {
   const both = read(render(intHass(rooms)));
   assert.strictEqual(row(both, "Hallway").role, "No reading", "also without a role from the integration");
   assert.strictEqual(both.winner, "2 rooms have no reading");
-  // Off and paused rooms keep saying that, and don't count
+  // An off room without a reading says so and counts; a paused one says why it is held
   rooms[OFFICE] = room("Office", null, 20, { role: "off" }, "off");
   rooms[HALL] = room("Hallway", null, 19, { role: "paused", paused_reason: "window" });
   const still = read(render(intHass(rooms)));
-  assert.strictEqual(row(still, "Office").role, "Off");
+  assert.strictEqual(row(still, "Office").role, "No reading");
+  assert.strictEqual(row(still, "Hallway").role, "Paused · window open");
   assert.strictEqual(still.winner, "Heating paused");
+  rooms[HALL] = room("Hallway", 19, 19, { role: "reached" });
+  const off = read(render(intHass(rooms)));
+  assert.strictEqual(off.winner, "Office has no reading");
+  rooms[OFFICE] = room("Office", 20, 20, { role: "off" }, "off");
+  assert.strictEqual(row(read(render(intHass(rooms))), "Office").role, "Off");
 });
 
 test("no role attribute: card works it out", () => {
