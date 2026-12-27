@@ -259,7 +259,14 @@ test("a room without a reading says so, on its tile, in the header and in its wi
     assert(!story.includes("Warm enough"), story);
   }
   h.states[OFFICE] = st("off", { ...h.states[OFFICE].attributes, role: "off" });
-  assert(text(open(render(h), OFFICE)).includes("Office is off."));
+  for (const layout of ["tiles", "house"]) {
+    const c = render(h, { layout });
+    assert.strictEqual(text($(c, "winner")), "3 rooms have no reading");
+    assert.strictEqual(text(tile(c, OFFICE).querySelector(".obadge.k-unread")), "No reading");
+    const win = text(open(c, OFFICE));
+    assert(win.includes("Office is off.") && win.includes("While off it asks for nothing."), win);
+    assert(!win.includes("until there is a reading"), win);
+  }
 });
 
 test("a tile's sensor line stays when it adds something; the room window always has it", () => {

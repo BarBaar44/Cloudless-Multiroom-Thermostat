@@ -176,6 +176,9 @@ const NEED_WHY = {
   off: trMark("While off it asks for nothing."),
 };
 
+// An off room without a reading says "No reading", but asks for nothing because it is off
+const needWhy = (v) => tr(NEED_WHY[v.isOff ? "off" : v.kind]);
+
 function needStep(v) {
   const stopped = v.kind === "paused" || v.kind === "off";
   const d = v.gap;
@@ -187,7 +190,7 @@ function needStep(v) {
         : d < 0
           ? tr("{n}° above", { n: (-d).toFixed(1) })
           : tr("At target");
-  return { value, why: tr(NEED_WHY[v.kind]) };
+  return { value, why: needWhy(v) };
 }
 
 // The room's own flow request, with Flow from the integration.
@@ -254,7 +257,7 @@ export function roomStory(v, b, water, P) {
       : trMark("{room} is {now} and its target is {target}.");
   const out = [tr(v.isOff ? off : on, names)];
   if (!v.isOff) out.push(targetWhy(v.a, P));
-  if (v.kind !== "off") out.push(tr(NEED_WHY[v.kind]));
+  if (v.kind !== "off") out.push(needWhy(v));
   const ask = v.a.flow && num(v.a.flow.request);
   if (ask > 0) out.push(tr("It asks for water of {n}°.", { n: Math.round(ask) }));
   if (!v.flows) out.push(dryWhy(v, b));

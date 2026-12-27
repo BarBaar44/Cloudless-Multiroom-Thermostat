@@ -459,8 +459,15 @@ export class HeatingControlCard extends HTMLElement {
       // room does not (it only heats along), so only the first counts as demand.
       calling: inHeat.filter((r) => this._roleOf(r) === "calls_for_heat"),
       waiting: inHeat.filter((r) => this._roleOf(r) === "waiting"),
-      unread: inHeat.filter((r) => !this._pauseReason(r) && num(this._attrs(r.entity).current_temperature) === null),
+      unread: house.filter((r) => this._isUnread(r)),
     };
+  }
+
+  // Without a temperature, also when off; a held off room says why it is held instead.
+  _isUnread(room) {
+    const s = this._state(room.entity);
+    if (!s || BAD.includes(s.state) || num(s.attributes.current_temperature) !== null) return false;
+    return s.state === "off" || !this._pauseReason(room);
   }
 
   // A room's attributes, {} when it has no state.

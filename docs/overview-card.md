@@ -111,7 +111,7 @@ Under the house is always a link to this page.
 
 ## Common questions
 
-**A room says No reading.** Its temperature sensor is unavailable, often only for a moment after Home Assistant restarts. The room asks for no heat until there is a reading again. If it stays, check the sensor's battery and connection.
+**A room says No reading.** Its temperature sensor is unavailable, often only for a moment after Home Assistant restarts. The room asks for no heat until there is a reading again. A room that is switched off says it too, and the header counts it. If it stays, check the sensor's battery and connection.
 
 **A value is missing.** The card leaves out what it has no entity for. Fill in the boiler entities on the learning page, or in the card's settings.
 
