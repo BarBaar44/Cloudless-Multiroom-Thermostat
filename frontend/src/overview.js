@@ -794,12 +794,11 @@ export class CloudlessOverviewCard extends HeatingControlCard {
     return `<span class="low">${esc(d.battery > 0 ? tr("battery {n}%", { n: Math.round(d.battery) }) : tr("battery low"))}</span>`;
   }
 
-  // A radiator valve: its own reading, and how far it is open (or only open or closed).
+  // A radiator valve: how far it is open, or only open or closed. Not its own temperature, nothing uses it.
   _trvHtml(t) {
-    const temp = t.temp === null ? "" : `<span>${fmt(t.temp)}°</span>`;
     const bar = `<span class="ovalve"><div style="width:${fmt(Math.max(0, Math.min(100, t.pct ?? 0)), 0)}%"></div></span><span>${esc(t.pct ?? 0)}%</span>`;
     const word = t.open === null ? "" : `<span>${esc(t.open ? tr("open") : tr("closed"))}</span>`;
-    const parts = t.gone ? [`<span>${esc(tr("unavailable"))}</span>`] : [temp, t.pct === null ? word : bar];
+    const parts = t.gone ? [`<span>${esc(tr("unavailable"))}</span>`] : [t.pct === null ? word : bar];
     return `<div class="odev"><ha-icon icon="mdi:radiator"></ha-icon><span class="n">${esc(t.name)}${this._batteryHtml(t)}</span><span class="v${t.gone ? " warn" : ""}">${parts.join("")}</span></div>`;
   }
 
