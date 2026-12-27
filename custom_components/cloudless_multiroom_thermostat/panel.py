@@ -1,4 +1,4 @@
-"""The Cloudless item in Home Assistant's left-hand menu: the overview card, full screen.
+"""The Cloudless Thermostat item in Home Assistant's left-hand menu: the overview card, full screen.
 
 One item for the whole installation. It is there while at least one heating
 system that isn't disabled has the menu switch on (the default). A reload
@@ -19,7 +19,7 @@ _LOGGER = logging.getLogger(__name__)
 
 PANEL_PATH = "cloudless-overview"
 PANEL_ELEMENT = "cloudless-overview-card"
-PANEL_TITLE = "Cloudless"
+PANEL_TITLE = "Cloudless Thermostat"
 PANEL_ICON = "mdi:radiator"
 
 _REGISTERED = f"{DOMAIN}_panel"
