@@ -230,8 +230,8 @@ test("room tiles: role, devices, valve, battery, window and pump", () => {
   const living = text(tile(c, LIVING));
   assert(tile(c, LIVING).classList.contains("k-winner") && living.includes("Drives the boiler"));
   assert(living.includes("20.6°→ 21°"));
-  assert(living.includes("Frontbattery 18%24.1°78%"), living);
-  assert(living.includes("Kitchen <b>battery low23.0°closed"), living);
+  assert(living.includes("Frontbattery 18%78%"), living);
+  assert(living.includes("Kitchen <b>battery lowclosed"), living);
   assert(living.includes("Garden doorsclosed"));
   assert(!living.includes("Temperature"), "a sensor that repeats the big number is left out");
   assert(tile(c, OFFICE).classList.contains("k-along"));
@@ -241,6 +241,10 @@ test("room tiles: role, devices, valve, battery, window and pump", () => {
   const attic = text(tile(c, ATTIC));
   assert(tile(c, ATTIC).classList.contains("k-paused") && attic.includes("Paused · window open"));
   assert(attic.includes("TRVunavailable") && attic.includes("Roof windowopen"), attic);
+  // A valve row says how far it is open, not what the valve itself measures
+  for (const row of c.shadowRoot.querySelectorAll(".otile .odev")) {
+    if (row.querySelector('ha-icon[icon="mdi:radiator"]')) assert(!text(row).includes("°"), text(row));
+  }
 });
 
 test("a room without a reading says so, on its tile, in the header and in its window", () => {
