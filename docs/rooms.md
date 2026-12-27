@@ -16,7 +16,7 @@ On the integration page, **Add room**. When Home Assistant has areas that no roo
 
 <p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/add-room.png" alt="Add room, step 1 of 3: name, eco and warm temperature, drives the heat source, and Advanced" width="420"></p>
 
-The gear next to a room edits it, with the first two steps. To put a room in an area, set the area on the room's device page.
+The gear next to a room edits it, with the first two steps. To put a room in an area, set the area on the room's device page. The [overview card](overview-card.md#put-your-rooms-on-the-right-floor) uses it to show the room on the right floor.
 
 <p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/room-device.png" alt="A room's device page: its climate entity, Paused and Window sensors, Why this target under Diagnostic, Download diagnostics and the activity" width="720"></p>
 
