@@ -8,9 +8,13 @@
 
 On a wall tablet or a desktop, to see at a glance what the heating does, or to find out why a room is (not) warm. It shows the state of this moment; for history, schedules and learning, use the [Cloudless Thermostat Card](card.md).
 
-## How to turn it on
+## How to open it
 
-It comes with the integration, in the same file as the other card. Reload the browser once after updating, then:
+**From the menu:** **Cloudless** in Home Assistant's left-hand menu opens it full screen. There is nothing to set up. Reload the browser once after updating. On a phone, the button at the top left opens the menu again.
+
+To hide the item, open **Settings** → **Devices & services** → **Cloudless Multiroom Thermostat** → **Configure** → **System settings**, and switch off **Show Cloudless in the menu**. The item disappears right away. With more than one heating system, switch it off for each of them.
+
+**On a dashboard:** it also comes as a card, in the same file as the other card:
 
 1. On your dashboard, open **Edit dashboard** and add a view with the **+** next to the views.
 2. Set its **View type** to **Panel (single card)**, so the card fills the screen.
