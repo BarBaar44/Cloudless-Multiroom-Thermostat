@@ -15,8 +15,10 @@ from homeassistant.components.climate import (
 )
 from homeassistant.const import ATTR_TEMPERATURE, UnitOfTemperature
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_platform
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
@@ -29,11 +31,15 @@ from .const import (
     DEFAULT_MAX_TEMP,
     DEFAULT_MIN_TEMP,
     DEFAULT_STEP,
+    DOMAIN,
+    EXCESS_SAME,
+    EXCESS_UNLIMITED,
     PRESET_WARM,
     SCHEDULE_ACTIVE,
     SERVICE_PAUSE_ROOM,
     SERVICE_RESUME_ROOM,
     SERVICE_RESUME_SCHEDULE,
+    SERVICE_SET_EXCESS_ROOMS,
     SERVICE_SET_OVERRIDE,
     SERVICE_SET_SCHEDULE,
     SUBENTRY_ROOM,
@@ -44,6 +50,7 @@ from .const import (
 from .controller import HeatingController, Room
 from .decision import room_decision
 from .entity import room_device_info
+from .excess import Limit
 from .features import FEATURE_WINDOWS
 from .schedule import PRESET_OFF, SCHEDULING_OFF, SCHEDULING_ON
 
@@ -93,6 +100,18 @@ async def async_setup_entry(
             vol.Optional("keep_when_away", default=False): cv.boolean,
         },
         "async_set_override",
+    )
+    platform.async_register_entity_service(
+        SERVICE_SET_EXCESS_ROOMS,
+        {
+            vol.Required("rooms"): {
+                cv.entity_id: vol.Any(
+                    EXCESS_SAME, EXCESS_UNLIMITED, vol.All(vol.Coerce(float), vol.Range(min=5, max=35))
+                )
+            },
+            vol.Optional("warn", default=True): cv.boolean,
+        },
+        "async_set_excess_rooms",
     )
 
 
@@ -198,7 +217,7 @@ class RoomClimate(ClimateEntity, RestoreEntity):
             return HVACAction.OFF
         if self._controller.shadow is not None:
             return HVACAction.IDLE  # shadow mode heats nothing (#282)
-        if role in ("winner", "passenger") and self._controller.source_running():
+        if role in ("winner", "passenger", "takes_excess_heat") and self._controller.source_running():
             return HVACAction.HEATING
         return HVACAction.IDLE
 
@@ -217,6 +236,9 @@ class RoomClimate(ClimateEntity, RestoreEntity):
             # The room's devices for the card (#410, #443)
             "devices": room.devices(ctl.feature(FEATURE_WINDOWS)),
             "bypass": room.bypass,
+            # Excess heat (#509): the last time it took some (since, until, for whom, up to what)
+            "excess_heat": ctl.excess.log.get(room.room_id),
+            **self._excess_attributes(),
             "external_sensor_ignored": bool(ctl.external_sensor_ignored(room)),
             # Shadow mode (#282): the target is what it would set; the current heating controls the room
             "shadow": ctl.shadow is not None,
@@ -226,6 +248,19 @@ class RoomClimate(ClimateEntity, RestoreEntity):
             # Flow from the integration (#82): this room's PID and its flow request
             **({"flow": flow} if (flow := ctl.flow.attributes(room)) is not None else {}),
         }
+
+    def _excess_attributes(self) -> dict[str, Any]:
+        """Who takes the heat this room can't, as the user chose, and what to look at (#509)."""
+        ctl = self._controller
+        if ctl.learning is None or ctl.learning.excess_missing():
+            return {}
+        choice = ctl.excess.choice(self._room.room_id)
+        if choice is not None:
+            registry = er.async_get(self.hass)
+            ids = {r: registry.async_get_entity_id("climate", DOMAIN, f"{r}_climate") for r in choice["rooms"]}
+            rooms = {ids[r]: limit for r, limit in choice["rooms"].items() if ids[r]}
+            choice = {"rooms": rooms, "warn": choice["warn"]}
+        return {"excess_choice": choice, "excess_alert": ctl.excess.alert(self._room.room_id)}
 
     # -------------------------------------------------------------- commands
     async def async_set_temperature(self, **kwargs: Any) -> None:
@@ -277,6 +312,22 @@ class RoomClimate(ClimateEntity, RestoreEntity):
             until=duration if duration is not None else (until or UNTIL_NEXT_CHANGE),
             keep_away=keep_when_away,
         )
+
+    async def async_set_excess_rooms(self, rooms: dict[str, Limit], warn: bool) -> None:
+        """Which rooms take the heat this room can't, and up to how warm (#509)."""
+        registry = er.async_get(self.hass)
+        chosen: dict[str, Limit] = {}
+        for entity_id, limit in rooms.items():
+            reg = registry.async_get(entity_id)
+            room = self._controller.rooms.get(reg.unique_id.removesuffix("_climate")) if reg else None
+            if room is None or room is self._room or room.bypass:
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN,
+                    translation_key="excess_room",
+                    translation_placeholders={"entity": entity_id, "room": self._room.name},
+                )
+            chosen[room.room_id] = limit
+        await self._controller.excess.async_choose(self._room.room_id, chosen, warn)
 
     async def async_resume_schedule(self) -> None:
         await self._controller.scheduler.async_resume(self._room)

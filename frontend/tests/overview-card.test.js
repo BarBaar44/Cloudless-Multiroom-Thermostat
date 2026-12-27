@@ -351,6 +351,139 @@ test("a room that only heats along says what it waits for, not that you control 
   assert(t.includes("Scheduling off · you control it"), t);
 });
 
+test("a room that takes excess heat says why, now and afterwards (#509)", () => {
+  const h = fullHouse();
+  const ago = (min) => new Date(Date.now() - min * 60000).toISOString();
+  const hall = h.states[HALL].attributes;
+  const excess = { since: ago(40), until: null, for: ["Office"], up_to: 21 };
+  Object.assign(hall, { role: "takes_excess_heat", excess_alert: null, excess_choice: null, excess_heat: excess });
+  hall.decision = { reason: "schedule", preset: null, params: {}, adjustments: ["takes_excess_heat"] };
+  let c = render(h);
+  let t = text(tile(c, HALL));
+  assert(t.includes("Takes excess heat") && t.includes("Warms to 21° · too much heat for Office"), t);
+  assert(tile(c, HALL).classList.contains("k-excess"));
+  t = text(open(c, HALL));
+  assert(t.includes("The boiler can't burn low enough for Office alone"), t);
+  assert(t.includes("up to 21° at most") && /Excess heat goes to ?not chosen/.test(t), t);
+
+  hall.role = "reached";
+  hall.current_temperature = 20.8;
+  hall.excess_heat = { ...excess, until: ago(5) };
+  c = render(h);
+  assert(text(tile(c, HALL)).includes("Still warm · took excess heat until"));
+  t = text(open(c, HALL));
+  assert(t.includes("it took heat that was too much for Office alone"), t);
+
+  hall.excess_heat = { ...excess, until: ago(4 * 60) }; // the tile is done with it, the window not yet
+  c = render(h);
+  assert(!text(tile(c, HALL)).includes("Still warm"));
+  assert(text(open(c, HALL)).includes("too much for Office alone"));
+  hall.excess_heat = { ...excess, until: ago(13 * 60) };
+  assert(!text(open(render(h), HALL)).includes("too much for Office alone"));
+});
+
+// The living room can't take the boiler's heat; the hallway and the office can close their valves.
+function tooSmall(alert = "choose", choice = null) {
+  const h = fullHouse();
+  Object.assign(h.states[LIVING].attributes, { excess_alert: alert, excess_choice: choice, effective_target: 21 });
+  for (const id of [OFFICE, HALL])
+    Object.assign(h.states[id].attributes, {
+      excess_alert: null,
+      excess_choice: null,
+      devices: { trvs: ["climate.x"] },
+    });
+  h.states[ATTIC].attributes.bypass = true;
+  return h;
+}
+
+const change = (el, value) => {
+  if (el.type === "checkbox") el.checked = value;
+  else el.value = value;
+  el.dispatchEvent(new w.Event("change", { bubbles: true }));
+};
+
+test("an alert on the room opens the choice of rooms, and what is chosen is sent (#509)", () => {
+  const h = tooSmall();
+  const c = render(h);
+  const calls = [];
+  c._call = (...x) => calls.push(x);
+  assert(text(tile(c, LIVING)).includes("Too small for the boiler · choose rooms for the extra heat"));
+  assert(tile(c, LIVING).classList.contains("xwarned") && !tile(c, HALL).querySelector(".xalert"));
+  tile(c, LIVING).querySelector(".xalert").click();
+  const d = c.shadowRoot.querySelector(".dlg");
+  assert(text(d).includes("Excess heat of Living Room"), text(d));
+  const rows = [...d.querySelectorAll(".xroom")];
+  assert.deepStrictEqual(rows.map((r) => r.dataset.x).sort(), [HALL, OFFICE].sort()); // not itself, not the bypass room
+  const row = (id) => rows.find((r) => r.dataset.x === id);
+  const save = d.querySelector(".save");
+  assert(save.disabled && row(HALL).querySelector(".xmax").hidden); // nothing chosen yet
+
+  change(row(HALL).querySelector(".xon"), true);
+  assert(!save.disabled && !row(HALL).querySelector(".xmax").hidden);
+  assert.strictEqual(row(HALL).querySelector("select").value, "same"); // the default
+  assert(text(row(HALL)).includes("Same as Living Room (21°)"), text(row(HALL)));
+  change(row(OFFICE).querySelector(".xon"), true);
+  change(row(OFFICE).querySelector("select"), "own");
+  const own = row(OFFICE).querySelector(".xown input");
+  assert.strictEqual(own.value, "21.0");
+  change(own, "50");
+  assert(save.disabled); // outside 5 to 35
+  change(own, "18,5");
+  save.click();
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(calls)), [
+    [INT, "set_excess_rooms", { entity_id: LIVING, rooms: { [HALL]: "same", [OFFICE]: 18.5 }, warn: true }],
+  ]);
+  assert(!c.shadowRoot.querySelector(".dlg"));
+});
+
+test("an earlier choice is filled in, no maximum says what it means, and it can be taken back (#509)", () => {
+  const c = render(tooSmall("not_enough", { rooms: { [HALL]: "unlimited", [OFFICE]: 18 }, warn: true }));
+  const calls = [];
+  c._call = (...x) => calls.push(x);
+  const win = open(c, LIVING);
+  assert(text(win).includes("the rooms you chose can't take all the extra heat"), text(win));
+  assert(/Excess heat goes to ?Hallway, Office/.test(text(win)), text(win));
+  win.querySelector("#act-excess").click();
+  let d = c.shadowRoot.querySelector(".dlg");
+  assert(text(d).includes("Choose more rooms or let them get warmer"));
+  const row = (id) => d.querySelector(`.xroom[data-x="${id}"]`);
+  assert.strictEqual(row(HALL).querySelector("select").value, "unlimited");
+  assert(!row(HALL).querySelector(".xhot").hidden && row(OFFICE).querySelector(".xhot").hidden);
+  assert.strictEqual(row(OFFICE).querySelector(".xown input").value, "18.0");
+  d.querySelector(".cancel").click();
+  assert(!c.shadowRoot.querySelector(".dlg") && !calls.length);
+
+  tile(c, LIVING).querySelector(".xalert").click();
+  d = c.shadowRoot.querySelector(".dlg");
+  [HALL, OFFICE].forEach((id) => change(row(id).querySelector(".xon"), false));
+  change(d.querySelector(".xwarn"), false);
+  d.querySelector(".save").click();
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(calls[0][2])), { entity_id: LIVING, rooms: {}, warn: false });
+
+  const quiet = render(tooSmall(null, { rooms: {}, warn: false }));
+  assert(!tile(quiet, LIVING).querySelector(".xalert"));
+  assert(/Excess heat goes to ?no room/.test(text(open(quiet, LIVING))));
+});
+
+test("a room without a maximum says so, and the alert's link brings its room into view (#509)", () => {
+  const h = tooSmall();
+  const hall = h.states[HALL].attributes;
+  const since = new Date().toISOString();
+  Object.assign(hall, { role: "takes_excess_heat", excess_heat: { since, until: null, for: ["Office"], up_to: null } });
+  hall.decision = { reason: "schedule", preset: null, params: {}, adjustments: ["takes_excess_heat"] };
+  const seen = [];
+  w.HTMLElement.prototype.scrollIntoView = function () {
+    seen.push(this.dataset.room);
+  };
+  w.location.hash = "#excess";
+  const c = render(h);
+  assert.deepStrictEqual(seen, [LIVING]);
+  assert.strictEqual(w.location.hash, "");
+  delete w.HTMLElement.prototype.scrollIntoView;
+  assert(text(tile(c, HALL)).includes("Warms up without a maximum · too much heat for Office"));
+  assert(text(open(c, HALL)).includes("as you chose, without a maximum"));
+});
+
 test("the settings rows of the room window are buttons for who may change them", () => {
   const h = fullHouse();
   h.states[LIVING].attributes.schedule = Array.from({ length: 7 }, () => [{ time: "00:00", preset: "warm" }]);

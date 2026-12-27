@@ -40,6 +40,7 @@ from .const import (
 )
 from .controller import HeatingController, remote_issue_id
 from .diyless import DiylessTelemetry, diyless_mac
+from .excess import async_remove as async_remove_excess
 from .exercise import ValveExercise
 from .frontend import async_remove_frontend, async_setup_frontend
 from .panel import async_update_panel
@@ -253,7 +254,18 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             return {"new_unique_id": f"{entry.entry_id}_learn_{reg.unique_id.removeprefix(old)}"}
 
         await er.async_migrate_entries(hass, entry.entry_id, _unique_id)
+    if entry.minor_version < 3:
+        _migrate_excess(hass, entry)
+        hass.config_entries.async_update_entry(entry, minor_version=3)
     return True
+
+
+def _migrate_excess(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """1.3: excess heat is learned, and where it goes is chosen on the card (#509): both room settings go."""
+    for sub in entry.subentries.values():
+        data = {k: v for k, v in sub.data.items() if k not in ("emitter_power", "takes_excess_heat")}
+        if data != sub.data:
+            hass.config_entries.async_update_subentry(entry, sub, data=data)
 
 
 def _learning_keys(settings: Mapping[str, Any]) -> dict[str, Any]:
@@ -312,6 +324,7 @@ async def _async_load_schedules(hass: HomeAssistant, entry: CMTConfigEntry, cont
     heating: the values then stay with the room until the file can be used.
     """
     await controller.exercise.async_load()
+    await controller.excess.async_load()
     store = ScheduleStore(hass, entry.entry_id)
     controller.schedules = store
     await store.async_load(
@@ -394,6 +407,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: CMTConfigEntry) -> None
     """Remove the system's schedules, and the card's dashboard resource with the last system."""
     await ScheduleStore(hass, entry.entry_id).async_remove()
     await ValveExercise(hass, entry.entry_id).async_remove()
+    await async_remove_excess(hass, entry.entry_id)
     await async_remove_shadow(hass, entry.entry_id)
     for issue_id in (*issue_ids(entry.entry_id), remote_issue_id(entry.entry_id)):
         ir.async_delete_issue(hass, DOMAIN, issue_id)

@@ -86,7 +86,16 @@ export const SHADOW_FLAGS = {
 };
 
 // Room roles the integration sets (attribute `role`).
-export const ROLES = ["winner", "passenger", "calls_for_heat", "waiting", "reached", "paused", "off"];
+export const ROLES = [
+  "winner",
+  "passenger",
+  "calls_for_heat",
+  "waiting",
+  "takes_excess_heat",
+  "reached",
+  "paused",
+  "off",
+];
 
 export const DEFAULTS = {
   title: trMark("Heating"),

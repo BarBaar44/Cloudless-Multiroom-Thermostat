@@ -3,6 +3,7 @@
 // `this` in every part knows the methods of all the others.
 import type { BoilerMixin } from "./src/boiler.js";
 import type { DialogsMixin } from "./src/dialogs.js";
+import type { ExcessMixin } from "./src/excess.js";
 import type { LearningMixin } from "./src/learning.js";
 import type { PresetsMixin } from "./src/presets.js";
 import type { RowsMixin } from "./src/rows.js";
@@ -19,6 +20,7 @@ declare module "./src/card.js" {
     extends
       Methods<typeof BoilerMixin>,
       Methods<typeof DialogsMixin>,
+      Methods<typeof ExcessMixin>,
       Methods<typeof LearningMixin>,
       Methods<typeof PresetsMixin>,
       Methods<typeof RowsMixin>,

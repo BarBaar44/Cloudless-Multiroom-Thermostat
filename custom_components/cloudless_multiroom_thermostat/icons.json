@@ -98,6 +98,14 @@
       },
       "learn_base_per_day": {
         "default": "mdi:fire"
+      },
+      "excess_heat": {
+        "default": "mdi:heat-wave",
+        "state": {
+          "active": "mdi:radiator",
+          "missing_sensors": "mdi:help-circle-outline",
+          "action_needed": "mdi:alert-outline"
+        }
       }
     }
   },
@@ -128,6 +136,9 @@
     },
     "set_override": {
       "service": "mdi:thermometer-lines"
+    },
+    "set_excess_rooms": {
+      "service": "mdi:heat-wave"
     },
     "set_guest_mode": {
       "service": "mdi:account-clock"

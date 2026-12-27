@@ -2039,7 +2039,7 @@ async def test_experimental_settings_move_to_learning(hass: HomeAssistant, entit
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
 
-    assert entry.minor_version == 2
+    assert entry.minor_version == 3
     assert entry.options == {**EXP, "away_mode": "eco"}
     moved = entity_registry.async_get(reg.entity_id)
     assert moved is not None

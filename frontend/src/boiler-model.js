@@ -28,6 +28,7 @@ export const ROOM_LANES = [
   ["winner", trMark("Drives the boiler")],
   ["calls_for_heat", trMark("Calls for heat")],
   ["passenger", trMark("Heats along")],
+  ["takes_excess_heat", trMark("Takes excess heat")],
 ];
 
 // What the legend of the Boiler view can hide and show, one tap each.
@@ -44,6 +45,7 @@ export const BOILER_SERIES = [
   "winner",
   "calls_for_heat",
   "passenger",
+  "takes_excess_heat",
 ];
 
 // Recorder history (compressed: s = state, a = attributes, lu/lc = seconds) as [ms, value] points,

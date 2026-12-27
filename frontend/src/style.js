@@ -118,6 +118,8 @@ ${Object.values(COLORS)
   .tab { flex: 1; height: 34px; border-radius: 8px; background: transparent; color: var(--secondary-text-color); font-size: 13px; font-weight: 500; }
   .tab.on { background: color-mix(in srgb, var(--primary-text-color) 14%, transparent); color: var(--primary-text-color); font-weight: 600; }
   .rsched { cursor: pointer; }
+  .rsched.excess { align-items: flex-start; }
+  .rsched.excess, .rsched.excess .stext { white-space: normal; overflow: visible; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; }
   .chip { min-height: 34px; padding: 0 12px; border-radius: 17px; font-size: 12px; font-weight: 500; background: var(--hc-soft); color: var(--primary-text-color); border: 1px solid transparent; }
   .chip.on { background: var(--hc-accent); color: #1c1c1c; font-weight: 600; }
@@ -270,8 +272,9 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   .rlane span { position: absolute; left: 2px; top: 0; line-height: 18px; font-size: 11px; color: var(--primary-text-color); white-space: nowrap; padding: 0 4px; border-radius: 3px; background: color-mix(in srgb, var(--card-background-color, #fff) 70%, transparent); }
   .rlane i.winner, .blegend i.winner { background: var(--hc-heat); }
   .rlane i.calls_for_heat, .blegend i.calls_for_heat { background: color-mix(in srgb, var(--hc-heat) 45%, transparent); }
+  .rlane i.takes_excess_heat, .blegend i.takes_excess_heat { background: repeating-linear-gradient(90deg, var(--hc-heat) 0 2px, transparent 2px 5px); opacity: .7; }
   .rlane i.passenger, .blegend i.passenger { background: repeating-linear-gradient(135deg, var(--hc-heat) 0 3px, transparent 3px 6px); opacity: .7; }
-  .blegend i.winner, .blegend i.calls_for_heat, .blegend i.passenger { height: 10px; vertical-align: -1px; }
+  .blegend i.winner, .blegend i.calls_for_heat, .blegend i.passenger, .blegend i.takes_excess_heat { height: 10px; vertical-align: -1px; }
   .blegend i.cond { height: 0; border-top: 2px dotted var(--hc-water); }
   .blegend i.fire, .blegend i.dhw, .blegend i.dem, .blegend i.pump { height: 10px; vertical-align: -1px; }
   .blegend i.dem { background: color-mix(in srgb, var(--hc-fire) 25%, transparent); }
@@ -360,6 +363,19 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   .gohouse { flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--hc-soft); color: var(--primary-color, #03a9f4); }
   .gohouse ha-icon { --mdc-icon-size: 18px; }
   .gohouse[hidden] { display: none; }
+  .xalert { flex: none; width: 32px; height: 32px; border-radius: 50%; background: #ffd600; color: #1c1c1c; animation: xblink 1.2s ease-in-out infinite; }
+  .xalert ha-icon { --mdc-icon-size: 20px; }
+  @keyframes xblink { 0%, 55%, 100% { opacity: 1; } 75% { opacity: .15; } }
+  @media (prefers-reduced-motion: reduce) { .xalert { animation: none; } }
+  .xrooms { display: flex; flex-direction: column; gap: 4px; }
+  .xmax { display: flex; align-items: center; gap: 8px; margin: 8px 0 10px 30px; }
+  .xmax label { display: flex; align-items: center; gap: 8px; font-size: 13px; min-width: 0; }
+  .xmax select, .xmax input { min-width: 0; height: 40px; box-sizing: border-box; font: inherit; font-size: 14px; background: var(--hc-soft); color: inherit; border: 1px solid transparent; border-radius: 10px; padding: 0 8px; }
+  .xmax option { background: var(--card-background-color, #1c1c1c); color: var(--primary-text-color); }
+  .xmax input { width: 64px; text-align: right; }
+  .xmax[hidden], .xown[hidden], .xhot[hidden] { display: none; }
+  .xhot { margin: 0 0 10px 30px; }
+  .btn:disabled { opacity: .5; cursor: default; }
   #hmode { display: none; flex: none; }
   .single #hmode { display: flex; }
   .single .rgrid { grid-template-columns: minmax(0,3fr) minmax(56px,2fr) auto; }

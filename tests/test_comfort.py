@@ -184,7 +184,14 @@ def _learning(**kw) -> SimpleNamespace:
     async def _stop() -> None:
         return None
 
-    return SimpleNamespace(async_stop=_stop, early_stop=lambda _room_id: 0.0, **kw)
+    return SimpleNamespace(
+        async_stop=_stop,
+        early_stop=lambda _room_id: 0.0,
+        excess_missing=lambda: ["learn_flame"],
+        excess_needed=lambda _r: False,
+        excess_alert=lambda _r, _s: None,
+        **kw,
+    )
 
 
 def _rid(entry) -> str:

@@ -103,6 +103,7 @@ export function waterFlows(devs, b) {
 const KINDS = {
   "Heating along": "along",
   "Pumping along": "along",
+  "Takes excess heat": "excess",
   "Waits to heat along": "waiting",
   "Calls for heat": "calls",
   Reached: "reached",
@@ -169,6 +170,7 @@ const NEED_WHY = {
   winner: trMark("It needs the most heat, so it drives the boiler."),
   calls: trMark("Below target, so it asks for heat."),
   along: trMark("It warms along while another room drives the boiler."),
+  excess: trMark("It asks for nothing itself: it takes heat that would make the boiler switch off."),
   waiting: trMark("Below target, but it never starts the boiler: it waits until another room heats."),
   reached: trMark("Warm enough: it asks for nothing."),
   unread: trMark("Its temperature is unknown, so it asks for nothing until there is a reading."),
@@ -243,8 +245,39 @@ export function roomSteps(v, b, water, P) {
   ];
 }
 
-/** The same in one plain paragraph. */
-export function roomStory(v, b, water, P) {
+const ALERTS = {
+  choose: trMark(
+    "The boiler can't burn low enough for this room alone, so it keeps switching on and off. Choose which rooms take the extra heat.",
+  ),
+  not_enough: trMark(
+    "The boiler can't burn low enough for this room, and the rooms you chose can't take all the extra heat. So the boiler still switches on and off.",
+  ),
+};
+const RECENT_MS = 12 * 3600000; // how long the room window tells about excess heat afterwards
+
+/** Why a room warms up, or did, on heat it didn't ask for (#509); empty when it didn't. */
+export function excessStory(a) {
+  if (a.excess_alert) return tr(ALERTS[a.excess_alert]);
+  const x = a.excess_heat;
+  if (!x) return "";
+  const names = { rooms: (x.for || []).join(", "), temp: degrees(x.up_to), since: hhmm(x.since), until: hhmm(x.until) };
+  if (x.until) {
+    if (Date.now() - new Date(x.until).getTime() > RECENT_MS) return "";
+    return tr("From {since} to {until} it took heat that was too much for {rooms} alone.", names);
+  }
+  const now =
+    num(x.up_to) === null
+      ? trMark(
+          "The boiler can't burn low enough for {rooms} alone and would keep switching on and off. So since {since} this room takes the extra heat, as you chose, without a maximum.",
+        )
+      : trMark(
+          "The boiler can't burn low enough for {rooms} alone and would keep switching on and off. So since {since} this room takes the extra heat, as you chose, up to {temp} at most.",
+        );
+  return tr(now, names);
+}
+
+// How warm the room is and what its target is.
+function standing(v) {
   const now = num(v.a.current_temperature);
   const names = { room: v.label, now: degrees(now), target: degrees(v.a.temperature) };
   const off = now === null ? trMark("{room} is off.") : trMark("{room} is {now} and off.");
@@ -252,9 +285,16 @@ export function roomStory(v, b, water, P) {
     now === null
       ? trMark("{room} has no temperature reading; its target is {target}.")
       : trMark("{room} is {now} and its target is {target}.");
-  const out = [tr(v.isOff ? off : on, names)];
+  return tr(v.isOff ? off : on, names);
+}
+
+/** The same in one plain paragraph. */
+export function roomStory(v, b, water, P) {
+  const out = [standing(v)];
   if (!v.isOff) out.push(targetWhy(v.a, P));
-  if (v.kind !== "off") out.push(tr(NEED_WHY[v.kind]));
+  const excess = excessStory(v.a);
+  if (v.kind !== "off" && v.kind !== "excess") out.push(tr(NEED_WHY[v.kind]));
+  if (excess) out.push(excess);
   const ask = v.a.flow && num(v.a.flow.request);
   if (ask > 0) out.push(tr("It asks for water of {n}°.", { n: Math.round(ask) }));
   if (!v.flows) out.push(dryWhy(v, b));

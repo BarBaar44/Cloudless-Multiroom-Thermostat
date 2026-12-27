@@ -86,19 +86,21 @@ export const OVERVIEW_STYLE = `${STYLE}
   .opid small { font-size: 12px; color: var(--secondary-text-color); }
   .opid input { width: 110px; height: 44px; box-sizing: border-box; font: inherit; font-size: 16px; text-align: right; background: var(--hc-soft); color: inherit; border: 1px solid transparent; border-radius: 10px; padding: 0 10px; }
   .opid input:focus { border-color: var(--hc-accent); outline: none; }
-  .btn:disabled { opacity: .5; cursor: default; }
 
   .orooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 18px; align-items: start; }
   .otile { padding: 12px 14px; border-radius: 14px; background: var(--hc-soft); border: 2px solid transparent; cursor: pointer; min-width: 0; }
   .otile.k-winner { border-color: var(--hc-fire); }
-  .otile.k-along { border: 2px dashed var(--ov-along); }
+  .otile.k-along, .otile.k-excess { border: 2px dashed var(--ov-along); }
+  .otile.xwarned { box-shadow: 0 0 0 3px #ffd600; }
+  .oth .xalert { margin-left: auto; }
+  .btn.xpick { background: #ffd600; color: #1c1c1c; }
   .otile.k-paused { opacity: .75; }
   .otile.k-off { opacity: .55; }
   .oth { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .oname { display: block; min-width: 0; background: none; color: inherit; font-size: 16px; font-weight: 600; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .obadge { flex: none; max-width: 60%; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: var(--ov-line); color: var(--primary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .obadge.k-winner { background: var(--hc-fire); color: #111; }
-  .obadge.k-along { background: color-mix(in srgb, var(--hc-heat) 25%, transparent); }
+  .obadge.k-along, .obadge.k-excess { background: color-mix(in srgb, var(--hc-heat) 25%, transparent); }
   .obadge.k-reached { background: color-mix(in srgb, var(--ov-ok) 25%, transparent); }
   .obadge.k-unread { background: var(--ov-warn); color: #111; }
   .obadge.k-paused { background: color-mix(in srgb, var(--ov-warn) 25%, transparent); }
