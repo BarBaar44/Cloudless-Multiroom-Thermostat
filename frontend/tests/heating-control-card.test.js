@@ -2140,6 +2140,70 @@ test("boiler view: burns, short cycling, condensing, spread, rooms that drove an
   assert.strictEqual(h.ws.length, 6);
 });
 
+test("boiler view: one Floor pump band while any room's pump is on, with a legend toggle (#443)", async () => {
+  const P1 = "switch.living_pump";
+  const P2 = "switch.office_pump";
+  const NOPE = "switch.gone_pump";
+  const pumpHass = (data) => {
+    const h = boilerHass({ data });
+    h.states[LIVING].attributes.devices = { pump: P1 };
+    h.states[OFFICE].attributes.devices = { pump: P2 };
+    h.states[P1] = st("off");
+    h.states[P2] = st("off");
+    return h;
+  };
+  const fetched = async (h) => {
+    const c = render(h);
+    c._view = "boiler";
+    c.hass = h;
+    await new Promise((r) => setTimeout(r, 0));
+    return c;
+  };
+  // Overlapping and touching runs merge into one band: 100 to 60 min ago, and 30 to 10 min ago
+  const data = {
+    [B.boiler]: hist([[1440, "off"]]),
+    [B.flame]: hist([[1440, "off"]]),
+    [P1]: hist([
+      [1440, "off"],
+      [100, "on"],
+      [80, "off"],
+    ]),
+    [P2]: hist([
+      [1440, "off"],
+      [90, "on"],
+      [60, "off"],
+      [30, "on"],
+      [10, "off"],
+    ]),
+  };
+  const h = pumpHass(data);
+  const c = await fetched(h);
+  const ask = h.ws[0].entity_ids;
+  assert(ask.includes(P1) && ask.includes(P2) && !ask.includes(NOPE));
+  const bars = c._el.boilv.querySelectorAll('i.pump[data-s="pump"]');
+  assert.strictEqual(bars.length, 2);
+  assert(c._el.boilv.querySelector('.lg[data-k="pump"]').textContent.includes("Floor pump"));
+  // The bars have their own strip under the temperature lines, two rows with a floor pump
+  assert(c._el.boilv.querySelector(".blane.bstrip.two > .bchart > i.pump"));
+  // Zoomed (#471), the band is placed in the same window as the flow lines and the flame
+  const { start } = c._boilerHist;
+  const at = (min) => start + (1440 - min) * 60000;
+  c._setBoilerView([at(80), at(40)]);
+  const zoomed = c._el.boilv.querySelectorAll('i.pump[data-s="pump"]');
+  assert.strictEqual(zoomed.length, 1);
+  assert(Math.abs(parseFloat(zoomed[0].style.left)) < 0.1, zoomed[0].style.left);
+  assert(Math.abs(parseFloat(zoomed[0].style.width) - 50) < 0.1, zoomed[0].style.width);
+  c._setBoilerView(null);
+  c._el.boilv.querySelector('.lg[data-k="pump"]').click();
+  assert(c._el.boilv.classList.contains("off-pump"));
+  // Pumps that never ran, or rooms without one: no band, no legend item
+  const quiet = await fetched(pumpHass({ ...data, [P1]: hist([[1440, "off"]]), [P2]: hist([[1440, "off"]]) }));
+  assert(!quiet._el.boilv.querySelector("i.pump") && !quiet._el.boilv.querySelector('.lg[data-k="pump"]'));
+  const none = await fetched(boilerHass({ data }));
+  assert(!none._el.boilv.querySelector("i.pump"));
+  assert(none._el.boilv.querySelector(".blane.bstrip:not(.two)"));
+});
+
 test("boiler view: errors, no burner history, no flame, no rooms, no temperatures are said", async () => {
   const run = async (o, config = {}) => {
     const h = boilerHass(o);
