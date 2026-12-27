@@ -1479,6 +1479,7 @@
   };
 
   // src/room-model.js
+  var lacksReading = (st) => num(st.a.current_temperature) === null;
   function stoppedRole(st) {
     return pick(
       [
@@ -1492,12 +1493,14 @@
         // a calm "Away", the header says "nobody home" for the whole house.
         { when: st.paused && st.reason === "away", role: trMark("Away"), icon: "mdi:home-export-outline" },
         { when: st.paused, role: trMark("Paused"), icon: "mdi:pause" },
+        // Off, but a missing temperature is still news (and the header counts it)
+        { when: st.isOff && lacksReading(st), role: trMark("No reading"), icon: "mdi:thermometer-off" },
         { when: st.isOff, role: trMark("Off"), icon: "mdi:power" }
       ],
       null
     );
   }
-  var noReading = (st) => num(st.a.current_temperature) === null && (st.own === "reached" || !st.own && !st.below);
+  var noReading = (st) => lacksReading(st) && (st.own === "reached" || !st.own && !st.below);
   function heatingRole(st, ctx) {
     const winner = [
       { when: st.isWinner && ctx.heating, role: trMark("Heating"), icon: "mdi:fire" },
@@ -4919,8 +4922,14 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
         // room does not (it only heats along), so only the first counts as demand.
         calling: inHeat.filter((r) => this._roleOf(r) === "calls_for_heat"),
         waiting: inHeat.filter((r) => this._roleOf(r) === "waiting"),
-        unread: inHeat.filter((r) => !this._pauseReason(r) && num(this._attrs(r.entity).current_temperature) === null)
+        unread: house.filter((r) => this._isUnread(r))
       };
+    }
+    // Without a temperature, also when off; a held off room says why it is held instead.
+    _isUnread(room) {
+      const s = this._state(room.entity);
+      if (!s || BAD.includes(s.state) || num(s.attributes.current_temperature) !== null) return false;
+      return s.state === "off" || !this._pauseReason(room);
     }
     // A room's attributes, {} when it has no state.
     _attrs(entityId) {
@@ -5367,11 +5376,12 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
     paused: trMark("While paused it asks for nothing."),
     off: trMark("While off it asks for nothing.")
   };
+  var needWhy = (v) => tr(NEED_WHY[v.isOff ? "off" : v.kind]);
   function needStep(v) {
     const stopped = v.kind === "paused" || v.kind === "off";
     const d = v.gap;
     const value = stopped || d === null ? "—" : d > 0 ? tr("{n}° short", { n: d.toFixed(1) }) : d < 0 ? tr("{n}° above", { n: (-d).toFixed(1) }) : tr("At target");
-    return { value, why: tr(NEED_WHY[v.kind]) };
+    return { value, why: needWhy(v) };
   }
   function requestStep(f) {
     const whole = (x) => num(x) === null ? "–" : num(x).toFixed(0);
@@ -5418,7 +5428,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
     const on = now === null ? trMark("{room} has no temperature reading; its target is {target}.") : trMark("{room} is {now} and its target is {target}.");
     const out = [tr(v.isOff ? off : on, names)];
     if (!v.isOff) out.push(targetWhy(v.a, P));
-    if (v.kind !== "off") out.push(tr(NEED_WHY[v.kind]));
+    if (v.kind !== "off") out.push(needWhy(v));
     const ask = v.a.flow && num(v.a.flow.request);
     if (ask > 0) out.push(tr("It asks for water of {n}°.", { n: Math.round(ask) }));
     if (!v.flows) out.push(dryWhy(v, b));
