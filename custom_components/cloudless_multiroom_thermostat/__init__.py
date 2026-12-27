@@ -42,6 +42,7 @@ from .controller import HeatingController, remote_issue_id
 from .diyless import DiylessTelemetry, diyless_mac
 from .exercise import ValveExercise
 from .frontend import async_remove_frontend, async_setup_frontend
+from .panel import async_update_panel
 from .schedule import SCHEDULING_OFF, SCHEDULING_ON, default_week, one_block_week
 from .schedule_store import ScheduleStore
 from .scheduler import issue_ids
@@ -296,6 +297,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: CMTConfigEntry) -> bool:
     if controller.learning is not None:
         await _async_start_learning(controller)
     entry.async_on_unload(entry.add_update_listener(_async_reload))
+    await async_update_panel(hass)
     return True
 
 
@@ -374,6 +376,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: CMTConfigEntry) -> bool
         if entry.runtime_data.learning is not None:
             await entry.runtime_data.learning.async_stop()
         await entry.runtime_data.async_stop()
+        await async_update_panel(hass)  # disabling the system takes its menu item along
     return unloaded
 
 
@@ -394,6 +397,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: CMTConfigEntry) -> None
     await async_remove_shadow(hass, entry.entry_id)
     for issue_id in (*issue_ids(entry.entry_id), remote_issue_id(entry.entry_id)):
         ir.async_delete_issue(hass, DOMAIN, issue_id)
+    await async_update_panel(hass)
     if not any(e.entry_id != entry.entry_id for e in hass.config_entries.async_entries(DOMAIN)):
         await async_remove_frontend(hass)
 

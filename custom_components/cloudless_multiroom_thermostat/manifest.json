@@ -2,9 +2,11 @@
   "domain": "cloudless_multiroom_thermostat",
   "name": "Cloudless Multiroom Thermostat",
   "after_dependencies": [
+    "frontend",
     "http",
     "lovelace",
     "mqtt",
+    "panel_custom",
     "recorder"
   ],
   "categories": [
