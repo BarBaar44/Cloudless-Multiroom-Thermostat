@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## 2.6.0b5
+
+**Extra test version, for excess heat, not for daily use yet.** Make a Home Assistant backup first. To go back, redownload the latest normal version in HACS. Excess heat is planned for 2.7.0 and will **not** be in 2.6.0.
+
+Changes since 2.6.0b4:
+
+- When a room is too small for your boiler, the boiler switches on and off every few minutes. The Heating card now shows a blinking yellow exclamation mark when that happens.
+- Tap it, then tap the mark on the room in the overview, and choose which rooms take the extra heat and how warm each may get. Your choice is remembered.
+- The room settings **Radiator output** and **May take excess heat** are gone. They don't come back when you go back to an older version.
+- Needs the learning features with the burner flame, flow temperature and requested flow temperature sensors.
+
 ## 2.6.0b4
 
 **Last test version of 2.6.0, not for daily use yet.** Make a Home Assistant backup first. To go back, redownload the latest normal version in HACS.
