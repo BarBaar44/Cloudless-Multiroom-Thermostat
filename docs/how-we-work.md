@@ -25,7 +25,7 @@ The principle above makes sure I stay in charge of everything that happens withi
 1. **An issue first.** Every change, a fix or a feature, has its own issue that says what and why. Fixes carry the `bug` label.
 2. **A small pull request.** One issue, one pull request, linked with `Fixes #N`. The docs page for anything you see or do changes in the same pull request, and so does the Dutch text for every new English one.
 3. **Quality gates in CI.** Every pull request must pass them before it can merge:
-   - tests on a real Home Assistant core, with at least 97 % coverage in total and more than 95 % in every module, including a closed-loop run against a [simulated house](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/dev/README.md)
+   - tests on a real Home Assistant core, with at least 97 % coverage in total and more than 95 % in every module, including a closed-loop run against a [simulated house](test-setup.md)
    - `ruff` lint and format, strict `mypy` (every function typed), and a complexity limit per function
    - lint, type check, format check and tests for the card
    - Home Assistant's `hassfest` and the Marketplace validation

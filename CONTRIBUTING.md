@@ -18,14 +18,14 @@ Now and then a release is first published as a pre-release on the [Releases page
 
 1. **Start with an issue.** Every pull request has its own, so agree on the change there before writing it.
 2. **Branch off `main`** and keep it small: one issue per pull request, linked with `Fixes #N`.
-3. **Include the docs** for anything a user sees or does, and the Dutch text for every new English one (terms in [`glossary/`](glossary/)).
+3. **Include the docs** for anything a user sees or does, and the Dutch text for every new English one (terms in [`glossary/`](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/tree/main/glossary)).
 4. **Don't edit `CHANGELOG.md`.** Write the text for users under a `Changelog` heading in the pull request description.
 5. **Card changes** go in `frontend/src/`. Run `npm run build` and commit the built file too.
-6. **Test it.** [`dev/`](dev/README.md) gives you a Home Assistant with a simulated house, so no real heating is needed.
+6. **Test it.** [`dev/`](https://barbaar44.github.io/Cloudless-Multiroom-Thermostat/test-setup/) gives you a Home Assistant with a simulated house, so no real heating is needed.
 
 The maintainer reviews every pull request, tests it where needed, and is the only one who merges.
 
-The [Tests](.github/workflows/tests.yaml) and [Validate](.github/workflows/validate.yaml) workflows must pass. To run the main checks yourself (Python 3.14):
+The [Tests](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/.github/workflows/tests.yaml) and [Validate](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/.github/workflows/validate.yaml) workflows must pass. To run the main checks yourself (Python 3.14):
 
 ```bash
 pip install -r requirements_test.txt
@@ -46,4 +46,4 @@ Releases are small and come often. Each is a [milestone](https://github.com/BarB
 - **Repo:** changes to docs, CI or upkeep that leave the integration as it is. No limit, merged when ready, no release needed.
 - **Waiting for input:** blocked on hardware or a tester. **Later:** ideas with no plan yet.
 
-To publish, a "Prepare vX.Y.Z" pull request raises the version (`manifest.json` and the card's `VERSION`), collects the changelog texts into `CHANGELOG.md` and updates the [roadmap](ROADMAP.md). The maintainer merges, tags and publishes, the release notes and the HACS zip file are added automatically, and the milestone is closed.
+To publish, a "Prepare vX.Y.Z" pull request raises the version (`manifest.json` and the card's `VERSION`), collects the changelog texts into `CHANGELOG.md` and updates the [roadmap](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/ROADMAP.md). The maintainer merges, tags and publishes, the release notes and the HACS zip file are added automatically, and the milestone is closed.
