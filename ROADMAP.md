@@ -135,7 +135,7 @@ Released 2026-12-11. Milestone [v2.2.1](https://github.com/BarBaar44/Cloudless-M
 Released 2026-12-13. A small release between milestones.
 
 - **Boiler view in the card** ([#317](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/317)): burner time and starts with short cycling marked, condensing share, flow/return spread and which room drove the boiler, with zoom and pan.
-- **One-click learning data export**: a button that writes the anonymized file and links a download and a prefilled issue; nothing is sent ([guide](docs/share-learning-data.md)).
+- **One-click learning data export**: a button that writes the anonymized file and links a download and a prefilled issue; nothing is sent ([guide](https://barbaar44.github.io/Cloudless-Multiroom-Thermostat/share-learning-data/)).
 
 ### v2.3: floor heating and an easier start
 
@@ -321,7 +321,7 @@ For houses without gas, and the house this integration ends up in once the boile
 
 ## How a feature gets in
 
-1. Observe only, with records and an exit criterion written down in [docs/learning.md](docs/learning.md).
+1. Observe only, with records and an exit criterion written down in [the learning features page](https://barbaar44.github.io/Cloudless-Multiroom-Thermostat/learning/).
 2. Shown on the card or in a sensor, so it can be checked in daily use.
 3. Acts only when switched on, one change at a time, with a check that keeps it or reverts it.
 4. Off by default until it has met its exit criterion in more than one house.

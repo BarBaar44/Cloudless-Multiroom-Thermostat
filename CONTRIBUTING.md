@@ -1,14 +1,14 @@
 # Contributing
 
-Bug reports, ideas, translations and pull requests are welcome. [How this is built](docs/how-we-work.md) explains who decides what and how a change gets merged.
+Bug reports, ideas, translations and pull requests are welcome. [How this is built](https://barbaar44.github.io/Cloudless-Multiroom-Thermostat/how-we-work/) explains who decides what and how a change gets merged.
 
 ## Report a bug or suggest a feature
 
-[Open an issue](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/new/choose) and pick a form. For a bug, check [Troubleshooting](docs/troubleshooting.md) first and attach the diagnostics file. To help improve the learning features, you can [share your learning data](docs/share-learning-data.md).
+[Open an issue](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/new/choose) and pick a form. For a bug, check [Troubleshooting](https://barbaar44.github.io/Cloudless-Multiroom-Thermostat/troubleshooting/) first and attach the diagnostics file. To help improve the learning features, you can [share your learning data](https://barbaar44.github.io/Cloudless-Multiroom-Thermostat/share-learning-data/).
 
 ## Translate
 
-Translations are done on [Weblate](https://hosted.weblate.org/engage/cloudless-multiroom-thermostat/), not by editing files. See [Translating](docs/translating.md).
+Translations are done on [Weblate](https://hosted.weblate.org/engage/cloudless-multiroom-thermostat/), not by editing files. See [Translating](https://barbaar44.github.io/Cloudless-Multiroom-Thermostat/translating/).
 
 ## Try a beta
 
