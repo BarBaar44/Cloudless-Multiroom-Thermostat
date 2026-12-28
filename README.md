@@ -25,7 +25,24 @@ Other integrations put a smart controller on the boiler. This one puts a [virtua
 - **One heat source**, as an on/off relay, an OpenTherm thermostat (ESPHome, DIYLess), an OpenTherm Gateway or EMS-ESP. Full multi-room control needs a relay, an OpenTherm controller without its own room sensor, or a thermostat that takes a flow setpoint (stock DIYLess, the OpenTherm Gateway), see [Which thermostat](#which-thermostat) and [Hardware](docs/hardware.md).
 - **Presence aware:** rooms go off or to eco when everybody is away, and come back when someone is home.
 - **Open window detection** per room.
-- **Its own dashboard card**, included.
+- **Its own cards**, included: your house with everything in it, and a compact card for your dashboard.
+
+## The house card: your whole heating in one picture
+
+The **Cloudless Overview Card** is the center of the integration: the place to see what your heating does and why, and more and more the place to set it up. It draws your house from the floors and areas in Home Assistant, and it is in the menu as **Cloudless Thermostat** right after you update, with nothing to set up.
+
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/overview-card-house.png" alt="The overview as a house: the boiler and the Attic under the roof, three rooms on the first floor and the Living Room on the ground floor, with warm water flowing through the pipes to every radiator" width="820"></p>
+
+- **See what happens:** which room drives the boiler, which rooms heat along, every temperature and target, radiator valves and windows.
+- **Follow the water:** flame, pump, modulation, flow and return, with pipes that move where water flows.
+- **Ask why:** tap a room and it explains, step by step and in plain words, why it is heating or not.
+- **Change things right there:** tap a temperature to set it and for how long, open the room's schedule, or tune the boiler's PID. For the other room settings it takes you to the right page.
+
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/overview-card-room.png" alt="Room window of the Living Room: its target, how far it is short, what it asks for and the water in and out, with the same in words, its devices and its settings" width="620"></p>
+
+**We are continuously working on the card: more options in the card itself, and less configuring through menus.** The [roadmap](ROADMAP.md) shows what is coming, and [docs/overview-card.md](docs/overview-card.md) explains everything it does today.
+
+## The room card
 
 <p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-schedules.png" alt="Cloudless Thermostat Card: every room with its schedule line, the Master Bedroom driving the boiler and the other rooms heating along" width="412"> <img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-week.png" alt="Cloudless Thermostat Card Week view: the Attic's week in Sleep, Warm and Eco" width="412"></p>
 
