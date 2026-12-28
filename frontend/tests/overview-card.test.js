@@ -31,6 +31,15 @@ function room(name, cur, tgt, attrs = {}, mode = "heat") {
   return st(mode, { ...base, ...attrs });
 }
 
+/* The `valves` attribute of a room, as the integration sends it. */
+const valve = (open, position = null) => ({ position, open });
+
+/* Sets what the integration says about one valve of the Living Room. */
+function setValve(h, id, value) {
+  const s = h.states[LIVING];
+  h.states[LIVING] = st(s.state, { ...s.attributes, valves: { ...s.attributes.valves, [id]: value } });
+}
+
 /* A full house: OpenTherm boiler, valves in percent, a low battery, an open window and a floor pump. */
 function fullHouse() {
   const own = (key, extra) => ({ platform: INT, translation_key: key, ...extra });
@@ -73,13 +82,13 @@ function fullHouse() {
           windows: ["binary_sensor.door"],
           pump: null,
         },
+        valves: { "climate.trv_a": valve(true, 78), "climate.trv_b": valve(false) },
       }),
       "climate.trv_a": st("heat", {
         friendly_name: "Living Room front",
         current_temperature: 24.1,
-        valve_position: 78,
       }),
-      "climate.trv_b": st("heat", { friendly_name: "Kitchen <b>", current_temperature: 23, hvac_action: "idle" }),
+      "climate.trv_b": st("heat", { friendly_name: "Kitchen <b>", current_temperature: 23 }),
       "sensor.trv_a_battery": st(18, { device_class: "battery" }),
       "binary_sensor.trv_b_battery": st("on", { device_class: "battery" }),
       "sensor.living_temp": st(20.6, { friendly_name: "Living Room" }),
@@ -95,6 +104,7 @@ function fullHouse() {
         paused_reason: "window",
         decision: { reason: "window", params: {} },
         devices: { trvs: ["climate.trv_attic"], windows: ["binary_sensor.roof"] },
+        valves: { "climate.trv_attic": valve(null) },
       }),
       "climate.trv_attic": st("unavailable", { friendly_name: "Attic TRV" }),
       "binary_sensor.roof": st("on", { friendly_name: "Roof window" }),
@@ -586,7 +596,7 @@ test("off room, no water sensors, closed valves and a room that never starts the
   const h = fullHouse();
   h.states[OFFICE] = room("Office", 19, 20, { role: "off", decision: { reason: "off", params: {} } }, "off");
   h.states[HALL] = room("Hallway", 17, 19, { role: "waiting", drives_heat_source: false });
-  h.states["climate.trv_a"].attributes.valve_position = 10;
+  setValve(h, "climate.trv_a", valve(false, 10));
   h.states["sensor.flow"] = st("unknown");
   const c = render(h);
   assert(text(tile(c, OFFICE)).includes("→ Off"));
@@ -838,20 +848,32 @@ test("pipes stand still for hot water, a fault, an idle or an offline boiler", (
   }
 });
 
-test("pipes follow the valves: closed at 10 % or lower, and the floor pump", () => {
+test("pipes follow the valves as the integration reads them, and the floor pump", () => {
   const h = fullHouse();
-  h.states["climate.trv_a"].attributes.valve_position = 10;
+  setValve(h, "climate.trv_a", valve(false, 10));
   const c = tiled(h);
   const riser = (left) => pipes(c, "i.supply.v").find((x) => String(box(x).slice(0, 2)) === `${left},216`);
   assert(!riser(296).classList.contains("on"), "both Living Room valves are closed");
-  h.states["climate.trv_a"] = st("heat", { valve_position: 11 });
+  setValve(h, "climate.trv_a", valve(true, 11));
   c.hass = { ...h };
   assert(riser(296).classList.contains("on") && !riser(366).classList.contains("on"), "each radiator its own valve");
-  h.states["climate.trv_b"] = st("heat", { hvac_action: "heating" });
+  setValve(h, "climate.trv_b", valve(true));
   h.states["switch.pump"] = st("on");
   c.hass = { ...h };
   assert(riser(296).classList.contains("on"));
   assert.strictEqual(pipes(c, "i:not(.on)").length, 0, "with the Hallway's pump on, water flows everywhere");
+});
+
+test("the card has no valve rule of its own: a TRV's attributes alone say nothing", () => {
+  const h = fullHouse();
+  h.states["climate.trv_a"] = st("heat", {
+    friendly_name: "Living Room front",
+    valve_position: 0,
+    hvac_action: "idle",
+  });
+  setValve(h, "climate.trv_a", valve(true, 42.4));
+  const c = tiled(h);
+  assert(text(tile(c, LIVING)).includes("Frontbattery 18%42%"), text(tile(c, LIVING)));
 });
 
 test("pipe colours: red supply, blue return, deeper with the temperature", () => {

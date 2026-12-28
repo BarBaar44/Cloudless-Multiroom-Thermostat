@@ -833,3 +833,37 @@ def test_sections_open_with_the_stored_values() -> None:
         assert "default" not in next(f for f in serialized if f["name"] == section)
         opened = _initial_form_data(serialized)[section]
         assert {k: opened.get(k) for k in stored} == stored
+
+
+async def test_climate_reports_each_valve_as_read(hass: HomeAssistant, setup) -> None:
+    """The card shows these and has no rule of its own (#530)."""
+
+    def valve() -> dict[str, Any]:
+        return hass.states.get("climate.living").attributes["valves"]["climate.trv_living"]
+
+    assert valve() == {"position": None, "open": None}
+    hass.states.async_set("climate.trv_living", "heat", {**TRV_ATTRS, "valve_position": 10})
+    await _tick(hass)
+    assert valve() == {"position": 10.0, "open": False}
+    hass.states.async_set("climate.trv_living", "heat", {**TRV_ATTRS, "hvac_action": "heating"})
+    await _tick(hass)
+    assert valve() == {"position": None, "open": True}
+    hass.states.async_remove("climate.trv_living")
+    await _tick(hass)
+    assert valve() == {"position": None, "open": None}
+
+
+@pytest.mark.parametrize("presence", ["unknown", "unavailable", None])
+async def test_unknown_presence_counts_as_home(hass: HomeAssistant, setup, presence: str | None) -> None:
+    """Design rule 2: when in doubt, stay warm."""
+    await _heat(hass, "climate.living")
+    hass.states.async_set("input_boolean.somebody_home", "off")
+    await _tick(hass)
+    assert hass.states.get("binary_sensor.living_paused").attributes["reason"] == "away"
+    if presence is None:
+        hass.states.async_remove("input_boolean.somebody_home")
+    else:
+        hass.states.async_set("input_boolean.somebody_home", presence)
+    await _tick(hass)
+    assert hass.states.get("binary_sensor.living_paused").state == "off"
+    assert hass.states.get("sensor.heating_winning_room").state == "Living"

@@ -11,12 +11,12 @@ What every change should hold to. A new feature says in its issue which rules it
 | Rule | Checked by | Gap today |
 |---|---|---|
 | 1. **Optional parts never stop the heating**: learning, boiler telemetry, card, menu item. | `test_learning.py`, `test_diyless.py`, `test_frontend.py`, `test_panel.py` | |
-| 2. **When in doubt, stay warm.** An unknown never stops the heating. The exception: a room with no temperature at all is shut down. | `test_valves.py` (a valve that cannot say counts as open); no test for unknown presence counting as home | A room whose sensor is dead cannot call for heat; it only heats along with another room. |
-| 3. **Without Home Assistant, the boiler does not run on unchecked.** | `thermostat.yaml`'s fail safe is not tested | Only `thermostat.yaml` has one. A relay, stock DIYLess and the OpenTherm Gateway do what their own firmware does. |
-| 4. **The card shows and changes; the integration stores, checks and decides.** | not checked | The overview has its own copy of the "valve is closed" rule (`frontend/src/overview-model.js`, `valves.py`). |
+| 2. **When in doubt, stay warm.** An unknown never stops the heating. The exception: a room with no temperature at all is shut down. | `test_valves.py` (a valve that cannot say counts as open), `test_integration.py` (unknown presence counts as home) | A room whose sensor is dead cannot call for heat; it only heats along with another room. |
+| 3. **Without Home Assistant, the boiler does not run on unchecked.** | `test_thermostat_yaml.py` (runs the fail safe's own code, not ESPHome) | Only `thermostat.yaml` has one. A relay, stock DIYLess and the OpenTherm Gateway do what their own firmware does. |
+| 4. **The card shows and changes; the integration stores, checks and decides.** | `overview-card.test.js` (the card has no valve rule of its own) | No general check for new features. |
 | 5. **Nothing new touches your boiler until you switch it on**, and you can try it first. | `test_flow.py`, `test_exercise.py`, `test_learning.py` (off by default), `test_shadow.py` (shadow mode writes nothing), `test_autotune.py` (a change that does not help is reverted) | No general check for new features. Stopping heat into closed valves is on by default, as a protection. |
 | 6. **Work it out before asking**: find it, calculate it or learn it. Ask only what cannot be worked out, show what was chosen, and let the user correct it. | not checked | Setup still asks for things that could be found. |
-| 7. **Your data stays home and survives updates.** Nothing is sent, and what cannot be read is never overwritten. | `test_export.py`, `test_schedule_store.py`; "nothing is sent" is not checked | |
+| 7. **Your data stays home and survives updates.** Nothing is sent, and what cannot be read is never overwritten. | `test_export.py`, `test_schedule_store.py`, `test_privacy.py` (nothing is sent; reads the source, so it catches the usual ways, not every one) | |
 | 8. **Everything on screen can say why.** | `test_decision.py` (every reason for a room's target) | Only room targets have a full "why". |
 
 ## Overview
@@ -73,7 +73,7 @@ The controller writes the heat source directly; there is no adapter class per ty
 
 ## Valves and TRVs
 
-**`valves.py`** stops the heat request when every valve has been closed for a while, so the boiler never fires into a closed circuit. A TRV that cannot say counts as open: an unknown never stops the heating.
+**`valves.py`** stops the heat request when every valve has been closed for a while, so the boiler never fires into a closed circuit. A TRV that cannot say counts as open: an unknown never stops the heating. It is the only place that decides whether a valve is closed; the card shows what each room climate reports (`valves`).
 
 **`exercise.py`** moves valves and pumps about once a week against limescale. It changes only what the TRV gets, not the room's target, so the boiler does not fire for it.
 
