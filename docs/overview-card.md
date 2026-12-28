@@ -2,7 +2,7 @@
 
 **In one sentence:** the whole system on one screen: the boiler, every room with its sensors and valves, and why each room is heating or not.
 
-<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/overview-card.png" alt="Overview card: the boiler on the left, with red supply and blue return pipes to the rooms that take water, and grey pipes to the rooms with closed valves" width="820"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/overview-card.png" alt="Overview card as tiles: the boiler on the left, with red supply and blue return pipes to the radiators of every room" width="820"></p>
 
 ## When you want it
 
@@ -66,7 +66,7 @@ The pipes are a drawing: nobody knows where your real pipes run, and the tempera
 
 **Tap a room**, anywhere on its tile, for its window. **Tap its temperature** to change the target and choose how long it lasts, the same as on the other card. A number of the boiler or at the top opens its own entity. The radiator valves have no controls of their own here: the integration sets them, so you change the room instead.
 
-<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/overview-card-room.png" alt="Room window of the Living Room: target 19°, 0.6° short, asks for heat, water 42° in and 31° out, with the same in words, its devices and its settings" width="620"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/overview-card-room.png" alt="Room window of the Living Room: target 20.5°, 1.7° short, asks for heat, water 40° in and 28° out, with the same in words, its devices and its settings" width="620"></p>
 
 It explains the room in four steps (its target and why, what it needs, what it asks for, and the water that flows through it), then the same in plain words. With the learning features on, it also shows the room's heat pump readiness. **Schedule** opens the schedule editor, **History** the history of the room and its devices, and **Edit room** the integration's page with the settings of every room (administrators only).
 
