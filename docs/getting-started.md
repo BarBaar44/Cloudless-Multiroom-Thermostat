@@ -2,6 +2,15 @@
 
 From nothing to a heating system with rooms on your dashboard. Every step can be changed later.
 
+## First: control, or watch first?
+
+Decide this before you start:
+
+- **Control:** the integration runs your heating, writing to the heat source and your TRVs.
+- **Shadow (observe only):** it runs next to your current heating, writes nothing, and reports what it would have done. Choose this if you want to see that before you hand over. See [Shadow mode](shadow-mode.md).
+
+Setup only asks this as its **last** question, **Control or shadow**, and **Control** is preselected. You can switch later.
+
 ## What you need
 
 ### Minimum
@@ -13,24 +22,27 @@ To get it running at all:
   - an OpenTherm controller you run yourself (see Recommended below);
   - an **on/off relay** on the boiler: full multi-room control, but the boiler only knows on and off, so no gentle low flow heating;
   - a **smart room thermostat** or an **OpenTherm Gateway** with its room thermostat: *target only*. The boiler follows the room where that thermostat hangs, so a cold bedroom can't start it while that room is warm, and the PID advice has nothing to tune. [How it works](how-it-works.md) explains why.
-- **A temperature sensor in every room.** Any sensor Home Assistant can see. A room without TRVs still tells the boiler it needs heat.
+- **A temperature sensor in every room.** Any temperature sensor in Home Assistant, in °C. A room without TRVs still tells the boiler it needs heat.
+- **TRVs are optional.** With them, a room that doesn't need heat closes while another one heats. Any TRV that Home Assistant controls works.
+
+[What a room sensor and a TRV need](rooms.md#what-a-room-sensor-and-a-trv-need) lists the details.
 
 ### Recommended
 
 What this integration is built and tested on, and what the learning features are made for:
 
 - **Thermostat:** an ESPHome OpenTherm thermostat with [`thermostat.yaml`](hardware.md#esphome-opentherm-thermostat-thermostatyaml): a [DIYLess Master OpenTherm Shield](https://diyless.com/product/master-opentherm-shield) on a WeMos D1 mini ESP32, or the ready built [DIYLess OpenTherm thermostat](https://diyless.com/product/opentherm-thermostat) when it is in stock. A few euros, two wires to the boiler, no cloud and no account. It replaces the thermostat on your wall and gives full multi-room control. Any OpenTherm adapter with an ESP32 works too, with your own pins in `opentherm:`. Building your own config: [Thermostat requirements](thermostat.md).
-- **TRVs**, so a room that doesn't need heat closes while another one heats:
+- **TRVs:** tested with these two, but any other TRV Home Assistant controls works too:
   - [Sonoff TRVZB](https://sonoff.tech/en-nl/products/sonoff-zigbee-thermostatic-radiator-valve): cheaper, fully local over Zigbee (Zigbee2MQTT or ZHA). The first choice where it fits.
   - [Shelly BLU TRV](https://www.shelly.com/products/shelly-blu-trv-single-pack): small, for radiators where space is tight. Bluetooth, through a Shelly BLU gateway.
-- **Room sensors:** Xiaomi [LYWSD03MMC](https://www.zigbee2mqtt.io/devices/LYWSD03MMC-z.html), reflashed with Zigbee firmware ([how to flash](https://www.zigbee2mqtt.io/devices/LYWSD03MMC-z.html)). Cheap, tiny, battery powered, on the same Zigbee network as the TRVs, and they report in steps of 0.01 °C, which the [heat-up model](learning.md#heat-up-model-per-room) needs.
+- **Room sensors:** any will do; tested with the Xiaomi [LYWSD03MMC](https://www.zigbee2mqtt.io/devices/LYWSD03MMC-z.html), reflashed with Zigbee firmware ([how to flash](https://www.zigbee2mqtt.io/devices/LYWSD03MMC-z.html)). Cheap, tiny, battery powered, on the same Zigbee network as the TRVs, and they report in steps of 0.01 °C, which the [heat-up model](learning.md#heat-up-model-per-room) needs.
 - **Boiler sensors** for the learning features: flame, flow and return temperature and the requested flow come with `thermostat.yaml`; a gas meter (a P1 smart meter reader, for example) for gas per degree-day and costs.
 
 ### Optional
 
-- **Radiator booster fans:** DBE boards that blow air across the radiator fins while the radiator still gives off heat, so the same water temperature heats the room faster. Open hardware and ESPHome configs: [BarBaar44/ESPHome/DBE](https://github.com/BarBaar44/ESPHome/tree/main/DBE), board files in [BarBaar44/EasyEDA](https://github.com/BarBaar44/EasyEDA). They work on their own, next to the integration.
+- **Radiator booster fans:** DBE boards that blow air across the radiator fins while the radiator still gives off heat, so the same water temperature heats the room faster. Open hardware and ESPHome configs: [BarBaar44/ESPHome/DBE](https://github.com/BarBaar44/ESPHome/tree/main/DBE), board files in [BarBaar44/Custom-DBE](https://github.com/BarBaar44/Custom-DBE). They work on their own, next to the integration.
 
-[Hardware](hardware.md) has the details and compares the TRVs.
+[Hardware](hardware.md) has the details and compares the two tested TRVs.
 
 ## Install
 
@@ -79,6 +91,8 @@ Climate and OTGW also have a closed **Flow from the integration** section, off b
 
 **3. Your first room,** in three short steps: name and temperatures, the temperature sensor and TRVs, and how it starts (Warm from 07:00 to 22:00 and Eco the rest of the day, every day, or scheduling off; see [Schedules](schedules.md)). [Rooms](rooms.md) explains every field; for a first room only the name and the temperature sensor matter.
 
+**4. Control or shadow.** The last question: your choice from [the start of this page](#first-control-or-watch-first).
+
 More rooms: **Add room** on the integration page; the gear next to a room edits it.
 
 <p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/integration-page.png" alt="The integration page: the heating system with its rooms, Add hub and Add room" width="720"></p>
@@ -122,6 +136,10 @@ Upgraded from before the Features page? Features you used stay on: a presence en
 **System settings** changes the heat source entity, but not its type. To swap a relay for an OpenTherm thermostat (or any other type change), open the heating system's **⋮** menu and pick **Reconfigure**. Pick the type; the next page shows the heat source settings, filled in with what still fits (and, for a new type, a heat source that was found, as at setup). Rooms, schedules, features and learned data stay. Settings that belong only to the old type are removed, such as the hysteresis of a relay or Flow from the integration on a relay. The heating system restarts with the new heat source.
 
 ## Check that it works
+
+Started in shadow mode? Then nothing is switched or sent: check the card's **Shadow** view instead ([Shadow mode](shadow-mode.md#what-you-see)).
+
+In Control:
 
 1. Add the [Cloudless Thermostat Card](card.md) to a dashboard (reload the browser once after installing).
 2. Set a room to **Heat** with a target above its temperature. It shows as the winner, and the heat source gets its target (or switches on, with an on/off switch).

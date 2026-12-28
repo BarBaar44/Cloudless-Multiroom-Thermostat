@@ -1,6 +1,6 @@
 # Upgrading
 
-How updates arrive, what to do after one, and what changes between major versions.
+How updates arrive, what to do after one, and what changed in some releases.
 
 ## Installing an update
 
@@ -12,18 +12,14 @@ Rooms, settings, presets and targets are kept. So is the data of the [learning f
 
 Every release on the [releases page](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/releases) carries its section of the [changelog](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/CHANGELOG.md). Look for two things:
 
-- **A change to `thermostat.yaml`.** Some releases need the ESPHome thermostat updated and reflashed (for example the fail safe in v1.5.0). The release notes say so. Copy the changed part into your own config; [Hardware](hardware.md#esphome-opentherm-thermostat-thermostatyaml) explains each block. Values you set in Home Assistant, such as the PID numbers and the flow limit, survive a flash.
+- **A change to `thermostat.yaml`.** Some releases need the ESPHome thermostat updated and reflashed. The release notes say so. Copy the changed part into your own config; [Hardware](hardware.md#esphome-opentherm-thermostat-thermostatyaml) explains each block. Values you set in Home Assistant, such as the PID numbers and the flow limit, survive a flash.
 - **A behaviour change.** Anything that changes how the house heats is listed first.
 
 ## Version numbers
 
-- **Patch (1.8.0 to 1.8.1):** fixes and docs.
-- **Minor (1.8 to 1.9):** new features. The release notes say if anything changes for you.
-- **Major (1.x to 2.0):** a change in how the integration works. The release notes start with what changes for you.
-
-## Upgrading to v2.0
-
-v2.0 runs a week schedule per room inside the integration. **Every room you already had starts without a schedule and holds 15 °C** until you make one or turn scheduling off for it. Make a backup before you upgrade from v1: going back is only clean from a backup. See [Schedules](schedules.md) for how to set them up, and the [changelog](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/CHANGELOG.md) for everything else that changes.
+- **Patch (2.8.0 to 2.8.1):** fixes and docs.
+- **Minor (2.8 to 2.9):** new features. The release notes say if anything changes for you.
+- **Major (2.x to 3.0):** a change in how the integration works. The release notes start with what changes for you.
 
 ## v2.2.0: live learning data
 

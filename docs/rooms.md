@@ -42,7 +42,7 @@ The gear next to a room edits it, with the first two steps. To put a room in an 
 | Setting | Default | What it does |
 |---|---|---|
 | Room temperature sensor | | The room's temperature. Everything in the room works from this number |
-| Radiator valves (TRVs) | none | Optional. A room without TRVs only adds heat demand |
+| Radiator valves (TRVs) | none | Optional. A room without TRVs only adds heat demand. [What a TRV needs](#what-a-room-sensor-and-a-trv-need) |
 | TRV external temperature inputs | none | Optional. Number entities that receive the room temperature, for example on a Sonoff TRVZB or Shelly BLU TRV |
 | TRV external sensor selects | none | Optional. Select entities that tell a TRV to use the external temperature, for example the Sonoff TRVZB temperature sensor select. See below |
 | Always open (bypass) | off | Holds the room's TRVs fully open at all times. See below |
@@ -86,6 +86,23 @@ Two settings in the room's **Advanced** section stop that:
 When the room that drives the boiler has less output than the learned [Boiler minimum power](learning.md#boiler-minimum-power) (together with the other rooms that ask for heat), the integration opens the valves of rooms with **May take excess heat** that are below their warm temperature, the coldest first, until their output reaches the minimum. When the small room is warm, they go back to their own target. When no such room can help, the small room waits instead of starting the boiler: at most 30 minutes, and never when it is a degree or more below its target. Nothing changes until the boiler minimum power is known and every room that asks for heat has a radiator output.
 
 The room's `decision` shows `takes_excess_heat` or `waits_for_excess_heat`.
+
+### What a room sensor and a TRV need
+
+No brand is required. The integration only talks to Home Assistant; the hardware named in these pages is what it was tested with.
+
+**Room sensor:** a `sensor` entity with the device class temperature, in °C (Fahrenheit isn't supported). For the learning features, finer steps are better: see [sensor resolution](learning.md#heat-up-model-per-room).
+
+**TRV:** a `climate` entity with one target temperature that Home Assistant can set, in °C. Switch off the TRV's own schedule, or it changes the target behind the integration's back.
+
+Everything else is extra. A TRV without it still works:
+
+| If the TRV also has | You get |
+|---|---|
+| An external temperature input (a number entity) | It regulates on the room's temperature instead of its own sensor on the radiator. Without one it may close before the room is warm, or stay open too long |
+| A select to choose that input | The integration keeps it on the external temperature |
+| `hvac_action` or a valve position | [Closed valves](how-it-works.md#closed-valves) can stop the boiler firing into a closed circuit. Without either, the TRV counts as open |
+| Valve opening and closing degree numbers (Sonoff TRVZB) | [Always open (bypass)](#always-open-bypass) also fixes the valve open. Without them it only sets the TRV's highest target |
 
 ### TRV external temperature inputs
 
