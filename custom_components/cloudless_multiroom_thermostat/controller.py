@@ -449,10 +449,19 @@ class HeatingController:
         return room.name
 
     def source_running(self) -> bool:
+        """Whether the heat source runs for a room, at target too while its flow PID asks (#544)."""
         if self.settings.get(CONF_HEAT_SOURCE_TYPE) == HEAT_SOURCE_SWITCH:
             state = self.hass.states.get(self.settings.get(CONF_HEAT_SOURCE_ENTITY, ""))
             return state is not None and state.state == STATE_ON
-        return self.winner.room_id is not None
+        return self.driving_room_id is not None
+
+    def holds_buffer(self, room_id: str) -> bool:
+        """The room's TRVs hold the target plus the overshoot buffer: they stay open for the heat.
+
+        The winner, and the room that sets the flow: at target there is no winner, but its
+        flow PID keeps asking, so its valves must not close (#544).
+        """
+        return room_id in (self.winner.room_id, self.driving_room_id)
 
     @property
     def driving_room_id(self) -> str | None:
@@ -723,8 +732,8 @@ class HeatingController:
 
     async def _async_trv_by_hand(self, room: Room, entity_id: str, value: float) -> None:
         """A target set on the TRV itself is a change by hand on its room, like one from the card."""
-        if self.winner.room_id == room.room_id:
-            value -= room.buffer  # the winner's TRVs hold the target plus the buffer
+        if self.holds_buffer(room.room_id):
+            value -= room.buffer  # these TRVs hold the target plus the buffer
         step = float(room.config.get(CONF_STEP, DEFAULT_STEP)) or DEFAULT_STEP
         low = float(room.config.get(CONF_MIN_TEMP, DEFAULT_MIN_TEMP))
         high = float(room.config.get(CONF_MAX_TEMP, DEFAULT_MAX_TEMP))
@@ -975,6 +984,7 @@ class HeatingController:
             # Every valve closed for too long: no heat request into a closed circuit (#186)
             demands = [replace(d, heating=False) for d in demands]
             self.winner = Winner(None, WINNER_OFF, self.off_temp, self.winner.current, 0.0)
+        source_demands, cut = self._source_demands(demands)
         self._exercise_step()
         _LOGGER.debug("Recompute: winner %s target %s", self.winner.name, self.winner.target)
 
@@ -982,32 +992,40 @@ class HeatingController:
             target = self.effective_target(room)
             if room.room_id in self.excess.takers:
                 target = max(target, room.warm_temp)  # the valves open for the boiler's excess heat
-            is_winner = self.winner.room_id == room.room_id
+            buffered = self.holds_buffer(room.room_id)
             for trv in room.config.get(CONF_TRVS) or []:
                 if room.bypass:
                     await self._sync_bypass(trv, force)
                 elif self.exercise.room_id == room.room_id:
                     await self._sync_open(trv, force)
                 else:
-                    await self._sync_trv(trv, target, is_winner, room.buffer, force)
+                    await self._sync_trv(trv, target, buffered, room.buffer, force)
 
         await self._sync_pumps(demands)
-        # A top-up stopped early by its predicted coast: the heat source gets a lower target,
-        # the TRVs keep the room's own (#164)
+        await self._sync_heat_source(source_demands, force, cut)
+        if self.flow.enabled:
+            await self.flow.async_send(force)
+        self._update_trv_repair()
+        self._sync_remote_temperature(force)
+        self._notify()
+
+    def _source_demands(self, demands: list[RoomDemand]) -> tuple[list[RoomDemand], float]:
+        """What the heat source is asked for, and by how much it was lowered; steps the flow PIDs on it.
+
+        A top-up stopped early by its predicted coast gives the heat source a lower target,
+        the TRVs keep the room's own (#164). The flow is worked out before the TRVs, so the
+        room that sets it keeps its valves open (#544).
+        """
         cut = self.early_stop(self.winner.room_id)
         if cut:
             demands = [
                 replace(d, target=d.target - cut) if d.room_id == self.winner.room_id and d.target is not None else d
                 for d in demands
             ]
-        await self._sync_heat_source(demands, force, cut)
         if self.flow.enabled:
             self._demands = demands
             self.flow.update(demands)
-            await self.flow.async_send(force)
-        self._update_trv_repair()
-        self._sync_remote_temperature(force)
-        self._notify()
+        return demands, cut
 
     # --------------------------------------------- excess heat (#344)
     def boiler_min_power(self) -> float | None:
@@ -1064,8 +1082,11 @@ class HeatingController:
         """Every minute: step the PID per room on the last demands and send the request again."""
         if not self._started:
             return
+        driving = self.driving_room_id
         self.flow.update(self._demands)
         await self.flow.async_send()
+        if self.driving_room_id != driving:
+            self.request_recompute()  # the TRVs and the closed-valve guard follow (#544)
         self._notify()
 
     # --------------------------------------------- closed valves (#186)
@@ -1078,7 +1099,8 @@ class HeatingController:
         open_path, closed = self._valve_paths()
         now = _clock()
         was = guard.stopped
-        stop = guard.update(on and self.winner.room_id is not None, open_path, closed, now, delay)
+        # A flow request at target counts too: there is no winner then (#544)
+        stop = guard.update(on and self.driving_room_id is not None, open_path, closed, now, delay)
         if stop and not was:
             _LOGGER.warning("Every valve closed, heat request stopped: %s", closed)
         elif was and not stop:
@@ -1198,7 +1220,7 @@ class HeatingController:
         now = dt_util.utcnow()
         if ex.room_id is not None:
             room = self.rooms.get(ex.room_id)
-            if room is None or self.winner.room_id is not None or not room.exercised(self.exercise_on()):
+            if room is None or self.driving_room_id is not None or not room.exercised(self.exercise_on()):
                 _LOGGER.info("Valve exercise stopped: heat is asked, or it was switched off")
                 ex.stop()
             elif ex.until is not None and now >= ex.until:
@@ -1227,7 +1249,7 @@ class HeatingController:
     def _exercise_candidate(self, now: Any) -> Room | None:
         """The room whose valves are due, at a quiet moment: daytime, no heat asked, no schedule change soon."""
         valves = self.exercise_on()
-        if not self._started or self.winner.room_id is not None:
+        if not self._started or self.driving_room_id is not None:
             return None
         if not valves and not any(room.pump_run for room in self.rooms.values()):
             return None
