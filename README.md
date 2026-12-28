@@ -113,6 +113,7 @@ Easier to read, with a menu and search: **[the documentation website](https://ba
 | [Upgrading](https://barbaar44.github.io/Cloudless-Multiroom-Thermostat/upgrading/) | Updates, release notes, what to do after one |
 | [Troubleshooting](https://barbaar44.github.io/Cloudless-Multiroom-Thermostat/troubleshooting/) | Common problems and how to find the cause |
 | [Reference](https://barbaar44.github.io/Cloudless-Multiroom-Thermostat/reference/) | Every entity, attribute and service |
+| [Architecture](docs/architecture.md) | For contributors: the design rules, what each part does and why |
 | [Translating](https://barbaar44.github.io/Cloudless-Multiroom-Thermostat/translating/) | Weblate, the Dutch glossary and the translation checks |
 
 [CHANGELOG.md](CHANGELOG.md) lists what changed per release; [ROADMAP.md](ROADMAP.md) where it is going.
