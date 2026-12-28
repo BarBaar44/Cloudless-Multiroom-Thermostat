@@ -836,6 +836,7 @@ class HeatingController:
         for room in self.rooms.values():
             self._push_external(room, force=True)
             self._enforce_external_sensor(room)
+        self.trv_checks.retry_failed()
         force = not self.settings.get(CONF_SKIP_UNCHANGED, DEFAULT_SKIP_UNCHANGED)
         await self._async_apply(force=force)
 

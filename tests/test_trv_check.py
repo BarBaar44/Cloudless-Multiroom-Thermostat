@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from unittest.mock import patch
 
+import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 
@@ -91,6 +92,32 @@ def test_resent_once_then_reported_until_it_answers() -> None:
     assert checks.want(TRV, 19.0, 15.0, STEP, 3 * CONFIRM_S) is None  # not sent over and over
     assert checks.want(TRV, 19.0, 19.0, STEP, 3 * CONFIRM_S + 1) is None  # it got there after all
     assert checks.failing([TRV]) == []
+
+
+def _fail(checks: TrvChecks) -> float:
+    """Send 21 twice without an answer; returns the time it was given up."""
+    checks.report(TRV, 16.0, STEP, 0)
+    _sent(checks, 21.0, 16.0)
+    checks.sent(TRV, 21.0, 16.0, CONFIRM_S + 1, resend=True)
+    assert checks.want(TRV, 21.0, 16.0, STEP, 2 * CONFIRM_S + 2) == "failed"
+    return 2 * CONFIRM_S + 2
+
+
+@pytest.mark.parametrize("trigger", ["report", "heartbeat"])
+def test_failed_value_is_tried_again(trigger: str) -> None:
+    checks = TrvChecks()
+    now = _fail(checks)
+    if trigger == "report":
+        checks.report(TRV, 16.0, STEP, now + 1)  # back, with its old value
+    else:
+        checks.retry_failed()
+    assert checks.want(TRV, 21.0, 16.0, STEP, now + 2) == "send"
+    checks.sent(TRV, 21.0, 16.0, now + 2)
+    assert checks.failing([TRV]) == [TRV]  # the repair stays until it confirms
+    assert checks.want(TRV, 21.0, 16.0, STEP, now + CONFIRM_S + 3) == "resend"
+    checks.sent(TRV, 21.0, 16.0, now + CONFIRM_S + 3, resend=True)
+    assert checks.want(TRV, 21.0, 16.0, STEP, now + 2 * CONFIRM_S + 4) == "failed"
+    assert checks.want(TRV, 21.0, 16.0, STEP, now + 2 * CONFIRM_S + 5) is None
 
 
 # ------------------------------------------------------- in Home Assistant

@@ -12,7 +12,8 @@ is sorted:
 * a person's change: the TRV reports a new value while nothing was sent (the
   knob, or the TRV's own app); it becomes a change by hand on the room;
 * not confirmed: no report of the sent value within the check time; resent
-  once, then reported.
+  once, then reported. It is tried again when the TRV reports anything, and
+  at the heartbeat.
 
 No Home Assistant imports, so it is unit testable.
 """
@@ -52,6 +53,7 @@ class TrvRecord:
     resent: bool = False
     clamp: tuple[float, float] | None = None  # (wanted, what the TRV holds instead)
     failed: float | None = None  # a value the TRV never confirmed, after one resend
+    retry: bool = False  # try the failed value again
 
 
 class TrvChecks:
@@ -66,6 +68,8 @@ class TrvChecks:
     def report(self, entity_id: str, value: float | None, step: float | None, now: float) -> str:
         """Sort a report of the TRV's target."""
         rec = self.record(entity_id)
+        if value is not None and rec.failed is not None and rec.sent is None:
+            rec.retry = True  # the TRV is there again
         if rec.sent is not None:
             return self._report_pending(rec, value, step, now)
         if _same(value, rec.before, step) and now - rec.confirmed_at < ECHO_S:
@@ -100,8 +104,8 @@ class TrvChecks:
             return None
         if rec.clamp is not None and _same(rec.clamp[0], desired, step) and _same(reported, rec.clamp[1], step):
             return None  # the TRV can't hold it; accepted
-        if rec.failed is not None and _same(rec.failed, desired, step):
-            return None  # reported already; tried again when the value changes or the TRV answers
+        if rec.sent is None and _same(rec.failed, desired, step) and not rec.retry:
+            return None  # reported already; wait for the TRV or the heartbeat
         if rec.sent is None or not _same(rec.sent, desired, step):
             return "send"
         if now - rec.sent_at < CONFIRM_S:
@@ -115,7 +119,12 @@ class TrvChecks:
         rec = self.record(entity_id)
         if not resend:
             rec.before = reported
-        rec.sent, rec.sent_at, rec.resent = value, now, resend
+        rec.sent, rec.sent_at, rec.resent, rec.retry = value, now, resend, False
+
+    def retry_failed(self) -> None:
+        """Try every value that was never confirmed once more."""
+        for rec in self._trvs.values():
+            rec.retry = rec.failed is not None and rec.sent is None
 
     def failing(self, entity_ids: list[str]) -> list[str]:
         return [e for e in entity_ids if e in self._trvs and self._trvs[e].failed is not None]

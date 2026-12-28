@@ -156,7 +156,7 @@ The integration remembers what it sent to each TRV and sorts what the TRV report
 - **The value it sent:** done.
 - **The old value, a little later:** a sleepy Zigbee TRV can take minutes to report, and some Tuya TRVs report the new value and then the old one once more. That is not a change; nothing is resent.
 - **Something else, right after a send:** the TRV's own minimum or maximum limited it. Accepted, with a warning in the log, and not resent while the room wants the same value.
-- **Nothing within 10 minutes:** sent once more. Still nothing: a repair, *TRVs don't confirm their target*, names them. It goes once they report it. Until the room wants another value, it isn't sent over and over.
+- **Nothing within 10 minutes:** sent once more. Still nothing: a repair, *TRVs don't confirm their target*, names them. It goes once they report it. It is tried again (sent, and once more after 10 minutes) as soon as the TRV reports anything, and at the hourly heartbeat.
 - **A new value while nothing was sent:** someone turned the knob or used the TRV's own app. With **Changes on the TRV count as by hand** on, that becomes a change by hand on the room, as if it came from the card: on a room with a schedule until the next switch point, with scheduling off for the room's **Change by hand lasts**. On the winner, or the room that sets the flow, the overshoot buffer is taken off first. Every TRV in the room follows. Off, or on a room whose target can't be changed (no schedule yet), the TRV gets the room's target back.
 
 ## What you see on the card
