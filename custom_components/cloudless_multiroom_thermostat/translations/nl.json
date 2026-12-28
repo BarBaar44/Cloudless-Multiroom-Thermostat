@@ -280,7 +280,7 @@
           "ch_switch": "Optioneel. Aan zolang een ruimte die de CV aanstuurt, verwarmt; uit zolang dat niet het geval is (ruimtes uit of gepauzeerd, of alleen ruimtes die meeverwarmen).",
           "hysteresis": "Alleen schakelaar: start als een ruimte zoveel onder haar doeltemperatuur zit, stop als ze die bereikt.",
           "off_temperature": "Wordt naar de CV en de thermostaatkranen gestuurd als er niets verwarmd mag worden (vorstbeveiliging).",
-          "temperature_without_schedule": "De temperatuur van een ruimte die nog geen schema heeft, en van elke ruimte met een schema zolang schema's opgeschort zijn (een wijziging met de hand start het schema van die ruimte weer). Maak een schema of zet schema uit voor elke ruimte.",
+          "temperature_without_schedule": "Wordt weergegeven in een ruimte die nog geen schema heeft, en in elke ruimte met een schema wanneer de schema’s zijn opgeschort (als je het schema handmatig aanpast, wordt het schema voor die ruimte weer gestart). Maak een schema aan of schakel het schema uit voor elke ruimte.",
           "skip_unchanged_writes": "Spaart de batterijen van de TRV's. Als dit uit staat, stuurt de hartslag ook elke TRV-doeltemperatuur opnieuw.",
           "external_temp_heartbeat": "Hoe vaak kamertemperaturen opnieuw naar de externe invoer van TRV's gaan, ook als ze niet veranderd zijn (een Sonoff TRVZB valt na 2 uur terug op zijn eigen sensor).",
           "heat_source_room_temperature": "Optioneel, alleen bij soort thermostaat. Een waarde op de thermostaat die de kamertemperatuur ontvangt waarop hij regelt, zoals remotetemp op EMS-ESP. Deze krijgt de gemeten temperatuur van de winnende ruimte bij elke verandering, hooguit eens per minuut, zodat de thermostaat de winnende ruimte volgt. Het systeem uitschakelen of verwijderen zet deze op -1, waarmee de thermostaat terug op zijn eigen sensor gaat. Bèta: zie EMS-ESP in Eisen aan de thermostaat (docs/thermostat.md).",
@@ -957,7 +957,7 @@
         },
         "radiators": {
           "name": "Radiatoren",
-          "description": "Optioneel, bijvoorbeeld paneelradiatoren, met ventilatoren in de woonkamer."
+          "description": "Optioneel, bijvoorbeeld paneelradiatoren met ventilatoren in de woonruimte."
         },
         "boiler": {
           "name": "Cv-ketel",
@@ -971,19 +971,19 @@
       "message": "{room} heeft geen schema: maak er een aan of schakel het schema uit"
     },
     "schedules_blocked": {
-      "message": "Schema's kunnen nu niet gebruikt worden (zie Reparaties), dus {room} kan niet gewijzigd worden"
+      "message": "Schema’s werken nu even niet (zie Reparaties), dus {room} kan niet worden aangepast"
     },
     "unknown_preset": {
       "message": "Onbekende voorinstelling {preset}"
     },
     "no_week": {
-      "message": "{room} heeft geen schema om aan te zetten: stuur een week mee"
+      "message": "{room} heeft geen schema om in te schakelen: stuur een week"
     },
     "override_target_or_preset": {
       "message": "Geef een temperatuur of een voorinstelling, niet allebei"
     },
     "scheduling_off": {
-      "message": "{room} heeft schema uit: stel de doeltemperatuur of de voorinstelling direct in"
+      "message": "{room} heeft het schema uitgeschakeld: stel de doeltemperatuur of voorinstelling direct in"
     },
     "guest_end_in_past": {
       "message": "De eindtijd van de gastmode ligt in het verleden"
@@ -998,7 +998,7 @@
       "message": "{entity} is geen ruimte van dit verwarmingssysteem"
     },
     "preset_in_use": {
-      "message": "Een voorinstelling die je verwijderde wordt nog gebruikt in het schema van {rooms}: pas die schema's eerst aan"
+      "message": "Een preset die je hebt verwijderd, wordt nog steeds gebruikt in het schema van {rooms}: pas die schema’s eerst aan"
     },
     "builtin_needs_temperature": {
       "message": "{room}: Eco en Warm hebben altijd een temperatuur nodig"
