@@ -6,11 +6,6 @@ import { INTEGRATION, fmt, hhmm, num } from "./util.js";
 
 /* ---------- Overview card (#411): what it shows, worked out from states ---------- */
 
-// Valve opening attributes some TRVs put on their climate entity, and when a valve counts as closed:
-// the same rule as the integration (valves.py).
-const POSITION_ATTRS = ["valve_position", "position", "pi_heating_demand"];
-const CLOSED_AT_OR_BELOW = 10;
-const CLOSED_ACTIONS = ["idle", "off"];
 // Batteries at or below this percentage are shown.
 export const BATTERY_LOW = 20;
 
@@ -32,12 +27,10 @@ export function shortName(state, id, roomLabel) {
   return rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : name;
 }
 
-/** A TRV's valve: { pct, open }. open is null when the TRV doesn't say; that counts as open. */
-export function valveOf(attrs) {
-  const key = POSITION_ATTRS.find((k) => typeof attrs[k] === "number");
-  if (key) return { pct: Math.round(attrs[key]), open: attrs[key] > CLOSED_AT_OR_BELOW };
-  if (!attrs.hvac_action) return { pct: null, open: null };
-  return { pct: null, open: !CLOSED_ACTIONS.includes(attrs.hvac_action) };
+/** A TRV's valve as the integration reads it (the room's `valves` attribute): { pct, open }. open is null when the TRV doesn't say; that counts as open. */
+function valveOf(valve) {
+  const pct = valve?.position ?? null;
+  return { pct: pct === null ? null : Math.round(pct), open: valve?.open ?? null };
 }
 
 // A low battery of a device, in percent (0: only "low" is known), or null.
@@ -54,8 +47,11 @@ function lowBattery(attrs, siblings, state) {
   return low;
 }
 
-/** A room's devices with their readings, from its `devices` attribute (#410). hub: { state, entities, index }. */
-export function roomDevices(devices, roomLabel, hub) {
+/**
+ * A room's devices with their readings, from its `devices` (#410) and `valves` (#530) attributes.
+ * hub: { state, entities, index }.
+ */
+export function roomDevices(devices, valves, roomLabel, hub) {
   const d = devices || {};
   const siblings = (id) => {
     const ent = (hub.entities || {})[id];
@@ -77,10 +73,7 @@ export function roomDevices(devices, roomLabel, hub) {
   };
   return {
     sensor: d.sensor ? { ...base(d.sensor), temp: num((hub.state(d.sensor) || {}).state) } : null,
-    trvs: (d.trvs || []).map((id) => {
-      const attrs = (hub.state(id) || { attributes: {} }).attributes;
-      return { ...base(id), ...valveOf(attrs) };
-    }),
+    trvs: (d.trvs || []).map((id) => ({ ...base(id), ...valveOf(valves?.[id]) })),
     windows: (d.windows || []).map(onOff),
     pump: d.pump ? onOff(d.pump) : null,
   };

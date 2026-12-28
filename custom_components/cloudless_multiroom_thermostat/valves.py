@@ -21,13 +21,19 @@ POSITION_ATTRS: Final = ("valve_position", "position", "pi_heating_demand")
 CLOSED_AT_OR_BELOW: Final = 10.0  # % : about closed on a Sonoff TRVZB (#209)
 
 
-def trv_closed(attrs: dict[str, Any]) -> bool:
-    """A TRV that says it doesn't let water through."""
+def valve_reading(attrs: dict[str, Any]) -> tuple[float | None, bool | None]:
+    """A TRV's valve: (opening in %, open). None for what the TRV doesn't say."""
     for key in POSITION_ATTRS:
         value = attrs.get(key)
         if isinstance(value, int | float):
-            return float(value) <= CLOSED_AT_OR_BELOW
-    return attrs.get("hvac_action") in CLOSED_ACTIONS
+            return float(value), not float(value) <= CLOSED_AT_OR_BELOW
+    action = attrs.get("hvac_action")
+    return None, action not in CLOSED_ACTIONS if action else None
+
+
+def trv_closed(attrs: dict[str, Any]) -> bool:
+    """A TRV that says it doesn't let water through."""
+    return valve_reading(attrs)[1] is False
 
 
 @dataclass

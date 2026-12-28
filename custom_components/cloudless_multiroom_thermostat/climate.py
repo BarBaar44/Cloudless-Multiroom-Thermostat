@@ -26,6 +26,7 @@ from .const import (
     CONF_MAX_TEMP,
     CONF_MIN_TEMP,
     CONF_STEP,
+    CONF_TRVS,
     DEFAULT_MAX_TEMP,
     DEFAULT_MIN_TEMP,
     DEFAULT_STEP,
@@ -46,6 +47,7 @@ from .decision import room_decision
 from .entity import room_device_info
 from .features import FEATURE_WINDOWS
 from .schedule import PRESET_OFF, SCHEDULING_OFF, SCHEDULING_ON
+from .valves import valve_reading
 
 # Entities only change the integration's own state; nothing to throttle
 PARALLEL_UPDATES = 0
@@ -216,6 +218,8 @@ class RoomClimate(ClimateEntity, RestoreEntity):
             "drives_heat_source": room.drives,
             # The room's devices for the card (#410, #443)
             "devices": room.devices(ctl.feature(FEATURE_WINDOWS)),
+            # Each TRV's valve as the integration reads it; the card only shows it (#530)
+            "valves": {trv: self._valve(trv) for trv in room.config.get(CONF_TRVS) or []},
             "bypass": room.bypass,
             "external_sensor_ignored": bool(ctl.external_sensor_ignored(room)),
             # Shadow mode (#282): the target is what it would set; the current heating controls the room
@@ -226,6 +230,11 @@ class RoomClimate(ClimateEntity, RestoreEntity):
             # Flow from the integration (#82): this room's PID and its flow request
             **({"flow": flow} if (flow := ctl.flow.attributes(room)) is not None else {}),
         }
+
+    def _valve(self, entity_id: str) -> dict[str, Any]:
+        state = self.hass.states.get(entity_id)
+        position, is_open = valve_reading(dict(state.attributes) if state else {})
+        return {"position": position, "open": is_open}
 
     # -------------------------------------------------------------- commands
     async def async_set_temperature(self, **kwargs: Any) -> None:
