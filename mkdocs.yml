@@ -30,6 +30,11 @@ markdown_extensions:
         - name: mermaid
           class: mermaid
           format: !!python/name:pymdownx.superfences.fence_code_format
+  # Contributing and Test setup show a file from outside docs/, so the text
+  # has one source. Links in those files must be full addresses.
+  - pymdownx.snippets:
+      base_path: [.]
+      check_paths: true
   - pymdownx.quotes:
       callouts: true
   # Heading anchors like GitHub's, so the same #links work in both places.
@@ -67,5 +72,5 @@ nav:
       - How this is built: how-we-work.md
       - Architecture: architecture.md
       - Translating: translating.md
-      - Contributing: https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/CONTRIBUTING.md
-      - Test setup: https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/dev/README.md
+      - Contributing: contributing.md
+      - Test setup: test-setup.md

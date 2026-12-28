@@ -10,6 +10,8 @@ on:
   pull_request:
     paths:
       - docs/**
+      - CONTRIBUTING.md
+      - dev/README.md
       - mkdocs.yml
       - requirements_docs.txt
       - .github/workflows/docs.yaml
@@ -36,6 +38,14 @@ jobs:
         run: |
           if grep -rnE '\]\(\.\./|(href|src)="\.\./' docs --include='*.md'; then
             echo "Link to files outside docs/ with a full https://github.com/... address."
+            exit 1
+          fi
+      # These two are shown on the website too (docs/contributing.md and
+      # docs/test-setup.md), where a relative link is dead.
+      - name: Full addresses in files the website includes
+        run: |
+          if grep -nP '\]\((?!https?://|#)' CONTRIBUTING.md dev/README.md; then
+            echo "Use a full https:// address: the website shows this file too."
             exit 1
           fi
       - run: zensical build --clean --strict
