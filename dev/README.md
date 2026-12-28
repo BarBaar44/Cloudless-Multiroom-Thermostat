@@ -11,7 +11,7 @@ Nothing here controls real hardware. The `heating_sim` integration fakes everyth
 | Room temperature sensors | `sensor.sim_<room>_temperature` |
 | TRVs (regulate their own valve) | `climate.sim_<room>_trv_<n>` |
 | TRV external temperature inputs | `number.sim_<room>_trv_<n>_external_temperature` |
-| Boiler thermostat with a PID, like [`thermostat.yaml`](../thermostat.yaml) | `climate.sim_boiler` |
+| Boiler thermostat with a PID, like [`thermostat.yaml`](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/thermostat.yaml) | `climate.sim_boiler` |
 | Its settings, like the numbers in `thermostat.yaml` | `number.sim_central_heating_max_flow_temperature`, `number.sim_central_heating_kp`, `_ki`, `_kd` |
 | What the PID is doing | `sensor.sim_central_heating_pid_result`, `sensor.sim_central_heating_pid_integral` |
 | Boiler readings | `sensor.sim_boiler_water_temperature`, `sensor.sim_boiler_return_water_temperature`, `sensor.sim_boiler_flow_request`, `sensor.sim_boiler_relative_modulation`, `sensor.sim_boiler_burner_power`, `sensor.sim_boiler_burner_starts` |
@@ -96,7 +96,7 @@ Home Assistant's language then is Dutch, so the integration's setup, options, en
 
 ### Option 2: VM in Virtual Machine Manager (Fedora)
 
-The script is [`dev/vm/create-vm.sh`](vm/create-vm.sh). It builds a Debian 13 VM on your machine and lets cloud-init do the rest: it installs Docker, clones this repo inside the VM on the `dev` branch, starts the same test HA and, unless you pass `--no-setup`, does onboarding, creates the heating system with all rooms, switches on the learning features with every field filled in, and sets the sim to real time. The VM shows up in Virtual Machine Manager like any other.
+The script is [`dev/vm/create-vm.sh`](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/dev/vm/create-vm.sh). It builds a Debian 13 VM on your machine and lets cloud-init do the rest: it installs Docker, clones this repo inside the VM on the `dev` branch, starts the same test HA and, unless you pass `--no-setup`, does onboarding, creates the heating system with all rooms, switches on the learning features with every field filled in, and sets the sim to real time. The VM shows up in Virtual Machine Manager like any other.
 
 **1. Once: install the VM tools.** Skip this if Virtual Machine Manager already runs VMs on your machine.
 
@@ -214,12 +214,12 @@ git clean -fdX config/   # removes the test HA's database, users and entries
 
 ## Weekly check
 
-[`.github/workflows/dev-env.yaml`](../.github/workflows/dev-env.yaml) rebuilds both test environments from scratch every Monday morning, and on PRs that change `dev/`:
+[`.github/workflows/dev-env.yaml`](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/.github/workflows/dev-env.yaml) rebuilds both test environments from scratch every Monday morning, and on PRs that change `dev/`:
 
 - **Docker**: `docker-compose.yaml` on Home Assistant `stable` and `beta`. Try another release by hand with `HA_TAG=beta` (or a version such as `2026.12.2`) in `dev/.env`.
 - **VM**: `vm/create-vm.sh` itself, in KVM on GitHub's Ubuntu runner (not Fedora, so the host side of Virtual Machine Manager isn't covered).
 
-Each runs onboarding and `setup_heating.py`, lets the sim run for two minutes, then [`smoke_test.py`](smoke_test.py): the integration is loaded, a thermostat per room, the card is served, and no errors from the integrations in Home Assistant's log. Run it yourself after a setup:
+Each runs onboarding and `setup_heating.py`, lets the sim run for two minutes, then [`smoke_test.py`](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/dev/smoke_test.py): the integration is loaded, a thermostat per room, the card is served, and no errors from the integrations in Home Assistant's log. Run it yourself after a setup:
 
 ```bash
 python3 smoke_test.py --url http://<vm-ip>:8124
