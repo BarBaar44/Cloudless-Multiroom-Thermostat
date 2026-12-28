@@ -4,6 +4,21 @@ What each part of the integration does and why it is shaped that way. For contri
 
 All paths are under `custom_components/cloudless_multiroom_thermostat/` unless they say otherwise.
 
+## Design rules
+
+What every change should hold to. A new feature says in its issue which rules it touches, and how. Where a rule is not fully true today, the gap is listed; a change must not make it wider.
+
+| Rule | Checked by | Gap today |
+|---|---|---|
+| 1. **Optional parts never stop the heating**: learning, boiler telemetry, card, menu item. | `test_learning.py`, `test_diyless.py`, `test_frontend.py`, `test_panel.py` | |
+| 2. **When in doubt, stay warm.** An unknown never stops the heating. | `test_valves.py` (a valve that cannot say counts as open); no test for unknown presence counting as home | A room whose sensor is dead gets no heat. |
+| 3. **Without Home Assistant, the boiler does not run on unchecked.** | `thermostat.yaml`'s fail safe is not tested | Only `thermostat.yaml` has one. A relay, stock DIYLess and the OpenTherm Gateway do what their own firmware does. |
+| 4. **The card shows and changes; the integration stores, checks and decides.** | not checked | The overview has its own copy of the "valve is closed" rule (`frontend/src/overview-model.js`, `valves.py`). |
+| 5. **Nothing new touches your boiler until you switch it on**, and you can try it first. | `test_flow.py`, `test_exercise.py`, `test_learning.py` (off by default), `test_shadow.py` (shadow mode writes nothing), `test_autotune.py` (a change that does not help is reverted) | No general check for new features. Stopping heat into closed valves is on by default, as a protection. |
+| 6. **Work it out before asking**: find it, calculate it or learn it. Ask only what cannot be worked out, show what was chosen, and let the user correct it. | not checked | Setup still asks for things that could be found. |
+| 7. **Your data stays home and survives updates.** Nothing is sent, and what cannot be read is never overwritten. | `test_export.py`, `test_schedule_store.py`; "nothing is sent" is not checked | |
+| 8. **Everything on screen can say why.** | `test_decision.py` (every reason for a room's target) | Only room targets have a full "why". |
+
 ## Overview
 
 ```mermaid
@@ -113,17 +128,6 @@ The card holds no heating logic. It changes rooms through their climate entities
 | Minute samples | `samples/<month>/*.json.gz` in the same folder | | that warm-up has no samples |
 
 Learning records are only appended (a one-time recalculation after an update replaces a file atomically), and state is written to a temporary file first, so a crash loses at most the line being written. Warm-ups of different schema versions are never compared, because they were measured differently.
-
-## Safety rules the tests hold
-
-| Rule | Tests |
-|---|---|
-| A broken or unreadable learning file does not block heating | `tests/test_learning.py` |
-| Shadow mode writes nothing | `tests/test_shadow.py` |
-| A newer or broken schedule file is never overwritten | `tests/test_schedule_store.py` |
-| No heat request into closed valves, and an unknown valve counts as open | `tests/test_valves.py` |
-| A PID change that does not help is reverted and not tried again | `tests/test_autotune.py` |
-| Card set-up errors never reach the heating | `tests/test_frontend.py` |
 
 ## Keeping this page right
 
