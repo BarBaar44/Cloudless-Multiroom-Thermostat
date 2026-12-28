@@ -93,7 +93,7 @@ The heating system is a device with these entities.
 
 **DIYLess boiler telemetry**, when switched on, adds `binary_sensor.<system>_boiler_flame`, `_boiler_hot_water`, `_boiler_central_heating`, `_boiler_fault` and `sensor.<system>_boiler_flow_temperature`, `_boiler_requested_flow_temperature`, `_boiler_modulation`, `_boiler_water_pressure`, read from the thermostat over MQTT (see [Thermostat](thermostat.md#boiler-telemetry-from-the-stock-firmware)).
 
-Attributes added since v1.9:
+More attributes:
 
 | Sensor | Attribute | Meaning |
 |---|---|---|

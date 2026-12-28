@@ -210,7 +210,7 @@ With a DIYLess on its stock firmware as the heat source, **Read boiler telemetry
 ### Boiler minimum power
 
 - **What:** the boiler's smallest burner power in kW (the minimum load in its manual).
-- **Why:** below it the boiler can only cycle. Shown on `sensor.<system>_boiler_minimum_power`; buffer rooms (#80, after v2.0) will use it.
+- **Why:** below it the boiler can only cycle. Shown on `sensor.<system>_boiler_minimum_power`; [May take excess heat](rooms.md#may-take-excess-heat) uses it.
 - **Required:** no. Leave it empty and it comes from the boiler (maximum capacity times minimum modulation, when it reports them), otherwise it is [measured](#low-load-detection). Set it only to pin the value from the manual.
 
 ### PID Kp, PID Ki, PID Kd
@@ -301,9 +301,9 @@ An episode in progress survives a restart, such as one to install an update: it'
 Each episode is judged on time to target (more than 60 minutes is slow), overshoot (more than 0.4 °C), the dip below target afterwards (more than 0.4 °C) and flame starts per hour (more than 6 is short-cycling). A [low-load](#low-load-detection) warm-up is never called short-cycling or swinging: there the cycling comes from the boiler, not from the PID.
 
 - **Only episodes led by the room to follow count for the advice that can be applied.** Others are recorded (reason `other_room`), get [advice of their own](#advice-per-room), and count again if you follow their room later.
-- **Only warm-ups count, not top-ups.** An episode that starts less than 0.5 °C below target is a **top-up** (`kind: top_up`): the burner reheating a room that sits just below target. Top-ups are valid records, shown in the `warm_up_finished` event with "top-up (not used for advice)", but the advice, the progress check and the automatic changes leave them out. On a boiler whose minimum output is well above the room's load, one burn overshoots whatever the PID values are, so top-ups would push Ki down for nothing. Since 1.5.0 the watch ends at the first reheat, so a quiet afternoon can produce several top-ups. Whether top-ups would gain from PID values of their own is an open question: the records keep them so that can be checked later. Older records are sorted the same way, from their target and start temperature.
+- **Only warm-ups count, not top-ups.** An episode that starts less than 0.5 °C below target is a **top-up** (`kind: top_up`): the burner reheating a room that sits just below target. Top-ups are valid records, shown in the `warm_up_finished` event with "top-up (not used for advice)", but the advice, the progress check and the automatic changes leave them out. On a boiler whose minimum output is well above the room's load, one burn overshoots whatever the PID values are, so top-ups would push Ki down for nothing. The watch ends at the first reheat, so a quiet afternoon can produce several top-ups. Whether top-ups would gain from PID values of their own is an open question: the records keep them so that can be checked later.
 - **Disturbed episodes are skipped:** winner or target changed, or that room's window paused heating, before the room reached the target or within 20 minutes after; heating stopped in that time; more than 10 minutes of hot water; the boiler's maximum flow temperature changed; or shorter than 30 minutes.
-- **Advice needs agreement:** the last 2 valid episodes in the same outdoor band (below 0, 0 to 8, 8 to 15, above 15 °C) and with the same boiler maximum flow temperature must point the same way. Only records of one schema are compared, here and in the before and after comparison of a PID change. Schema 1 (before 1.5.0) watched 90 minutes, so it measured other heat too. Schema 3 (1.6.0) starts the history over once more: top-ups are left out, and with the flow limit number of `thermostat.yaml` the recorded limit is the one the thermostat really asks for, where a schema 2 record with limit 40 could have run with 50. Then exactly one value moves by 10%: overshoot means lower Ki; swinging or short-cycling means lower Kp; slow without overshoot means raise Kp. Hard limits: Kp 0.3 to 1.5, Ki 0.0005 to 0.01, Kd 0 to 2000 for a 0 to 100 °C flow range, scaled by 100 / the recorded flow limit when there is one. A value outside its range gets no advice ("outside the range the advice knows"): moving it into the range could go against the verdict, and it usually means another PID scale.
+- **Advice needs agreement:** the last 2 valid episodes in the same outdoor band (below 0, 0 to 8, 8 to 15, above 15 °C) and with the same boiler maximum flow temperature must point the same way. Only records of one schema are compared, here and in the before and after comparison of a PID change. Then exactly one value moves by 10%: overshoot means lower Ki; swinging or short-cycling means lower Kp; slow without overshoot means raise Kp. Hard limits: Kp 0.3 to 1.5, Ki 0.0005 to 0.01, Kd 0 to 2000 for a 0 to 100 °C flow range, scaled by 100 / the recorded flow limit when there is one. A value outside its range gets no advice ("outside the range the advice knows"): moving it into the range could go against the verdict, and it usually means another PID scale.
 - **Advice only appears when Kp, Ki and Kd are all set.** Without them the advice sensor says "no PID numbers configured". When they are set but have no value (the device is offline, or still connecting after a restart) it says "PID numbers unavailable", keeps the stored advice, and shows it again as soon as the numbers have values. Those limits fit an ESPHome PID climate driving an OpenTherm flow temperature; for another controller they may not make sense.
 
 **Why still learning:** no advice has been applied and checked yet. Without the option below it says what it *would* do, nothing more.
@@ -408,7 +408,7 @@ actions:
 
 **Question it answers:** how does each room respond to heat? After how many minutes does it start to rise (dead time), how fast does it then rise (time constant), and how much warmer does it get per degree of flow (gain)? ([#152](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/152), step 2 of [#135](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/135).)
 
-Every warm-up keeps its minute samples (since 1.8.3). From them each warm-up gets a fit of a first order plus dead time model: the room's rise against the [requested flow](#requested-flow-temperature) (the flow water temperature when the request isn't known). Hot water minutes count as no heat; an open window or a target change ends the data. It needs 20 minutes and a rise of 0.3 °C. The kept samples from before this release are fitted too.
+Every warm-up keeps its minute samples. From them each warm-up gets a fit of a first order plus dead time model: the room's rise against the [requested flow](#requested-flow-temperature) (the flow water temperature when the request isn't known). Hot water minutes count as no heat; an open window or a target change ends the data. It needs 20 minutes and a rise of 0.3 °C.
 
 **Predicted against real:** once a room has 5 fitted warm-ups in an outdoor band, the median of its last 7 is its model in that band. Every next warm-up there is first predicted with that model, using the flow it really got, and then compared: did the room reach its target when the model said? The evening report shows it per room and band, for example:
 
@@ -418,7 +418,7 @@ Every warm-up keeps its minute samples (since 1.8.3). From them each warm-up get
 
 The same is in the `rooms` attribute of `sensor.<system>_heat_up_model`; the records are in `heatup.jsonl`.
 
-**What it is for:** calculating PID gains per room and per forecast instead of finding them by trial and error. That changes the heating, so it waits for a PID per room after v2.0 ([#82](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/82)). Until then this only learns and checks itself.
+**What it is for:** calculating PID gains per room and per forecast instead of finding them by trial and error. That isn't built yet ([#135](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/135)): for now the model learns, checks itself and tells [comfort times](schedules.md#comfort-times-warm-by) when to start.
 
 **Sensor resolution matters:** a room sensor in steps of 0.1 °C makes the time constant come out too low (fewer than 1 in 10 minutes shows a change). Sensors with 0.01 °C steps, such as reflashed LYWSD03MMC, fit well.
 
@@ -488,7 +488,7 @@ Samples are one a minute, so burns and pauses are rounded to whole minutes. Burn
 
 **Boiler minimum power:** measured from low-load warm-ups without hot water, where the boiler burns at its minimum: gas used over burner minutes, converted with the calorific value of Dutch gas (9.77 kWh/m³). It needs a gas meter and 60 burner minutes in low-load warm-ups; until then `sensor.<system>_boiler_minimum_power` has source "measuring". A gas meter that reports every few minutes makes this an estimate. The [setting](#boiler-minimum-power) replaces it, and so does what the boiler reports ([maximum capacity and minimum modulation](#boiler-member-id-boiler-maximum-capacity-boiler-minimum-modulation)): setting first, then the boiler, then measured. 
 
-**Why still learning:** observe only; nothing changes in the heating. What helps against low load (buffer rooms, a fixed burn and pause in the firmware) comes after v2.0 (#80).
+**Why still learning:** observe only; nothing changes in the heating.
 
 ## Condensing share
 
@@ -600,11 +600,3 @@ The **Export learning data** button on the heating system device does the same f
 **How to share it, step by step:** [Share your learning data](share-learning-data.md).
 
 Switching the features off stops all sampling; the files and your entity choices are kept, so switching back on continues where it left off. Delete the folder to start over.
-
-### Coming from the pyscript tuner
-
-The integration reads the same five files as the pyscript tuner ([`pyscript/` in v1.1.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/tree/v1.1.0/pyscript)), so its history carries over:
-
-1. Stop the tuner (remove it from pyscript's `apps:` or disable pyscript) and **restart Home Assistant**. The tuner's sensors, such as `sensor.heating_gas_per_degree_day`, stay in the state machine until a restart. If one is still there when you enable the features, the integration's sensor gets `_2` instead of that entity ID.
-2. Copy `episodes.jsonl`, `nights.jsonl`, `gas_days.jsonl`, `state.json` and `night_state.json` from the tuner's `data_dir` (default `config/heating_tuner`) into `config/cloudless_multiroom_thermostat/<entry id>/`.
-3. Enable the learning features. The integration appends to the copied files, and dashboards that used the tuner's gas sensor keep working when the system is called "Heating". The tuner's other sensors get new IDs, so dashboards using them need editing: `sensor.heating_tuner_last_overshoot` → `sensor.heating_last_warm_up_overshoot`, `sensor.heating_tuner_night_prediction` → `sensor.heating_night_prediction`, `sensor.heating_tuner_recommendation` → `sensor.heating_pid_advice` (for a system called "Heating").
