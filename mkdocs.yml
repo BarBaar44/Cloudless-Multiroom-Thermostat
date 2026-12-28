@@ -25,7 +25,11 @@ theme:
       toggle: {icon: material/weather-sunny, name: Switch to light mode}
 markdown_extensions:
   - tables
-  - pymdownx.superfences
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
   - pymdownx.quotes:
       callouts: true
   # Heading anchors like GitHub's, so the same #links work in both places.
@@ -61,6 +65,7 @@ nav:
       - Reference: reference.md
   - Contribute:
       - How this is built: how-we-work.md
+      - Architecture: architecture.md
       - Translating: translating.md
       - Contributing: https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/CONTRIBUTING.md
       - Test setup: https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/dev/README.md
