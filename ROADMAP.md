@@ -185,6 +185,7 @@ Released 2026-12-22. Milestone [v2.5.0](https://github.com/BarBaar44/Cloudless-M
 - **v2.5.1, 2026-12-22:** the heating curve and heat pump check no longer read far too low ([#465](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/465)), clearer Learning graphs ([#462](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/462)), and fixes for a false PID marker ([#455](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/455)), the learning data download link ([#457](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/457)) and a stopped scheduler restarting ([#461](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/461))
 - **v2.5.2, 2026-12-23:** the Learning graphs zoom like the Boiler graph ([#464](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/464)), and learning samples record whether central heating was running ([#466](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/466))
 - **v2.5.3, 2026-12-25:** TRVs count as quiet after 24 hours instead of 6, so healthy ones are no longer reported as not working, and each repair about a sensor or device names one cause ([#483](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/483))
+- **v2.6.0, 2026-12-27:** the whole system on one screen: the overview card, as a house or tiles, with water pipes and its own menu item ([#411](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/411), [#479](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/479), [#412](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/412), [#475](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/475)), and the floor pump in the Boiler graph ([#443](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/443))
 
 ### v2.6: initial house card
 
@@ -212,7 +213,7 @@ From here on, each feature release has one theme. Milestone [v2.8.0](https://git
 - **Your own room order** ([#478](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/478)): drag the rooms into place; the same on every screen.
 - **Edit a room on the card** ([#413](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/413), [#414](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/414)): admins change a room's sensors and settings in a popup.
 - **When it will be warm** ([#416](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/416)): the time a room is expected to reach its target.
-- **Home Assistant's colours** ([#496](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/496)): pick a standard colour or your own.
+- **Excess heat** ([#509](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/509)): the integration learns which rooms make the boiler short cycle, and you choose where the extra heat goes.
 
 ### v2.9: heat pump readiness
 
@@ -259,6 +260,8 @@ Milestone [v2.14.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/
 - **Sensors per heater** ([#415](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/415)): water temperatures and fan speed.
 - **Maintenance alerts** ([#289](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/289)): a falling boiler pressure trend, TRV batteries running low, and an optional bleed reminder.
 - **Export and import settings** ([#291](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/291)): a full backup of settings and learned values to bring back into Home Assistant. Shares its export code with the scrubbed learning data export ([#238](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/238)).
+- **Home Assistant's colours** ([#496](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/496)): pick a standard colour or your own.
+- **Ready for Home Assistant 2027** ([#505](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/505)): the card's device field and renamed entity IDs.
 
 ### v2.15: 3D house
 
