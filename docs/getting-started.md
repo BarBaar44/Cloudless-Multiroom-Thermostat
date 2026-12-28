@@ -31,7 +31,7 @@ What this integration is built and tested on, and what the learning features are
 
 ### Optional
 
-- **Radiator booster fans:** DBE boards that blow air across the radiator fins while the radiator still gives off heat, so the same water temperature heats the room faster. Open hardware and ESPHome configs: [BarBaar44/ESPHome/DBE](https://github.com/BarBaar44/ESPHome/tree/main/DBE), board files in [BarBaar44/EasyEDA](https://github.com/BarBaar44/EasyEDA). They work on their own, next to the integration.
+- **Radiator booster fans:** DBE boards that blow air across the radiator fins while the radiator still gives off heat, so the same water temperature heats the room faster. Open hardware and ESPHome configs: [BarBaar44/ESPHome/DBE](https://github.com/BarBaar44/ESPHome/tree/main/DBE), board files in [BarBaar44/Custom-DBE](https://github.com/BarBaar44/Custom-DBE). They work on their own, next to the integration.
 
 [Hardware](hardware.md) has the details and compares the two tested TRVs.
 
