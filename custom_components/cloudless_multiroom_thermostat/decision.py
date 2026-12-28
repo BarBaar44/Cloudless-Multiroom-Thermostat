@@ -177,10 +177,10 @@ def _scheduling_off(ctl: HeatingController, room: Room) -> tuple[str, dict[str, 
 def _adjustments(ctl: HeatingController, room: Room) -> list[str]:
     """What changes the target on its way to the TRVs and the heat source, or who counts."""
     out = ["shadow"] if ctl.shadow is not None else []  # what it would do; nothing is sent (#282)
-    if ctl.winner.room_id == room.room_id:
+    if ctl.driving_room_id == room.room_id:
         out.append("winner")
-        if room.buffer:
-            out.append("overshoot_buffer")
+    if ctl.holds_buffer(room.room_id) and room.buffer:
+        out.append("overshoot_buffer")
     if not room.drives:
         out.append("heats_along")
     out.extend(_excess(ctl, room))

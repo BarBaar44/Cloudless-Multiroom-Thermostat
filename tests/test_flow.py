@@ -15,7 +15,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 from custom_components.cloudless_multiroom_thermostat.const import DOMAIN
 from custom_components.cloudless_multiroom_thermostat.flow import MAX_DT_S, PidState, reset, step
 
-from .test_integration import HALLWAY, LIVING, OFFICE, SYSTEM, _states
+from .test_integration import HALLWAY, LIVING, OFFICE, SYSTEM, TRV_ATTRS, _states
 
 GAINS = (70.0, 0.3, 0.0)
 
@@ -447,6 +447,73 @@ async def test_the_room_that_sets_the_flow_is_shown_driving(hass: HomeAssistant)
     office = hass.states.get("climate.office").attributes
     assert office["is_winner"] is False
     assert office["role"] != "winner"
+
+
+async def _at_target_with_flow(hass: HomeAssistant, options: dict | None = None) -> MockConfigEntry:
+    """Living warms up to 19 °C and reaches it: its flow PID keeps asking, no room has a gap."""
+    hass.states.async_set("number.flow_setpoint", "0")
+    _record(hass, "number", "set_value")
+    entry = await _house(hass, {"flow_setpoint_entity": "number.flow_setpoint", **(options or {})})
+    ctl = entry.runtime_data
+    await _heat(hass, "climate.office", 16.0)  # above its target
+    await _heat(hass, "climate.hallway", 16.0)  # 2 °C below, heats along only
+    await _heat(hass, "climate.living", 19.0)
+    living = next(r for r in ctl.rooms.values() if r.name == "Living")
+    ctl.flow.states[living.room_id].integral = 40.0  # built up while warming
+    hass.states.async_set("sensor.living_temp", "19.0", {"device_class": "temperature"})
+    await hass.async_block_till_done()
+    await ctl._async_apply()
+    await hass.async_block_till_done()
+    assert ctl.winner.room_id is None
+    assert ctl.flow.request > 0
+    return entry
+
+
+async def test_a_room_at_target_that_sets_the_flow_keeps_its_valves_open(hass: HomeAssistant) -> None:
+    """No winner at target, but the flow PID still asks: that room drives the boiler (#544)."""
+    sent: dict[str, float] = {}
+
+    async def _keep(self, entity_id, target, is_winner, buffer, force) -> None:
+        sent[entity_id] = target + (buffer if is_winner else 0.0)
+
+    with patch("custom_components.cloudless_multiroom_thermostat.controller.HeatingController._sync_trv", _keep):
+        entry = await _at_target_with_flow(hass)
+    assert sent["climate.trv_living"] == 20.0  # the target plus the buffer: it stays open
+    assert sent["climate.trv_office"] == 16.0
+    living = hass.states.get("climate.living").attributes
+    assert living["role"] == "winner"
+    assert {"winner", "overshoot_buffer"} <= set(living["decision"]["adjustments"])
+    hallway = hass.states.get("climate.hallway")
+    assert hallway.attributes["role"] == "passenger"  # heating along, not waiting
+    assert hallway.attributes["hvac_action"] == "heating"
+    assert entry.runtime_data.source_running()
+
+
+async def test_a_flow_request_at_target_stops_when_every_valve_is_closed(hass: HomeAssistant) -> None:
+    """Closed-valve protection counts the flow request too, not only the winner (#544)."""
+    entry = await _at_target_with_flow(hass, {"closed_valve_delay": 0})
+    ctl = entry.runtime_data
+    for name in ("living", "office", "hallway"):
+        hass.states.async_set(f"climate.trv_{name}", "heat", {**TRV_ATTRS, "hvac_action": "idle"})
+    await hass.async_block_till_done()
+    await ctl._async_apply()
+    await hass.async_block_till_done()
+    assert ctl.valve_guard.stopped
+    assert ctl.flow.request == 0.0
+
+
+async def test_a_flow_tick_that_changes_the_driving_room_recomputes(hass: HomeAssistant) -> None:
+    """The TRVs and the guard follow a room that starts or stops setting the flow between recomputes (#544)."""
+    entry = await _at_target_with_flow(hass)
+    ctl = entry.runtime_data
+    with patch.object(ctl, "request_recompute") as recompute:
+        await ctl._async_flow_tick()
+        recompute.assert_not_called()
+        for state in ctl.flow.states.values():
+            state.integral = 0.0
+        await ctl._async_flow_tick()
+    recompute.assert_called_once()
+    assert ctl.driving_room_id is None
 
 
 async def test_learning_samples_ch_active_only_with_a_sensor(hass: HomeAssistant, tmp_path) -> None:
