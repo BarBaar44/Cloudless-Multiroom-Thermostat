@@ -286,7 +286,7 @@ Which PID decides the flow temperature, and what it starts with, depends on the 
 **Flow from the integration (PID per room)** (system settings, off by default, [#82](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/82)) moves the PID into the integration: every room calculates the flow temperature it needs, and the heat source gets the highest request of the rooms that drive it. The thermostat then only passes a flow setpoint to the boiler, so the PID values and their scale are the same whatever thermostat you have. Rooms that heat along only never set the flow. Existing installs keep the firmware PID until you turn it on.
 
 - **ESPHome with `thermostat.yaml`** ([#202](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/202)): flash the current [`thermostat.yaml`](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/thermostat.yaml), which adds the number *Central heating flow setpoint* and the switch *Central heating flow setpoint mode*. Point **Flow setpoint** at the number and **Flow setpoint mode** at the switch: the integration turns the mode on at start and off when the heating system stops, so the firmware PID takes over again. The setpoint is capped at the flow limit, and 5 minutes without a new value means 0 (boiler off).
-- **DIYLess with its stock firmware** ([#203](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/203)): point **Flow setpoint** at its manual mode climate (the target boiler temperature). It gets heat with the request as its target, or off when no room needs heat. To check on a real DIYLess: we tested this against Home Assistant only.
+- **DIYLess with its stock firmware** ([#203](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/203)): point **Flow setpoint** at its manual mode climate (the target boiler temperature). It gets heat with the request as its target, or off when no room needs heat. To check on a real DIYLess: we tested this against Home Assistant only. Tried it? Tell us in [#541](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/541).
 - **OpenTherm Gateway** ([#204](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/204)): nothing more to set. The request goes out as the control setpoint override (`opentherm_gw.set_control_setpoint`) of the gateway the heat source belongs to; 0 hands control back to the room thermostat, also when the heating system stops.
 
 The request is sent again every minute, also when it didn't change.
@@ -447,13 +447,13 @@ mqtt:
 - `chMax` (CH Max, the flow limit) read 0 in the sample, next to `chBoilerMax` (the boiler's own maximum). Point **Boiler maximum flow temperature** at it only when it shows the CH Max you set.
 - `DHWSetpoint` and `DHWTemperature` both exist; which one is the boiler's own hot water setpoint is not confirmed, so **Boiler hot water setpoint** is left out above.
 
-Running a DIYLess on its stock firmware with a boiler that heats? A copy of the state message during a warm-up and during hot water use settles these in [#157](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/157).
+Running a DIYLess on its stock firmware with a boiler that heats? A copy of the state message during a warm-up and during hot water use settles these in [#541](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/541).
 
 **Recommendation:** for anything beyond heating, flash ESPHome. The board is the same; the config above is all it needs.
 
 ### EMS-ESP (Nefit, Bosch, Buderus, Junkers)
 
-Boilers on the EMS bus don't speak OpenTherm. [EMS-ESP](https://emsesp.org) on a [BBQKees gateway](https://bbqkees-electronics.nl) brings them into Home Assistant locally over MQTT. **Beta:** built from the EMS-ESP documentation and its maintainer's answers, and fine tuned as EMS-ESP users report back in [#255](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/255).
+Boilers on the EMS bus don't speak OpenTherm. [EMS-ESP](https://emsesp.org) on a [BBQKees gateway](https://bbqkees-electronics.nl) brings them into Home Assistant locally over MQTT. **Beta:** built from the EMS-ESP documentation and its maintainer's answers, and fine tuned as EMS-ESP users report back in [#278](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/278).
 
 - **Heat source:** pick the EMS-ESP climate entity of your heating circuit (one per circuit, usually hc1) as the **Heat source** (Climate entity). The integration sets its target to the winner's target; the EMS room thermostat and the boiler work out the flow temperature. On its own that is target only: the boiler follows the room where the EMS thermostat hangs. The room temperature input below makes it full multi-room control.
 - **Don't write the flow temperature yourself:** `selflowtemp` is writable and stays until something else writes it, but with a room controller present the controller recalculates it and overwrites it.
@@ -477,7 +477,7 @@ Boilers on the EMS bus don't speak OpenTherm. [EMS-ESP](https://emsesp.org) on a
 - **Turning it off:** a value outside 0 to 100 (usually -1) stops the emulation; the thermostat goes back to its own sensor. The integration writes -1 when the heating system is disabled or removed (and briefly when it reloads after a settings change).
 - **When Home Assistant stops:** by default EMS-ESP keeps replaying the last room temperature with no end, so the thermostat keeps heating against a temperature that no longer changes. **Turn on "Disable remote on missing room temperature"** in EMS-ESP and set `remote_timeout` (hours, default 24) as short as you can live with: after that the emulation stops and the thermostat falls back, usually to outdoor compensation. If the gateway itself goes offline, the emulation stops at once and the thermostat's own firmware decides, usually an error and outdoor compensation.
 
-Running EMS-ESP with a room thermostat? Try it and tell us how your thermostat follows the winning room in [#255](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/255), with a copy of your EMS-ESP entities. That is how this leaves beta.
+Running EMS-ESP with a room thermostat? Try it and tell us how your thermostat follows the winning room in [#278](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/278), with a copy of your EMS-ESP entities. That is how this leaves beta.
 
 ---
 
