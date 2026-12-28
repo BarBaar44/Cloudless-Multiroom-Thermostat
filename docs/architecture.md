@@ -42,7 +42,7 @@ A **recompute** is the heart of it. Any input that changes asks for one (debounc
 
 **`scheduler.py`** applies it. It only sets a room's target and preset; away, windows and pauses still act on top, in the controller. If the schedule file cannot be used, rooms hold the temperature without schedule.
 
-**`sun.py`** lets a sunny morning replace a warm-up. It checks once, and an unreadable forecast means heating as scheduled.
+**`sun.py`** lets a sunny morning replace a warm-up. It decides once; an unreadable forecast means heating as scheduled, and it asks again twice.
 
 **`comfort.py`** starts a "warm by" switch point early, using the room's learned warm-up. Without a model it can trust it uses a fixed lead time and says so.
 
