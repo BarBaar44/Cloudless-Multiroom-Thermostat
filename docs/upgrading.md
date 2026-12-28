@@ -19,11 +19,11 @@ Every release on the [releases page](https://github.com/BarBaar44/Cloudless-Mult
 
 - **Patch (1.8.0 to 1.8.1):** fixes and docs.
 - **Minor (1.8 to 1.9):** new features. The release notes say if anything changes for you.
-- **Major (1.x to 2.0):** a change in how the integration works. It comes with its own upgrade page here, and the release notes start with what changes for you.
+- **Major (1.x to 2.0):** a change in how the integration works. The release notes start with what changes for you.
 
 ## Upgrading to v2.0
 
-v2.0 runs a week schedule per room inside the integration. **Every room you already had starts without a schedule and holds 15 °C** until you make one or turn scheduling off for it. Read [Upgrading to v2.0](upgrade-v2.md) before you install it: the steps, every behaviour change and what to do with your own automations.
+v2.0 runs a week schedule per room inside the integration. **Every room you already had starts without a schedule and holds 15 °C** until you make one or turn scheduling off for it. Make a backup before you upgrade from v1: going back is only clean from a backup. See [Schedules](schedules.md) for how to set them up, and the [changelog](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/CHANGELOG.md) for everything else that changes.
 
 ## v2.2.0: live learning data
 
