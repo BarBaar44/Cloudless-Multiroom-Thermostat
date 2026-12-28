@@ -12,6 +12,7 @@ from . import curve_apply, curve_core, store, tuner_core
 from .runner_common import _LOGGER
 
 if TYPE_CHECKING:
+    from .records import Episode
     from .runner import LearningRunner
 
 
@@ -45,9 +46,52 @@ class CurveMixin:
         except Exception:
             _LOGGER.warning("Could not read the learned heating curve", exc_info=True)
 
+    async def _async_load_curve_state(self: LearningRunner) -> None:
+        """The limit from before the curve, the one it wrote last and the missed warm-ups (#563)."""
+        self._curve_state = await self._io(store.read_state, self.f_curve_state)
+
+    async def _async_save_curve_state(self: LearningRunner, state: dict[str, Any]) -> None:
+        self._curve_state = state
+        await self._io(store.write_state, self.f_curve_state, state)
+
+    def _curve_before(self: LearningRunner, entity: str | None, current: float | None) -> float | None:
+        """The limit to go back to: what it was before the curve, or what you set by hand since."""
+        state = self._curve_state
+        written = state.get("written")
+        if state.get("entity") != entity or written is None:
+            return current
+        if current is not None and abs(current - written) >= curve_apply.MIN_CHANGE:
+            return current
+        return state.get("before")
+
+    async def _async_curve_off(self: LearningRunner) -> None:
+        """The option was switched off: put back the limit from before, unless you changed it since."""
+        state = self._curve_state
+        if not state or self.ctl.shadow is not None:
+            return
+        entity, current = self._entity(CONF_LEARN_MAX_CH), self._float(CONF_LEARN_MAX_CH)
+        before, written = state.get("before"), state.get("written")
+        if entity and entity == state.get("entity") and before is not None and written is not None:
+            if current is None:
+                return  # not there yet: try again next minute
+            unchanged = abs(current - written) < curve_apply.MIN_CHANGE
+            if unchanged and await self._async_write_limit(entity, before, current, None) != curve_apply.CHANGED:
+                return
+        await self._async_save_curve_state({})
+
+    async def _async_curve_missed(self: LearningRunner, record: Episode) -> None:
+        """A warm-up that fell short: don't trust a limit that low for a while."""
+        limit = curve_apply.missed_limit(record)
+        if not self._curve_on() or limit is None:
+            return
+        missed = dict(self._curve_state.get("missed") or {})
+        missed[record["outdoor_band"]] = {"limit": limit, "at": dt_util.utcnow().timestamp()}
+        await self._async_save_curve_state({**self._curve_state, "missed": missed})
+
     async def _async_curve_tick(self: LearningRunner, now: datetime | None = None) -> None:
         """Once a minute: sample the outdoor temperature and set the flow limit for its band."""
         if not self._curve_on():
+            await self._async_curve_off()
             return
         now = now or dt_util.utcnow()
         ts = now.timestamp()
@@ -57,11 +101,15 @@ class CurveMixin:
         self._curve_samples = curve_apply.prune(self._curve_samples, ts)
         outdoor = curve_apply.mean_outdoor(self._curve_samples)
         band = curve_apply.band_of(outdoor)
-        wanted, source = (
-            (None, None) if band is None else curve_apply.choose(band, self._curve_set_values(), self.curve_learned)
-        )
         entity = self._entity(CONF_LEARN_MAX_CH)
         current = self._float(CONF_LEARN_MAX_CH)
+        before = self._curve_before(entity, current)
+        missed = curve_apply.current_misses(self._curve_state.get("missed") or {}, ts)
+        wanted, source = (
+            (None, None)
+            if band is None
+            else curve_apply.choose(band, self._curve_set_values(), self.curve_learned, before, missed)
+        )
         state = curve_apply.status(
             writable=entity is not None and entity.split(".", 1)[0] in ("number", "input_number"),
             outdoor=outdoor,
@@ -71,6 +119,9 @@ class CurveMixin:
         )
         if state is None and entity and wanted is not None:
             state = await self._async_write_limit(entity, wanted, current, band)
+            if state == curve_apply.CHANGED:
+                kept = {"entity": entity, "before": before, "written": wanted}
+                await self._async_save_curve_state({**self._curve_state, **kept})
             current = wanted if state == curve_apply.CHANGED else current
         attrs: dict[str, Any] = {
             "outdoor_mean": outdoor,
