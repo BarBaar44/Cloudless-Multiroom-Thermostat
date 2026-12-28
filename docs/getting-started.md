@@ -2,6 +2,15 @@
 
 From nothing to a heating system with rooms on your dashboard. Every step can be changed later.
 
+## First: control, or watch first?
+
+Decide this before you start:
+
+- **Control:** the integration runs your heating, writing to the heat source and your TRVs.
+- **Shadow (observe only):** it runs next to your current heating, writes nothing, and reports what it would have done. Choose this if you want to see that before you hand over. See [Shadow mode](shadow-mode.md).
+
+Setup only asks this as its **last** question, **Control or shadow**, and **Control** is preselected. You can switch later.
+
 ## What you need
 
 ### Minimum
@@ -82,6 +91,8 @@ Climate and OTGW also have a closed **Flow from the integration** section, off b
 
 **3. Your first room,** in three short steps: name and temperatures, the temperature sensor and TRVs, and how it starts (Warm from 07:00 to 22:00 and Eco the rest of the day, every day, or scheduling off; see [Schedules](schedules.md)). [Rooms](rooms.md) explains every field; for a first room only the name and the temperature sensor matter.
 
+**4. Control or shadow.** The last question: your choice from [the start of this page](#first-control-or-watch-first).
+
 More rooms: **Add room** on the integration page; the gear next to a room edits it.
 
 <p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/integration-page.png" alt="The integration page: the heating system with its rooms, Add hub and Add room" width="720"></p>
@@ -125,6 +136,10 @@ Upgraded from before the Features page? Features you used stay on: a presence en
 **System settings** changes the heat source entity, but not its type. To swap a relay for an OpenTherm thermostat (or any other type change), open the heating system's **⋮** menu and pick **Reconfigure**. Pick the type; the next page shows the heat source settings, filled in with what still fits (and, for a new type, a heat source that was found, as at setup). Rooms, schedules, features and learned data stay. Settings that belong only to the old type are removed, such as the hysteresis of a relay or Flow from the integration on a relay. The heating system restarts with the new heat source.
 
 ## Check that it works
+
+Started in shadow mode? Then nothing is switched or sent: check the card's **Shadow** view instead ([Shadow mode](shadow-mode.md#what-you-see)).
+
+In Control:
 
 1. Add the [Cloudless Thermostat Card](card.md) to a dashboard (reload the browser once after installing).
 2. Set a room to **Heat** with a target above its temperature. It shows as the winner, and the heat source gets its target (or switches on, with an on/off switch).
