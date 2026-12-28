@@ -47,8 +47,9 @@ nav:
       - Away: away.md
       - Windows: windows.md
       - Sun assist: sun-assist.md
-  - Dashboard:
-      - Card: card.md
+  - Cards:
+      - Thermostat card: card.md
+      - Overview card: overview-card.md
   - Boiler and hardware:
       - Hardware: hardware.md
       - Thermostat requirements: thermostat.md
@@ -60,7 +61,6 @@ nav:
   - Help:
       - Troubleshooting: troubleshooting.md
       - Upgrading: upgrading.md
-      - Upgrading to v2.0: upgrade-v2.md
   - Look up:
       - Reference: reference.md
   - Contribute:
