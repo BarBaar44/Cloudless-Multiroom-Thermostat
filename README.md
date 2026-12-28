@@ -75,7 +75,7 @@ Every thermostat that takes a flow setpoint gets full multi-room control. With *
 
 ## Running in 10 minutes
 
-You need Home Assistant 2026.11 or newer, a temperature sensor in every room and a heat source Home Assistant can control. TRVs are optional. [What you need](https://barbaar44.github.io/Cloudless-Multiroom-Thermostat/getting-started/#what-you-need) explains the choices.
+You need Home Assistant 2026.11 or newer, a temperature sensor in every room and a heat source Home Assistant can control. TRVs are optional. Any temperature sensor and any TRV that Home Assistant controls work; Sonoff and Shelly TRVs are simply the ones it is tested with. [What you need](https://barbaar44.github.io/Cloudless-Multiroom-Thermostat/getting-started/#what-you-need) explains the choices.
 
 1. **Install.** Search for **Cloudless Multiroom Thermostat** in the Marketplace, install it and restart Home Assistant. Search doesn't find it? Use the button below, or [add the repository by hand](https://barbaar44.github.io/Cloudless-Multiroom-Thermostat/getting-started/#install).
 
