@@ -196,7 +196,7 @@ The whole heating system on one screen. Released 2026-12-28. Milestone [v2.6.0](
 - **In the menu** ([#475](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/475)): the overview in Home Assistant's left-hand menu, with a switch to turn it off.
 - **Overview pipes** ([#412](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/412)): pipes coloured by water temperature, with moving stripes where water flows.
 - **Floor pump in the Boiler graph** ([#443](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/443)): pump on/off shown in the Boiler graph bar. Fits the overview card.
-- **v2.6.1, 2026-12-28:** the room temperature goes to each TRV at most once every 5 minutes ([#525](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/525)), the room that sets the water temperature keeps its valves open at target ([#544](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/544)), and the card shows the integration's closed-valve rule instead of its own ([#530](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/530))
+- **v2.6.1, 2026-12-29:** the room temperature goes to each TRV at most once every 5 minutes ([#525](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/525)), the room that sets the water temperature keeps its valves open at target ([#544](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/544)), and the card shows the integration's closed-valve rule instead of its own ([#530](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/530))
 
 ### v2.7: quality check
 
