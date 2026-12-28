@@ -57,7 +57,7 @@ The hardware this was built and tested on. None of it is required: any TRV and t
 | Room sensors | Xiaomi/Aqara [LYWSD03MMC](https://www.zigbee2mqtt.io/devices/LYWSD03MMC-z.html), reflashed with Zigbee firmware | Cheap, tiny, battery powered, on the same local Zigbee mesh as the TRVs |
 | Radiator booster fans | Custom "DBE" ESPHome boards ([BarBaar44/ESPHome/DBE](https://github.com/BarBaar44/ESPHome/tree/main/DBE)) | Push air through the radiator fins to get more heat out of the same water temperature |
 
-**TRVs compared:**
+**The two tested TRVs compared** (others work too, see [what a TRV needs](rooms.md#what-a-room-sensor-and-a-trv-need)):
 
 | | Sonoff TRVZB | Shelly BLU TRV |
 |---|---|---|
