@@ -126,6 +126,8 @@ A floor heating group often has its own pump. Give the room a **Pump (floor heat
 
 A new heat demand during the overrun carries on as normal. There is no overrun after a weekly run (below). This is the room's pump, not the boiler's: the boiler's own pump overrun only runs the boiler pump.
 
+Have floor heating, alone or with radiators? Tell us how it does in [#540](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/540).
+
 The pump only follows the room: whether the boiler runs is still decided by the rooms that drive it. Set the switch itself to come up **off** after a power cut or restart (on a Shelly: *Default state: off*; in ESPHome: `restore_mode: ALWAYS_OFF`), so the pump is off when Home Assistant isn't running.
 
 **Weekly pump run** (off by default, needs a pump): a pump that hasn't run for a week runs a few minutes so it doesn't seize. It uses the [valve exercise](how-it-works.md#exercising-the-valves) slot, with or without **Exercise the TRV valves** on: daytime, no heat asked, no schedule change soon, one room at a time, the boiler never fires, and any heat demand stops it. The room's TRVs open along, so the water has a way through. A week in which the pump ran for heat counts. Many modern pumps (Grundfos Alpha, Wilo Yonos) do this themselves; then leave it off.
