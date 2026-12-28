@@ -11,7 +11,7 @@ What every change should hold to. A new feature says in its issue which rules it
 | Rule | Checked by | Gap today |
 |---|---|---|
 | 1. **Optional parts never stop the heating**: learning, boiler telemetry, card, menu item. | `test_learning.py`, `test_diyless.py`, `test_frontend.py`, `test_panel.py` | |
-| 2. **When in doubt, stay warm.** An unknown never stops the heating. | `test_valves.py` (a valve that cannot say counts as open); no test for unknown presence counting as home | A room whose sensor is dead cannot call for heat; it only heats along with another room. |
+| 2. **When in doubt, stay warm.** An unknown never stops the heating. The exception: a room with no temperature at all is shut down. | `test_valves.py` (a valve that cannot say counts as open); no test for unknown presence counting as home | A room whose sensor is dead cannot call for heat; it only heats along with another room. |
 | 3. **Without Home Assistant, the boiler does not run on unchecked.** | `thermostat.yaml`'s fail safe is not tested | Only `thermostat.yaml` has one. A relay, stock DIYLess and the OpenTherm Gateway do what their own firmware does. |
 | 4. **The card shows and changes; the integration stores, checks and decides.** | not checked | The overview has its own copy of the "valve is closed" rule (`frontend/src/overview-model.js`, `valves.py`). |
 | 5. **Nothing new touches your boiler until you switch it on**, and you can try it first. | `test_flow.py`, `test_exercise.py`, `test_learning.py` (off by default), `test_shadow.py` (shadow mode writes nothing), `test_autotune.py` (a change that does not help is reverted) | No general check for new features. Stopping heat into closed valves is on by default, as a protection. |
