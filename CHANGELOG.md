@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## 2.6.2
+
+Fixes for the urgent findings of the code review: a slow or unresponsive TRV, the limits of your boiler thermostat and the heating curve in a frost can no longer leave a room cold or keep the boiler heating. **Do you use Heating curve: flow limit per outdoor band? Check your boiler's flow limit once after updating, and set it by hand if it is too low.**
+
+- **Fix: a slow TRV's late answer is no longer taken for a change by hand** ([#548](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/548)). This could leave a room cold, or at its maximum, until the next schedule change.
+- **Fix: a TRV that missed a new temperature gets it again** ([#549](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/549)). After two missed tries it is sent again as soon as the TRV reports, and at the heartbeat.
+- **Fix: the boiler no longer keeps heating to an old target** ([#550](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/550)). With an off temperature below your thermostat's minimum, the value was refused and the last room target stayed. What is sent to the heat source and flow setpoint now stays within their limits.
+- **Fix: the heating curve stays warm in a frost** ([#563](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/563)). With **Heating curve: flow limit per outdoor band** on, a colder band is never lower than a warmer one, a missed warm-up raises the limit again, and switching the curve off puts your old limit back. If the curve had already lowered your limit before this update, the old value is not known: set the limit by hand once.
+- **Fix: learning results are no longer recorded twice** ([#567](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/567)).
+- **Fix: less learning data is lost after a power cut** ([#565](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/565)). A half-written line no longer takes the next record with it.
+
 ## 2.6.1
 
 Two heating fixes: slow TRVs get the room temperature less often, and with Flow from the integration the room that sets the water temperature keeps its valves open.
