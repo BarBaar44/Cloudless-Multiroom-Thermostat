@@ -165,6 +165,8 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
         self._night_lock = asyncio.Lock()
         # Serialises the live refresh (after a start, a warm-up, a night, at 21:00)
         self._live_lock = asyncio.Lock()
+        # Serialises every model update (start, warm-up finish, live refresh): each appends what it has not seen
+        self._model_lock = asyncio.Lock()
         # Days already warned about missing burner history
         self._warned_no_burner: set[str] = set()
 
@@ -322,7 +324,9 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
         bug or an odd record in one must not stop the episode or the report.
         """
         try:
-            records: list[dict[str, Any]] = await self._io(update)
+            # One model update at a time: two that read the same missing record would both append it
+            async with self._model_lock:
+                records: list[dict[str, Any]] = await self._io(update)
         except Exception:
             _LOGGER.warning("Could not update %s", what, exc_info=True)
             return []
