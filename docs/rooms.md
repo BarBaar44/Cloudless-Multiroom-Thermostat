@@ -106,7 +106,7 @@ Everything else is extra. A TRV without it still works:
 
 ### TRV external temperature inputs
 
-A TRV's own sensor sits on the radiator and reads warm. The integration sends the room sensor's reading to the TRVs' external temperature inputs, so the room, the winner choice and the TRV all work from the same number. It resends the value every heartbeat (heating system settings, 60 minutes by default), because some TRVs, like the Sonoff TRVZB, fall back to their own sensor after 2 hours without an update.
+A TRV's own sensor sits on the radiator and reads warm. The integration sends the room sensor's reading to the TRVs' external temperature inputs, so the room, the winner choice and the TRV all work from the same number. A changed temperature is sent to each input at most once every 5 minutes, and never while the previous write is still under way, so that slow TRVs (such as a Shelly BLU TRV behind its gateway) can keep up. It resends the value every heartbeat (heating system settings, 60 minutes by default), because some TRVs, like the Sonoff TRVZB, fall back to their own sensor after 2 hours without an update.
 
 ### TRV external sensor selects
 
