@@ -5244,9 +5244,6 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   };
 
   // src/overview-model.js
-  var POSITION_ATTRS = ["valve_position", "position", "pi_heating_demand"];
-  var CLOSED_AT_OR_BELOW = 10;
-  var CLOSED_ACTIONS = ["idle", "off"];
   var BATTERY_LOW = 20;
   function deviceIndex(entities) {
     const out = {};
@@ -5262,11 +5259,9 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
     const rest = name.slice(roomLabel.length + 1).trim();
     return rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : name;
   }
-  function valveOf(attrs) {
-    const key = POSITION_ATTRS.find((k) => typeof attrs[k] === "number");
-    if (key) return { pct: Math.round(attrs[key]), open: attrs[key] > CLOSED_AT_OR_BELOW };
-    if (!attrs.hvac_action) return { pct: null, open: null };
-    return { pct: null, open: !CLOSED_ACTIONS.includes(attrs.hvac_action) };
+  function valveOf(valve) {
+    const pct = valve?.position ?? null;
+    return { pct: pct === null ? null : Math.round(pct), open: valve?.open ?? null };
   }
   function lowBattery(attrs, siblings, state) {
     const own = num(attrs.battery ?? attrs.battery_level);
@@ -5280,7 +5275,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
     });
     return low;
   }
-  function roomDevices(devices, roomLabel, hub) {
+  function roomDevices(devices, valves, roomLabel, hub) {
     const d = devices || {};
     const siblings = (id) => {
       const ent = (hub.entities || {})[id];
@@ -5302,10 +5297,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
     };
     return {
       sensor: d.sensor ? { ...base(d.sensor), temp: num((hub.state(d.sensor) || {}).state) } : null,
-      trvs: (d.trvs || []).map((id) => {
-        const attrs = (hub.state(id) || { attributes: {} }).attributes;
-        return { ...base(id), ...valveOf(attrs) };
-      }),
+      trvs: (d.trvs || []).map((id) => ({ ...base(id), ...valveOf(valves?.[id]) })),
       windows: (d.windows || []).map(onOff),
       pump: d.pump ? onOff(d.pump) : null
     };
@@ -6634,7 +6626,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
         winner: this._winnerEntity
       };
       const st = this._rowState({ pending: null, timer: null, clear: null, room }, room, ctx);
-      const devs = roomDevices(st.a.devices, room.label, hub);
+      const devs = roomDevices(st.a.devices, st.a.valves, room.label, hub);
       const line = decisionLine(st.a) || this._schedLine(st.a, !st.isOff, st.follows);
       const badge = badgeOf(st, ctx);
       return {

@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from unittest.mock import patch
 
+import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 
 from custom_components.cloudless_multiroom_thermostat.const import DOMAIN
-from custom_components.cloudless_multiroom_thermostat.valves import ValveGuard, trv_closed
+from custom_components.cloudless_multiroom_thermostat.valves import ValveGuard, trv_closed, valve_reading
 
 from . import test_integration
 from .test_integration import TRV_ATTRS, _heat, _tick, fake_clock
@@ -105,3 +106,18 @@ async def test_a_room_without_trvs_is_always_an_open_path(hass: HomeAssistant, s
         clock["now"] += 3600
         await entry.runtime_data._async_apply()
         assert hass.states.get("sensor.heating_winning_room").state == "Living"
+
+
+@pytest.mark.parametrize(
+    ("attrs", "expected"),
+    [
+        ({"valve_position": 78}, (78.0, True)),
+        ({"position": 10, "hvac_action": "heating"}, (10.0, False)),
+        ({"pi_heating_demand": 11}, (11.0, True)),
+        ({"hvac_action": "idle"}, (None, False)),
+        ({"hvac_action": "heating"}, (None, True)),
+        ({}, (None, None)),
+    ],
+)
+def test_valve_reading(attrs: dict[str, object], expected: tuple[float | None, bool | None]) -> None:
+    assert valve_reading(attrs) == expected
