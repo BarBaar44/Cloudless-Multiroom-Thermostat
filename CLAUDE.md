@@ -23,6 +23,7 @@ Run from the repo root. Install: `pip install -r requirements_test.txt`, and `cd
 ## Rules for every change
 
 - One issue per PR, linked with `Fixes #N` in the PR body. Fixes get the `bug` label. Create the issue first.
+- Read the design rules in `docs/architecture.md` before designing a change. A new feature's issue says which rules it touches; never widen a listed gap, and close the gap's entry when you fix it.
 - Branch names: `feat/<issue>-<slug>`, `fix/<issue>-<slug>`, `release/X.Y.Z`. Branch off `main`. Keep PRs small.
 - A user-visible change updates its docs page and the Dutch text in the same PR. Feature and fix PRs do not touch `CHANGELOG.md` (it conflicted every time): put the user-facing text in the PR description under a "Changelog" heading.
 - Dutch strings: write the English and the Dutch together; terms must follow `glossary/`. Bb reviews Dutch; Weblate handles translator edits, so do not hand-fix `nl` files that Weblate owns outside your own change.

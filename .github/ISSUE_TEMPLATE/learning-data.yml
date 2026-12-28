@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for sharing! How to make the export: [Share your learning data](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/docs/share-learning-data.md).
+        Thanks for sharing! How to make the export: [Share your learning data](https://barbaar44.github.io/Cloudless-Multiroom-Thermostat/share-learning-data/).
         The file holds no names, entity IDs, areas, dates, prices or presence. Open it and check it before you attach it.
   - type: textarea
     id: file
