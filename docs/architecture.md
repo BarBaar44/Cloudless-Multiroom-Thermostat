@@ -18,7 +18,7 @@ flowchart LR
   learning -.->|only when opted in| source
 ```
 
-A **recompute** is the heart of it. Any input that changes asks for one (debounced): the controller picks the room that drives the boiler, then brings every TRV, pump and the heat source in line. It works from the current state of everything, not from the event that triggered it, so a missed or repeated event does no lasting harm.
+A **recompute** is the heart of it. Any input that changes asks for one (debounced): the controller picks the room that drives the boiler, then brings every TRV, pump and the heat source in line. It works from the current state of everything, not from the event that triggered it, so a repeated event is harmless, and a write that got lost is put right by a later recompute (a heartbeat runs one regularly).
 
 ## Core
 
@@ -28,7 +28,7 @@ A **recompute** is the heart of it. Any input that changes asks for one (debounc
 
 **`logic.py`** holds the decisions that need no Home Assistant: winner selection, on/off hysteresis, pumps, TRV targets, excess heat. Kept pure so they can be tested on their own. One winner, because a boiler has one flow temperature; other rooms heat along through their own valves.
 
-**`decision.py`** answers "why does this room have this target". It is derived from the same state as the target, in the same order, and stores nothing, so it cannot drift from what really happens.
+**`decision.py`** answers "why does this room have this target". It is derived from the same state as the target, in the same order, and stores nothing, so there is no saved answer to go out of date. It does repeat the order of the rules, so a change to those rules must be made here too.
 
 **`climate.py`** is the room climate: the single source of truth for what a room wants, restored after a restart. It stays available when its sensor is gone; the room then has no temperature and cannot win.
 
@@ -80,7 +80,7 @@ The controller writes the heat source directly; there is no adapter class per ty
 
 The rule: it observes. It changes the heating only through features you opt into (applying PID advice, the heating curve, early stop, comfort times, excess heat), and a failure in it must never block heating.
 
-Files named `*_core.py`, plus `autotune.py`, `curve_apply.py`, `progress.py` and `records.py`, are pure Python. **`runner.py`** and `runner_*.py` connect them to Home Assistant: sampling, files, events. The split is what makes the maths testable against a simulated house.
+Files named `*_core.py`, plus `autotune.py`, `curve_apply.py`, `progress.py` and `records.py`, are pure Python. **`runner.py`** and `runner_*.py` connect them to Home Assistant: sampling, files, events. The split lets the maths be tested on its own, without Home Assistant.
 
 | Module | What it learns or does | Why, or the constraint |
 |---|---|---|
