@@ -14,6 +14,10 @@
 
 # Cloudless Multiroom Thermostat
 
+<h2 align="center">📖 <a href="https://barbaar44.github.io/Cloudless-Multiroom-Thermostat/">Read the documentation website</a></h2>
+
+<p align="center">Install, set up and every feature, with a menu and search.</p>
+
 A Home Assistant integration for multi-room central heating without a cloud. Any number of rooms, each with its own temperature sensor and radiator valves, share one heat source: the room that needs heat most drives the boiler, and every other room heats along through its own valves. Everything is set up from the UI and runs locally.
 
 Other integrations put a smart controller on the boiler. This one puts a [virtual thermostat in every room](https://barbaar44.github.io/Cloudless-Multiroom-Thermostat/how-it-works/) and lets the boiler serve them. The one requirement is an OpenTherm controller you run yourself, such as a DIYLess or a generic OpenTherm module with an ESP32: a few euros, two wires to the boiler, and ESPHome. In return each room gets its own control, the integration learns from how your house actually heats instead of a calibration run, and it is built for houses that heat several rooms independently.
