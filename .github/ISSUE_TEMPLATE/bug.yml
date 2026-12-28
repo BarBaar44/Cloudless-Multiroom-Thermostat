@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        A few details help us fix this without guessing. Please check [Troubleshooting](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/docs/troubleshooting.md) first.
+        A few details help us fix this without guessing. Please check [Troubleshooting](https://barbaar44.github.io/Cloudless-Multiroom-Thermostat/troubleshooting/) first.
   - type: textarea
     id: happened
     attributes:

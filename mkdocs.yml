@@ -56,7 +56,6 @@ nav:
   - Help:
       - Troubleshooting: troubleshooting.md
       - Upgrading: upgrading.md
-      - Upgrading to v2.0: upgrade-v2.md
   - Look up:
       - Reference: reference.md
   - Contribute:
