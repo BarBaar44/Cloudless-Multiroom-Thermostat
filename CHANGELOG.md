@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 2.6.1
+
+Two heating fixes: slow TRVs get the room temperature less often, and with Flow from the integration the room that sets the water temperature keeps its valves open.
+
+- **Fix: fewer errors with slow TRVs** ([#525](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/525)). The room temperature is now sent to each TRV at most once every 5 minutes, and never while the previous write is still under way. This avoids errors with slow TRVs such as Shelly BLU TRVs. A failed write is logged as a warning.
+- **Fix: the boiler no longer heats into closed valves at target** ([#544](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/544)). Flow from the integration: the room that sets the water temperature now keeps its valves open once it reaches its target. Before, the boiler could keep heating while that room's valves were closed.
+- **Under the hood: one closed-valve rule** ([#530](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/530)). The integration decides whether a valve is closed and the overview card only shows it (new `valves` attribute on each room climate). What you see does not change. The design rules that had no tests have them now.
+
 ## 2.6.0
 
 The whole heating system on one screen: a new overview card that shows your house, the boiler, every room and where the warm water goes, with its own item in Home Assistant's menu. Nothing changes in how your heating works. The documentation is now also a website: <https://barbaar44.github.io/Cloudless-Multiroom-Thermostat/>.

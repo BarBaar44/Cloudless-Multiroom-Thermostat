@@ -185,11 +185,10 @@ Released 2026-12-22. Milestone [v2.5.0](https://github.com/BarBaar44/Cloudless-M
 - **v2.5.1, 2026-12-22:** the heating curve and heat pump check no longer read far too low ([#465](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/465)), clearer Learning graphs ([#462](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/462)), and fixes for a false PID marker ([#455](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/455)), the learning data download link ([#457](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/457)) and a stopped scheduler restarting ([#461](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/461))
 - **v2.5.2, 2026-12-23:** the Learning graphs zoom like the Boiler graph ([#464](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/464)), and learning samples record whether central heating was running ([#466](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/466))
 - **v2.5.3, 2026-12-25:** TRVs count as quiet after 24 hours instead of 6, so healthy ones are no longer reported as not working, and each repair about a sensor or device names one cause ([#483](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/483))
-- **v2.6.0, 2026-12-27:** the whole system on one screen: the overview card, as a house or tiles, with water pipes and its own menu item ([#411](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/411), [#479](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/479), [#412](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/412), [#475](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/475)), and the floor pump in the Boiler graph ([#443](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/443))
 
 ### v2.6: initial house card
 
-The whole heating system on one screen. Milestone [v2.6.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/18).
+The whole heating system on one screen. Released 2026-12-28. Milestone [v2.6.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/18).
 
 - **Rooms list their devices** ([#410](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/410)): each room reports its TRVs, sensor, windows and floor pump, so the card can show them.
 - **System overview card** ([#411](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/411)): one full-screen card with the boiler, every room and each room's devices, and a detail window that explains what the room is doing and why.
@@ -197,12 +196,13 @@ The whole heating system on one screen. Milestone [v2.6.0](https://github.com/Ba
 - **In the menu** ([#475](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/475)): the overview in Home Assistant's left-hand menu, with a switch to turn it off.
 - **Overview pipes** ([#412](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/412)): pipes coloured by water temperature, with moving stripes where water flows.
 - **Floor pump in the Boiler graph** ([#443](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/443)): pump on/off shown in the Boiler graph bar. Fits the overview card.
+- **v2.6.1, 2026-12-28:** the room temperature goes to each TRV at most once every 5 minutes ([#525](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/525)), the room that sets the water temperature keeps its valves open at target ([#544](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/544)), and the card shows the integration's closed-valve rule instead of its own ([#530](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/530))
 
 ### v2.7: quality check
 
 No new features. Milestone [v2.7.0](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/milestone/36).
 
-- **Code review and audit** ([#493](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/493)): the whole code base, followed by the fixes picked from it.
+- **Code review and audit** ([#493](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/493)): the whole code base, followed by the fixes picked from it. The urgent fixes and the first batch come earlier, as v2.6.2 and v2.6.3.
 - **A smaller controller** ([#375](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/375)): `controller.py` split into parts for TRVs, valves, pumps and remote temperature.
 - **Home Assistant quality scale Platinum** ([#489](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/489)): strict typing and the remaining rules.
 
