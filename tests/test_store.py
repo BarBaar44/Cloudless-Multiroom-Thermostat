@@ -22,6 +22,15 @@ def test_episodes_skip_empty_and_torn_lines(tmp_path) -> None:
     assert store.read_episodes(path, last_n=1) == [{"n": 2}]
 
 
+def test_append_after_torn_line_starts_a_new_line(tmp_path) -> None:
+    path = str(tmp_path / "episodes.jsonl")
+    store.append_episode(path, {"n": 1})
+    with open(path, "a", encoding="utf-8") as f:
+        f.write('{"n": 2, "tor')  # a crash in the middle of a write, no newline
+    store.append_episode(path, {"n": 3})
+    assert store.read_episodes(path) == [{"n": 1}, {"n": 3}]
+
+
 def test_samples_round_trip_and_unreadable(tmp_path, caplog) -> None:
     d = str(tmp_path)
     start = "2026-12-01T06:00:00+00:00"

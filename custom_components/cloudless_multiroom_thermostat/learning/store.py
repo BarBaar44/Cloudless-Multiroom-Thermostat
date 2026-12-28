@@ -21,10 +21,27 @@ from typing import Any
 _LOGGER = logging.getLogger(__name__)
 
 
+def _ends_without_newline(path: str) -> bool:
+    """True when path has content and its last byte is not a newline (a torn line)."""
+    try:
+        with open(path, "rb") as f:
+            f.seek(0, os.SEEK_END)
+            if f.tell() == 0:
+                return False
+            f.seek(-1, os.SEEK_END)
+            return f.read(1) != b"\n"
+    except FileNotFoundError:
+        return False
+
+
 def append_episode(path: str, episode: Mapping[str, object]) -> None:
     os.makedirs(os.path.dirname(path), exist_ok=True)
+    line = json.dumps(episode, sort_keys=True) + "\n"
+    if _ends_without_newline(path):
+        # A crash left a half-written line: end it, so this record starts on its own line
+        line = "\n" + line
     with open(path, "a", encoding="utf-8") as f:
-        f.write(json.dumps(episode, sort_keys=True) + "\n")
+        f.write(line)
         f.flush()
         os.fsync(f.fileno())
 
