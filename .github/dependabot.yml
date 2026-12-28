@@ -10,6 +10,10 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    # habluetooth follows what the plugin's Home Assistant version constrains;
+    # a newer one breaks the tests. Move it by hand with a plugin bump.
+    ignore:
+      - dependency-name: habluetooth
     groups:
       lint-and-types:
         patterns: [ruff, mypy]
