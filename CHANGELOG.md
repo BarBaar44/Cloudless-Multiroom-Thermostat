@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## 2.6.0
+
+The whole heating system on one screen: a new overview card that shows your house, the boiler, every room and where the warm water goes, with its own item in Home Assistant's menu. Nothing changes in how your heating works. The documentation is now also a website: <https://barbaar44.github.io/Cloudless-Multiroom-Thermostat/>.
+
+- **Overview card** ([#411](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/411)). A second card, **Cloudless Overview Card**, shows the whole system on one screen: the boiler with a live flame and pump, and every room with its sensors, valves and windows. Tap a room to see in plain words why it is heating or not, tap its temperature to change it, or tap Boiler PID for its settings. Made for a dashboard view of type Panel. See [the docs](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/docs/overview-card.md).
+- **The overview as a house** ([#479](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/479)). The overview can show your house: a roof, your floors, every room on its floor and the boiler where it hangs. It uses the areas and floors you set in Home Assistant, so there is nothing to draw. A button switches between the house and the tiles, and each device remembers its own choice; phones start on the tiles. Is a room on the wrong floor? The link under the house explains how to set it up.
+- **Pipes show where the warm water goes** ([#412](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/412)). Pipes run from the boiler to every room, red for the supply and blue for the return, deeper or paler with the water temperature, with moving stripes where water flows. Each radiator valve has its own radiator, grey when that valve is closed.
+- **Cloudless Thermostat in the menu** ([#475](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/475)). The overview has its own item in Home Assistant's left-hand menu, with nothing to set up. To hide it, switch off **Show Cloudless Thermostat in the menu** in the integration's System settings. The Heating Control Card has a house button at the top right that opens it.
+- **Floor pump in the Boiler graph** ([#443](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/443)). The Boiler view draws a bar for the time any room's floor heating pump was on, next to the flame bar, with its own legend item to hide it. The bars under the graph (flame, hot water, floor pump) have their own strip, clear of the temperature lines. See [the Boiler view](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/docs/card.md#boiler).
+- **Each room lists its devices** ([#410](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/410)). The `devices` attribute of a room climate names its TRVs, temperature sensor, window sensors and floor pump. It is what the overview card reads.
+- **Clearer texts for rooms that only heat along.** Such a room now says **Waits to heat along** instead of *Waiting for heat*, and with scheduling off *Warms up when another room heats the boiler* instead of *you control it*.
+- **Fix: rooms without a reading say so** ([#511](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/511)). Both cards now say *No reading* when a room's temperature is unknown, for example just after a restart or when the room is switched off. They said the room was at its target. The overview counts these rooms in its header.
+- **Fix: no deprecation warning after reconfiguring the heat source** ([#504](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/504)).
+
 ## 2.5.3
 
 A fix for false repairs: healthy TRVs are no longer reported as not working after a few quiet hours. Nothing changes in how your heating works.
