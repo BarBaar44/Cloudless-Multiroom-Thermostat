@@ -45,6 +45,10 @@ data:
     climate.office: {sleep: null}       # not used here
 ```
 
+## Heating along
+
+A room's schedule sets what it wants, not whether the boiler runs for it. With **Drives the heat source** off, such as a hallway, a room never starts the boiler: it reaches its scheduled temperature only while another room is heating, and waits otherwise. The card marks its schedule **Heats along only**. See [Drives the heat source](rooms.md#drives-the-heat-source) and [Rooms that only heat along](how-it-works.md#rooms-that-only-heat-along).
+
 ## Comfort times: warm by
 
 A switch point can say **at** (the preset starts at that time, the default) or **by** (the room is at the preset's temperature by that time). In the card's schedule editor, tick **Warm by** on the selected block, or **by** next to a switch point on a phone. A `by` switch point to a warmer preset starts that preset early:
