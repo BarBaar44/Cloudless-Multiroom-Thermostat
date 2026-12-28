@@ -241,6 +241,7 @@ REMOTE_TEMP_RELEASE: Final = -1
 
 # Seconds an issued write counts as "in flight" before it may be resent
 WRITE_GRACE_S: Final = 120
+EXT_TEMP_MIN_INTERVAL_S: Final = 300  # between changed values to one TRV input (#525)
 # Debounce for recomputing after a burst of state changes
 RECOMPUTE_COOLDOWN_S: Final = 1.0
 

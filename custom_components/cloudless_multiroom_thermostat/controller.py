@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import time
@@ -149,6 +150,7 @@ from .const import (
     signal_update,
 )
 from .exercise import OPEN_FOR, QUIET_BEFORE_CHANGE, ValveExercise, due, quiet_hour
+from .external_temp import ExternalTemperatureWriter
 from .features import FEATURE_PRESENCE, FEATURE_WINDOWS, feature_on
 from .logic import (
     ExcessPlan,
@@ -194,7 +196,7 @@ def _number_value(state: Any, value: float) -> float:
 
 
 def _clock() -> float:
-    """Monotonic seconds for the remote temperature write limit."""
+    """Monotonic seconds for the write limits."""
     return time.monotonic()
 
 
@@ -339,6 +341,7 @@ class HeatingController:
         self.system_device_id: str | None = None  # set in async_setup_entry
         self._unsubs: list[CALLBACK_TYPE] = []
         self._sent: dict[str, tuple[Any, float]] = {}
+        self._external = ExternalTemperatureWriter(self, self._external_value, lambda: _clock())
         self._started = False
         self._stopping = False  # no recompute scheduled after the debouncer is cancelled
         self._warned_selects: set[str] = set()
@@ -644,6 +647,7 @@ class HeatingController:
     async def async_stop(self) -> None:
         self._stopping = True
         self.scheduler.async_stop()
+        self._external.stop()
         for unsub in self._unsubs:
             unsub()
         self._unsubs.clear()
@@ -870,24 +874,28 @@ class HeatingController:
         entity_id = data[ATTR_ENTITY_ID]
         value = data.get(ATTR_TEMPERATURE, data.get("value", data.get("option", service)))
         self._sent[key or entity_id] = (value, time.monotonic())
+        # External temperature inputs are waited for: the next write depends on it, and a
+        # failure is logged here instead of as an error by Home Assistant. The time limit
+        # keeps a call that never returns from blocking the input for good.
         try:
-            await self.hass.services.async_call(domain, service, data, blocking=False)
+            async with asyncio.timeout(WRITE_GRACE_S):
+                await self.hass.services.async_call(domain, service, data, blocking=self._external.owns(entity_id))
         except Exception as err:
-            _LOGGER.warning("Writing %s to %s failed: %s", value, entity_id, err)
+            _LOGGER.warning("Writing %s to %s failed: %s", value, entity_id, str(err) or type(err).__name__)
 
     def _push_external(self, room: Room, *, force: bool) -> None:
         """Send the room temperature to every TRV external temperature input."""
-        if room.current is None:
-            return
         for entity_id in room.config.get(CONF_EXT_TEMP) or []:
-            state = self.hass.states.get(entity_id)
-            # "unknown" is a fresh input without a value yet: it needs its first write
-            if state is None or state.state == STATE_UNAVAILABLE:
-                continue
-            value = _number_value(state, room.current)
-            if not force and _float(state.state) == value:
-                continue
-            self.hass.async_create_task(self._call("number", "set_value", {ATTR_ENTITY_ID: entity_id, "value": value}))
+            self._external.push(room, entity_id, force=force)
+
+    def _external_value(self, room: Room, entity_id: str) -> tuple[float, bool] | None:
+        """What an input should get, and whether it holds that already."""
+        state = self.hass.states.get(entity_id)
+        # "unknown" is a fresh input without a value yet: it needs its first write
+        if room.current is None or state is None or state.state == STATE_UNAVAILABLE:
+            return None
+        value = _number_value(state, room.current)
+        return value, _float(state.state) == value
 
     def external_sensor_ignored(self, room: Room) -> list[tuple[str, str]]:
         """TRV sensor selects not on their remote option while the room sensor works.
