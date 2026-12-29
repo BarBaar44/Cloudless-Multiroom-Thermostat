@@ -85,6 +85,11 @@ class TrvChecks:
             if not _same(value, rec.before, step):
                 rec.held = value  # an earlier send arrived late: the TRV holds it now
             return STALE
+        if value is not None and not _same(value, known, step) and _same(value, rec.failed, step):
+            rec.held = value  # answered only after it was given up: still not a person
+            if rec.sent is None:
+                rec.failed, rec.confirmed_at = None, now
+            return STALE
         if rec.sent is not None:
             return self._report_pending(rec, value, step, now)
         if _same(value, rec.before, step) and now - rec.confirmed_at < ECHO_S:

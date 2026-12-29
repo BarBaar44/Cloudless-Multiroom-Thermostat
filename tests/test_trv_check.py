@@ -164,6 +164,19 @@ def test_knob_to_an_earlier_value_counts_again_after_the_answer() -> None:
     assert checks.report(TRV, 19.0, STEP, 16 + ECHO_S) == PERSON
 
 
+@pytest.mark.parametrize("replaced", [False, True])
+def test_answer_after_giving_up_is_not_a_person(replaced: bool) -> None:
+    checks = TrvChecks()
+    now = _fail(checks)
+    if replaced:
+        _sent(checks, 18.0, 16.0, now + 1)  # the room wants something else by now
+    assert checks.report(TRV, 21.0, STEP, now + 2) == STALE
+    assert checks.clamped([TRV]) == []
+    if replaced:
+        assert checks.report(TRV, 18.0, STEP, now + 3) == CONFIRMED
+    assert checks.failing([TRV]) == []
+
+
 # ------------------------------------------------------- in Home Assistant
 def _trv(hass: HomeAssistant, entity_id: str, temperature: float) -> None:
     hass.states.async_set(entity_id, "heat", {**TRV_ATTRS, "temperature": temperature})
