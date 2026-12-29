@@ -170,7 +170,7 @@ class Shadow:
                     differs,
                 )
             )
-        open_path, _closed = ctl._valve_paths()
+        open_path, _closed = ctl.valves.paths()
         return shadow_core.Sample(
             at=dt_util.now(),
             actual=actual,

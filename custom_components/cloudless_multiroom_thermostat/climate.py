@@ -223,7 +223,7 @@ class RoomClimate(ClimateEntity, RestoreEntity):
             # Each TRV's valve as the integration reads it; the card only shows it (#530)
             "valves": {trv: self._valve(trv) for trv in room.config.get(CONF_TRVS) or []},
             "bypass": room.bypass,
-            "external_sensor_ignored": bool(ctl.external_sensor_ignored(room)),
+            "external_sensor_ignored": bool(ctl.external.ignored(room)),
             # Shadow mode (#282): the target is what it would set; the current heating controls the room
             "shadow": ctl.shadow is not None,
             # Why this target: the rule that won and what was added on top (#219)

@@ -17,7 +17,7 @@ __all__ = ["setup"]  # the fixture
 
 async def test_unavailable_input_logged_once_each_way(hass: HomeAssistant, setup, caplog) -> None:
     """Quality scale log-when-unavailable: one line on loss, one on return, none in between."""
-    caplog.set_level("INFO", logger="custom_components.cloudless_multiroom_thermostat.controller")
+    caplog.set_level("INFO", logger="custom_components.cloudless_multiroom_thermostat.control.inputs")
     caplog.clear()
     for _ in range(3):
         hass.states.async_set("sensor.living_temp", "unavailable")
@@ -58,7 +58,7 @@ async def test_input_missing_at_start_is_logged_once_started(hass: HomeAssistant
         subentries_data=[ConfigSubentryData(data=OFFICE, subentry_type="room", title="Office", unique_id=None)],
     )
     entry.add_to_hass(hass)
-    caplog.set_level("INFO", logger="custom_components.cloudless_multiroom_thermostat.controller")
+    caplog.set_level("INFO", logger="custom_components.cloudless_multiroom_thermostat.control.inputs")
     with patch(
         "custom_components.cloudless_multiroom_thermostat.controller.HeatingController._call",
         lambda *a, **k: _noop(),
@@ -97,8 +97,8 @@ async def test_presence_from_any_kind_of_entity(hass: HomeAssistant, setup) -> N
         hass.states.async_set(entity_id, state)
         settings = {**ctl.settings, "presence_entity": entity_id}
         with patch.object(type(ctl), "settings", new_callable=PropertyMock, return_value=settings):
-            assert ctl._read_presence() is home, (entity_id, state)
+            assert ctl.inputs.read_presence() is home, (entity_id, state)
     with patch.object(
         type(ctl), "settings", new_callable=PropertyMock, return_value={**ctl.settings, "presence_entity": None}
     ):
-        assert ctl._read_presence() is True
+        assert ctl.inputs.read_presence() is True

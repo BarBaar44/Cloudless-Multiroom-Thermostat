@@ -65,7 +65,7 @@ def _room(controller: HeatingController, room: Room) -> dict[str, Any]:
         "schedule_state": scheduler.state(room),
         "override": scheduler.override(room),
         "manual": scheduler.manual(room),
-        "external_sensor_ignored": controller.external_sensor_ignored(room),
+        "external_sensor_ignored": controller.external.ignored(room),
     }
 
 

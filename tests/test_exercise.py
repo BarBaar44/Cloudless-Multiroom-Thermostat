@@ -19,7 +19,7 @@ setup = test_integration.setup
 
 @pytest.fixture(autouse=True)
 def daytime():
-    with patch("custom_components.cloudless_multiroom_thermostat.controller.quiet_hour", lambda _now: True):
+    with patch("custom_components.cloudless_multiroom_thermostat.control.valves.quiet_hour", lambda _now: True):
         yield
 
 
@@ -99,3 +99,10 @@ async def test_last_exercise_survives_a_restart(hass: HomeAssistant, setup, free
     await hass.config_entries.async_reload(entry.entry_id)
     await _tick(hass)
     assert trv in entry.runtime_data.exercise.last
+
+
+async def test_not_at_night(hass: HomeAssistant, setup) -> None:
+    entry, _calls = setup
+    with patch("custom_components.cloudless_multiroom_thermostat.control.valves.quiet_hour", lambda _now: False):
+        await _exercise_on(hass, entry)
+        assert entry.runtime_data.exercise.room_id is None

@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 import pytest
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import issue_registry as ir
 
 from custom_components.cloudless_multiroom_thermostat.const import DOMAIN
@@ -266,3 +267,17 @@ async def test_trv_that_never_answers_is_resent_once_then_repaired(hass: HomeAss
             _trv(hass, trv, calls.last(trv)[1]["temperature"])
         await _tick(hass)
         assert ir.async_get(hass).async_get_issue(DOMAIN, f"trv_not_confirming_{entry.entry_id}") is None
+
+
+async def test_a_change_by_hand_that_is_refused_is_put_back(hass: HomeAssistant, setup) -> None:
+    entry, calls = setup
+    await _heat(hass, "climate.living")  # the winner: the office TRV gets its plain target
+    await _heat(hass, "climate.office")
+    held = calls.last("climate.trv_office")[1]["temperature"]
+    _trv(hass, "climate.trv_office", held)
+    await _tick(hass)
+    calls.clear()
+    with patch.object(entry.runtime_data.scheduler, "async_request_target", side_effect=ServiceValidationError("no")):
+        _trv(hass, "climate.trv_office", held + 2)
+        await _tick(hass)
+    assert calls.last("climate.trv_office")[1]["temperature"] == held

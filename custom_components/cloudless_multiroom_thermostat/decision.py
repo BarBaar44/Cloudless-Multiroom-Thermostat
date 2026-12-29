@@ -217,7 +217,7 @@ def _excess(ctl: HeatingController, room: Room) -> list[str]:
 def _exercised(ctl: HeatingController, room: Room) -> list[str]:
     """What the weekly run moves, so the card can say why valves open or the floor runs."""
     out = []
-    moved = room.exercised(ctl.exercise_on())
+    moved = room.exercised(ctl.valves.exercise_on())
     if any(entity_id != room.pump for entity_id in moved):
         out.append("valve_exercise")
     if room.pump_run:

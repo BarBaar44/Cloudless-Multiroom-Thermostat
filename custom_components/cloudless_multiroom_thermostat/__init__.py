@@ -38,7 +38,9 @@ from .const import (
     SERVICE_SET_PRESETS,
     SERVICE_SUSPEND_SCHEDULES,
 )
-from .controller import HeatingController, async_release_left_switches, remote_issue_id
+from .control.remote_temp import remote_issue_id
+from .control.switches import async_release_left_switches
+from .controller import HeatingController
 from .diyless import DiylessTelemetry, diyless_mac
 from .exercise import ValveExercise
 from .frontend import async_remove_frontend, async_setup_frontend
