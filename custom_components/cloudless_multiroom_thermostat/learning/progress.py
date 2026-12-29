@@ -9,6 +9,7 @@ here and in the docs in step.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from . import gas_core, night_core, tuner_core
@@ -138,10 +139,11 @@ def _better(before: list[Episode], after: list[Episode]) -> bool:
 def _steady(baseline: list[Episode], after: list[Episode]) -> bool:
     """Not worse than the baseline: overshoot and warm-up time within a small margin."""
     compared = False
-    for key, worse in (
+    checks: tuple[tuple[str, Callable[[float, float], bool]], ...] = (
         ("overshoot", lambda b, a: a > b + PID_STEADY_OVERSHOOT),
         ("rise_min", lambda b, a: a > b * (1 + PID_STEADY_RISE)),
-    ):
+    )
+    for key, worse in checks:
         b, a = _mean([e.get(key) for e in baseline]), _mean([e.get(key) for e in after])
         if b is None or a is None:
             continue

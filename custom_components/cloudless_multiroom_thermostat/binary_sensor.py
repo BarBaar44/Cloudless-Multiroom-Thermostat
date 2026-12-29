@@ -4,17 +4,16 @@ from __future__ import annotations
 
 from typing import Any
 
-from homeassistant.components.binary_sensor import (
-    BinarySensorDeviceClass,
-    BinarySensorEntity,
-)
+from homeassistant.components.binary_sensor import BinarySensorEntity
+from homeassistant.components.binary_sensor.const import BinarySensorDeviceClass
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import CMTConfigEntry
 from .const import CONF_WINDOWS, SUBENTRY_ROOM, signal_update
-from .controller import HeatingController, Room
+from .control.room import Room
+from .controller import HeatingController
 from .diyless import BINARY_FIELDS, signal_diyless, unique_id
 from .entity import remove_entity, room_device_info, system_device_info
 from .features import FEATURE_WINDOWS

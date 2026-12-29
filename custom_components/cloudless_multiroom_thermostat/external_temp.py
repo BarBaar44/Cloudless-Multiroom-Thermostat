@@ -21,7 +21,8 @@ from homeassistant.helpers.event import async_call_later
 from .const import EXT_TEMP_MIN_INTERVAL_S
 
 if TYPE_CHECKING:
-    from .controller import HeatingController, Room
+    from .control.room import Room
+    from .controller import HeatingController
 
 
 @dataclass

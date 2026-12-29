@@ -41,12 +41,8 @@ python_version = "3.14"
 # Untyped third party code is ignored (#222).
 ignore_missing_imports = true
 follow_imports = "silent"
-warn_unused_ignores = true
-warn_redundant_casts = true
-# Every function has full annotations and every body is checked (#224).
-check_untyped_defs = true
-disallow_untyped_defs = true
-disallow_incomplete_defs = true
+# Quality scale Platinum, strict-typing (#489): the same as `mypy --strict`.
+strict = true
 files = ["custom_components/cloudless_multiroom_thermostat"]
 
 [[tool.mypy.overrides]]

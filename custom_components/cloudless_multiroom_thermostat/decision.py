@@ -27,7 +27,8 @@ from .features import FEATURE_PRESENCE
 from .util import parse_dt
 
 if TYPE_CHECKING:
-    from .controller import HeatingController, Room
+    from .control.room import Room
+    from .controller import HeatingController
 
 # Reason keys, in the order they win. The sensor's states; translated in en.json and nl.json.
 BYPASS: Final = "bypass"  # always open: the TRVs are held fully open

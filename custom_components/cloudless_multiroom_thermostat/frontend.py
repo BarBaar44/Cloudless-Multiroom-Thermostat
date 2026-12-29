@@ -66,7 +66,7 @@ async def async_setup_frontend(hass: HomeAssistant) -> None:
 async def _async_setup_frontend(hass: HomeAssistant) -> None:
     if getattr(hass, "http", None) is None:
         return
-    from homeassistant.components.http import StaticPathConfig
+    from homeassistant.components.http.server import StaticPathConfig
 
     await hass.http.async_register_static_paths([StaticPathConfig(URL_BASE, str(WWW), cache_headers=True)])
     version = (await async_get_integration(hass, DOMAIN)).version

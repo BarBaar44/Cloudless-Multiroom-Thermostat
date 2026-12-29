@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from typing import Any, Final, Literal
+from collections.abc import Awaitable, Callable
+from typing import TYPE_CHECKING, Any, Final, Literal
 
 import probatio as vol
 from homeassistant.config_entries import (
     SOURCE_RECONFIGURE,
-    ConfigEntry,
     ConfigFlow,
     ConfigFlowResult,
     ConfigSubentryData,
@@ -189,6 +189,9 @@ from .sun import (
     SUN_CONDITIONS,
 )
 
+if TYPE_CHECKING:
+    from . import CMTConfigEntry
+
 DEFAULT_TITLE = "Heating"
 
 # Collapsed form sections (#308): fields with good defaults stay out of sight
@@ -342,7 +345,7 @@ def carried_over(current: dict[str, Any], source_type: str) -> dict[str, Any]:
 
 
 def replace_source(
-    entry: ConfigEntry, source_type: str, values: dict[str, Any], fields: set[str]
+    entry: CMTConfigEntry, source_type: str, values: dict[str, Any], fields: set[str]
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """New entry data and options: every heat source setting replaced by the form's.
 
@@ -408,12 +411,12 @@ class CloudlessMultiroomThermostatFlow(ConfigFlow, domain=DOMAIN):
 
     @classmethod
     @callback
-    def async_get_supported_subentry_types(cls, config_entry: ConfigEntry) -> dict[str, type[ConfigSubentryFlow]]:
+    def async_get_supported_subentry_types(cls, config_entry: CMTConfigEntry) -> dict[str, type[ConfigSubentryFlow]]:
         return {SUBENTRY_ROOM: RoomSubentryFlow}
 
     @staticmethod
     @callback
-    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
+    def async_get_options_flow(config_entry: CMTConfigEntry) -> OptionsFlow:
         return SettingsOptionsFlow()
 
     def _taken(self, own: str | None = None) -> set[str]:
@@ -762,7 +765,8 @@ class SettingsOptionsFlow(OptionsFlow):
     async def _save(self, changes: dict[str, Any]) -> ConfigFlowResult:
         self._options.update(changes)
         if self._pages:
-            return await getattr(self, f"async_step_{self._pages.pop(0)}")()
+            step: Callable[[], Awaitable[ConfigFlowResult]] = getattr(self, f"async_step_{self._pages.pop(0)}")
+            return await step()
         return self.async_create_entry(data={**self.config_entry.options, **self._options})
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:

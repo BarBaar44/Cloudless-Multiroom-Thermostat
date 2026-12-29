@@ -76,7 +76,8 @@ class Room:
 
     @property
     def name(self) -> str:
-        return self.config[CONF_ROOM_NAME]
+        name: str = self.config[CONF_ROOM_NAME]
+        return name
 
     def _preset_temp(self, preset: str, key: str, default: float) -> float:
         value = None if self.preset_temps is None else self.preset_temps.get(preset)

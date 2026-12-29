@@ -7,7 +7,8 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 
 from .const import DOMAIN
-from .controller import HeatingController, Room
+from .control.room import Room
+from .controller import HeatingController
 
 MANUFACTURER = "Cloudless Multiroom Thermostat"
 

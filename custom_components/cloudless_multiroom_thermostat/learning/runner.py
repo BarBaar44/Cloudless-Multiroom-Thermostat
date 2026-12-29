@@ -76,7 +76,8 @@ from .runner_common import _LOGGER, EPISODE_MAX_GAP_MIN, EPISODE_SAVE_MIN, _num,
 from .runner_curve import CurveMixin
 
 if TYPE_CHECKING:
-    from ..controller import HeatingController, Room
+    from ..control.room import Room
+    from ..controller import HeatingController
 
 
 from .runner_gas import GasMixin

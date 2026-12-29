@@ -26,7 +26,7 @@ from .records import Night
 from .runner_common import _LOGGER, MIN_NIGHT_HOURS, _parse_time
 
 if TYPE_CHECKING:
-    from ..controller import Room
+    from ..control.room import Room
     from .runner import LearningRunner
 
 

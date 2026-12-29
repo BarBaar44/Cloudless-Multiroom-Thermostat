@@ -11,9 +11,8 @@ from datetime import timedelta
 from types import EllipsisType
 from typing import TYPE_CHECKING, Any
 
-from homeassistant.components.climate import ATTR_MAX_TEMP, ATTR_MIN_TEMP, SERVICE_SET_TEMPERATURE
-from homeassistant.components.climate import DOMAIN as CLIMATE_DOMAIN
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.components.climate.const import ATTR_MAX_TEMP, ATTR_MIN_TEMP, SERVICE_SET_TEMPERATURE
+from homeassistant.components.climate.const import DOMAIN as CLIMATE_DOMAIN
 from homeassistant.const import ATTR_ENTITY_ID, ATTR_TEMPERATURE, STATE_ON
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers import area_registry as ar
@@ -71,6 +70,8 @@ from .util import BAD_STATES, to_float, within
 from .valves import ValveGuard
 
 if TYPE_CHECKING:
+    from . import CMTConfigEntry
+    from .learning.runner import LearningRunner
     from .schedule_store import ScheduleStore
 
 _LOGGER = logging.getLogger(__name__)
@@ -84,7 +85,7 @@ def _clock() -> float:
 class HeatingController:
     """Owns rooms, listens to sensors and drives TRVs and the heat source."""
 
-    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+    def __init__(self, hass: HomeAssistant, entry: CMTConfigEntry) -> None:
         self.hass = hass
         self.entry = entry
         self.rooms: dict[str, Room] = {}
@@ -93,7 +94,7 @@ class HeatingController:
         self.excess_waiting_room: str | None = None  # the room held back by it
         self.presence_home = True  # what the presence entity says
         self._was_home = True  # effective, guest mode included: away starts when it turns False
-        self.learning: Any = None  # LearningRunner when enabled in options
+        self.learning: LearningRunner | None = None  # set when enabled in options
         # Saves that must not reload the system (gains written by the PID advice, #297)
         self.skip_reloads = 0
         self.diyless: Any = None  # DiylessTelemetry when its learning option is on
@@ -167,7 +168,7 @@ class HeatingController:
 
     @property
     def away_mode(self) -> str:
-        return self.settings.get(CONF_AWAY_MODE, DEFAULT_AWAY_MODE)
+        return str(self.settings.get(CONF_AWAY_MODE, DEFAULT_AWAY_MODE))
 
     # ---------------------------------------------------------- room effect
     def pause_reason(self, room: Room) -> str | None:
