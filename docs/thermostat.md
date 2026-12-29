@@ -477,7 +477,7 @@ Boilers on the EMS bus don't speak OpenTherm. [EMS-ESP](https://emsesp.org) on a
   | RC35, RC30_N | RC20 style remote |
   | Junkers (not the old models) | FB10 style remote |
 
-- **How often:** the integration writes on a change, at most once a minute, and again at every heartbeat. EMS-ESP repeats the last value to the thermostat about every 15 seconds. With no winner it sends the temperature of the room closest to its target, while the thermostat's target goes to the off temperature.
+- **How often:** the integration writes on a change, at most once a minute. It writes again at every heartbeat, and when the input no longer holds the value, for example after EMS-ESP restarted. EMS-ESP repeats the last value to the thermostat about every 15 seconds. With no winner it sends the temperature of the room closest to its target, while the thermostat's target goes to the off temperature.
 - **Turning it off:** a value outside 0 to 100 (usually -1) stops the emulation; the thermostat goes back to its own sensor. The integration writes -1 when the heating system is disabled or removed (and briefly when it reloads after a settings change).
 - **When Home Assistant stops:** by default EMS-ESP keeps replaying the last room temperature with no end, so the thermostat keeps heating against a temperature that no longer changes. **Turn on "Disable remote on missing room temperature"** in EMS-ESP and set `remote_timeout` (hours, default 24) as short as you can live with: after that the emulation stops and the thermostat falls back, usually to outdoor compensation. If the gateway itself goes offline, the emulation stops at once and the thermostat's own firmware decides, usually an error and outdoor compensation.
 
