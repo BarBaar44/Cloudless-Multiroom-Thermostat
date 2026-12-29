@@ -139,6 +139,37 @@ async def test_unavailable_input_is_left_alone(hass: HomeAssistant, remote) -> N
     assert _remote_writes(calls) == []
 
 
+async def _minute_later(hass: HomeAssistant, clock: Clock) -> None:
+    clock.now += 61
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=70))
+    await hass.async_block_till_done()
+
+
+async def test_sent_again_when_the_input_lost_it(hass: HomeAssistant, remote) -> None:
+    _, calls, clock = remote
+    attrs = {"min": -1, "max": 101, "step": 0.1}
+    await _heat(hass, "climate.living")
+    hass.states.async_set(REMOTE, "18.0", attrs)  # the input takes it over
+    await _tick(hass)
+    assert _remote_writes(calls) == [18.0]
+    for lost in ("unavailable", "-1"):  # EMS-ESP restarts
+        hass.states.async_set(REMOTE, lost, attrs)
+        await _tick(hass)
+    await _minute_later(hass, clock)
+    assert _remote_writes(calls) == [18.0, 18.0]
+
+
+async def test_heartbeat_sends_an_unchanged_value(hass: HomeAssistant, remote) -> None:
+    _, calls, clock = remote
+    await _heat(hass, "climate.living")
+    hass.states.async_set(REMOTE, "18.0", {"min": -1, "max": 101, "step": 0.1})
+    await _tick(hass)
+    clock.now += 3600
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=61))
+    await hass.async_block_till_done()
+    assert _remote_writes(calls) == [18.0, 18.0]
+
+
 @pytest.mark.parametrize("source_type", ["otgw", "switch"])
 async def test_only_a_climate_heat_source_takes_it(hass: HomeAssistant, source_type: str) -> None:
     entry = MockConfigEntry(domain=DOMAIN, data={**REMOTE_SYSTEM, "heat_source_type": source_type})
