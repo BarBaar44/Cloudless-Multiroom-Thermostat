@@ -547,7 +547,8 @@
         "preset_out_of_range": "Moet tussen het minimum en het maximum liggen.",
         "name_exists": "Er bestaat al een ruimte met deze naam.",
         "name_required": "Voer een ruimtenaam in.",
-        "pump_overrun_one": "Vul bij vloerverwarming de nadraaitijd (0: niet nadraaien) of de retourtemperatuur in, niet allebei."
+        "pump_overrun_one": "Vul bij vloerverwarming de nadraaitijd (0: niet nadraaien) of de retourtemperatuur in, niet allebei.",
+        "trv_in_other_room": "Een van deze radiatorkranen hoort al bij de ruimte {other}. Een kraan kan maar in één ruimte zitten."
       },
       "abort": {
         "reconfigure_successful": "Ruimte bijgewerkt."
