@@ -9,6 +9,7 @@ import pytest
 from homeassistant.config_entries import ConfigSubentryData
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import (
@@ -188,6 +189,37 @@ async def test_switching_mode_in_the_options(hass: HomeAssistant, shadow) -> Non
 
 
 # ---------------------------------------------------------------- core
+async def test_opentherm_gateway_request_is_recorded(hass: HomeAssistant) -> None:
+    """The gateway request has no entity: it shows under the heat source (#554)."""
+    _states(hass)
+    gw = MockConfigEntry(domain="opentherm_gw", data={"id": "gw1", "device": "socket://otgw:25238"})
+    gw.add_to_hass(hass)
+    er.async_get(hass).async_get_or_create(
+        "climate", "opentherm_gw", "gw1-thermostat", config_entry=gw, suggested_object_id="otgw"
+    )
+    hass.states.async_set("climate.otgw", "heat", {"temperature": 10})
+    sent = async_mock_service(hass, "opentherm_gw", "set_control_setpoint")
+    for domain, service in WRITES:
+        async_mock_service(hass, domain, service)
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Heating",
+        data={**SYSTEM, "heat_source_type": "otgw", "heat_source_entity": "climate.otgw"},
+        options={"mode": "shadow", "flow_from_integration": True},
+        subentries_data=[ConfigSubentryData(data=LIVING, subentry_type="room", title="Living", unique_id=None)],
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    await _heat(hass, "climate.living")
+    would = [w for w in entry.runtime_data.shadow.would if w["service"] == "opentherm_gw.set_control_setpoint"]
+    assert would[-1]["entity_id"] == "climate.otgw"
+    assert would[-1]["value"] > 0
+    assert await hass.config_entries.async_unload(entry.entry_id)  # releasing the gateway is recorded too
+    await hass.async_block_till_done()
+    assert not sent
+
+
 def _at(minute: int) -> datetime:
     return datetime(2026, 12, 18, 6, 0) + timedelta(minutes=minute)
 

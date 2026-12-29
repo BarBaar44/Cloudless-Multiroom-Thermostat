@@ -547,7 +547,8 @@
         "preset_out_of_range": "Must be between minimum and maximum.",
         "name_exists": "A room with this name already exists.",
         "name_required": "Enter a room name.",
-        "pump_overrun_one": "With a pump, fill in either the overrun minutes (0: no overrun) or the return temperature, not both."
+        "pump_overrun_one": "With a pump, fill in either the overrun minutes (0: no overrun) or the return temperature, not both.",
+        "trv_in_other_room": "One of these radiator valves already belongs to the room {other}. A valve can be in one room only."
       },
       "abort": {
         "reconfigure_successful": "Room updated."
