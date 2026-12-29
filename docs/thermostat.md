@@ -291,6 +291,8 @@ Which PID decides the flow temperature, and what it starts with, depends on the 
 
 The request is sent again every minute, also when it didn't change.
 
+What is sent stays within the limits of the heat source and the flow setpoint, because Home Assistant refuses anything outside them. A heat source whose minimum is above the off temperature gets its minimum. A request below a climate flow setpoint's minimum means off. A number flow setpoint has no off, so it gets its minimum.
+
 **Settings** (system settings, next to the heat source):
 
 | Setting | Default | What it does |

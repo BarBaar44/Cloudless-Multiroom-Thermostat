@@ -168,7 +168,7 @@ from .logic import (
 )
 from .missing import CHECK_EVERY, update_repairs
 from .trv_check import CLAMPED, PERSON, TrvChecks
-from .util import UnavailableLog
+from .util import UnavailableLog, within
 from .valves import POSITION_ATTRS, ValveGuard, trv_closed
 
 if TYPE_CHECKING:
@@ -1426,7 +1426,9 @@ class HeatingController:
         state = self.hass.states.get(source)
         if state is None or state.state in _BAD_STATES:
             return
-        desired = round(self.winner.target - cut, 1)
+        # An off temperature below the source's minimum would be refused and it would heat on (#550)
+        low, high = state.attributes.get(ATTR_MIN_TEMP), state.attributes.get(ATTR_MAX_TEMP)
+        desired = round(within(self.winner.target - cut, low, high), 1)
         current = _float(state.attributes.get(ATTR_TEMPERATURE))
         if not force and current is not None and round(current, 1) == desired:
             return
