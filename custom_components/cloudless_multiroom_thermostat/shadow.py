@@ -80,7 +80,8 @@ class Shadow:
     # ------------------------------------------------------------ writes
     def record(self, domain: str, service: str, data: dict[str, Any], key: str | None = None) -> None:
         """A write that Control would send: kept for the report, sent nowhere. Repeats are kept once."""
-        entity_id = data[ATTR_ENTITY_ID]
+        # An OpenTherm Gateway request names a gateway, not an entity: show the heat source (#554)
+        entity_id = data.get(ATTR_ENTITY_ID) or self.ctl.settings.get(CONF_HEAT_SOURCE_ENTITY)
         value = data.get(ATTR_TEMPERATURE, data.get("value", data.get("option", data.get("hvac_mode", service))))
         slot = key or f"{entity_id}#{service}"
         if self._last.get(slot, ...) == value:
