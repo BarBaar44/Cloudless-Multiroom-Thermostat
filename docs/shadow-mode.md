@@ -23,6 +23,8 @@ The integration runs exactly as in Control: schedules, presets, comfort times, t
 - no floor heating pump switched;
 - PID advice is not applied, the heating curve doesn't change the flow limit, and the valve exercise doesn't run.
 
+When you switch a running system to shadow mode, the relay, central heating switch and room pumps it had turned on are turned off once.
+
 What your current heating does to the TRVs is not a change by hand: in shadow mode the room's target is only changed by its schedule, the card or the room's climate.
 
 The learning features keep observing as usual. Gas per degree-day and the night model watch the house, not the integration, so they work the same in shadow mode.

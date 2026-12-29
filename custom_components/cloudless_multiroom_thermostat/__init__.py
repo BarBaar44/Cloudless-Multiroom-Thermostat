@@ -38,7 +38,7 @@ from .const import (
     SERVICE_SET_PRESETS,
     SERVICE_SUSPEND_SCHEDULES,
 )
-from .controller import HeatingController, remote_issue_id
+from .controller import HeatingController, async_release_left_switches, remote_issue_id
 from .diyless import DiylessTelemetry, diyless_mac
 from .exercise import ValveExercise
 from .frontend import async_remove_frontend, async_setup_frontend
@@ -391,7 +391,8 @@ async def _async_reload(hass: HomeAssistant, entry: CMTConfigEntry) -> None:
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: CMTConfigEntry) -> None:
-    """Remove the system's schedules, and the card's dashboard resource with the last system."""
+    """Turn off its switches, remove its schedules, and the card's dashboard resource with the last system."""
+    await async_release_left_switches(hass, entry.entry_id)
     await ScheduleStore(hass, entry.entry_id).async_remove()
     await ValveExercise(hass, entry.entry_id).async_remove()
     await async_remove_shadow(hass, entry.entry_id)
