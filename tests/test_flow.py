@@ -69,12 +69,18 @@ def test_the_floor_starts_a_request_there_and_below_it_is_off() -> None:
     assert step(s, GAINS, 20.0, 19.95, 40.0, 600.0, 30.0) == 30.0
     # A floor above the limit is the limit: on/off at the limit
     s = PidState()
-    assert step(s, GAINS, 20.0, 19.99, 40.0, 0.0, 45.0) == 40.0
+    assert step(s, GAINS, 20.0, 19.9, 40.0, 0.0, 45.0) == 40.0
     # No floor: as before
     assert step(PidState(), GAINS, 20.0, 19.9, 40.0, 0.0) == pytest.approx(7.0)
 
 
 # ------------------------------------------------------------ in the house
+def test_no_floor_lift_within_the_rounding_of_at_target() -> None:
+    """0.04 below counts as at target, as for the winner: no new request at the floor (#553)."""
+    assert step(PidState(), (70.0, 0.3, 0.0), 19.0, 18.96, 60.0, 0.0, floor=28.0) == 0.0
+    assert step(PidState(), (70.0, 0.3, 0.0), 19.0, 18.9, 60.0, 0.0, floor=28.0) == 28.0
+
+
 async def _house(hass: HomeAssistant, options: dict, data: dict | None = None) -> MockConfigEntry:
     _states(hass)
     entry = MockConfigEntry(
@@ -500,6 +506,29 @@ async def test_a_flow_request_at_target_stops_when_every_valve_is_closed(hass: H
     await hass.async_block_till_done()
     assert ctl.valve_guard.stopped
     assert ctl.flow.request == 0.0
+
+
+async def test_the_closed_valve_stop_holds_while_a_room_is_just_below_target(hass: HomeAssistant) -> None:
+    """No winner 0.04 below target: the stop must not clear itself by taking the flow request away (#553)."""
+    entry = await _at_target_with_flow(hass, {"closed_valve_delay": 0})
+    ctl = entry.runtime_data
+    hass.states.async_set("sensor.living_temp", "18.96", {"device_class": "temperature"})
+    for name in ("living", "office", "hallway"):
+        hass.states.async_set(f"climate.trv_{name}", "heat", {**TRV_ATTRS, "hvac_action": "idle"})
+    await hass.async_block_till_done()
+    for _ in range(3):
+        await ctl._async_apply()
+        await ctl._async_flow_tick()
+        await hass.async_block_till_done()
+        assert ctl.winner.room_id is None
+        assert ctl.valve_guard.stopped
+        assert ctl.flow.request == 0.0
+
+    hass.states.async_set("sensor.living_temp", "19.0", {"device_class": "temperature"})
+    await hass.async_block_till_done()
+    await ctl._async_apply()
+    assert not ctl.valve_guard.stopped
+    assert ctl.flow.request == 0.0  # nobody asks: nothing comes back with the stop gone
 
 
 async def test_a_flow_tick_that_changes_the_driving_room_recomputes(hass: HomeAssistant) -> None:

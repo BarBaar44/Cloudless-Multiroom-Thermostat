@@ -328,6 +328,14 @@ class Room:
         return bool(self.config.get(CONF_BYPASS, False))
 
 
+def _below_target(demands: list[RoomDemand]) -> bool:
+    """A room that drives the heat source is still below its target, however little."""
+    return any(
+        d.heating and d.drives and d.target is not None and d.current is not None and d.current < d.target
+        for d in demands
+    )
+
+
 class HeatingController:
     """Owns rooms, listens to sensors and drives TRVs and the heat source."""
 
@@ -1044,7 +1052,7 @@ class HeatingController:
             # A small room alone would make the boiler fire below its minimum: it waits (#344)
             demands = [replace(d, heating=False) if d.room_id == self.winner.room_id else d for d in demands]
             self.winner = select_winner(demands, self.off_temp, self.winner.current)
-        if self._valves_closed():
+        if self._valves_closed(demands):
             # Every valve closed for too long: no heat request into a closed circuit (#186)
             demands = [replace(d, heating=False) for d in demands]
             self.winner = Winner(None, WINNER_OFF, self.off_temp, self.winner.current, 0.0)
@@ -1154,7 +1162,7 @@ class HeatingController:
         self._notify()
 
     # --------------------------------------------- closed valves (#186)
-    def _valves_closed(self) -> bool:
+    def _valves_closed(self, demands: list[RoomDemand]) -> bool:
         """Update the guard: True while the heat request must stop because every valve is closed."""
         guard = self.valve_guard
         # In shadow mode there is no heat request to stop; the report counts closed valves instead
@@ -1163,8 +1171,10 @@ class HeatingController:
         open_path, closed = self._valve_paths()
         now = _clock()
         was = guard.stopped
-        # A flow request at target counts too: there is no winner then (#544)
-        stop = guard.update(on and self.driving_room_id is not None, open_path, closed, now, delay)
+        # A flow request at target counts too: there is no winner then (#544). The stop takes that
+        # request away itself, so while stopped the rooms still below target hold it (#553)
+        asked = self.driving_room_id is not None or (was and self.flow.enabled and _below_target(demands))
+        stop = guard.update(on and asked, open_path, closed, now, delay)
         if stop and not was:
             _LOGGER.warning("Every valve closed, heat request stopped: %s", closed)
         elif was and not stop:
