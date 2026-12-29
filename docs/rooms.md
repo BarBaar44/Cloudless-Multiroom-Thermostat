@@ -134,7 +134,8 @@ A floor heating group often has its own pump. Give the room a **Pump (floor heat
 
 - on while the room asks for heat: it starts when the room is 0.3 °C below its target (with an on/off switch heat source: its **Hysteresis**), and stops at the target. The same rule as an on/off heat source, for this room alone;
 - also when the room only heats along (**Drives the heat source** off);
-- off when the room is off, paused, off because nobody is home, has an open window, has no temperature, or when [every valve is closed](how-it-works.md#closed-valves).
+- off when the room is off, paused, off because nobody is home, has an open window, has no temperature, or when [every valve is closed](how-it-works.md#closed-valves);
+- turned off when you take the pump out of the room, disable or remove the system, or set it to shadow mode.
 
 **After the heat stops:** with a pump, fill in one of these two, not both:
 
