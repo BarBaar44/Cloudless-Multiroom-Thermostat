@@ -19,7 +19,8 @@ The floor (#355): a request below the boiler's water temperature doesn't make
 it fire, so the PID would swing between nothing and the limit. A request
 below the floor (the return water temperature and/or a minimum flow, at most
 the limit) is sent as 0, and while the room is below target the integral is
-lifted so the request starts at the floor instead of climbing from 0.
+lifted so the request starts at the floor instead of climbing from 0 (not
+within the 0.05 °C that counts as at target).
 
 How the request reaches the boiler (requirement 5 of #82):
 
@@ -115,8 +116,9 @@ def step(
     if state.last_current is not None and dt > 0:
         d = -kd * (current - state.last_current) / dt
     integral = max(state.integral + ki * error * dt, 0.0)
-    if error > 0 and p + integral + d < floor:
-        # Below target but under the floor: start from the floor, not from 0 (#355)
+    if round(error, 1) > 0 and p + integral + d < floor:
+        # Below target but under the floor: start from the floor, not from 0 (#355).
+        # Rounded like select_winner: within 0.05 °C the room is at its target (#553)
         integral = floor - p - d
     raw = p + integral + d
     # Anti-windup: at the limit the integral may only shrink
