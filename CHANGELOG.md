@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 2.6.3
+
+Five more fixes from the code review, for shared floor heating pumps, switches left on, closed valves, the room temperature sent to the thermostat and shadow mode with an OpenTherm Gateway.
+
+- **Fix: a shared floor heating pump no longer switches on and off all the time** ([#551](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/551)). A pump used by several rooms runs while any of them needs it. A radiator valve can now be in one room only, and the room form says which room already has it. **Is one valve already in two rooms? Remove it from one of them.**
+- **Fix: the relay, central heating switch and floor heating pumps no longer stay on** ([#552](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/552)) after you disable or remove the system, switch it to shadow mode, or take a pump out of a room. Stopping or restarting Home Assistant itself leaves them as they are.
+- **Fix: the closed-valve protection no longer lets go after a moment** ([#553](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/553)). With Flow from the integration and a room at its target, this made the boiler start and stop into closed valves.
+- **Fix: shadow mode works with an OpenTherm Gateway and Flow from the integration** ([#554](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/554)). Switching to Control no longer needs a Home Assistant restart.
+- **Fix: the thermostat gets the room temperature again when it lost it** ([#555](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/555)). The room temperature sent to the thermostat (beta) is repeated at every heartbeat, and sent again for example after EMS-ESP restarted.
+
 ## 2.6.2
 
 Fixes for the urgent findings of the code review: a slow or unresponsive TRV, the limits of your boiler thermostat and the heating curve in a frost can no longer leave a room cold or keep the boiler heating. **Do you use Heating curve: flow limit per outdoor band? Check your boiler's flow limit once after updating, and set it by hand if it is too low.**
