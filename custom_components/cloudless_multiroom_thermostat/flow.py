@@ -68,6 +68,7 @@ from .const import (
     HEAT_SOURCE_CLIMATE,
     HEAT_SOURCE_OTGW,
 )
+from .util import within
 
 if TYPE_CHECKING:
     from .controller import HeatingController, Room
@@ -290,13 +291,19 @@ class FlowControl:
             return
         domain = entity_id.split(".", 1)[0]
         if domain in ("number", "input_number"):
+            # With a minimum above 0 a number has no "off": its minimum is the least it takes
+            value = within(value, state.attributes.get("min"), state.attributes.get("max"))
             await self._service(domain, "set_value", {ATTR_ENTITY_ID: entity_id, "value": value})
         elif domain == "climate":
-            if value <= 0:
+            low, high = state.attributes.get("min_temp"), state.attributes.get("max_temp")
+            # Below the minimum is no heat: raising it to the minimum would heat
+            if value <= 0 or value < within(value, low, None):
                 await self._service("climate", "set_hvac_mode", {ATTR_ENTITY_ID: entity_id, "hvac_mode": "off"})
             else:
                 await self._service(
-                    "climate", "set_temperature", {ATTR_ENTITY_ID: entity_id, "temperature": value, "hvac_mode": "heat"}
+                    "climate",
+                    "set_temperature",
+                    {ATTR_ENTITY_ID: entity_id, "temperature": within(value, None, high), "hvac_mode": "heat"},
                 )
 
     async def _service(self, domain: str, service: str, data: dict[str, Any]) -> None:

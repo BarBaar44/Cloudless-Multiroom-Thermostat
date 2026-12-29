@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime
+from typing import Any
 
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import State
@@ -20,6 +21,18 @@ def parse_dt(value: str) -> datetime:
     if parsed is None:
         raise ValueError(f"Not a timestamp: {value!r}")
     return parsed
+
+
+def within(value: float, low: Any, high: Any) -> float:
+    """The value kept within an entity's own limits (#550). A limit the entity doesn't give is not applied.
+
+    Home Assistant refuses a value outside them, and the entity keeps what it had.
+    """
+    if isinstance(low, int | float):
+        value = max(value, float(low))
+    if isinstance(high, int | float):
+        value = min(value, float(high))
+    return value
 
 
 class UnavailableLog:
