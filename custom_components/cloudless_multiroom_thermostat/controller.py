@@ -350,6 +350,7 @@ class HeatingController:
         self._remote_sent_at = float("-inf")
         self._remote_timer: CALLBACK_TYPE | None = None
         self._remote_last: float | None = None
+        self._remote_repeat = False  # send the next value even if it looks unchanged (#555)
         self.trv_checks = TrvChecks()
         self.valve_guard = ValveGuard()
         self._valve_timer: CALLBACK_TYPE | None = None
@@ -639,6 +640,9 @@ class HeatingController:
         control = self.remote_control_entity
         if control:
             watched[control] = self._on_remote_control_change
+        # Not in shadow mode: the input never follows what is only logged
+        if (temp := self.remote_temp_entity) and self.shadow is None:
+            watched[temp] = self._on_remote_temp_change
 
     async def _async_on_started(self, _hass: HomeAssistant) -> None:
         self._started = True
@@ -828,6 +832,16 @@ class HeatingController:
         self._notify()
 
     @callback
+    def _on_remote_temp_change(self, event: Event[EventStateChangedData]) -> None:
+        """The input lost what was sent, for example after EMS-ESP restarted: send it again."""
+        old, new = event.data["old_state"], event.data["new_state"]
+        if new is None or (old is not None and old.state == new.state):
+            return
+        if _float(new.state) != self._remote_last:
+            self._remote_repeat = True
+            self.request_recompute()
+
+    @callback
     def _check_missing(self, _now: Any = None) -> None:
         """What's missing (#311): repairs for missing learning inputs and quiet sensors and TRVs."""
         update_repairs(self, dt_util.utcnow())
@@ -837,6 +851,7 @@ class HeatingController:
             self._push_external(room, force=True)
             self._enforce_external_sensor(room)
         self.trv_checks.retry_failed()
+        self._remote_repeat = True
         force = not self.settings.get(CONF_SKIP_UNCHANGED, DEFAULT_SKIP_UNCHANGED)
         await self._async_apply(force=force)
 
@@ -1496,7 +1511,7 @@ class HeatingController:
         if state is None or state.state == STATE_UNAVAILABLE:
             return
         value = _number_value(state, current)
-        if not force and value in (_float(state.state), self._remote_last):
+        if not (force or self._remote_repeat) and value in (_float(state.state), self._remote_last):
             return
         wait = REMOTE_TEMP_MIN_INTERVAL_S - (_clock() - self._remote_sent_at)
         if wait > 0:
@@ -1505,6 +1520,7 @@ class HeatingController:
             return
         self._remote_sent_at = _clock()
         self._remote_last = value
+        self._remote_repeat = False
         self.hass.async_create_task(self._call("number", "set_value", {ATTR_ENTITY_ID: entity_id, "value": value}))
 
     @callback
