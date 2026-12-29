@@ -108,6 +108,7 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
 
     # Declared here, so the mixins that set them don't each infer a narrower type
     _curve_last_change: dict[str, Any] | None
+    _curve_state: dict[str, Any]
     _night: dict[str, Any] | None
 
     def __init__(self, hass: HomeAssistant, controller: HeatingController) -> None:
@@ -122,6 +123,7 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
         self.f_hold = f"{self.dir}/hold.jsonl"
         self.f_early_stop = f"{self.dir}/early_stop.json"  # the early stop factor per room (#164)
         self.f_curve = f"{self.dir}/curve.jsonl"
+        self.f_curve_state = f"{self.dir}/curve_state.json"  # what the curve changed, to go back (#563)
         self.f_night_state = f"{self.dir}/night_state.json"
         self.f_gas_days = f"{self.dir}/gas_days.jsonl"
         self.f_episode_state = f"{self.dir}/episode_state.json"
@@ -148,6 +150,7 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
         self._curve_samples: list[tuple[float, float]] = []
         self.curve_learned: dict[str, float | None] = {}
         self._curve_last_change = None
+        self._curve_state: dict[str, Any] = {}
         # Heat-up records as last read, for comfort times (empty until read once)
         self.heatup_records: list[dict[str, Any]] = []
         self.hold_records: list[dict[str, Any]] = []  # early stop reads the coast model from here
@@ -532,6 +535,7 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
     # ------------------------------------------------------------ lifecycle
     async def async_start(self) -> None:
         await self._async_resume_episode()
+        await self._async_load_curve_state()
         await self._async_publish_stored()
         self._unsubs.append(async_track_time_interval(self.hass, self._async_tick, timedelta(seconds=60)))
         self._unsubs.append(
@@ -797,6 +801,7 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
         await self._async_extra(self._update_hold, "the hold profile")
         await self._async_extra(self._update_curve, "the heating curve")
         await self._async_refresh_curve()
+        await self._async_curve_missed(record)
         history = await self._io(store.read_episodes, self.f_episodes)
         room = self.room
         tuner_state = await self._io(store.read_state, self.f_state)

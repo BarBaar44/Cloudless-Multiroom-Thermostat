@@ -37,7 +37,7 @@ def test_your_value_beats_the_learned_one() -> None:
     learned = {"0_8": 41.0, "8_15": 38.5}
     assert curve_apply.choose("0_8", mine, learned) == (45.0, "set")
     assert curve_apply.choose("8_15", mine, learned) == (38.5, "learned")
-    assert curve_apply.choose("below_0", mine, learned) == (None, None)
+    assert curve_apply.choose("below_0", mine, learned) == (45.0, "fallback")
     assert curve_apply.learned_limits(None) == {}
     assert curve_apply.learned_limits({"bands": {"0_8": {"suggested": 41.0}}}) == {"0_8": 41.0}
 
@@ -99,12 +99,12 @@ async def test_the_limit_follows_the_band(hass: HomeAssistant) -> None:
     await runner._async_curve_tick(dt_util.utcnow() + timedelta(hours=3, minutes=1))
     assert [c.data["value"] for c in calls] == [45.0, 38.5]
     assert hass.states.get("sensor.heating_heating_curve_flow_limit").attributes["source"] == "learned"
-    # Above 15 °C: neither, left as it is
+    # Above 15 °C: neither, back to the highest known value (#563)
     hass.states.async_set("sensor.outdoor", "18.0")
     runner._curve_samples = []
     await runner._async_curve_tick()
-    assert len(calls) == 2
-    assert hass.states.get("sensor.heating_heating_curve_flow_limit").attributes["status"] == "no_value_for_band"
+    assert [c.data["value"] for c in calls] == [45.0, 38.5, 50.0]
+    assert hass.states.get("sensor.heating_heating_curve_flow_limit").attributes["source"] == "fallback"
 
 
 async def test_a_sensor_as_flow_limit_is_not_written(hass: HomeAssistant) -> None:
@@ -126,3 +126,85 @@ async def test_off_means_no_sensor_and_no_writes(hass: HomeAssistant) -> None:
         for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
         if e.unique_id.endswith("_learn_flow_limit_curve")
     ]
+
+
+# ------------------------------------------------- when in doubt, warm (#563)
+def test_a_colder_band_is_never_lower() -> None:
+    learned = {"0_8": 34.0, "8_15": 38.0}
+    assert curve_apply.choose("0_8", {}, learned) == (38.0, "learned")
+    assert curve_apply.choose("below_0", {}, learned, 60.0) == (60.0, "fallback")
+    assert curve_apply.choose("below_0", {}, learned, 30.0) == (38.0, "fallback")
+    assert curve_apply.choose("below_0", {}, {}, 60.0) == (None, None)
+    # A warm-up fell short at 38: not trusted there and colder, until learned higher
+    assert curve_apply.choose("0_8", {}, learned, 60.0, {"8_15": 38.0}) == (60.0, "fallback")
+    assert curve_apply.choose("8_15", {}, learned, 60.0, {"0_8": 38.0}) == (38.0, "learned")
+    assert curve_apply.choose("8_15", {}, {"8_15": 40.0}, 60.0, {"8_15": 38.0}) == (40.0, "learned")
+
+
+@pytest.mark.parametrize(
+    ("kw", "expected"),
+    [
+        ({}, 34.0),
+        ({"invalid_reasons": ["other_room", "target_not_reached"]}, 34.0),
+        ({"invalid_reasons": []}, None),
+        ({"invalid_reasons": ["target_not_reached", "hot_water"]}, None),
+        ({"kind": "top_up"}, None),
+        ({"end": "2026-12-28T07:00:00+00:00"}, None),
+    ],
+)
+def test_missed_limit(kw, expected) -> None:
+    record = {
+        "kind": "warm_up",
+        "start": "2026-12-28T06:00:00+00:00",
+        "end": "2026-12-28T10:00:00+00:00",
+        "invalid_reasons": ["target_not_reached"],
+        "max_ch": 34.0,
+    } | kw
+    assert curve_apply.missed_limit(record) == expected
+
+
+def test_misses_expire() -> None:
+    missed = {"0_8": {"limit": 34.0, "at": 0.0}}
+    assert curve_apply.current_misses(missed, 86400.0) == {"0_8": 34.0}
+    assert curve_apply.current_misses(missed, 8 * 86400.0) == {}
+
+
+async def test_a_missed_warm_up_and_switching_off_go_back(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = _number(hass)
+    entry = await _setup(hass, {**CURVE, "learn_curve_0_8": None, "learn_curve_below_0": None})
+    runner = entry.runtime_data.learning
+    runner.curve_learned = {"0_8": 34.0}
+    await runner._async_curve_tick()
+    assert [c.data["value"] for c in calls] == [34.0]
+    record = {
+        "kind": "warm_up",
+        "start": "2026-12-28T06:00:00+00:00",
+        "end": "2026-12-28T10:00:00+00:00",
+        "invalid_reasons": ["target_not_reached"],
+        "max_ch": 34.0,
+        "outdoor_band": "0_8",
+    }
+    await runner._async_curve_missed(record)
+    await runner._async_curve_tick()
+    assert [c.data["value"] for c in calls] == [34.0, 40.0]  # the 40 from before the curve
+    runner._curve_state = {**runner._curve_state, "missed": {}}
+    await runner._async_curve_tick()
+    assert calls[-1].data["value"] == 34.0
+    # Switched off: the limit from before comes back, once
+    monkeypatch.setattr(runner, "_curve_on", lambda: False)  # the option switched off
+    await runner._async_curve_tick()
+    await runner._async_curve_tick()
+    assert [c.data["value"] for c in calls] == [34.0, 40.0, 34.0, 40.0]
+    assert runner._curve_state == {}
+
+
+async def test_switching_off_keeps_a_limit_set_by_hand(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = _number(hass)
+    entry = await _setup(hass, CURVE)
+    runner = entry.runtime_data.learning
+    await runner._async_curve_tick()
+    hass.states.async_set("number.max_flow", "55.0")
+    monkeypatch.setattr(runner, "_curve_on", lambda: False)  # the option switched off
+    await runner._async_curve_tick()
+    assert len(calls) == 1
+    assert runner._curve_state == {}
