@@ -1025,6 +1025,18 @@ def validate_pump(data: dict[str, Any]) -> dict[str, str]:
     return {}
 
 
+def validate_trvs(data: dict[str, Any], others: dict[str, list[str]]) -> tuple[dict[str, str], str]:
+    """A TRV belongs to one room: two rooms would keep setting it to their own target (#551).
+
+    ``others`` maps each other room to its TRVs. Returns the form error and the room that has one.
+    """
+    chosen = set(data.get(CONF_TRVS) or [])
+    for name, trvs in others.items():
+        if chosen.intersection(trvs):
+            return {"base": "trv_in_other_room"}, name
+    return {}, ""
+
+
 def validate_room(data: dict[str, Any]) -> dict[str, str]:
     errors: dict[str, str] = {}
     low, high = float(data[CONF_MIN_TEMP]), float(data[CONF_MAX_TEMP])
@@ -1079,6 +1091,16 @@ class RoomSubentryFlow(ConfigSubentryFlow):
             sub.subentry_type == SUBENTRY_ROOM and sub.subentry_id != own_id and sub.title.casefold() == name.casefold()
             for sub in self._get_entry().subentries.values()
         )
+
+    def _other_trvs(self) -> dict[str, list[str]]:
+        """The TRVs of every other room, in this heating system and any other one."""
+        own_id = self._get_reconfigure_subentry().subentry_id if self._editing else None
+        return {
+            sub.title: list(sub.data.get(CONF_TRVS) or [])
+            for entry in self.hass.config_entries.async_entries(DOMAIN)
+            for sub in entry.subentries.values()
+            if sub.subentry_type == SUBENTRY_ROOM and sub.subentry_id != own_id
+        }
 
     # Step 1 -----------------------------------------------------------------
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
@@ -1154,8 +1176,13 @@ class RoomSubentryFlow(ConfigSubentryFlow):
     # Step 2 -----------------------------------------------------------------
     async def async_step_sensors(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
         errors: dict[str, str] = {}
-        if user_input is not None and (errors := validate_pump(flatten(user_input))):
-            suggested: dict[str, Any] = flatten(user_input)
+        other = ""
+        if user_input is not None:
+            errors = validate_pump(flatten(user_input))
+            if not errors:
+                errors, other = validate_trvs(flatten(user_input), self._other_trvs())
+        if errors:
+            suggested: dict[str, Any] = flatten(user_input or {})
         elif user_input is not None:
             # "area" was stored by an earlier version; drop it on edit. Fields
             # of a feature that is off (windows) aren't in the form: keep them.
@@ -1186,5 +1213,5 @@ class RoomSubentryFlow(ConfigSubentryFlow):
             step_id="sensors",
             data_schema=self.add_suggested_values_to_schema(schema, nest(schema, suggested)),
             errors=errors,
-            description_placeholders={"room": self._data[CONF_ROOM_NAME]},
+            description_placeholders={"room": self._data[CONF_ROOM_NAME], "other": other},
         )

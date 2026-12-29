@@ -68,6 +68,25 @@ async def test_pump_runs_for_a_room_that_heats_along(hass: HomeAssistant, setup)
     assert calls.last(PUMP)[0] == "turn_on"
 
 
+@pytest.mark.parametrize("asking", ["office", "living"])  # first and last room in the recompute
+async def test_shared_pump_is_on_while_any_room_needs_it(hass: HomeAssistant, setup, asking: str) -> None:
+    entry, calls = setup
+    await _pump_on(hass, entry, "Office")
+    await _pump_on(hass, entry, "Living")
+
+    await _heat(hass, f"climate.{asking}")
+    assert calls.last(PUMP)[0] == "turn_on"
+    hass.states.async_set(PUMP, "on")
+    calls.clear()
+    await _tick(hass)
+    assert calls.last(PUMP) is None  # the other room doesn't switch it off again (#551)
+
+    mode = {"entity_id": f"climate.{asking}", "hvac_mode": "off"}
+    await hass.services.async_call("climate", "set_hvac_mode", mode)
+    await _tick(hass)
+    assert calls.last(PUMP)[0] == "turn_off"  # no room needs it
+
+
 async def test_weekly_run_without_valve_exercise(hass: HomeAssistant, setup, freezer) -> None:
     entry, calls = setup
     await _pump_on(hass, entry, pump_weekly_run=True)
@@ -251,3 +270,18 @@ async def test_form_wants_minutes_or_return_not_both(hass: HomeAssistant, setup)
     assert result["reason"] == "reconfigure_successful"  # 0 is a choice: no overrun
     await hass.async_block_till_done()
     assert entry.subentries[office.subentry_id].data["pump_overrun_minutes"] == 0
+
+
+async def test_room_form_refuses_another_rooms_trv(hass: HomeAssistant, setup) -> None:
+    entry, _ = setup
+    office = next(s for s in entry.subentries.values() if s.title == "Office")
+    flows = hass.config_entries.subentries
+    result = await entry.start_subentry_reconfigure_flow(hass, office.subentry_id)
+    result = await flows.async_configure(result["flow_id"], _room_step("Office"))
+    result = await flows.async_configure(
+        result["flow_id"], {**SENSOR_STEP, "trvs": ["climate.trv_office", "climate.trv_living"]}
+    )
+    assert result["errors"] == {"base": "trv_in_other_room"}
+    assert result["description_placeholders"]["other"] == "Living"
+    result = await flows.async_configure(result["flow_id"], {**SENSOR_STEP, "trvs": ["climate.trv_office"]})
+    assert result["reason"] == "reconfigure_successful"

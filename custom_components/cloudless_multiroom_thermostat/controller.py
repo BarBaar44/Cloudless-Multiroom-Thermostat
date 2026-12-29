@@ -1343,13 +1343,15 @@ class HeatingController:
     async def _sync_pumps(self, demands: list[RoomDemand]) -> None:
         """A room's pump runs while the room asks for heat, with the heat source's hysteresis (#324).
 
-        Also during the room's weekly exercise, and for the room's pump overrun after it
+        Rooms can share a pump (one floor heating group): it is switched once per recompute,
+        on when any of them needs it (#551). Also during the room's weekly exercise, and for the room's pump overrun after it
         stopped asking (floor heating: the warm water spreads through the floor). Off
         otherwise: a room that is off, paused, without a temperature, or held off because
         every valve is closed.
         """
         hysteresis = float(self.settings.get(CONF_HYSTERESIS, DEFAULT_HYSTERESIS))
         now = _clock()
+        pumps: dict[str, bool] = {}
         for demand in demands:
             room = self.rooms.get(demand.room_id)
             if room is None or room.pump is None:
@@ -1374,7 +1376,10 @@ class HeatingController:
             if overrun is not None and (now >= overrun or self._return_cooled(room)):
                 self._pump_until.pop(room.room_id)
                 overrun = None
-            await self._sync_switch(room.pump, for_heat or overrun is not None or self.exercise.room_id == room.room_id)
+            needed = for_heat or overrun is not None or self.exercise.room_id == room.room_id
+            pumps[room.pump] = pumps.get(room.pump, False) or needed
+        for pump, on in pumps.items():
+            await self._sync_switch(pump, on)
 
     def _return_cooled(self, room: Room) -> bool:
         """The floor loop's return is back near the room temperature: nothing left to spread.
