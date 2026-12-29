@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
+import time
 from datetime import timedelta
 from unittest.mock import AsyncMock, PropertyMock, patch
 
@@ -2427,3 +2429,30 @@ async def test_top_ups_fitted_before_353_are_measured_again_without_stepping_the
     records = await hass.async_add_executor_job(runner._update_hold)
     assert [r.get("req_dropped") for r in records] == [True]
     assert runner.early_stop_factors == {}
+
+
+async def test_concurrent_model_updates_write_each_record_once(hass: HomeAssistant) -> None:
+    """The start job and a warm-up finish both update the heat-up model: a missing record is written once, not twice."""
+    entry = await _setup(hass, {**EXP, "learn_gas": None})
+    runner = entry.runtime_data.learning
+    room_id = _living_id(entry)
+    start = "2026-12-14T07:12:00+01:00"
+    store.append_episode(
+        runner.f_episodes,
+        {"start": start, "room_id": room_id, "schema": 4, "target": 19.0, "start_temp": 17.0, "outdoor_avg": 5.0},
+    )
+    store.write_samples(runner.dir, start, {"start": start, "kind": "warm_up", "samples": []})
+    read = store.read_episodes
+
+    def slow_read(path: str) -> list[dict]:
+        # Hold what was read for a moment: the other update reads the same file before this one writes
+        records = read(path)
+        time.sleep(0.1)
+        return records
+
+    with patch.object(runner_mod.store, "read_episodes", slow_read):
+        await asyncio.gather(
+            runner._async_load_heatup(),
+            runner._async_extra(runner._update_heatup, "the heat-up model"),
+        )
+    assert [r["start"] for r in store.read_episodes(runner.f_heatup)] == [start]

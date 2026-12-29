@@ -5,7 +5,8 @@ is sorted:
 
 * confirmed: the TRV reports what was sent;
 * late or double report: a sleepy TRV still reports the value from before the
-  send, or reports the old value once more after the new one; ignored;
+  send, reports the old value once more after the new one, or only now answers
+  an earlier send that a newer one has replaced; ignored;
 * clamp: right after a send the TRV reports something else than was sent and
   than it had (its own minimum or maximum limited it); accepted once and not
   resent while the integration wants the same value;
@@ -20,7 +21,7 @@ No Home Assistant imports, so it is unit testable.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Final
 
 # How long a sleepy TRV may take to report a value that was sent
@@ -54,6 +55,15 @@ class TrvRecord:
     clamp: tuple[float, float] | None = None  # (wanted, what the TRV holds instead)
     failed: float | None = None  # a value the TRV never confirmed, after one resend
     retry: bool = False  # try the failed value again
+    # Every (value, until) sent lately: until then a report of it can be a late answer
+    asked: list[tuple[float, float]] = field(default_factory=list)
+
+    def was_sent(self, value: float, step: float | None, now: float) -> bool:
+        return any(now < until and _same(value, sent, step) for sent, until in self.asked)
+
+    def answered(self, now: float) -> None:
+        """The TRV answered the newest send: earlier answers can only be trailing now."""
+        self.asked = [(sent, min(until, now + ECHO_S)) for sent, until in self.asked]
 
 
 class TrvChecks:
@@ -70,6 +80,11 @@ class TrvChecks:
         rec = self.record(entity_id)
         if value is not None and rec.failed is not None and rec.sent is None:
             rec.retry = True  # the TRV is there again
+        known = rec.sent if rec.sent is not None else rec.held  # what a report is expected to say
+        if value is not None and not _same(value, known, step) and rec.was_sent(value, step, now):
+            if not _same(value, rec.before, step):
+                rec.held = value  # an earlier send arrived late: the TRV holds it now
+            return STALE
         if rec.sent is not None:
             return self._report_pending(rec, value, step, now)
         if _same(value, rec.before, step) and now - rec.confirmed_at < ECHO_S:
@@ -90,6 +105,7 @@ class TrvChecks:
         if found == CLAMPED and sent is not None:
             rec.clamp = (sent, value)
         rec.held, rec.sent, rec.failed, rec.confirmed_at = value, None, None, now
+        rec.answered(now)
         return found
 
     def want(
@@ -97,7 +113,9 @@ class TrvChecks:
     ) -> str | None:
         """Whether to send `desired` now: "send", "resend", "failed" or None (nothing to do)."""
         rec = self.record(entity_id)
-        if _same(reported, desired, step):
+        replaced = rec.sent is not None and not _same(rec.sent, desired, step)
+        # A replaced send may still arrive, so the wanted value goes out after it
+        if _same(reported, desired, step) and not replaced:
             if rec.sent is not None:
                 rec.confirmed_at = now
             rec.held, rec.sent, rec.failed = reported, None, None
@@ -120,6 +138,8 @@ class TrvChecks:
         if not resend:
             rec.before = reported
         rec.sent, rec.sent_at, rec.resent, rec.retry = value, now, resend, False
+        rec.asked = [(v, until) for v, until in rec.asked if now < until and v != value]
+        rec.asked.append((value, now + CONFIRM_S))
 
     def retry_failed(self) -> None:
         """Try every value that was never confirmed once more."""

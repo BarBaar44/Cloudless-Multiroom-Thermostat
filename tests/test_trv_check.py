@@ -13,6 +13,7 @@ from custom_components.cloudless_multiroom_thermostat.trv_check import (
     CLAMPED,
     CONFIRM_S,
     CONFIRMED,
+    ECHO_S,
     PERSON,
     SAME,
     STALE,
@@ -120,6 +121,49 @@ def test_failed_value_is_tried_again(trigger: str) -> None:
     assert checks.want(TRV, 21.0, 16.0, STEP, now + 2 * CONFIRM_S + 5) is None
 
 
+def test_late_answer_to_a_replaced_send_is_not_a_person() -> None:
+    checks = TrvChecks()
+    checks.report(TRV, 18.0, STEP, 0)
+    _sent(checks, 10.0, 18.0)  # window opens
+    _sent(checks, 18.0, 18.0, 30)  # and closes: sent although the TRV still says 18
+    assert checks.report(TRV, 10.0, STEP, 60) == STALE
+    assert checks.report(TRV, 10.0, STEP, 61) == STALE
+    assert checks.report(TRV, 18.0, STEP, 90) == STALE  # the value from before the sends
+    assert checks.want(TRV, 18.0, 18.0, STEP, 91) is None
+
+
+def test_late_answer_after_the_send_was_dropped_is_not_a_person() -> None:
+    checks = TrvChecks()
+    checks.report(TRV, 18.0, STEP, 0)
+    _sent(checks, 10.0, 18.0)
+    _sent(checks, 18.0, 18.0, 30)
+    assert checks.want(TRV, 18.0, 18.0, STEP, 31) is None
+    assert checks.report(TRV, 10.0, STEP, 60) == STALE
+    assert checks.want(TRV, 18.0, 10.0, STEP, 61) == "send"
+
+
+def test_late_first_answer_is_not_a_clamp() -> None:
+    checks = TrvChecks()
+    checks.report(TRV, 15.0, STEP, 0)
+    _sent(checks, 19.0, 15.0)
+    _sent(checks, 21.0, 15.0, 5)
+    assert checks.report(TRV, 19.0, STEP, 10) == STALE
+    assert checks.clamped([TRV]) == []
+    assert checks.report(TRV, 21.0, STEP, 20) == CONFIRMED
+    assert checks.report(TRV, 19.0, STEP, 25) == STALE  # trailing, right after the answer
+    assert checks.report(TRV, 19.0, STEP, 20 + ECHO_S) == SAME
+
+
+def test_knob_to_an_earlier_value_counts_again_after_the_answer() -> None:
+    checks = TrvChecks()
+    checks.report(TRV, 15.0, STEP, 0)
+    _sent(checks, 19.0, 15.0)
+    assert checks.report(TRV, 19.0, STEP, 5) == CONFIRMED
+    _sent(checks, 21.0, 19.0, 10)
+    assert checks.report(TRV, 21.0, STEP, 15) == CONFIRMED
+    assert checks.report(TRV, 19.0, STEP, 16 + ECHO_S) == PERSON
+
+
 # ------------------------------------------------------- in Home Assistant
 def _trv(hass: HomeAssistant, entity_id: str, temperature: float) -> None:
     hass.states.async_set(entity_id, "heat", {**TRV_ATTRS, "temperature": temperature})
@@ -166,6 +210,27 @@ async def test_room_that_ignores_changes_on_the_trv_sends_its_target_back(hass: 
     await _tick(hass)
     assert hass.states.get("climate.office").attributes["temperature"] == target
     assert calls.last("climate.trv_office")[1]["temperature"] == held
+
+
+async def test_late_answer_is_not_a_change_by_hand(hass: HomeAssistant, setup) -> None:
+    _, calls = setup
+
+    async def target(temperature: float) -> float:
+        data = {"entity_id": "climate.office", "temperature": temperature}
+        await hass.services.async_call("climate", "set_temperature", data, blocking=True)
+        await _tick(hass)
+        return calls.last("climate.trv_office")[1]["temperature"]
+
+    await _heat(hass, "climate.living")  # the winner: the office TRV gets its plain target
+    await _heat(hass, "climate.office")
+    _trv(hass, "climate.trv_office", await target(17.0))
+    await _tick(hass)
+    low = await target(12.0)  # a slow TRV: not answered yet
+    await target(17.0)  # back to what it still reports
+    _trv(hass, "climate.trv_office", low)  # only now the first answer arrives
+    await _tick(hass)
+    assert hass.states.get("climate.office").attributes["temperature"] == 17.0
+    assert calls.last("climate.trv_office")[1]["temperature"] == 17.0
 
 
 async def test_trv_that_never_answers_is_resent_once_then_repaired(hass: HomeAssistant, setup) -> None:
