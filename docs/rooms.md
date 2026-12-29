@@ -161,6 +161,19 @@ The integration remembers what it sent to each TRV and sorts what the TRV report
 - **Nothing within 10 minutes:** sent once more. Still nothing: a repair, *TRVs don't confirm their target*, names them. It goes once they report it. It is tried again (sent, and once more after 10 minutes) as soon as the TRV reports anything, and at the hourly heartbeat.
 - **A new value while nothing was sent:** someone turned the knob or used the TRV's own app. With **Changes on the TRV count as by hand** on, that becomes a change by hand on the room, as if it came from the card: on a room with a schedule until the next switch point, with scheduling off for the room's **Change by hand lasts**. On the winner, or the room that sets the flow, the overshoot buffer is taken off first. Every TRV in the room follows. Off, or on a room whose target can't be changed (no schedule yet), the TRV gets the room's target back.
 
+## When the room sensor fails
+
+A room sensor that is unavailable or gives no number for 5 minutes counts as failed.
+
+- **The radiator valve still measures:** the room goes into survival mode. It holds its **Eco** temperature, measured by the valve (the lowest of them with more than one), instead of following the schedule. A valve sits on the radiator and reads warm, so the room may end up cooler than that.
+- **No temperature at all:** the room is shut down. Its valves are switched off (a valve without an off mode gets the off temperature), its floor pump stops and it asks for no heat. **It then has no frost protection.**
+
+A room that is switched off or paused (window, away) stays off. A room set to Always open (bypass) stays open. The [overview card](overview-card.md) shows a warning and the room blinks (it stays still with "reduce motion"). Everything goes back to normal as soon as the sensor reads again. Learning ignores the room meanwhile.
+
+A valve that was fed the room temperature is put back on its own sensor through its [sensor select](#trv-external-sensor-selects). A valve with an external temperature input but no select may keep reporting the last value it was sent.
+
+A sensor that stops updating but keeps its last value is not seen as failed; the **Room temperature sensors quiet** repair reports that after 6 hours.
+
 ## What you see on the card
 
 Each room shows its temperature, target, Heat/Off and its **role**:

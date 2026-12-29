@@ -564,7 +564,14 @@
     "{n} rooms have no reading": "Geen meting in {n} ruimtes",
     "Its temperature is unknown, so it asks for nothing until there is a reading.": "De temperatuur is onbekend, dus de ruimte vraagt niets tot er weer een meting is.",
     "{room} is off.": "{room} is uit.",
-    "{room} has no temperature reading; its target is {target}.": "{room} heeft geen temperatuurmeting; de doeltemperatuur is {target}."
+    "{room} has no temperature reading; its target is {target}.": "{room} heeft geen temperatuurmeting; de doeltemperatuur is {target}.",
+    "No room sensor · holds {temp} on the valve": "Geen temperatuursensor · houdt {temp} op de radiatorkraan",
+    "No temperature · shut down": "Geen temperatuur · uitgeschakeld",
+    "The room sensor has no reading: it holds {temp} on the valve's temperature, so it may end up cooler.": "De temperatuursensor meet niets: de ruimte houdt {temp} op de temperatuur van de radiatorkraan en kan daardoor koeler uitvallen.",
+    "There is no temperature at all, so the room is shut down, without frost protection.": "Er is helemaal geen temperatuur, dus de ruimte is uitgeschakeld, zonder vorstbeveiliging.",
+    "No room sensor reading in {rooms}: holding Eco on the valve's temperature.": "Geen meting van de temperatuursensor in {rooms}: Eco op de temperatuur van de radiatorkraan.",
+    "No temperature at all in {rooms}: shut down, without frost protection.": "Helemaal geen temperatuur in {rooms}: uitgeschakeld, zonder vorstbeveiliging.",
+    "No room sensor reading in {rooms}.": "Geen meting van de temperatuursensor in {rooms}."
   };
 
   // src/i18n.js
@@ -1484,6 +1491,8 @@
     return pick(
       [
         { when: st.unavailable, role: trMark("Unavailable"), icon: "mdi:help-circle-outline" },
+        // Shut down without any temperature (#529)
+        { when: st.a.sensor_lost === "off", role: trMark("No reading"), icon: "mdi:thermometer-off" },
         {
           when: st.paused && st.reason === "window",
           role: trMark("Paused · window open"),
@@ -1548,6 +1557,13 @@
     if (!d) return null;
     const exercise = exerciseLine(d);
     if (exercise) return exercise;
+    if (d.reason === "sensor_lost")
+      return {
+        text: tr("No room sensor · holds {temp} on the valve", { temp: degrees(d.target) }),
+        icon: "mdi:alert",
+        cls: "lost"
+      };
+    if (d.reason === "no_temperature") return { text: tr("No temperature · shut down"), icon: "mdi:alert", cls: "lost" };
     if (d.reason === "bypass") return { text: tr("Bypass · always open"), icon: "mdi:valve-open", cls: "bypass" };
     if (d.reason === "away_eco")
       return {
@@ -5333,8 +5349,23 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
     return target === null || cur === null ? null : Math.round((target - cur) * 10) / 10;
   }
   var byHand = (p) => p.until ? tr("Changed by hand, until {time}.", { time: hhmm(p.until) }) : tr("Changed by hand, until you change it.");
+  function lostWarning(rooms) {
+    const kinds = [
+      ["trv", trMark("No room sensor reading in {rooms}: holding Eco on the valve's temperature.")],
+      ["off", trMark("No temperature at all in {rooms}: shut down, without frost protection.")],
+      ["open", trMark("No room sensor reading in {rooms}.")]
+    ];
+    return kinds.map(([kind, text]) => {
+      const names = rooms.filter((r) => r.lost === kind).map((r) => r.label);
+      return names.length ? tr(text, { rooms: names.join(", ") }) : "";
+    }).filter(Boolean).join(" ");
+  }
   var REASONS = {
     bypass: () => tr("Bypass: this room is always open."),
+    sensor_lost: (p) => tr("The room sensor has no reading: it holds {temp} on the valve's temperature, so it may end up cooler.", {
+      temp: degrees(p.eco_temperature)
+    }),
+    no_temperature: () => tr("There is no temperature at all, so the room is shut down, without frost protection."),
     off: () => tr("The room is switched off."),
     window: () => tr("A window or door is open, so this room pauses."),
     paused: () => tr("Paused by hand."),
@@ -5836,6 +5867,12 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
   .otile.k-along { border: 2px dashed var(--ov-along); }
   .otile.k-paused { opacity: .75; }
   .otile.k-off { opacity: .55; }
+  /* A failed room sensor (#529): the tile blinks, or keeps a steady amber edge with reduced motion */
+  .otile.lost { border: 2px solid var(--ov-warn); animation: olost 1s ease-in-out infinite alternate; }
+  @keyframes olost { to { border-color: transparent; background: color-mix(in srgb, var(--ov-warn) 25%, var(--hc-soft)); } }
+  @media (prefers-reduced-motion: reduce) { .otile.lost { animation: none; } }
+  .osign { flex: none; color: var(--ov-warn); --mdc-icon-size: 18px; }
+  .osign + .oname { margin-right: auto; }
   .oth { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .oname { display: block; min-width: 0; background: none; color: inherit; font-size: 16px; font-weight: 600; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .obadge { flex: none; max-width: 60%; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: var(--ov-line); color: var(--primary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -6096,6 +6133,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
         <div class="note shadown" id="shadown"><ha-icon icon="mdi:eye-outline"></ha-icon><span>${esc(tr("Shadow mode: this shows what it would do, nothing is controlled."))}</span></div>
         <div class="note" id="sched" data-e=""><ha-icon icon="mdi:calendar-clock"></ha-icon><span>${esc(tr("Central heating switch is off"))}</span></div>
         <div class="note" id="warn" data-e=""><ha-icon icon="mdi:alert"></ha-icon><span id="warnText"></span></div>
+        <div class="note" id="lost"><ha-icon icon="mdi:alert"></ha-icon><span id="lostText"></span></div>
         <div class="osys" id="sys">
           <div class="oboiler" id="oboiler">
             <h2>${esc(tr("Boiler"))}<span id="source"></span></h2>
@@ -6116,7 +6154,19 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       const $ = (id) => this.shadowRoot.getElementById(id);
       this._el = /** @type {any} */
       { card: this.shadowRoot.querySelector("ha-card") };
-      for (const id of ["title", "winner", "sub", "flame", "flowline", "flowText", "sched", "warn", "warnText"])
+      for (const id of [
+        "title",
+        "winner",
+        "sub",
+        "flame",
+        "flowline",
+        "flowText",
+        "sched",
+        "warn",
+        "warnText",
+        "lost",
+        "lostText"
+      ])
         this._el[id] = $(id);
       for (const id of ["menu", "facts", "shadown", "source", "burner", "pump", "bstate", "blines", "rooms", "fault"])
         this._el[id] = $(id);
@@ -6451,10 +6501,13 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       this._views = new Map(rooms.map((r) => [r.entity, this._roomView(r, b, hub)]));
       this._views.forEach((v, id) => {
         const el = this._tiles.get(id);
-        el.className = `otile k-${v.kind}${v.flows ? " flows" : ""}`;
+        el.className = `otile k-${v.kind}${v.flows ? " flows" : ""}${v.a.sensor_lost ? " lost" : ""}`;
         this._put(el, this._tileHtml(v));
       });
       this._status = b;
+      const lost = lostWarning([...this._views.values()].map((x) => ({ label: x.label, lost: x.a.sensor_lost })));
+      this._el.lost.classList.toggle("show", !!lost);
+      this._el.lostText.textContent = lost;
       this._drawPipes();
       this._renderDetail();
     }
@@ -6626,19 +6679,21 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
         winner: this._winnerEntity
       };
       const st = this._rowState({ pending: null, timer: null, clear: null, room }, room, ctx);
+      const survives = st.a.sensor_lost === "trv" && !st.isOff && !st.paused;
+      const a = survives ? { ...st.a, temperature: st.a.effective_target } : st.a;
       const devs = roomDevices(st.a.devices, st.a.valves, room.label, hub);
       const line = decisionLine(st.a) || this._schedLine(st.a, !st.isOff, st.follows);
       const badge = badgeOf(st, ctx);
       return {
         entity: room.entity,
         label: room.label,
-        a: st.a,
+        a,
         isOff: st.isOff,
         kind: badge.kind,
         badge: badge.text,
         line: line ? line.text : "",
-        gap: gapOf(st.a),
-        asks: asksForHeat(st.a),
+        gap: gapOf(a),
+        asks: asksForHeat(a),
         flows: waterFlows(devs, b),
         onOff: this._source.type === "switch",
         devs
@@ -6647,8 +6702,9 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
     _tileHtml(v) {
       const id = v.entity.replace(/\W/g, "-");
       const short = v.isOff || v.gap === null ? 0 : Math.max(0, Math.min(1, v.gap / 2)) * 100;
-      return `<div class="oth"><button class="oname" id="name-${esc(id)}">${esc(v.label)}</button><span class="obadge k-${esc(v.kind)}">${esc(v.badge)}</span></div>
-      <button class="otemps" id="temp-${esc(id)}" data-act="target" title="${esc(tr("Set the temperature and for how long"))}"><b>${fmt(v.a.current_temperature)}°</b><span>→ ${esc(v.isOff ? tr("Off") : degrees(v.a.temperature))}</span></button>
+      const sign = v.a.sensor_lost ? `<ha-icon class="osign" icon="mdi:alert"></ha-icon>` : "";
+      return `<div class="oth">${[sign].join("")}<button class="oname" id="name-${esc(id)}">${esc(v.label)}</button><span class="obadge k-${esc(v.kind)}">${esc(v.badge)}</span></div>
+      <button class="otemps" id="temp-${esc(id)}" data-act="target" title="${esc(tr("Set the temperature and for how long"))}"><b>${fmt(v.a.current_temperature)}°</b><span>→ ${esc(v.isOff || v.a.sensor_lost === "off" ? tr("Off") : degrees(v.a.temperature))}</span></button>
       <div class="ogap"><div style="width:${fmt(short, 0)}%"></div></div>
       <div class="owhy">${esc(v.line)}</div>
       <div class="odevs">${this._devicesHtml(v, true)}</div>${this._requestHtml(v.a.flow)}`;

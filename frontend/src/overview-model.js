@@ -125,9 +125,30 @@ export function gapOf(a) {
 const byHand = (p) =>
   p.until ? tr("Changed by hand, until {time}.", { time: hhmm(p.until) }) : tr("Changed by hand, until you change it.");
 
+/** The banner of failed room sensors (#529): a sentence per kind, "" when none failed. */
+export function lostWarning(rooms) {
+  const kinds = [
+    ["trv", trMark("No room sensor reading in {rooms}: holding Eco on the valve's temperature.")],
+    ["off", trMark("No temperature at all in {rooms}: shut down, without frost protection.")],
+    ["open", trMark("No room sensor reading in {rooms}.")],
+  ];
+  return kinds
+    .map(([kind, text]) => {
+      const names = rooms.filter((r) => r.lost === kind).map((r) => r.label);
+      return names.length ? tr(text, { rooms: names.join(", ") }) : "";
+    })
+    .filter(Boolean)
+    .join(" ");
+}
+
 // Why a room has its target, per reason of the `decision` attribute (decision.py).
 const REASONS = {
   bypass: () => tr("Bypass: this room is always open."),
+  sensor_lost: (p) =>
+    tr("The room sensor has no reading: it holds {temp} on the valve's temperature, so it may end up cooler.", {
+      temp: degrees(p.eco_temperature),
+    }),
+  no_temperature: () => tr("There is no temperature at all, so the room is shut down, without frost protection."),
   off: () => tr("The room is switched off."),
   window: () => tr("A window or door is open, so this room pauses."),
   paused: () => tr("Paused by hand."),

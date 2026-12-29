@@ -238,6 +238,7 @@ SERVICE_RESUME_SCHEDULES: Final = "resume_schedules"
 # the value that hands the thermostat back to its own sensor (EMS-ESP: outside 0 to 100)
 REMOTE_TEMP_MIN_INTERVAL_S: Final = 60
 REMOTE_TEMP_RELEASE: Final = -1
+SENSOR_LOST_AFTER_S: Final = 300  # a room sensor without a reading this long has failed (#529)
 
 # Seconds an issued write counts as "in flight" before it may be resent
 WRITE_GRACE_S: Final = 120
