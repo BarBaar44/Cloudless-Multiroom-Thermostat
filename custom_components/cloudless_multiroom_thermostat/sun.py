@@ -31,7 +31,7 @@ from .schedule import SunRecord
 from .util import parse_dt
 
 if TYPE_CHECKING:
-    from .controller import Room
+    from .control.room import Room
     from .scheduler import Scheduler
 
 _LOGGER = logging.getLogger(__name__)

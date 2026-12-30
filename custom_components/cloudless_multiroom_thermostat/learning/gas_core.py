@@ -171,7 +171,8 @@ def rate_sample(hours: list[dict[str, Any]]) -> tuple[float, float]:
     """
 
     def quiet(h: dict[str, Any]) -> bool:
-        return h["ch"] == 0 and h["flame"] == 0 and h["dhw"] == 0
+        is_quiet: bool = h["ch"] == 0 and h["flame"] == 0 and h["dhw"] == 0
+        return is_quiet
 
     gas = minutes = 0.0
     i = 1
@@ -245,7 +246,7 @@ def build_days(
     return days
 
 
-def _median(values: list[Any]) -> float:
+def _median(values: list[float]) -> float:
     values = sorted(values)
     mid = len(values) // 2
     return values[mid] if len(values) % 2 else (values[mid - 1] + values[mid]) / 2
@@ -268,7 +269,8 @@ def base_gas(days: list[dict[str, Any]]) -> tuple[float | None, int, str]:
 
 def _heating_gas(day: dict[str, Any], base: float) -> float:
     if "heating_gas" in day:
-        return day["heating_gas"]
+        gas: float = day["heating_gas"]
+        return gas
     return max(day["gas"] - base, 0.0)
 
 

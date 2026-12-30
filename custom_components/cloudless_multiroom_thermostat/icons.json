@@ -22,6 +22,9 @@
       "winner": {
         "default": "mdi:trophy-outline"
       },
+      "shadow_report": {
+        "default": "mdi:eye-outline"
+      },
       "legacy_delta": {
         "default": "mdi:code-json"
       },

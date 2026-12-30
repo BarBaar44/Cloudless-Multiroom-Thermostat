@@ -206,7 +206,7 @@ No new features. Milestone [v2.7.0](https://github.com/BarBaar44/Cloudless-Multi
 
 - **Code review and audit** ([#493](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/493)): the whole code base, followed by the fixes picked from it. The urgent fixes came earlier, as v2.6.2, and the first batch as v2.6.3.
 - **A smaller controller** ([#375](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/375)): `controller.py` split into parts for TRVs, valves, pumps and remote temperature.
-- **Home Assistant quality scale Platinum** ([#489](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/489)): strict typing and the remaining rules.
+- **Home Assistant quality scale Platinum** ([#489](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/489)): strict typing and the remaining rules, self-assessed (Home Assistant only awards levels to its own integrations).
 
 ### v2.8: expanding the house card
 

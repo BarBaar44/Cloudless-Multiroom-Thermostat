@@ -6,9 +6,9 @@ from datetime import timedelta
 from typing import Any
 
 import probatio as vol
-from homeassistant.components.climate import (
+from homeassistant.components.climate import ClimateEntity
+from homeassistant.components.climate.const import (
     PRESET_NONE,
-    ClimateEntity,
     ClimateEntityFeature,
     HVACAction,
     HVACMode,
@@ -42,7 +42,8 @@ from .const import (
     UNTIL_PERMANENT,
     signal_update,
 )
-from .controller import HeatingController, Room
+from .control.room import Room
+from .controller import HeatingController
 from .decision import room_decision
 from .entity import room_device_info
 from .features import FEATURE_WINDOWS

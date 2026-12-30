@@ -234,7 +234,7 @@ def _learning_history_handler(hass: HomeAssistant) -> Callable[[ServiceCall], Co
     return _history
 
 
-async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_migrate_entry(hass: HomeAssistant, entry: CMTConfigEntry) -> bool:
     """Bring a config entry made by an older version up to date."""
     if entry.version > 1:
         return False  # made by a newer version: leave it alone
@@ -360,6 +360,8 @@ async def _async_start_diyless(controller: HeatingController) -> None:
 async def _async_start_learning(controller: HeatingController) -> None:
     """Start the learning features; a failure there must never stop the heating."""
     runner = controller.learning
+    if runner is None:
+        return
     try:
         await runner.async_start()
     except Exception:

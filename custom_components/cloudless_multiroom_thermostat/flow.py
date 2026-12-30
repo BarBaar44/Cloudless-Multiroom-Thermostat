@@ -72,7 +72,8 @@ from .const import (
 from .util import within
 
 if TYPE_CHECKING:
-    from .controller import HeatingController, Room
+    from .control.room import Room
+    from .controller import HeatingController
     from .logic import RoomDemand
 
 _LOGGER = logging.getLogger(__name__)

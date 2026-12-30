@@ -12,7 +12,8 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 
 from . import CMTConfigEntry
-from .controller import HeatingController, Room
+from .control.room import Room
+from .controller import HeatingController
 from .schedule import SCHEMA_VERSION
 
 
