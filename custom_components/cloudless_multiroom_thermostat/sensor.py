@@ -26,7 +26,8 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import CMTConfigEntry
 from .const import CONF_LEARN_CURVE, SUBENTRY_ROOM, signal_update
-from .controller import HeatingController, Room
+from .control.room import Room
+from .controller import HeatingController
 from .decision import REASONS, room_decision
 from .diyless import SENSOR_FIELDS, signal_diyless, unique_id
 from .entity import remove_entity, room_device_info, system_device_info
@@ -126,7 +127,6 @@ class WinnerSensor(_SystemSensor):
 class ShadowSensor(_SystemSensor):
     """Shadow mode (#282): the trial day, with the shadow report in its attributes."""
 
-    _attr_icon = "mdi:eye-outline"
     _attr_native_unit_of_measurement = UnitOfTime.DAYS
     # The report changes every minute and is rebuilt from its own file: not for the recorder
     _unrecorded_attributes = frozenset({"week", "days", "flags", "would", "today"})
@@ -356,7 +356,7 @@ class LearningSensor(SensorEntity):
         self._attr_device_info = system_device_info(controller)
 
     async def async_added_to_hass(self) -> None:
-        from .learning.runner import signal_learning
+        from .learning.runner_common import signal_learning
 
         self.async_on_remove(
             async_dispatcher_connect(
@@ -367,7 +367,8 @@ class LearningSensor(SensorEntity):
     @property
     def _value(self) -> tuple[Any, dict[str, Any]]:
         desc = self.entity_description
-        values = self._controller.learning.values
+        runner = self._controller.learning
+        values = runner.values if runner is not None else {}
         if desc.source is None:
             return values.get(desc.key, (None, {}))
         return values.get(desc.source, (None, {}))[1].get(desc.key), {}

@@ -92,5 +92,5 @@ rules:
     status: exempt
     comment: No HTTP requests.
   strict-typing:
-    status: todo
-    comment: mypy checks every function, but not with --strict.
+    status: done
+    comment: mypy runs with strict = true (pyproject.toml), checked in CI. Self-assessed.

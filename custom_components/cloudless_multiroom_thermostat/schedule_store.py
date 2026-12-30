@@ -67,7 +67,8 @@ class ScheduleStore:
 
     @property
     def path(self) -> str:
-        return self._file.path
+        path: str = self._file.path
+        return path
 
     async def async_load(
         self,

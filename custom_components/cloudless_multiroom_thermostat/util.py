@@ -6,9 +6,13 @@ import logging
 from datetime import datetime
 from typing import Any
 
-from homeassistant.const import STATE_UNAVAILABLE
+from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import State
 from homeassistant.util import dt as dt_util
+
+from .logic import clamp, round_to_step
+
+BAD_STATES = (None, STATE_UNAVAILABLE, STATE_UNKNOWN, "")
 
 
 def parse_dt(value: str) -> datetime:
@@ -21,6 +25,21 @@ def parse_dt(value: str) -> datetime:
     if parsed is None:
         raise ValueError(f"Not a timestamp: {value!r}")
     return parsed
+
+
+def to_float(value: Any) -> float | None:
+    try:
+        return float(value)
+    except TypeError, ValueError:
+        return None
+
+
+def number_value(state: Any, value: float) -> float:
+    """A value rounded to a number entity's step and kept within its limits."""
+    attrs = state.attributes
+    return clamp(
+        round_to_step(value, to_float(attrs.get("step"))), to_float(attrs.get("min")), to_float(attrs.get("max"))
+    )
 
 
 def within(value: float, low: Any, high: Any) -> float:

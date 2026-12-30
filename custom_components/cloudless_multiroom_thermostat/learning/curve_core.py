@@ -59,13 +59,13 @@ def _minutes(a: str, b: str) -> float:
     return (datetime.fromisoformat(b) - datetime.fromisoformat(a)).total_seconds() / 60
 
 
-def _median(values: list[Any]) -> float:
+def _median(values: list[float]) -> float:
     values = sorted(values)
     mid = len(values) // 2
     return values[mid] if len(values) % 2 else (values[mid - 1] + values[mid]) / 2
 
 
-def _quartile(values: list[Any]) -> float:
+def _quartile(values: list[float]) -> float:
     """Upper quartile (nearest rank)."""
     values = sorted(values)
     return values[max(math.ceil(0.75 * len(values)) - 1, 0)]
@@ -75,7 +75,8 @@ def _burn_min(episode: Episode, hold: dict[str, Any] | None) -> float:
     """Heating burner minutes of a top-up: the episode's flame minutes without hot water, else the hold burn."""
     if episode.get("flame_on_min") is not None:
         return max(episode["flame_on_min"] - (episode.get("dhw_min") or 0), 0)
-    return (hold or {}).get("measure", {}).get("burn_min")
+    burn: float = (hold or {}).get("measure", {}).get("burn_min")
+    return burn
 
 
 def _water(episode: Episode, hold: dict[str, Any] | None) -> float | None:

@@ -120,7 +120,8 @@ def read_samples(directory: str, start: str) -> dict[str, Any] | None:
         return None
     try:
         with gzip.open(path, "rt", encoding="utf-8") as f:
-            return json.load(f)
+            samples: dict[str, Any] | None = json.load(f)
+            return samples
     except OSError, ValueError, EOFError:
         _LOGGER.warning("Unreadable samples file %s", path)
         return None

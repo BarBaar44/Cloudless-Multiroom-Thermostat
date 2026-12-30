@@ -12,7 +12,8 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 
 from . import CMTConfigEntry
-from .controller import HeatingController, Room
+from .control.room import Room
+from .controller import HeatingController
 from .schedule import SCHEMA_VERSION
 
 
@@ -65,7 +66,7 @@ def _room(controller: HeatingController, room: Room) -> dict[str, Any]:
         "schedule_state": scheduler.state(room),
         "override": scheduler.override(room),
         "manual": scheduler.manual(room),
-        "external_sensor_ignored": controller.external_sensor_ignored(room),
+        "external_sensor_ignored": controller.external.ignored(room),
     }
 
 

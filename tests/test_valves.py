@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 from custom_components.cloudless_multiroom_thermostat.const import DOMAIN
 from custom_components.cloudless_multiroom_thermostat.valves import ValveGuard, trv_closed, valve_reading
@@ -121,3 +124,29 @@ async def test_a_room_without_trvs_is_always_an_open_path(hass: HomeAssistant, s
 )
 def test_valve_reading(attrs: dict[str, object], expected: tuple[float | None, bool | None]) -> None:
     assert valve_reading(attrs) == expected
+
+
+async def test_the_delay_ends_by_itself(hass: HomeAssistant, setup) -> None:
+    """No sensor or valve has to report for the heat request to stop."""
+    clock = fake_clock()
+    with patch("custom_components.cloudless_multiroom_thermostat.controller._clock", lambda: clock["now"]):
+        await _heat(hass, "climate.living")
+        _trvs(hass, "idle")
+        await _tick(hass)
+        assert hass.states.get("sensor.heating_winning_room").state == "Living"
+        clock["now"] += 5 * 60 + 5
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=5, seconds=5))
+        await hass.async_block_till_done()
+        await _tick(hass)
+        assert hass.states.get("sensor.heating_winning_room").state == "Off"
+
+
+async def test_stopping_cancels_the_delay(hass: HomeAssistant, setup) -> None:
+    entry, _calls = setup
+    ctl = entry.runtime_data
+    await _heat(hass, "climate.living")
+    _trvs(hass, "idle")
+    await _tick(hass)
+    assert ctl.valves._guard_timer is not None
+    await hass.config_entries.async_unload(entry.entry_id)
+    assert ctl.valves._guard_timer is None

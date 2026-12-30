@@ -86,7 +86,8 @@ from .schedule import (
 from .util import parse_dt
 
 if TYPE_CHECKING:
-    from .controller import HeatingController, Room
+    from .control.room import Room
+    from .controller import HeatingController
     from .schedule_store import ScheduleStore
 
 _LOGGER = logging.getLogger(__name__)

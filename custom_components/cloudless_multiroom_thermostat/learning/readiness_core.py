@@ -26,6 +26,7 @@ without data below 0 degC the text says so instead of calling the house ready.
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from . import curve_core, tuner_core
@@ -48,7 +49,7 @@ def radiator_factor(hold_flow: float, target: float) -> float:
     """Times the current radiator output needed to hold the room at TARGET_FLOW degC water."""
     have = max(hold_flow - target, 0.1)
     need = max(TARGET_FLOW - target, 0.1)
-    return round((have / need) ** EXPONENT, 2)
+    return round(math.pow(have / need, EXPONENT), 2)
 
 
 def _band_flows(records: list[dict[str, Any]], room_id: str) -> dict[str, dict[str, Any]]:

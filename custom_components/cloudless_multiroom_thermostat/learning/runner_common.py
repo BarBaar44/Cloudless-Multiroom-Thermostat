@@ -53,7 +53,8 @@ def _stat_dt(start: Any) -> datetime:
         return dt_util.utc_from_timestamp(start)
     if isinstance(start, str):
         return parse_dt(start)
-    return start
+    moment: datetime = start
+    return moment
 
 
 def _stat_date(start: Any) -> str:

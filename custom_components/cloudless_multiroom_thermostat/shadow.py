@@ -12,7 +12,7 @@ from collections import deque
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any, Final
 
-from homeassistant.components.climate import ATTR_HVAC_ACTION, HVACAction
+from homeassistant.components.climate.const import ATTR_HVAC_ACTION, HVACAction
 from homeassistant.const import ATTR_ENTITY_ID, ATTR_TEMPERATURE, STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers.event import async_track_time_interval
@@ -37,7 +37,8 @@ from .features import FEATURE_PRESENCE
 from .valves import trv_closed
 
 if TYPE_CHECKING:
-    from .controller import HeatingController, Room
+    from .control.room import Room
+    from .controller import HeatingController
 
 _STORE_VERSION: Final = 1
 WOULD_KEEP: Final = 50  # writes it would have made, newest last
@@ -62,7 +63,8 @@ async def async_remove_shadow(hass: HomeAssistant, entry_id: str) -> None:
 def _on(state: Any) -> bool | None:
     if state is None or state.state in _BAD:
         return None
-    return state.state == STATE_ON
+    on: bool = state.state == STATE_ON
+    return on
 
 
 class Shadow:
@@ -170,7 +172,7 @@ class Shadow:
                     differs,
                 )
             )
-        open_path, _closed = ctl._valve_paths()
+        open_path, _closed = ctl.valves.paths()
         return shadow_core.Sample(
             at=dt_util.now(),
             actual=actual,
