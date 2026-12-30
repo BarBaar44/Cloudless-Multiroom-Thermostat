@@ -6,13 +6,15 @@ from datetime import timedelta
 from unittest.mock import PropertyMock, patch
 
 import pytest
+from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigSubentryData
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
-from custom_components.cloudless_multiroom_thermostat.const import DOMAIN
+from custom_components.cloudless_multiroom_thermostat.const import DOMAIN, WRITE_GRACE_S
 from custom_components.cloudless_multiroom_thermostat.flow import MAX_DT_S, PidState, reset, step
 
 from .test_integration import HALLWAY, LIVING, OFFICE, SYSTEM, TRV_ATTRS, _states
@@ -561,3 +563,54 @@ async def test_learning_samples_ch_active_only_with_a_sensor(hass: HomeAssistant
     hass.config_entries.async_update_entry(entry, options={**entry.options, "learn_ch_active": None})
     await hass.async_block_till_done()
     assert "ch_active" not in entry.runtime_data.learning._sample()
+
+
+async def test_the_mode_switch_comes_back_on_and_a_repair_says_off(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    hass.states.async_set("number.flow_setpoint", "0")
+    hass.states.async_set("switch.flow_mode", "unavailable")
+    _record(hass, "number", "set_value")
+    entry = await _house(hass, {"flow_setpoint_entity": "number.flow_setpoint", "flow_mode_switch": "switch.flow_mode"})
+    ctl = entry.runtime_data
+    mode = _record(hass, "switch", "turn_on")
+    issue_id = f"flow_mode_off_{entry.entry_id}"
+    registry = ir.async_get(hass)
+    # Reachable only after the start: turned on then, no repair while it confirms
+    hass.states.async_set("switch.flow_mode", "off")
+    await hass.async_block_till_done()
+    await ctl._async_apply()
+    assert [c.data["entity_id"] for c in mode] == ["switch.flow_mode"]
+    assert registry.async_get_issue(DOMAIN, issue_id) is None
+    hass.states.async_set("switch.flow_mode", "on")
+    await hass.async_block_till_done()
+    # Switched off by hand: said, not turned on again
+    freezer.tick(timedelta(seconds=WRITE_GRACE_S + 1))
+    hass.states.async_set("switch.flow_mode", "off")
+    await hass.async_block_till_done()
+    await ctl._async_apply()
+    assert len(mode) == 1
+    assert registry.async_get_issue(DOMAIN, issue_id) is not None
+    hass.states.async_set("switch.flow_mode", "on")
+    await hass.async_block_till_done()
+    await ctl._async_apply()
+    assert registry.async_get_issue(DOMAIN, issue_id) is None
+
+
+@pytest.mark.parametrize(("mode", "raised"), [("control", True), ("shadow", False)])
+async def test_a_repair_while_the_thermostat_is_off(hass: HomeAssistant, mode: str, raised: bool) -> None:
+    entry = await _house(hass, {"flow_from_integration": False, "mode": mode})
+    ctl = entry.runtime_data
+    source = ctl.settings["heat_source_entity"]
+    issue_id = f"heat_source_off_{entry.entry_id}"
+    registry = ir.async_get(hass)
+    calls = _record(hass, "climate", "set_hvac_mode")
+    hass.states.async_set(source, "off", {"temperature": 7})
+    await hass.async_block_till_done()
+    await ctl._async_apply()
+    assert (registry.async_get_issue(DOMAIN, issue_id) is not None) is raised
+    assert calls == []  # never switched on by the integration
+    hass.states.async_set(source, "heat", {"temperature": 7})
+    await hass.async_block_till_done()
+    await ctl._async_apply()
+    assert registry.async_get_issue(DOMAIN, issue_id) is None

@@ -59,6 +59,7 @@ from .control.inputs import Inputs
 from .control.pumps import PumpControl
 from .control.remote_temp import RemoteTemperature
 from .control.room import Room
+from .control.source import HeatSource
 from .control.switches import Switches, async_release_left_switches
 from .control.trvs import TrvControl
 from .control.valves import ValveControl
@@ -126,6 +127,7 @@ class HeatingController:
         self.switches = Switches(self)
         self.excess_heat = ExcessHeat(self)
         self.remote = RemoteTemperature(self)
+        self.source = HeatSource(self)
         self._debouncer = Debouncer(
             hass,
             _LOGGER,
@@ -333,7 +335,7 @@ class HeatingController:
         self._started = True
         self.inputs.check_all()
         if self.flow.enabled:
-            await self.flow.async_mode(True)
+            await self.source.async_flow_mode_on()
         self.remote.update_repair()
         self._check_missing()
         # Left on by the run before a reload, and no longer this system's: a pump taken out of
@@ -444,6 +446,7 @@ class HeatingController:
         if self.flow.enabled:
             await self.flow.async_send(force)
         self.trvs.update_repair()
+        self.source.update_repairs()
         self.remote.sync(force)
         self._notify()
 
@@ -473,6 +476,7 @@ class HeatingController:
         driving = self.driving_room_id
         self.flow.update(self._demands)
         await self.flow.async_send()
+        self.source.update_repairs()
         if self.driving_room_id != driving:
             self.request_recompute()  # the TRVs and the closed-valve guard follow (#544)
         self._notify()

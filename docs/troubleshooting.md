@@ -37,6 +37,15 @@ Common problems, roughly in the order people run into them. Not listed? See [Fin
 
 **The boiler stops with a fault and comes back when the thermostat is disconnected.** Something the thermostat sends upsets the boiler. See [Boiler notes](boiler-notes.md).
 
+## The thermostat is off
+
+With the thermostat off, the rooms ask for heat and the boiler gets none. A repair says so ([#559](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/559)):
+
+- **Thermostat is off** (a thermostat as heat source, without Flow from the integration): it is not switched on for you, because off may be on purpose, for example in summer. Set it to heat.
+- **Thermostat is not in flow setpoint mode** (`thermostat.yaml` with Flow from the integration): somebody switched **Flow setpoint mode** off, so the flow temperature sent is ignored. Turn it on. After the thermostat was away (restart, power cut, not reachable at start) the integration turns it on again itself.
+
+Neither shows in shadow mode. Each goes away once the thermostat or switch is on.
+
 ## What's missing
 
 Instead of asking for every optional sensor up front, the integration raises a repair (**Settings > System > Repairs**) once something it would use is missing or has gone quiet, and says what that costs ([#311](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/311)). Nothing is changed by itself.

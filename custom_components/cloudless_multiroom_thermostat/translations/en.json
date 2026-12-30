@@ -1100,6 +1100,14 @@
       "title": "Schedules of {system} can't be used",
       "description": "{reason}. Every room holds the temperature without schedule, and the schedule file is left as it is. Restore a backup or install the version that wrote it."
     },
+    "heat_source_off": {
+      "title": "Thermostat of {system} is off",
+      "description": "{entity} is off, so the rooms ask for heat and the boiler gets none. It is not switched on for you: that may be on purpose. To heat again, set it to heat. The repair goes once it is on."
+    },
+    "flow_mode_off": {
+      "title": "Thermostat of {system} is not in flow setpoint mode",
+      "description": "{entity} is off, so the thermostat ignores the flow temperature sent to it and heats on its own settings. Turn the switch on, or turn off Flow from the integration (PID per room) in the system settings. The repair goes once the switch is on."
+    },
     "remote_control_off": {
       "title": "Thermostat of {system} ignores the room temperature",
       "description": "{entity} is off, so the thermostat regulates on its own sensor and the Winning room temperature sent to it is ignored. Set it to a remote type your thermostat supports (see EMS-ESP in Thermostat requirements, docs/thermostat.md)."
