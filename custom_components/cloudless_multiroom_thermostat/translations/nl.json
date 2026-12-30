@@ -628,10 +628,12 @@
         "name": "Waarom deze doeltemperatuur",
         "state": {
           "bypass": "Altijd open (bypass)",
+          "no_temperature": "Geen temperatuur: uitgeschakeld",
           "off": "Uitgeschakeld",
           "window": "Raam open",
           "paused": "Gepauzeerd",
           "away": "Afwezig: ruimtes uit",
+          "sensor_lost": "Geen temperatuursensor: Eco op de radiatorkraan",
           "preset_off": "Voorinstelling betekent uit",
           "frost_guard": "Vorstbeveiliging",
           "away_eco": "Afwezig: verlaagd naar eco",

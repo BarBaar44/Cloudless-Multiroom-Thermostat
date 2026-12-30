@@ -13,6 +13,7 @@ from types import EllipsisType
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.climate import (
+    ATTR_CURRENT_TEMPERATURE,
     ATTR_HVAC_MODE,
     ATTR_HVAC_MODES,
     ATTR_MAX_TEMP,
@@ -145,6 +146,7 @@ from .const import (
     RECOMPUTE_COOLDOWN_S,
     REMOTE_TEMP_MIN_INTERVAL_S,
     REMOTE_TEMP_RELEASE,
+    SENSOR_LOST_AFTER_S,
     SUBENTRY_ROOM,
     WINNER_OFF,
     WRITE_GRACE_S,
@@ -160,6 +162,7 @@ from .logic import (
     Winner,
     clamp,
     excess_plan,
+    local_option,
     pump_should_run,
     remote_option,
     round_to_step,
@@ -235,12 +238,34 @@ class Room:
     preset: str | None = None
     manual_pause: bool = False
     window_open: bool = False
-    current: float | None = None
+    current: float | None = None  # what the room is controlled on: the room sensor, or in survival mode the TRVs
+    measured: float | None = None  # the room sensor alone; learning and the TRVs' external inputs use this
+    lost: bool = False  # the room sensor has had no reading for SENSOR_LOST_AFTER_S (#529)
+    _lost_timer: CALLBACK_TYPE | None = field(default=None, repr=False)
     # Preset temperatures from the schedule file, the only place they are
     # kept. None while that file can't be used: then a value the room form
     # handed over and that couldn't be moved yet, else the default.
     preset_temps: dict[str, float | None] | None = None
     _window_timer: CALLBACK_TYPE | None = field(default=None, repr=False)
+
+    @property
+    def dead(self) -> bool:
+        """No temperature at all: nothing is known about the room, so it is shut down (#529)."""
+        return self.lost and self.current is None and not self.bypass
+
+    @property
+    def survival(self) -> bool:
+        """The room sensor failed: the room holds Eco on its TRVs' temperature (#529)."""
+        return self.lost and self.current is not None and not self.bypass
+
+    @property
+    def sensor_lost(self) -> str | None:
+        """What a failed room sensor means now, for the card: trv, off, open (bypass room) or None."""
+        if not self.lost:
+            return None
+        if self.bypass:
+            return "open"
+        return "trv" if self.current is not None else "off"
 
     @property
     def name(self) -> str:
@@ -452,17 +477,21 @@ class HeatingController:
         switched off, so the CH switch can go off and a night can start. Below the off temperature
         it heats again, to the off temperature: frost protection.
         """
+        if room.survival:
+            return False  # the schedule is not followed without the room sensor (#529)
         if room.preset is None or not self.scheduler.preset_is_off(room, room.preset):
             return False
         # Rounded like select_winner, so a room 0.01 below doesn't call for heat nobody gives
         return room.current is None or round(self.off_temp - room.current, 1) <= 0
 
     def is_heating(self, room: Room) -> bool:
-        return room.hvac_on and self.pause_reason(room) is None and not self.preset_off(room)
+        return room.hvac_on and not room.dead and self.pause_reason(room) is None and not self.preset_off(room)
 
     def effective_target(self, room: Room) -> float:
         if not self.is_heating(room):
             return self.off_temp
+        if room.survival:
+            return room.eco_temp
         if not self.present and self.away_mode == AWAY_ECO and not self.scheduler.keeps_when_away(room):
             return min(room.target, room.eco_temp)
         return room.target
@@ -541,7 +570,7 @@ class HeatingController:
 
     def role(self, room: Room) -> str:
         """Role in the two-tier model, for the card and hvac_action."""
-        if not room.hvac_on or self.preset_off(room):
+        if not room.hvac_on or room.dead or self.preset_off(room):
             return "off"
         if self.pause_reason(room):
             return "paused"
@@ -723,6 +752,7 @@ class HeatingController:
             if room._window_timer:
                 room._window_timer()
                 room._window_timer = None
+            self._cancel_lost_timer(room)
         self._debouncer.async_cancel()
         self._arm_valve_timer(None)
         self._arm_excess_timer(None)
@@ -763,6 +793,7 @@ class HeatingController:
             new = event.data["new_state"]
             if new is not None and new.state not in _BAD_STATES:
                 self._trv_report(self.rooms[room_id], new.entity_id, new.attributes)
+            self._read_temperature(self.rooms[room_id])  # survival mode runs on the TRVs' temperature
             self.request_recompute()
 
         return _listener
@@ -783,6 +814,7 @@ class HeatingController:
             )
         elif (
             not room.bypass
+            and not room.lost
             and found == PERSON
             and value is not None
             and self._started
@@ -914,7 +946,51 @@ class HeatingController:
     # -------------------------------------------------------------- readers
     def _read_temperature(self, room: Room) -> None:
         state = self.hass.states.get(room.config[CONF_TEMP_SENSOR])
-        room.current = _float(state.state) if state else None
+        room.measured = _float(state.state) if state else None
+        if room.measured is not None:
+            if room.lost:
+                _LOGGER.info("%s: the room sensor reads again", room.name)
+            room.lost = False
+            self._cancel_lost_timer(room)
+        elif not room.lost and room._lost_timer is None:
+            self._arm_lost_timer(room)
+        room.current = self._trv_temperature(room) if room.lost else room.measured
+
+    def _trv_temperature(self, room: Room) -> float | None:
+        """The lowest temperature the room's TRVs measure (when in doubt, stay warm); None without any."""
+        found: list[float] = []
+        for entity_id in room.config.get(CONF_TRVS) or []:
+            state = self.hass.states.get(entity_id)
+            if state is None or state.state == STATE_UNAVAILABLE:
+                continue
+            value = _float(state.attributes.get(ATTR_CURRENT_TEMPERATURE))
+            if value is not None:
+                found.append(value)
+        return min(found, default=None)
+
+    def _cancel_lost_timer(self, room: Room) -> None:
+        if room._lost_timer is not None:
+            room._lost_timer()
+            room._lost_timer = None
+
+    def _arm_lost_timer(self, room: Room) -> None:
+        """A restart or a short drop is not a failed sensor: wait before acting on it (#529)."""
+
+        @callback
+        def _due(_now: Any) -> None:
+            room._lost_timer = None
+            room.lost = True
+            # A TRV that is fed the room temperature goes back to its own sensor first
+            self._enforce_external_sensor(room)
+            self._read_temperature(room)
+            _LOGGER.warning(
+                "%s: no room sensor reading, %s",
+                room.name,
+                "holding Eco on the TRV temperature" if room.current is not None else "and no TRV temperature",
+            )
+            self.request_recompute()
+
+        room._lost_timer = async_call_later(self.hass, SENSOR_LOST_AFTER_S, _due)
 
     def _windows_open(self, room: Room) -> bool:
         for entity_id in room.config.get(CONF_WINDOWS) or []:
@@ -973,32 +1049,36 @@ class HeatingController:
         """What an input should get, and whether it holds that already."""
         state = self.hass.states.get(entity_id)
         # "unknown" is a fresh input without a value yet: it needs its first write
-        if room.current is None or state is None or state.state == STATE_UNAVAILABLE:
+        if room.measured is None or state is None or state.state == STATE_UNAVAILABLE:
             return None
-        value = _number_value(state, room.current)
+        value = _number_value(state, room.measured)
         return value, _float(state.state) == value
 
     def external_sensor_ignored(self, room: Room) -> list[tuple[str, str]]:
-        """TRV sensor selects not on their remote option while the room sensor works.
+        """TRV sensor selects not on the option they should be on.
+
+        The remote option while the room sensor works, the TRV's own sensor once it failed.
 
         Returns (select, remote option) pairs. A select that is unavailable, or
         whose options don't show which one is remote, is never reported.
         """
-        if room.current is None:
+        if room.measured is None and not room.lost:
             return []
+        pick = local_option if room.lost else remote_option
         ignored: list[tuple[str, str]] = []
         for entity_id in room.config.get(CONF_EXT_SELECT) or []:
             state = self.hass.states.get(entity_id)
             if state is None or state.state == STATE_UNAVAILABLE:
                 continue
-            remote = remote_option(state.attributes.get("options"))
+            remote = pick(state.attributes.get("options"))
             if remote is None:
                 if entity_id not in self._warned_selects:
                     self._warned_selects.add(entity_id)
                     _LOGGER.warning(
-                        "%s: none of its options %s is clearly the external sensor; left alone",
+                        "%s: none of its options %s is clearly the %s sensor; left alone",
                         entity_id,
                         state.attributes.get("options"),
+                        "own" if room.lost else "external",
                     )
                 continue
             if state.state != remote:
@@ -1008,8 +1088,7 @@ class HeatingController:
     def _enforce_external_sensor(self, room: Room) -> None:
         """Put each configured TRV sensor select on its remote option.
 
-        Only while the room sensor works: without it there is no value to use,
-        and a TRV like the Sonoff TRVZB falls back to its own sensor by itself.
+        Once the room sensor failed, on its own sensor instead: survival mode reads that.
         """
         for entity_id, remote in self.external_sensor_ignored(room):
             key = f"{entity_id}#select"
@@ -1017,7 +1096,7 @@ class HeatingController:
                 continue
             state = self.hass.states.get(entity_id)
             _LOGGER.info(
-                "%s: %s is on %s, selecting %s so the TRV uses the room temperature",
+                "%s: %s is on %s, selecting %s",
                 room.name,
                 entity_id,
                 state.state if state else None,
@@ -1070,6 +1149,8 @@ class HeatingController:
                     await self._sync_bypass(trv, force)
                 elif self.exercise.room_id == room.room_id:
                     await self._sync_open(trv, force)
+                elif room.dead:
+                    await self._sync_shut(trv, force)
                 else:
                     await self._sync_trv(trv, target, buffered, room.buffer, force)
 
@@ -1121,7 +1202,7 @@ class HeatingController:
                 room.warm_temp,
                 room.current,
                 room.emitter_kw,
-                room.takes_excess,
+                room.takes_excess and not room.lost,
             )
             for room in self.rooms.values()
         ]
@@ -1282,6 +1363,30 @@ class HeatingController:
         self.shadow.trv_wanted[entity_id] = desired
         await self._call(
             CLIMATE_DOMAIN, SERVICE_SET_TEMPERATURE, {ATTR_ENTITY_ID: entity_id, ATTR_TEMPERATURE: desired}
+        )
+
+    async def _sync_shut(self, entity_id: str, force: bool) -> None:
+        """A room with no temperature at all: its TRV off, so it cannot reopen by itself (#529).
+
+        The one exception to holding a room off with the off temperature, which is
+        still what a TRV without an off mode gets.
+        """
+        state = self.hass.states.get(entity_id)
+        if state is None or state.state == STATE_UNAVAILABLE:
+            return
+        if HVACMode.OFF not in (state.attributes.get(ATTR_HVAC_MODES) or []):
+            await self._sync_trv(entity_id, self.off_temp, False, 0.0, force)
+            return
+        self.trv_checks.forget(entity_id)  # nothing to confirm while it is off
+        key = f"{entity_id}#off"
+        if state.state == HVACMode.OFF or (not force and self._in_flight(key, SERVICE_SET_HVAC_MODE)):
+            return
+        _LOGGER.info("%s: no temperature at all, switched off", entity_id)
+        await self._call(
+            CLIMATE_DOMAIN,
+            SERVICE_SET_HVAC_MODE,
+            {ATTR_ENTITY_ID: entity_id, ATTR_HVAC_MODE: HVACMode.OFF},
+            key=key,
         )
 
     # --------------------------------------------- valve exercise (#217)
@@ -1479,7 +1584,7 @@ class HeatingController:
 
     def early_stop(self, room_id: str | None) -> float:
         """Degrees the heat source's target is lowered for this room now: a top-up stopped by its coast (#164)."""
-        if room_id is None or self.learning is None:
+        if room_id is None or self.learning is None or self.rooms[room_id].lost:
             return 0.0
         return float(self.learning.early_stop(room_id))
 

@@ -124,6 +124,17 @@ def remote_option(options: list[str] | None) -> str | None:
     return candidates[0] if len(candidates) == 1 else None
 
 
+def local_option(options: list[str] | None) -> str | None:
+    """The option of a TRV sensor select that makes it use its own sensor (#529); None when not clear."""
+    candidates = [
+        opt
+        for opt in options or []
+        if any(word in opt.lower() for word in ("local", "internal"))
+        and not any(word in opt.lower() for word in ("remote", "external", "offline", "lost", "fallback"))
+    ]
+    return candidates[0] if len(candidates) == 1 else None
+
+
 @dataclass(frozen=True)
 class ExcessRoom:
     """What the excess-heat rule (#344) needs to know about one room."""

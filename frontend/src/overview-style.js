@@ -94,6 +94,12 @@ export const OVERVIEW_STYLE = `${STYLE}
   .otile.k-along { border: 2px dashed var(--ov-along); }
   .otile.k-paused { opacity: .75; }
   .otile.k-off { opacity: .55; }
+  /* A failed room sensor (#529): the tile blinks, or keeps a steady amber edge with reduced motion */
+  .otile.lost { border: 2px solid var(--ov-warn); animation: olost 1s ease-in-out infinite alternate; }
+  @keyframes olost { to { border-color: transparent; background: color-mix(in srgb, var(--ov-warn) 25%, var(--hc-soft)); } }
+  @media (prefers-reduced-motion: reduce) { .otile.lost { animation: none; } }
+  .osign { flex: none; color: var(--ov-warn); --mdc-icon-size: 18px; }
+  .osign + .oname { margin-right: auto; }
   .oth { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .oname { display: block; min-width: 0; background: none; color: inherit; font-size: 16px; font-weight: 600; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .obadge { flex: none; max-width: 60%; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: var(--ov-line); color: var(--primary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

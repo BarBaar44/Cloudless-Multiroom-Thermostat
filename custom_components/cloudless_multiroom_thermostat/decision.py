@@ -31,10 +31,12 @@ if TYPE_CHECKING:
 
 # Reason keys, in the order they win. The sensor's states; translated in en.json and nl.json.
 BYPASS: Final = "bypass"  # always open: the TRVs are held fully open
+NO_TEMPERATURE: Final = "no_temperature"  # sensor failed and no TRV temperature: shut down
 OFF: Final = "off"  # the room is switched off
 WINDOW: Final = "window"  # a window or door is open
 PAUSED: Final = "paused"  # paused by hand (pause_room)
 AWAY: Final = "away"  # everybody is away and rooms go off
+SENSOR_LOST: Final = "sensor_lost"  # survival mode: Eco on the TRV's temperature
 PRESET_OFF: Final = "preset_off"  # its preset means Off (Off, or a preset this room doesn't use)
 FROST_GUARD: Final = "frost_guard"  # preset Off, but below the off temperature: heats to it
 AWAY_ECO_REASON: Final = "away_eco"  # everybody is away and rooms are lowered to eco
@@ -50,10 +52,12 @@ SCHEDULES_BLOCKED: Final = "schedules_blocked"  # the schedule file can't be use
 
 REASONS: Final = [
     BYPASS,
+    NO_TEMPERATURE,
     OFF,
     WINDOW,
     PAUSED,
     AWAY,
+    SENSOR_LOST,
     PRESET_OFF,
     FROST_GUARD,
     AWAY_ECO_REASON,
@@ -109,12 +113,16 @@ def room_decision(ctl: HeatingController, room: Room) -> Decision:
 
 
 def _held(ctl: HeatingController, room: Room) -> tuple[str, dict[str, Any]] | None:
-    """A rule above the room's own target: off, a pause, a preset that means Off, away lowering it."""
+    """A rule above the room's own target: a failed sensor, off, a pause, a preset that means Off, away."""
+    if room.dead:
+        return NO_TEMPERATURE, {}
     if not room.hvac_on:
         return OFF, {}
     pause = ctl.pause_reason(room)
     if pause is not None:
         return _PAUSES[pause], {}
+    if room.survival:
+        return SENSOR_LOST, {"eco_temperature": room.eco_temp}
     if room.preset is not None and ctl.scheduler.preset_is_off(room, room.preset):
         if ctl.preset_off(room):
             return PRESET_OFF, {"preset": room.preset}

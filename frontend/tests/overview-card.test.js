@@ -876,6 +876,20 @@ test("the card has no valve rule of its own: a TRV's attributes alone say nothin
   assert(text(tile(c, LIVING)).includes("Frontbattery 18%42%"), text(tile(c, LIVING)));
 });
 
+test("a failed room sensor: warning, sign and blinking tile, Eco as the target", () => {
+  const h = fullHouse();
+  h.states[OFFICE] = room("Office", 18.2, 21, { role: "winner", sensor_lost: "trv", effective_target: 17 });
+  h.states[HALL] = room("Hallway", null, 20, { role: "off", sensor_lost: "off", effective_target: 7 });
+  const c = tiled(h);
+  assert($(c, "lost").classList.contains("show"));
+  const banner = text($(c, "lostText"));
+  assert(banner.includes("Office: holding Eco") && banner.includes("Hallway: shut down"), banner);
+  assert(tile(c, OFFICE).classList.contains("lost") && tile(c, OFFICE).querySelector(".osign"));
+  assert(!tile(c, LIVING).classList.contains("lost"));
+  assert(text(tile(c, OFFICE)).includes("→ 17°"), text(tile(c, OFFICE)));
+  assert(text(tile(c, HALL)).includes("No reading") && text(tile(c, HALL)).includes("→ Off"), text(tile(c, HALL)));
+});
+
 test("pipe colours: red supply, blue return, deeper with the temperature", () => {
   const h = fullHouse();
   const c = tiled(h);

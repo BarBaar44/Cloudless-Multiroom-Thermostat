@@ -558,5 +558,12 @@
   "{n} rooms have no reading": "Geen meting in {n} ruimtes",
   "Its temperature is unknown, so it asks for nothing until there is a reading.": "De temperatuur is onbekend, dus de ruimte vraagt niets tot er weer een meting is.",
   "{room} is off.": "{room} is uit.",
-  "{room} has no temperature reading; its target is {target}.": "{room} heeft geen temperatuurmeting; de doeltemperatuur is {target}."
+  "{room} has no temperature reading; its target is {target}.": "{room} heeft geen temperatuurmeting; de doeltemperatuur is {target}.",
+  "No room sensor · holds {temp} on the valve": "Geen temperatuursensor · houdt {temp} op de radiatorkraan",
+  "No temperature · shut down": "Geen temperatuur · uitgeschakeld",
+  "The room sensor has no reading: it holds {temp} on the valve's temperature, so it may end up cooler.": "De temperatuursensor meet niets: de ruimte houdt {temp} op de temperatuur van de radiatorkraan en kan daardoor koeler uitvallen.",
+  "There is no temperature at all, so the room is shut down, without frost protection.": "Er is helemaal geen temperatuur, dus de ruimte is uitgeschakeld, zonder vorstbeveiliging.",
+  "No room sensor reading in {rooms}: holding Eco on the valve's temperature.": "Geen meting van de temperatuursensor in {rooms}: Eco op de temperatuur van de radiatorkraan.",
+  "No temperature at all in {rooms}: shut down, without frost protection.": "Helemaal geen temperatuur in {rooms}: uitgeschakeld, zonder vorstbeveiliging.",
+  "No room sensor reading in {rooms}.": "Geen meting van de temperatuursensor in {rooms}."
 }

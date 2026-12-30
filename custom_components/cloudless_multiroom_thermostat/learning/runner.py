@@ -487,7 +487,7 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
             # The target comes from a schedule switch point (a change then is "schedule_changed")
             "by_schedule": bool(leader and room_decision(self.ctl, leader).reason == SCHEDULE),
             # Live temperature of the leading room (the PID process value while it wins)
-            "room": leader.current if leader else None,
+            "room": leader.measured if leader else None,
             "area": winner.name if winner.room_id else WINNER_OFF,
             "flame": self._is_on(CONF_LEARN_FLAME),
             "dhw": self._is_on(CONF_LEARN_DHW),
@@ -507,7 +507,7 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
             "garden_paused": bool(room and self.ctl.pause_reason(room) == PAUSE_WINDOW),
             "gas": self._float(CONF_LEARN_GAS),
             # Every room, for a model of rooms that heat along; not used by analyse()
-            "rooms": {rid: [r.current, self.ctl.effective_target(r)] for rid, r in self.ctl.rooms.items()},
+            "rooms": {rid: [r.measured, self.ctl.effective_target(r)] for rid, r in self.ctl.rooms.items()},
         }
         if self._entity(CONF_LEARN_CH_ACTIVE):
             # The boiler's circulation: the radiators only cool while it stands still (#466).
@@ -522,14 +522,14 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
         sun = self.hass.states.get("sun.sun")
         return {
             "t": dt_util.now().isoformat(timespec="seconds"),
-            "room": room.current if room else None,
+            "room": room.measured if room else None,
             "outdoor": self._float(CONF_LEARN_OUTDOOR),
             "wind": _num(wstate.attributes.get("wind_speed")) if wstate else None,
             "garden_open": bool(room and room.window_open),
             "sun_up": sun is not None and sun.state == "above_horizon",
             "people": self._float(CONF_LEARN_PEOPLE),
             # Every room, for cooling per room
-            "rooms": {rid: {"t": r.current, "open": r.window_open} for rid, r in self.ctl.rooms.items()},
+            "rooms": {rid: {"t": r.measured, "open": r.window_open} for rid, r in self.ctl.rooms.items()},
         }
 
     # ------------------------------------------------------------ lifecycle
