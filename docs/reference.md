@@ -105,6 +105,15 @@ More attributes:
 | PID advice | `check` | The automatic check or probe in progress (since v2.2.0) |
 | Night prediction | `last_error`, `last_night` | How far off the last night's prediction was (since v2.2.0) |
 
+## What goes into the history
+
+Home Assistant's history (the recorder) keeps every state, but not all the attributes: the large ones would be stored again at every change of temperature. They are all there on the live entity, only not in its history:
+
+- `climate.<room>`: not `devices`, `valves`, `decision`, `flow`, `schedule`, `presets`, `next_change`, `sun_assist`, `comfort` or `manual_change_hours`. Temperatures, preset, `role` and the other flags are kept.
+- `sensor.<room>_why_this_target`: the reason is kept, not `params` and `adjustments`.
+- `sensor.<system>_winner`: not `boiler_entities` and `heat_source`.
+- The learning sensors and the shadow report: their values are kept, their large attributes are not. To follow a number over time, use its [own sensor](learning.md#long-term-statistics).
+
 ## Services
 
 | Service | Fields | What it does |

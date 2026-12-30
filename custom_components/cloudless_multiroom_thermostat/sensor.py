@@ -12,6 +12,7 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.const import (
+    MATCH_ALL,
     PERCENTAGE,
     EntityCategory,
     UnitOfPower,
@@ -94,6 +95,9 @@ class _SystemSensor(SensorEntity):
 
 class WinnerSensor(_SystemSensor):
     """Room driving the heat source, or Off."""
+
+    # Configuration, not history (#560)
+    _unrecorded_attributes = frozenset({"boiler_entities", "heat_source"})
 
     def __init__(self, controller: HeatingController) -> None:
         super().__init__(controller, "winner")
@@ -184,6 +188,8 @@ class DecisionSensor(SensorEntity):
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = REASONS
     _attr_entity_category = EntityCategory.DIAGNOSTIC
+    # The reason is the state; what goes with it is not for the recorder (#560)
+    _unrecorded_attributes = frozenset({"params", "adjustments"})
 
     def __init__(self, controller: HeatingController, room: Room) -> None:
         self._controller = controller
@@ -348,6 +354,9 @@ class LearningSensor(SensorEntity):
     _attr_has_entity_name = True
     _attr_should_poll = False
     entity_description: LearningSensorDescription
+    # The attributes are the models: none for the recorder (#560). Numbers worth a history
+    # have their own sensor (LEARNING_STAT_SENSORS); unit and state class are always kept.
+    _unrecorded_attributes = frozenset({MATCH_ALL})
 
     def __init__(self, controller: HeatingController, description: LearningSensorDescription) -> None:
         self._controller = controller
