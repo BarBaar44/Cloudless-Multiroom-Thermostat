@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 2.7.0
+
+The quality check: a full review of the code, a safety net for a room sensor that fails, and a tidier codebase.
+
+- **A failed room sensor no longer leaves the room cold** ([#529](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/529)). After 5 minutes the room holds Eco on the radiator valve's own temperature, and the house card warns and the room blinks. With no temperature at all the room is shut down, without frost protection.
+- **Home Assistant quality scale Platinum** ([#489](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/489)). The integration now meets the Platinum rules (self-assessed; Home Assistant only awards levels to its own integrations).
+- **Under the hood: a smaller controller** ([#375](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/375)). Split into parts per kind of device. You only notice it in the log, where lines now name their part, such as `control.trvs`.
+
 ## 2.6.3
 
 Five more fixes from the code review, for shared floor heating pumps, switches left on, closed valves, the room temperature sent to the thermostat and shadow mode with an OpenTherm Gateway.
