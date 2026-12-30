@@ -66,6 +66,7 @@ from .exercise import ValveExercise
 from .features import FEATURE_PRESENCE, feature_on
 from .logic import ExcessPlan, RoomDemand, Winner, select_winner, switch_should_run
 from .missing import CHECK_EVERY, update_repairs
+from .room_store import RoomStore
 from .util import BAD_STATES, to_float, within
 from .valves import ValveGuard
 
@@ -117,6 +118,7 @@ class HeatingController:
         self._stopping = False  # no recompute scheduled after the debouncer is cancelled
         self.valve_guard = ValveGuard()
         self.exercise = ValveExercise(hass, entry.entry_id)
+        self.room_states = RoomStore(hass, entry.entry_id)  # loaded in async_setup_entry
         # The parts that read and drive the devices; each keeps its own timers
         self.inputs = Inputs(self)
         self.external = ExternalSensors(self)
@@ -357,6 +359,7 @@ class HeatingController:
         self.excess_heat.stop()
         self.pumps.stop()
         await self.exercise.async_flush()
+        await self.room_states.async_flush()
         self.remote.stop()
         await self.remote.release()
         await self.flow.async_release()

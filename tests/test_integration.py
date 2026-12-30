@@ -13,6 +13,8 @@ from homeassistant import config_entries
 from homeassistant.config_entries import ConfigSubentryData
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import restore_state
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
@@ -22,6 +24,7 @@ from pytest_homeassistant_custom_component.common import (
 
 from custom_components.cloudless_multiroom_thermostat.const import DOMAIN
 from custom_components.cloudless_multiroom_thermostat.controller import HeatingController
+from custom_components.cloudless_multiroom_thermostat.room_store import store_key
 
 _REAL_CALL = HeatingController._call
 
@@ -453,6 +456,70 @@ async def test_state_restored_after_reload(hass: HomeAssistant, setup) -> None:
     assert state.attributes["temperature"] == 21
 
 
+async def _set_living(hass: HomeAssistant, entity_id: str = "climate.living") -> None:
+    """Living on, on Eco: nothing like what a room without saved state gets."""
+    await _heat(hass, entity_id)
+    await hass.services.async_call(
+        "climate", "set_preset_mode", {"entity_id": entity_id, "preset_mode": "eco"}, blocking=True
+    )
+    await hass.services.async_call(DOMAIN, "pause_room", {"entity_id": entity_id}, blocking=True)
+
+
+def _assert_living_kept(hass: HomeAssistant, entity_id: str = "climate.living") -> None:
+    state = hass.states.get(entity_id)
+    assert state.state == "heat"
+    assert state.attributes["preset_mode"] == "eco"
+    assert state.attributes["temperature"] == 15
+    assert state.attributes["manual_pause"] is True
+
+
+async def test_room_keeps_its_state_when_the_entity_id_is_renamed(hass: HomeAssistant, setup) -> None:
+    await _set_living(hass)
+    er.async_get(hass).async_update_entity("climate.living", new_entity_id="climate.lounge")
+    await hass.async_block_till_done()
+    _assert_living_kept(hass, "climate.lounge")
+
+
+@pytest.mark.parametrize("rename", [False, True])
+async def test_room_keeps_its_state_without_restore_data(hass: HomeAssistant, setup, rename: bool) -> None:
+    """Disabled longer than the 7 days restore data is kept, or renamed while not loaded."""
+    entry, _ = setup
+    await _set_living(hass)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    restore_state.async_get(hass).last_states.clear()
+    entity_id = "climate.lounge" if rename else "climate.living"
+    if rename:
+        er.async_get(hass).async_update_entity("climate.living", new_entity_id=entity_id)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    _assert_living_kept(hass, entity_id)
+
+
+async def test_room_states_of_a_newer_version_are_left_alone(
+    hass: HomeAssistant, setup, hass_storage: dict[str, Any], caplog: pytest.LogCaptureFixture
+) -> None:
+    entry, _ = setup
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    newer = {"version": 2, "minor_version": 1, "key": store_key(entry.entry_id), "data": {"new": "shape"}}
+    hass_storage[store_key(entry.entry_id)] = newer
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert "saved room states can't be read" in caplog.text
+    await _set_living(hass)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert hass_storage[store_key(entry.entry_id)] == newer
+
+
+async def test_room_states_go_with_the_system(hass: HomeAssistant, setup, hass_storage: dict[str, Any]) -> None:
+    entry, _ = setup
+    await _set_living(hass)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert store_key(entry.entry_id) in hass_storage
+    await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert store_key(entry.entry_id) not in hass_storage
+
+
 async def test_fresh_external_input_without_value_gets_written(hass: HomeAssistant) -> None:
     """A new TRV input reports unknown until its first write; it must still get one."""
     _states(hass)
@@ -574,7 +641,6 @@ async def test_edit_room_keeps_device_area_set_in_ha(hass: HomeAssistant, setup)
 async def test_rename_room_climate_keeps_entity(hass: HomeAssistant, setup) -> None:
     """Renaming a room climate's entity ID re-adds it under the new ID (the room device links to the system device by id)."""
     from homeassistant.helpers import device_registry as dr
-    from homeassistant.helpers import entity_registry as er
 
     entry, _ = setup
     living = next(s for s in entry.subentries.values() if s.title == "Living")

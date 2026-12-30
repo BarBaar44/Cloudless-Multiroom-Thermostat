@@ -64,7 +64,7 @@ The rules themselves stay outside `control/`, without Home Assistant where possi
 
 **`decision.py`** answers "why does this room have this target". It is derived from the same state as the target, in the same order, and stores nothing, so there is no saved answer to go out of date. It does repeat the order of the rules, so a change to those rules must be made here too.
 
-**`climate.py`** is the room climate: the single source of truth for what a room wants, restored after a restart. It stays available when its sensor is gone. After 5 minutes without a reading the controller runs the room on its TRVs' temperature (survival mode, holding Eco), and shuts it down when there is none. Learning only ever sees the room sensor.
+**`climate.py`** is the room climate: the single source of truth for what a room wants, restored after a restart. `room_store.py` also keeps it by room id, for when the entity id changed or the restore data expired. It stays available when its sensor is gone. After 5 minutes without a reading the controller runs the room on its TRVs' temperature (survival mode, holding Eco), and shuts it down when there is none. Learning only ever sees the room sensor.
 
 **`sensor.py`, `binary_sensor.py`, `switch.py`, `button.py`, `event.py`, `entity.py`** expose the controller's state as entities. They hold no logic of their own. Learning results are events and sensors, so users build their own notifications.
 
@@ -141,6 +141,7 @@ The card holds no heating logic. It changes rooms through their climate entities
 |---|---|---|---|
 | Settings and rooms | the config entry | 1.2, migrated on load | a newer major version is refused |
 | Schedules, presets, overrides | `.storage/cloudless_multiroom_thermostat.schedule.<entry>` | 1; backup before each migration | left untouched, scheduling stops, rooms hold the temperature without schedule |
+| Each room's on/off, target, preset and pause | `.storage/cloudless_multiroom_thermostat.<entry>.rooms`, read when Home Assistant's restore data has nothing | 1 | left untouched |
 | Valve exercise, shadow report | their own stores in `.storage/` | see `exercise.py`, `shadow.py` | |
 | Learning records | `cloudless_multiroom_thermostat/<entry>/*.jsonl` | per record: warm-ups 3 (4 with flow control), heating curve 2, others 1 | a broken line is skipped |
 | Learning state | `*.json` in the same folder | | moved aside as `.corrupt-<time>`, the feature starts over |

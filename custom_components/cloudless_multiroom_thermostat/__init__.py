@@ -45,6 +45,7 @@ from .diyless import DiylessTelemetry, diyless_mac
 from .exercise import ValveExercise
 from .frontend import async_remove_frontend, async_setup_frontend
 from .panel import async_update_panel
+from .room_store import RoomStore
 from .schedule import SCHEDULING_OFF, SCHEDULING_ON, default_week, one_block_week
 from .schedule_store import ScheduleStore
 from .scheduler import issue_ids
@@ -291,6 +292,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: CMTConfigEntry) -> bool:
     controller.system_device_id = system_device.id
 
     await _async_load_schedules(hass, entry, controller)
+    await controller.room_states.async_load(controller.rooms)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     await controller.async_start()
@@ -399,6 +401,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: CMTConfigEntry) -> None
     await async_release_left_switches(hass, entry.entry_id)
     await ScheduleStore(hass, entry.entry_id).async_remove()
     await ValveExercise(hass, entry.entry_id).async_remove()
+    await RoomStore(hass, entry.entry_id).async_remove()
     await async_remove_shadow(hass, entry.entry_id)
     for issue_id in (*issue_ids(entry.entry_id), remote_issue_id(entry.entry_id)):
         ir.async_delete_issue(hass, DOMAIN, issue_id)
