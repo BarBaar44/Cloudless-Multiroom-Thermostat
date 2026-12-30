@@ -29,7 +29,7 @@ The principle above makes sure I stay in charge of everything that happens withi
    - `ruff` lint and format, strict `mypy` (every function typed), and a complexity limit per function
    - lint, type check, format check and tests for the card
    - Home Assistant's `hassfest` and the Marketplace validation
-   - translation checks: no missing keys, placeholders intact, glossary terms respected
+   - translation checks: no missing Dutch texts, placeholders intact, glossary terms respected
    - every week, mutation tests on the core logic and weeks of simulated time
 4. **Tested by hand.** I run it on a test VM with the simulated house. Changes to how the heating behaves also run in my own house for a few days.
 5. **Merged by me.** I read the diff and the tests, and nothing merges without that.
