@@ -175,7 +175,7 @@ def predict(model: dict[str, Any] | None, samples: list[dict[str, Any]]) -> dict
     }
 
 
-def _median(values: list[Any]) -> float:
+def _median(values: list[float]) -> float:
     values = sorted(values)
     mid = len(values) // 2
     return values[mid] if len(values) % 2 else (values[mid - 1] + values[mid]) / 2

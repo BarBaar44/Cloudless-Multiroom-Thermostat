@@ -120,7 +120,8 @@ def _room_at_hour(samples: list[dict[str, Any]], start_iso: str, hour: int) -> f
     date = _morning_date(start_iso) if hour < 12 else start_iso[:10]
     for s in samples:
         if s["t"][:10] == date and _hour(s["t"]) >= hour and s["room"] is not None:
-            return s["room"]
+            room: float = s["room"]
+            return room
     return None
 
 
@@ -298,7 +299,7 @@ def _avg(values: list[Any]) -> float | None:
     return round(sum(values) / len(values), 1) if values else None
 
 
-def _median(values: list[Any]) -> float:
+def _median(values: list[float]) -> float:
     values = sorted(values)
     mid = len(values) // 2
     return values[mid] if len(values) % 2 else (values[mid - 1] + values[mid]) / 2
@@ -313,7 +314,7 @@ def model(nights: list[Night]) -> tuple[float | None, float | None, int]:
     """
     valid = [n for n in nights if n["valid"]]
     ks = [n["k"] for n in valid if n["k"]][-K_NIGHTS:]
-    drops = [n["evening_drop"] for n in valid if n.get("evening_drop") is not None][-K_NIGHTS:]
+    drops = [d for n in valid if (d := n.get("evening_drop")) is not None][-K_NIGHTS:]
     used = min(len(ks), len(drops))
     if used < MIN_NIGHTS:
         return None, None, used
@@ -365,7 +366,8 @@ def predicted_at(prediction: dict[str, Any], iso: str) -> float | None:
         return None
     for (t1, v1), (t2, v2) in itertools.pairwise(pts):
         if t1 <= t <= t2:
-            return v1 + (v2 - v1) * (t - t1) / (t2 - t1) if t2 > t1 else v2
+            value: float = v1 + (v2 - v1) * (t - t1) / (t2 - t1) if t2 > t1 else v2
+            return value
     # A little past the last point (heating came on late): hold the last value
     return pts[-1][1] if t - pts[-1][0] <= 120 else None
 

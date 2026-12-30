@@ -54,10 +54,10 @@ class GasMixin:
     async def _async_statistics(
         self: LearningRunner, ids: set[str], start: datetime, end: datetime | None, period: str, types: set[str]
     ) -> dict[str, list[Any]]:
-        from homeassistant.components.recorder import get_instance
         from homeassistant.components.recorder.statistics import (
             statistics_during_period,
         )
+        from homeassistant.helpers.recorder import get_instance
 
         return await get_instance(self.hass).async_add_executor_job(
             statistics_during_period, self.hass, start, end, ids, period, None, types
@@ -66,7 +66,8 @@ class GasMixin:
     async def _async_history(
         self: LearningRunner, ids: list[str], start: datetime, end: datetime
     ) -> dict[str, list[Any]]:
-        from homeassistant.components.recorder import get_instance, history
+        from homeassistant.components.recorder import history
+        from homeassistant.helpers.recorder import get_instance
 
         return await get_instance(self.hass).async_add_executor_job(
             lambda: history.get_significant_states(

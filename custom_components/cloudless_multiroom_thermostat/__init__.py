@@ -38,7 +38,9 @@ from .const import (
     SERVICE_SET_PRESETS,
     SERVICE_SUSPEND_SCHEDULES,
 )
-from .controller import HeatingController, async_release_left_switches, remote_issue_id
+from .control.remote_temp import remote_issue_id
+from .control.switches import async_release_left_switches
+from .controller import HeatingController
 from .diyless import DiylessTelemetry, diyless_mac
 from .exercise import ValveExercise
 from .frontend import async_remove_frontend, async_setup_frontend
@@ -232,7 +234,7 @@ def _learning_history_handler(hass: HomeAssistant) -> Callable[[ServiceCall], Co
     return _history
 
 
-async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_migrate_entry(hass: HomeAssistant, entry: CMTConfigEntry) -> bool:
     """Bring a config entry made by an older version up to date."""
     if entry.version > 1:
         return False  # made by a newer version: leave it alone
@@ -358,6 +360,8 @@ async def _async_start_diyless(controller: HeatingController) -> None:
 async def _async_start_learning(controller: HeatingController) -> None:
     """Start the learning features; a failure there must never stop the heating."""
     runner = controller.learning
+    if runner is None:
+        return
     try:
         await runner.async_start()
     except Exception:

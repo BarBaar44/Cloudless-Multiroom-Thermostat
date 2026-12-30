@@ -39,7 +39,26 @@ A **recompute** is the heart of it. Any input that changes asks for one (debounc
 
 **`__init__.py`** sets up one controller per config entry, loads the schedules, starts the optional parts and registers the actions. Schedules load before the entities are created. Optional parts start last and may fail without taking the heating with them. A settings change reloads the whole entry; PID gains written by the advice are the exception.
 
-**`controller.py`** owns the rooms, listens to sensors and drives the devices. Its writes, and those of `flow.py`, each pass through one method, where shadow mode records them instead of sending them. A room is held off with the off temperature, never with the TRV's off mode, because a TRV that is off ignores every setpoint. The one exception is a room with no temperature at all: its TRVs are switched off so they cannot reopen by themselves.
+**`controller.py`** owns the rooms, picks the winner and drives the heat source: starting, stopping and the recompute are here. Everything it does with one kind of device is in a part of its own, in `control/`. Its writes and those of its parts pass through one method (`_call`), and those of `flow.py` through another; there shadow mode records them instead of sending them. A room is held off with the off temperature, never with the TRV's off mode, because a TRV that is off ignores every setpoint. The one exception is a room with no temperature at all: its TRVs are switched off so they cannot reopen by themselves.
+
+### The controller's parts (`control/`)
+
+Split by device so a change to, say, the pumps can be read and reviewed on its own. The controller creates each part once and calls it during a recompute. A part reads shared state from the controller (rooms, winner, settings), keeps its own timers and never decides which room drives the boiler.
+
+| Module | What it does |
+|---|---|
+| `room` | one room: its settings and what is known about it now |
+| `inputs` | listens to room sensors, windows, TRVs, presence and devices; notices a failed room sensor |
+| `external` | sends the room temperature to TRVs that take one, and keeps their sensor select right |
+| `trvs` | what each TRV gets, what its report means, and the repair when it does not confirm |
+| `valves` | stops the heat request when every valve is closed, and runs the weekly exercise |
+| `pumps` | room pumps, with their overrun |
+| `switches` | turns switches on and off, and off when the system stops for good |
+| `excess` | which rooms take excess heat, and how long a small room waits |
+| `remote_temp` | sends the winning room temperature to a climate heat source |
+| `boiler` | the boiler entities and minimum output the integration knows |
+
+The rules themselves stay outside `control/`, without Home Assistant where possible: `logic.py`, `valves.py`, `exercise.py`, `trv_check.py`.
 
 **`logic.py`** holds the decisions that need no Home Assistant: winner selection, on/off hysteresis, pumps, TRV targets, excess heat. Kept pure so they can be tested on their own. One winner, because a boiler has one flow temperature; other rooms heat along through their own valves.
 

@@ -482,7 +482,7 @@ async def test_a_room_at_target_that_sets_the_flow_keeps_its_valves_open(hass: H
     async def _keep(self, entity_id, target, is_winner, buffer, force) -> None:
         sent[entity_id] = target + (buffer if is_winner else 0.0)
 
-    with patch("custom_components.cloudless_multiroom_thermostat.controller.HeatingController._sync_trv", _keep):
+    with patch("custom_components.cloudless_multiroom_thermostat.control.trvs.TrvControl.sync", _keep):
         entry = await _at_target_with_flow(hass)
     assert sent["climate.trv_living"] == 20.0  # the target plus the buffer: it stays open
     assert sent["climate.trv_office"] == 16.0

@@ -14,7 +14,8 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 
 from custom_components.cloudless_multiroom_thermostat.config_flow import heat_source_schema
 from custom_components.cloudless_multiroom_thermostat.const import DOMAIN
-from custom_components.cloudless_multiroom_thermostat.controller import HeatingController, remote_issue_id
+from custom_components.cloudless_multiroom_thermostat.control.remote_temp import remote_issue_id
+from custom_components.cloudless_multiroom_thermostat.controller import HeatingController
 
 from .test_integration import LIVING, OFFICE, SYSTEM, Calls, _heat, _states, _tick
 
@@ -174,8 +175,8 @@ async def test_heartbeat_sends_an_unchanged_value(hass: HomeAssistant, remote) -
 async def test_only_a_climate_heat_source_takes_it(hass: HomeAssistant, source_type: str) -> None:
     entry = MockConfigEntry(domain=DOMAIN, data={**REMOTE_SYSTEM, "heat_source_type": source_type})
     controller = HeatingController(hass, entry)
-    assert controller.remote_temp_entity is None
-    assert controller.remote_control_entity is None
+    assert controller.remote.temp_entity is None
+    assert controller.remote.control_entity is None
     keys = {str(key) for key in heat_source_schema(source_type).schema}
     assert "heat_source_room_temperature" not in keys
 

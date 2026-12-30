@@ -3,21 +3,24 @@
 from __future__ import annotations
 
 from datetime import timedelta
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
 from homeassistant.core import HomeAssistant
 
+from custom_components.cloudless_multiroom_thermostat.control.boiler import boiler_min_power
 from custom_components.cloudless_multiroom_thermostat.logic import ExcessPlan, ExcessRoom, excess_plan
 
 from .test_integration import _heat, _tick, fake_clock, setup  # noqa: F401
 
 CTL = "custom_components.cloudless_multiroom_thermostat.controller"
+CONTROL = "custom_components.cloudless_multiroom_thermostat.control"
 
 
 @pytest.fixture(autouse=True)
 def daytime():
-    with patch(f"{CTL}.quiet_hour", lambda _now: True):
+    with patch(f"{CONTROL}.valves.quiet_hour", lambda _now: True):
         yield
 
 
@@ -103,7 +106,7 @@ async def test_the_hallway_opens_along_with_the_small_office(hass: HomeAssistant
     entry, calls = setup
     await _opt_in(hass, entry, "Office", emitter_power=1.0)
     await _opt_in(hass, entry, "Hallway", takes_excess_heat=True, emitter_power=2.5)
-    with patch(f"{CTL}.HeatingController.boiler_min_power", lambda _self: 3.0):
+    with patch(f"{CONTROL}.excess.boiler_min_power", lambda _ctl: 3.0):
         await _cold_hallway(hass)
         await _heat(hass, "climate.office")  # 18 vs 17: the small room drives the boiler
         assert hass.states.get("sensor.heating_winning_room").state == "Office"
@@ -121,7 +124,7 @@ async def test_the_small_office_waits_without_an_opt_in_room_then_fires(hass: Ho
     clock = fake_clock()
     with (
         patch(f"{CTL}._clock", lambda: clock["now"]),
-        patch(f"{CTL}.HeatingController.boiler_min_power", lambda _self: 3.0),
+        patch(f"{CONTROL}.excess.boiler_min_power", lambda _ctl: 3.0),
     ):
         await _opt_in(hass, entry, "Office", emitter_power=1.0)
         await _opt_in(hass, entry, "Hallway", takes_excess_heat=True, emitter_power=0.5)
@@ -138,9 +141,18 @@ async def test_the_small_office_waits_without_an_opt_in_room_then_fires(hass: Ho
 
 async def test_a_cold_room_never_waits(hass: HomeAssistant, setup) -> None:  # noqa: F811
     entry, _ = setup
-    with patch(f"{CTL}.HeatingController.boiler_min_power", lambda _self: 3.0):
+    with patch(f"{CONTROL}.excess.boiler_min_power", lambda _ctl: 3.0):
         await _opt_in(hass, entry, "Office", emitter_power=1.0)
         await _opt_in(hass, entry, "Hallway", takes_excess_heat=True, emitter_power=0.5)
         hass.states.async_set("sensor.office_temp", "16.0", {"device_class": "temperature"})
         await _heat(hass, "climate.office")  # 2 degrees below target
         assert hass.states.get("sensor.heating_winning_room").state == "Office"
+
+
+async def test_the_minimum_output_comes_from_learning(hass: HomeAssistant, setup) -> None:  # noqa: F811
+    ctl = setup[0].runtime_data
+    assert boiler_min_power(ctl) is None  # learning is off: unknown
+    with patch.object(ctl, "learning", SimpleNamespace(values={"boiler_min_power": ("6.0", {})})):
+        assert boiler_min_power(ctl) == 6.0
+    with patch.object(ctl, "learning", SimpleNamespace(values={})):
+        assert boiler_min_power(ctl) is None  # not learned yet

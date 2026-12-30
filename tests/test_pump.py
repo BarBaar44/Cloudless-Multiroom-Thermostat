@@ -19,7 +19,7 @@ PUMP = "switch.floor_pump"
 
 @pytest.fixture(autouse=True)
 def daytime():
-    with patch("custom_components.cloudless_multiroom_thermostat.controller.quiet_hour", lambda _now: True):
+    with patch("custom_components.cloudless_multiroom_thermostat.control.valves.quiet_hour", lambda _now: True):
         yield
 
 
@@ -53,7 +53,7 @@ async def test_pump_runs_while_the_room_asks_for_heat(hass: HomeAssistant, setup
     assert calls.last(PUMP)[0] == "turn_on"
     hass.states.async_set(PUMP, "on")
     await _tick(hass)
-    assert "Office pump" in entry.runtime_data._inputs.values()
+    assert "Office pump" in entry.runtime_data.inputs.names.values()
 
     hass.states.async_set("sensor.office_temp", "18.0", {"device_class": "temperature"})
     await _tick(hass)
@@ -227,7 +227,7 @@ async def test_overrun_ends_when_the_return_has_cooled(hass: HomeAssistant, setu
         hass.states.async_set("sensor.floor_return", "19.5", {"device_class": "temperature"})
         await _tick(hass)
         assert calls.last(PUMP)[0] == "turn_off"  # within 2 °C: done, well before 30 minutes
-        assert "Office pump return temperature" in entry.runtime_data._inputs.values()
+        assert "Office pump return temperature" in entry.runtime_data.inputs.names.values()
 
 
 async def test_return_sensor_without_minutes_stops_at_an_hour(hass: HomeAssistant, setup, freezer) -> None:

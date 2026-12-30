@@ -288,7 +288,7 @@ def register_download(hass: HomeAssistant) -> None:
     if getattr(hass, "http", None) is None:
         return
     from aiohttp import web
-    from homeassistant.components.http import HomeAssistantView
+    from homeassistant.helpers.http import HomeAssistantView
 
     folder = hass.config.path(DOMAIN, EXPORT_DIR)
 
