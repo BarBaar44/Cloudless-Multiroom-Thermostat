@@ -23,7 +23,10 @@ const missing = keys.filter((k) => !NL[k]);
 assert.deepStrictEqual(missing, [], `no Dutch text for: ${missing.join(" | ")}`);
 const extra = Object.keys(NL).filter((k) => !keys.includes(k));
 assert.deepStrictEqual(extra, [], `Dutch texts nobody uses: ${extra.join(" | ")}`);
-for (const [k, v] of Object.entries(NL)) assert.strictEqual(holes(v), holes(k), `placeholders differ: ${k}`);
+// Other languages may lack texts, but what they have keeps the placeholders
+for (const f of fs.readdirSync(path.join(__dirname, "..", "translations")))
+  for (const [k, v] of Object.entries(read(f)))
+    if (v) assert.strictEqual(holes(v), holes(k), `${f}, placeholders differ: ${k}`);
 // glossary/nl.tbx: terms the Dutch must not use
 const FORBIDDEN =
   /\b(kamers?|planningen?|warmtebronnen?|warmtebron|klimaatentiteiten|klimaatentiteit|kaarten|kaart)\b/i;

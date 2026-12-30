@@ -4,8 +4,9 @@
 // {name} in a text is filled from the second argument: tr("{room} waiting", { room }).
 // The HTML of the card is built from strings, so wrap every tr() in esc() there (lint rule card/escaped-html).
 import NL from "../translations/nl.json";
+import RU from "../translations/ru.json";
 
-const LANGS = { nl: NL };
+const LANGS = { nl: NL, ru: RU };
 let lang = "en";
 
 /** Follow Home Assistant's language (hass.language, e.g. "nl" or "nl-BE"). True when it changed. */
@@ -25,7 +26,8 @@ export const dateLocale = () => (lang === "en" ? undefined : lang);
 /** The text in the card's language, English when there is no translation. */
 export function tr(text, params) {
   const found = LANGS[lang] && LANGS[lang][text];
-  const s = found === undefined ? text : found;
+  // Weblate can leave an empty text in a new language: English then, not a blank.
+  const s = found || text;
   return params ? s.replace(/\{(\w+)\}/g, (m, k) => (k in params ? String(params[k]) : m)) : s;
 }
 
