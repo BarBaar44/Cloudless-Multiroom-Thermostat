@@ -1,4 +1,6 @@
-"""Every translation matches en.json: the same keys and the same placeholders per text.
+"""Every translation matches en.json: no leftover keys and the same placeholders per text.
+
+Only Dutch must also be complete. Another language may lack a new text: Home Assistant shows English.
 
 Dutch also never uses a term the glossary (glossary/nl.tbx, shared with Weblate) marks forbidden.
 """
@@ -41,19 +43,22 @@ def test_dutch_is_there() -> None:
 
 
 @pytest.mark.parametrize("name", OTHERS)
-def test_same_keys_as_english(name: str) -> None:
+def test_no_keys_beyond_english(name: str) -> None:
     english, other = _load("en.json"), _load(name)
-    assert sorted(english.keys() - other.keys()) == [], f"missing in {name}"
     assert sorted(other.keys() - english.keys()) == [], f"not in en.json, left over in {name}"
+
+
+def test_dutch_is_complete() -> None:
+    assert sorted(_load("en.json").keys() - _load("nl.json").keys()) == [], "missing in nl.json"
 
 
 @pytest.mark.parametrize("name", OTHERS)
 def test_same_placeholders_as_english(name: str) -> None:
     english, other = _load("en.json"), _load(name)
     wrong = {
-        key: (sorted(set(PLACEHOLDER.findall(text))), sorted(set(PLACEHOLDER.findall(other.get(key, "")))))
+        key: (sorted(set(PLACEHOLDER.findall(text))), sorted(set(PLACEHOLDER.findall(other[key]))))
         for key, text in english.items()
-        if set(PLACEHOLDER.findall(text)) != set(PLACEHOLDER.findall(other.get(key, "")))
+        if key in other and set(PLACEHOLDER.findall(text)) != set(PLACEHOLDER.findall(other[key]))
     }
     assert wrong == {}
 
