@@ -1,0 +1,1184 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "",
+        "description": "",
+        "data": {
+          "name": "",
+          "heat_source_type": "",
+          "heat_source_found": ""
+        },
+        "data_description": {
+          "heat_source_found": ""
+        }
+      },
+      "heat_source_type": {
+        "title": "",
+        "data": {
+          "heat_source_type": ""
+        }
+      },
+      "heat_source": {
+        "title": "",
+        "data": {
+          "heat_source_entity": "",
+          "ch_switch": "",
+          "hysteresis": "",
+          "heat_source_room_temperature": "",
+          "heat_source_control": ""
+        },
+        "data_description": {
+          "heat_source_entity": "",
+          "ch_switch": "",
+          "hysteresis": "",
+          "heat_source_room_temperature": "",
+          "heat_source_control": ""
+        },
+        "sections": {
+          "flow": {
+            "name": "",
+            "description": "",
+            "data": {
+              "flow_from_integration": "",
+              "flow_setpoint_entity": "",
+              "flow_mode_switch": "",
+              "flow_max_temperature": "",
+              "flow_kp": "",
+              "flow_ki": "",
+              "flow_kd": "",
+              "flow_floor_return": "",
+              "flow_min_temperature": ""
+            },
+            "data_description": {
+              "flow_from_integration": "",
+              "flow_setpoint_entity": "",
+              "flow_mode_switch": "",
+              "flow_max_temperature": "",
+              "flow_kp": "",
+              "flow_ki": "",
+              "flow_kd": "",
+              "flow_floor_return": "",
+              "flow_min_temperature": ""
+            }
+          }
+        }
+      },
+      "reconfigure": {
+        "title": "",
+        "description": "",
+        "data": {
+          "heat_source_type": ""
+        }
+      },
+      "room": {
+        "title": "",
+        "description": "",
+        "data": {
+          "name": "",
+          "eco_temperature": "",
+          "warm_temperature": "",
+          "drives_heat_source": ""
+        },
+        "data_description": {
+          "drives_heat_source": ""
+        },
+        "sections": {
+          "advanced": {
+            "name": "",
+            "description": "",
+            "data": {
+              "overshoot_buffer": "",
+              "min_temp": "",
+              "max_temp": "",
+              "target_temp_step": "",
+              "flow_kp": "",
+              "flow_ki": "",
+              "flow_kd": "",
+              "manual_change_hours": "",
+              "comfort_fallback_minutes": "",
+              "takes_excess_heat": "",
+              "emitter_power": ""
+            },
+            "data_description": {
+              "overshoot_buffer": "",
+              "flow_kp": "",
+              "flow_ki": "",
+              "flow_kd": "",
+              "manual_change_hours": "",
+              "comfort_fallback_minutes": "",
+              "takes_excess_heat": "",
+              "emitter_power": ""
+            }
+          }
+        }
+      },
+      "room_sensors": {
+        "title": "",
+        "description": "",
+        "data": {
+          "temperature_sensor": "",
+          "trvs": "",
+          "external_temperature_inputs": "",
+          "external_sensor_selects": "",
+          "trv_changes_by_hand": "",
+          "bypass": ""
+        },
+        "data_description": {
+          "trvs": "",
+          "external_temperature_inputs": "",
+          "external_sensor_selects": "",
+          "trv_changes_by_hand": "",
+          "bypass": ""
+        },
+        "sections": {
+          "pump": {
+            "name": "",
+            "description": "",
+            "data": {
+              "pump_switch": "",
+              "pump_overrun_minutes": "",
+              "pump_return_sensor": "",
+              "pump_weekly_run": ""
+            },
+            "data_description": {
+              "pump_switch": "",
+              "pump_overrun_minutes": "",
+              "pump_return_sensor": "",
+              "pump_weekly_run": ""
+            }
+          }
+        }
+      },
+      "room_schedule": {
+        "title": "",
+        "description": "",
+        "data": {
+          "initial_schedule": ""
+        }
+      },
+      "start": {
+        "title": "",
+        "description": "",
+        "data": {
+          "mode": ""
+        },
+        "data_description": {
+          "mode": ""
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "",
+      "reconfigure_successful": ""
+    },
+    "error": {
+      "pump_overrun_one": "",
+      "already_configured": ""
+    }
+  },
+  "options": {
+    "step": {
+      "learning": {
+        "title": "",
+        "description": "",
+        "data": {
+          "learn_room": "",
+          "learn_comfort_weekday": "",
+          "learn_comfort_weekend": "",
+          "learn_diyless": "",
+          "learn_outdoor": "",
+          "learn_weather": "",
+          "learn_people": "",
+          "learn_gas": "",
+          "learn_flame": "",
+          "learn_dhw": "",
+          "learn_ch_active": "",
+          "learn_dhw_rate": "",
+          "learn_water": "",
+          "learn_return": "",
+          "learn_max_ch": "",
+          "learn_flow_request": "",
+          "learn_member_id": "",
+          "learn_max_capacity": "",
+          "learn_min_modulation": "",
+          "learn_min_power": "",
+          "learn_dhw_setpoint": "",
+          "learn_kp": "",
+          "learn_ki": "",
+          "learn_kd": "",
+          "learn_integral": "",
+          "learn_auto_apply": "",
+          "learn_early_stop": "",
+          "learn_curve": "",
+          "learn_curve_below_0": "",
+          "learn_curve_0_8": "",
+          "learn_curve_8_15": "",
+          "learn_curve_above_15": "",
+          "learn_gas_price_before6": "",
+          "learn_gas_price_after6": ""
+        },
+        "data_description": {
+          "learn_room": "",
+          "learn_comfort_weekday": "",
+          "learn_outdoor": "",
+          "learn_weather": "",
+          "learn_people": "",
+          "learn_gas": "",
+          "learn_flame": "",
+          "learn_dhw_rate": "",
+          "learn_max_ch": "",
+          "learn_flow_request": "",
+          "learn_member_id": "",
+          "learn_max_capacity": "",
+          "learn_min_modulation": "",
+          "learn_min_power": "",
+          "learn_dhw_setpoint": "",
+          "learn_kp": "",
+          "learn_integral": "",
+          "learn_auto_apply": "",
+          "learn_early_stop": "",
+          "learn_curve": "",
+          "learn_curve_below_0": "",
+          "learn_curve_0_8": "",
+          "learn_curve_8_15": "",
+          "learn_curve_above_15": "",
+          "learn_gas_price_before6": "",
+          "learn_diyless": ""
+        }
+      },
+      "init": {
+        "title": "",
+        "menu_options": {
+          "settings": "",
+          "mode": "",
+          "features": "",
+          "presence": "",
+          "learning": "",
+          "sun_assist": ""
+        }
+      },
+      "settings": {
+        "title": "",
+        "data": {
+          "heat_source_entity": "",
+          "ch_switch": "",
+          "hysteresis": "",
+          "off_temperature": "",
+          "temperature_without_schedule": "",
+          "skip_unchanged_writes": "",
+          "external_temp_heartbeat": "",
+          "heat_source_room_temperature": "",
+          "heat_source_control": "",
+          "closed_valve_guard": "",
+          "closed_valve_delay": "",
+          "valve_exercise": "",
+          "sidebar": ""
+        },
+        "data_description": {
+          "heat_source_entity": "",
+          "ch_switch": "",
+          "hysteresis": "",
+          "off_temperature": "",
+          "temperature_without_schedule": "",
+          "skip_unchanged_writes": "",
+          "external_temp_heartbeat": "",
+          "heat_source_room_temperature": "",
+          "heat_source_control": "",
+          "closed_valve_guard": "",
+          "closed_valve_delay": "",
+          "valve_exercise": "",
+          "sidebar": ""
+        },
+        "sections": {
+          "flow": {
+            "name": "",
+            "description": "",
+            "data": {
+              "flow_from_integration": "",
+              "flow_setpoint_entity": "",
+              "flow_mode_switch": "",
+              "flow_max_temperature": "",
+              "flow_kp": "",
+              "flow_ki": "",
+              "flow_kd": "",
+              "flow_floor_return": "",
+              "flow_min_temperature": ""
+            },
+            "data_description": {
+              "flow_from_integration": "",
+              "flow_setpoint_entity": "",
+              "flow_mode_switch": "",
+              "flow_max_temperature": "",
+              "flow_kp": "",
+              "flow_ki": "",
+              "flow_kd": "",
+              "flow_floor_return": "",
+              "flow_min_temperature": ""
+            }
+          }
+        }
+      },
+      "presence": {
+        "title": "",
+        "data": {
+          "presence_entity": "",
+          "away_mode": ""
+        },
+        "data_description": {
+          "presence_entity": "",
+          "away_mode": ""
+        }
+      },
+      "features": {
+        "title": "",
+        "description": "",
+        "data": {
+          "feature_presence": "",
+          "feature_windows": "",
+          "feature_guest_mode": "",
+          "learning": "",
+          "feature_sun_assist": ""
+        },
+        "data_description": {
+          "feature_presence": "",
+          "feature_windows": "",
+          "feature_guest_mode": "",
+          "learning": "",
+          "feature_sun_assist": ""
+        }
+      },
+      "sun_assist": {
+        "title": "",
+        "description": "",
+        "data": {
+          "sun_forecast": "",
+          "sun_conditions": "",
+          "sun_rooms": "",
+          "sun_hold_temperature": "",
+          "sun_window_start": "",
+          "sun_window_end": "",
+          "sun_lux_sensor": "",
+          "sun_dark_below": "",
+          "sun_check_delay": "",
+          "sun_mild_above": "",
+          "sun_cold_below": ""
+        },
+        "data_description": {
+          "sun_forecast": "",
+          "sun_conditions": "",
+          "sun_rooms": "",
+          "sun_hold_temperature": "",
+          "sun_window_start": "",
+          "sun_window_end": "",
+          "sun_lux_sensor": "",
+          "sun_dark_below": "",
+          "sun_check_delay": "",
+          "sun_mild_above": "",
+          "sun_cold_below": ""
+        }
+      },
+      "mode": {
+        "title": "",
+        "description": "",
+        "data": {
+          "mode": ""
+        },
+        "data_description": {
+          "mode": ""
+        }
+      }
+    }
+  },
+  "config_subentries": {
+    "room": {
+      "initiate_flow": {
+        "user": ""
+      },
+      "entry_type": "",
+      "step": {
+        "area": {
+          "title": "",
+          "description": "",
+          "data": {
+            "area_choice": ""
+          },
+          "data_description": {
+            "area_choice": ""
+          }
+        },
+        "user": {
+          "title": "",
+          "description": "",
+          "data": {
+            "name": "",
+            "eco_temperature": "",
+            "warm_temperature": "",
+            "drives_heat_source": ""
+          },
+          "data_description": {
+            "drives_heat_source": ""
+          },
+          "sections": {
+            "advanced": {
+              "name": "",
+              "description": "",
+              "data": {
+                "overshoot_buffer": "",
+                "min_temp": "",
+                "max_temp": "",
+                "target_temp_step": "",
+                "flow_kp": "",
+                "flow_ki": "",
+                "flow_kd": "",
+                "manual_change_hours": "",
+                "comfort_fallback_minutes": "",
+                "takes_excess_heat": "",
+                "emitter_power": ""
+              },
+              "data_description": {
+                "overshoot_buffer": "",
+                "flow_kp": "",
+                "flow_ki": "",
+                "flow_kd": "",
+                "manual_change_hours": "",
+                "comfort_fallback_minutes": "",
+                "takes_excess_heat": "",
+                "emitter_power": ""
+              }
+            }
+          }
+        },
+        "reconfigure": {
+          "title": "",
+          "description": "",
+          "data": {
+            "name": "",
+            "eco_temperature": "",
+            "warm_temperature": "",
+            "drives_heat_source": ""
+          },
+          "data_description": {
+            "drives_heat_source": ""
+          },
+          "sections": {
+            "advanced": {
+              "name": "",
+              "description": "",
+              "data": {
+                "overshoot_buffer": "",
+                "min_temp": "",
+                "max_temp": "",
+                "target_temp_step": "",
+                "flow_kp": "",
+                "flow_ki": "",
+                "flow_kd": "",
+                "manual_change_hours": "",
+                "comfort_fallback_minutes": "",
+                "takes_excess_heat": "",
+                "emitter_power": ""
+              },
+              "data_description": {
+                "overshoot_buffer": "",
+                "flow_kp": "",
+                "flow_ki": "",
+                "flow_kd": "",
+                "manual_change_hours": "",
+                "comfort_fallback_minutes": "",
+                "takes_excess_heat": "",
+                "emitter_power": ""
+              }
+            }
+          }
+        },
+        "sensors": {
+          "title": "",
+          "description": "",
+          "data": {
+            "temperature_sensor": "",
+            "trvs": "",
+            "external_temperature_inputs": "",
+            "external_sensor_selects": "",
+            "trv_changes_by_hand": "",
+            "bypass": "",
+            "window_sensors": "",
+            "window_open_delay": "",
+            "window_close_delay": ""
+          },
+          "data_description": {
+            "trvs": "",
+            "external_temperature_inputs": "",
+            "external_sensor_selects": "",
+            "trv_changes_by_hand": "",
+            "bypass": "",
+            "window_sensors": "",
+            "window_open_delay": "",
+            "window_close_delay": ""
+          },
+          "sections": {
+            "pump": {
+              "name": "",
+              "description": "",
+              "data": {
+                "pump_switch": "",
+                "pump_overrun_minutes": "",
+                "pump_return_sensor": "",
+                "pump_weekly_run": ""
+              },
+              "data_description": {
+                "pump_switch": "",
+                "pump_overrun_minutes": "",
+                "pump_return_sensor": "",
+                "pump_weekly_run": ""
+              }
+            }
+          }
+        },
+        "schedule": {
+          "title": "",
+          "description": "",
+          "data": {
+            "initial_schedule": ""
+          }
+        }
+      },
+      "error": {
+        "max_below_min": "",
+        "preset_out_of_range": "",
+        "name_exists": "",
+        "name_required": "",
+        "pump_overrun_one": "",
+        "trv_in_other_room": ""
+      },
+      "abort": {
+        "reconfigure_successful": ""
+      }
+    }
+  },
+  "selector": {
+    "heat_source_type": {
+      "options": {
+        "switch": "",
+        "climate": "",
+        "otgw": ""
+      }
+    },
+    "heat_source_found": {
+      "options": {
+        "other": ""
+      }
+    },
+    "away_mode": {
+      "options": {
+        "off": "",
+        "eco": ""
+      }
+    },
+    "initial_schedule": {
+      "options": {
+        "default_week": "",
+        "scheduling_off": ""
+      }
+    },
+    "sun_conditions": {
+      "options": {
+        "sunny": "",
+        "partlycloudy": "",
+        "clear-night": "",
+        "cloudy": "",
+        "fog": "",
+        "rainy": "",
+        "snowy": "",
+        "windy": ""
+      }
+    },
+    "learning_history_kind": {
+      "options": {
+        "warm_ups": "",
+        "nights": "",
+        "heat_up": "",
+        "hold": "",
+        "heating_curve": "",
+        "gas_days": ""
+      }
+    },
+    "mode": {
+      "options": {
+        "control": "",
+        "shadow": ""
+      }
+    }
+  },
+  "entity": {
+    "climate": {
+      "room": {
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "none": "",
+              "eco": "",
+              "warm": ""
+            }
+          }
+        }
+      }
+    },
+    "sensor": {
+      "decision": {
+        "name": "",
+        "state": {
+          "bypass": "",
+          "no_temperature": "",
+          "off": "",
+          "window": "",
+          "paused": "",
+          "away": "",
+          "sensor_lost": "",
+          "preset_off": "",
+          "frost_guard": "",
+          "away_eco": "",
+          "override": "",
+          "sun_assist": "",
+          "comfort_time": "",
+          "schedule": "",
+          "manual": "",
+          "scheduling_off": "",
+          "no_schedule": "",
+          "suspended": "",
+          "schedules_blocked": ""
+        }
+      },
+      "winner": {
+        "name": ""
+      },
+      "process_temperature": {
+        "name": ""
+      },
+      "legacy_delta": {
+        "name": ""
+      },
+      "learn_gas_per_degree_day": {
+        "name": ""
+      },
+      "learn_night_prediction": {
+        "name": ""
+      },
+      "learn_last_overshoot": {
+        "name": ""
+      },
+      "learn_recommendation": {
+        "name": ""
+      },
+      "learn_heat_pump_readiness": {
+        "name": ""
+      },
+      "learn_flow_limit_curve": {
+        "name": ""
+      },
+      "learn_rise_min": {
+        "name": ""
+      },
+      "learn_undershoot": {
+        "name": ""
+      },
+      "learn_flame_starts": {
+        "name": ""
+      },
+      "learn_condensing_pct": {
+        "name": ""
+      },
+      "learn_warmup_min": {
+        "name": ""
+      },
+      "learn_tau_h": {
+        "name": ""
+      },
+      "learn_evening_drop": {
+        "name": ""
+      },
+      "learn_per_dd_28": {
+        "name": ""
+      },
+      "learn_hot_water_rate": {
+        "name": ""
+      },
+      "learn_base_per_day": {
+        "name": ""
+      },
+      "diyless_flow": {
+        "name": ""
+      },
+      "diyless_flow_request": {
+        "name": ""
+      },
+      "diyless_modulation": {
+        "name": ""
+      },
+      "diyless_pressure": {
+        "name": ""
+      },
+      "learn_warm_up": {
+        "name": "",
+        "state": {
+          "idle": "",
+          "warming_up": "",
+          "watching": ""
+        }
+      },
+      "learn_progress": {
+        "name": ""
+      },
+      "learn_heat_up_model": {
+        "name": ""
+      },
+      "learn_hold_profile": {
+        "name": ""
+      },
+      "learn_heating_curve": {
+        "name": ""
+      },
+      "learn_boiler_min_power": {
+        "name": ""
+      },
+      "shadow_report": {
+        "name": ""
+      }
+    },
+    "binary_sensor": {
+      "window": {
+        "name": ""
+      },
+      "paused": {
+        "name": ""
+      },
+      "diyless_flame": {
+        "name": ""
+      },
+      "diyless_dhw": {
+        "name": ""
+      },
+      "diyless_ch_active": {
+        "name": ""
+      },
+      "diyless_fault": {
+        "name": ""
+      }
+    },
+    "switch": {
+      "guest_mode": {
+        "name": "",
+        "state_attributes": {
+          "until": {
+            "name": ""
+          }
+        }
+      }
+    },
+    "event": {
+      "learning": {
+        "name": "",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "warm_up_finished": "",
+              "pid_changed": "",
+              "boiler_settings_changed": "",
+              "feature_proven": "",
+              "feature_needs_more_data": "",
+              "file_moved_aside": ""
+            }
+          }
+        }
+      }
+    },
+    "button": {
+      "export_learning_data": {
+        "name": ""
+      }
+    }
+  },
+  "services": {
+    "pause_room": {
+      "name": "",
+      "description": ""
+    },
+    "resume_room": {
+      "name": "",
+      "description": ""
+    },
+    "set_all_off": {
+      "name": "",
+      "description": "",
+      "fields": {
+        "config_entry_id": {
+          "name": "",
+          "description": ""
+        }
+      }
+    },
+    "set_schedule": {
+      "name": "",
+      "description": "",
+      "fields": {
+        "week": {
+          "name": "",
+          "description": ""
+        },
+        "scheduling": {
+          "name": "",
+          "description": ""
+        }
+      }
+    },
+    "resume_schedule": {
+      "name": "",
+      "description": ""
+    },
+    "suspend_schedules": {
+      "name": "",
+      "description": "",
+      "fields": {
+        "config_entry_id": {
+          "name": "",
+          "description": ""
+        }
+      }
+    },
+    "resume_schedules": {
+      "name": "",
+      "description": "",
+      "fields": {
+        "config_entry_id": {
+          "name": "",
+          "description": ""
+        }
+      }
+    },
+    "set_override": {
+      "name": "",
+      "description": "",
+      "fields": {
+        "temperature": {
+          "name": "",
+          "description": ""
+        },
+        "preset": {
+          "name": "",
+          "description": ""
+        },
+        "until": {
+          "name": "",
+          "description": ""
+        },
+        "duration": {
+          "name": "",
+          "description": ""
+        },
+        "keep_when_away": {
+          "name": "",
+          "description": ""
+        }
+      }
+    },
+    "set_guest_mode": {
+      "name": "",
+      "description": "",
+      "fields": {
+        "config_entry_id": {
+          "name": "",
+          "description": ""
+        },
+        "on": {
+          "name": "",
+          "description": ""
+        },
+        "until": {
+          "name": "",
+          "description": ""
+        },
+        "duration": {
+          "name": "",
+          "description": ""
+        }
+      }
+    },
+    "set_presets": {
+      "name": "",
+      "description": "",
+      "fields": {
+        "config_entry_id": {
+          "name": "",
+          "description": ""
+        },
+        "presets": {
+          "name": "",
+          "description": ""
+        },
+        "temperatures": {
+          "name": "",
+          "description": ""
+        }
+      }
+    },
+    "get_learning_history": {
+      "name": "",
+      "description": "",
+      "fields": {
+        "config_entry_id": {
+          "name": "",
+          "description": ""
+        },
+        "kind": {
+          "name": "",
+          "description": ""
+        },
+        "days": {
+          "name": "",
+          "description": ""
+        }
+      }
+    },
+    "export_learning_data": {
+      "name": "",
+      "description": "",
+      "fields": {
+        "config_entry_id": {
+          "name": "",
+          "description": ""
+        },
+        "days": {
+          "name": "",
+          "description": ""
+        },
+        "house_type": {
+          "name": "",
+          "description": ""
+        },
+        "build_year": {
+          "name": "",
+          "description": ""
+        },
+        "radiators": {
+          "name": "",
+          "description": ""
+        },
+        "boiler": {
+          "name": "",
+          "description": ""
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "no_schedule": {
+      "message": ""
+    },
+    "schedules_blocked": {
+      "message": ""
+    },
+    "unknown_preset": {
+      "message": ""
+    },
+    "no_week": {
+      "message": ""
+    },
+    "override_target_or_preset": {
+      "message": ""
+    },
+    "scheduling_off": {
+      "message": ""
+    },
+    "guest_end_in_past": {
+      "message": ""
+    },
+    "feature_off": {
+      "message": ""
+    },
+    "which_system": {
+      "message": ""
+    },
+    "not_a_room": {
+      "message": ""
+    },
+    "preset_in_use": {
+      "message": ""
+    },
+    "builtin_needs_temperature": {
+      "message": ""
+    },
+    "temperature_out_of_range": {
+      "message": ""
+    },
+    "no_learning": {
+      "message": ""
+    },
+    "export_failed": {
+      "message": ""
+    },
+    "export_ready_title": {
+      "message": ""
+    },
+    "export_ready": {
+      "message": ""
+    },
+    "export_download_label": {
+      "message": ""
+    },
+    "export_download": {
+      "message": ""
+    },
+    "invalid_schedule_data": {
+      "message": ""
+    },
+    "presets_not_list": {
+      "message": ""
+    },
+    "too_many_presets": {
+      "message": ""
+    },
+    "builtin_preset_removed": {
+      "message": ""
+    },
+    "preset_not_object": {
+      "message": ""
+    },
+    "preset_no_name": {
+      "message": ""
+    },
+    "preset_name_twice": {
+      "message": ""
+    },
+    "preset_colour": {
+      "message": ""
+    },
+    "preset_id_invalid": {
+      "message": ""
+    },
+    "preset_off": {
+      "message": ""
+    },
+    "preset_twice": {
+      "message": ""
+    },
+    "time_format": {
+      "message": ""
+    },
+    "time_step": {
+      "message": ""
+    },
+    "point_not_object": {
+      "message": ""
+    },
+    "point_unknown_preset": {
+      "message": ""
+    },
+    "point_mode": {
+      "message": ""
+    },
+    "week_days": {
+      "message": ""
+    },
+    "day_not_list": {
+      "message": ""
+    },
+    "too_many_points": {
+      "message": ""
+    },
+    "points_share_time": {
+      "message": ""
+    },
+    "week_empty": {
+      "message": ""
+    }
+  },
+  "issues": {
+    "rooms_without_schedule": {
+      "title": "",
+      "description": ""
+    },
+    "schedules_blocked": {
+      "title": "",
+      "description": ""
+    },
+    "remote_control_off": {
+      "title": "",
+      "description": ""
+    },
+    "trv_not_confirming": {
+      "title": "",
+      "description": ""
+    },
+    "valves_closed": {
+      "title": "",
+      "description": ""
+    },
+    "no_outdoor": {
+      "title": "",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "",
+            "description": "",
+            "data": {
+              "learn_outdoor": ""
+            }
+          }
+        },
+        "abort": {
+          "system_gone": ""
+        }
+      }
+    },
+    "no_flame": {
+      "title": "",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "",
+            "description": "",
+            "data": {
+              "learn_flame": ""
+            }
+          }
+        },
+        "abort": {
+          "system_gone": ""
+        }
+      }
+    },
+    "not_found": {
+      "title": "",
+      "description": ""
+    },
+    "unavailable": {
+      "title": "",
+      "description": ""
+    },
+    "quiet_sensor": {
+      "title": "",
+      "description": ""
+    },
+    "quiet_trv": {
+      "title": "",
+      "description": ""
+    },
+    "shadow_learning": {
+      "title": "",
+      "description": ""
+    },
+    "shadow_ready": {
+      "title": "",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "",
+            "description": ""
+          }
+        },
+        "abort": {
+          "system_gone": ""
+        }
+      }
+    }
+  }
+}
