@@ -628,10 +628,12 @@
         "name": "Why this target",
         "state": {
           "bypass": "Always open (bypass)",
+          "no_temperature": "No temperature: shut down",
           "off": "Switched off",
           "window": "Window open",
           "paused": "Paused",
           "away": "Away: rooms off",
+          "sensor_lost": "No room sensor: Eco on the valve",
           "preset_off": "Preset means off",
           "frost_guard": "Frost guard",
           "away_eco": "Away: lowered to eco",

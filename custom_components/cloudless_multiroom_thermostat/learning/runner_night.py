@@ -172,7 +172,7 @@ class NightMixin:
             return None
         now = at or dt_util.now()
         if room_now is None:
-            room_now = room.current
+            room_now = room.measured
         forecast: list[tuple[str, float | None]] = []
         weather = self._entity(CONF_LEARN_WEATHER)
         if weather:

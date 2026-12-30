@@ -11,7 +11,7 @@ What every change should hold to. A new feature says in its issue which rules it
 | Rule | Checked by | Gap today |
 |---|---|---|
 | 1. **Optional parts never stop the heating**: learning, boiler telemetry, card, menu item. | `test_learning.py`, `test_diyless.py`, `test_frontend.py`, `test_panel.py` | |
-| 2. **When in doubt, stay warm.** An unknown never stops the heating. The exception: a room with no temperature at all is shut down. | `test_valves.py` (a valve that cannot say counts as open), `test_integration.py` (unknown presence counts as home) | A room whose sensor is dead cannot call for heat; it only heats along with another room. |
+| 2. **When in doubt, stay warm.** An unknown never stops the heating. The exception: a room with no temperature at all is shut down. | `test_valves.py` (a valve that cannot say counts as open), `test_integration.py` (unknown presence counts as home), `test_survival.py` (a failed room sensor) | |
 | 3. **Without Home Assistant, the boiler does not run on unchecked.** | `test_thermostat_yaml.py` (runs the fail safe's own code, not ESPHome) | Only `thermostat.yaml` has one. A relay, stock DIYLess and the OpenTherm Gateway do what their own firmware does. |
 | 4. **The card shows and changes; the integration stores, checks and decides.** | `overview-card.test.js` (the card has no valve rule of its own) | No general check for new features. |
 | 5. **Nothing new touches your boiler until you switch it on**, and you can try it first. | `test_flow.py`, `test_exercise.py`, `test_learning.py` (off by default), `test_shadow.py` (shadow mode writes nothing), `test_autotune.py` (a change that does not help is reverted) | No general check for new features. Stopping heat into closed valves is on by default, as a protection. |
@@ -39,13 +39,13 @@ A **recompute** is the heart of it. Any input that changes asks for one (debounc
 
 **`__init__.py`** sets up one controller per config entry, loads the schedules, starts the optional parts and registers the actions. Schedules load before the entities are created. Optional parts start last and may fail without taking the heating with them. A settings change reloads the whole entry; PID gains written by the advice are the exception.
 
-**`controller.py`** owns the rooms, listens to sensors and drives the devices. Its writes, and those of `flow.py`, each pass through one method, where shadow mode records them instead of sending them. A room is held off with the off temperature, never with the TRV's off mode, because a TRV that is off ignores every setpoint.
+**`controller.py`** owns the rooms, listens to sensors and drives the devices. Its writes, and those of `flow.py`, each pass through one method, where shadow mode records them instead of sending them. A room is held off with the off temperature, never with the TRV's off mode, because a TRV that is off ignores every setpoint. The one exception is a room with no temperature at all: its TRVs are switched off so they cannot reopen by themselves.
 
 **`logic.py`** holds the decisions that need no Home Assistant: winner selection, on/off hysteresis, pumps, TRV targets, excess heat. Kept pure so they can be tested on their own. One winner, because a boiler has one flow temperature; other rooms heat along through their own valves.
 
 **`decision.py`** answers "why does this room have this target". It is derived from the same state as the target, in the same order, and stores nothing, so there is no saved answer to go out of date. It does repeat the order of the rules, so a change to those rules must be made here too.
 
-**`climate.py`** is the room climate: the single source of truth for what a room wants, restored after a restart. It stays available when its sensor is gone; the room then has no temperature and cannot win.
+**`climate.py`** is the room climate: the single source of truth for what a room wants, restored after a restart. It stays available when its sensor is gone. After 5 minutes without a reading the controller runs the room on its TRVs' temperature (survival mode, holding Eco), and shuts it down when there is none. Learning only ever sees the room sensor.
 
 **`sensor.py`, `binary_sensor.py`, `switch.py`, `button.py`, `event.py`, `entity.py`** expose the controller's state as entities. They hold no logic of their own. Learning results are events and sensors, so users build their own notifications.
 

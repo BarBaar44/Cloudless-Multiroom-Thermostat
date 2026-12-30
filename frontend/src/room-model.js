@@ -9,6 +9,8 @@ export function stoppedRole(st) {
   return pick(
     [
       { when: st.unavailable, role: trMark("Unavailable"), icon: "mdi:help-circle-outline" },
+      // Shut down without any temperature (#529)
+      { when: st.a.sensor_lost === "off", role: trMark("No reading"), icon: "mdi:thermometer-off" },
       {
         when: st.paused && st.reason === "window",
         role: trMark("Paused · window open"),
@@ -89,6 +91,13 @@ export function decisionLine(a) {
   if (!d) return null;
   const exercise = exerciseLine(d);
   if (exercise) return exercise;
+  if (d.reason === "sensor_lost")
+    return {
+      text: tr("No room sensor · holds {temp} on the valve", { temp: degrees(d.target) }),
+      icon: "mdi:alert",
+      cls: "lost",
+    };
+  if (d.reason === "no_temperature") return { text: tr("No temperature · shut down"), icon: "mdi:alert", cls: "lost" };
   if (d.reason === "bypass") return { text: tr("Bypass · always open"), icon: "mdi:valve-open", cls: "bypass" };
   if (d.reason === "away_eco")
     return {

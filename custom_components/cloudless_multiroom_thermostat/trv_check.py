@@ -75,6 +75,9 @@ class TrvChecks:
     def record(self, entity_id: str) -> TrvRecord:
         return self._trvs.setdefault(entity_id, TrvRecord())
 
+    def forget(self, entity_id: str) -> None:
+        self._trvs.pop(entity_id, None)
+
     def report(self, entity_id: str, value: float | None, step: float | None, now: float) -> str:
         """Sort a report of the TRV's target."""
         rec = self.record(entity_id)

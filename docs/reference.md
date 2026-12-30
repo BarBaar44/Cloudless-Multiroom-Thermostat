@@ -26,6 +26,7 @@ Each room is a device with these entities.
 | `is_winner` | `true` while this room drives the heat source |
 | `drives_heat_source` | The room's **Drives the heat source** setting (always `false` for a bypass room). See [Rooms](rooms.md#drives-the-heat-source) |
 | `bypass` | `true` for a room set to **Always open (bypass)**. See [Rooms](rooms.md#always-open-bypass) |
+| `sensor_lost` | The room temperature sensor failed: `trv` (holds Eco on the valve's temperature), `off` (no temperature at all, shut down) or `open` (bypass room). None while it works ([what happens](rooms.md#when-the-room-sensor-fails)) |
 | `devices` | The room's own devices as entity ids: `trvs` (list), `sensor` (temperature sensor), `windows` (list, empty without window sensors or with the Windows feature off) and `pump` (the [floor heating pump](rooms.md#floor-heating-pump), or none) |
 | `valves` | Each radiator valve as the integration reads it, by entity id: `position` (how far it is open in %, or none) and `open` (`false`: it says it isn't heating, or is open 10 % or less; none: it doesn't say, which counts as open). See [Closed valves](how-it-works.md#closed-valves) |
 | `external_sensor_ignored` | `true` while a TRV external sensor select is not on its remote option and the room sensor works. See [Rooms](rooms.md#trv-external-sensor-selects) |

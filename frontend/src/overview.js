@@ -20,6 +20,7 @@ import {
   readinessOf,
   roomDevices,
   roomSteps,
+  lostWarning,
   roomStory,
   waterFlows,
   repeatsReading,
@@ -126,6 +127,7 @@ export class CloudlessOverviewCard extends HeatingControlCard {
         <div class="note shadown" id="shadown"><ha-icon icon="mdi:eye-outline"></ha-icon><span>${esc(tr("Shadow mode: this shows what it would do, nothing is controlled."))}</span></div>
         <div class="note" id="sched" data-e=""><ha-icon icon="mdi:calendar-clock"></ha-icon><span>${esc(tr("Central heating switch is off"))}</span></div>
         <div class="note" id="warn" data-e=""><ha-icon icon="mdi:alert"></ha-icon><span id="warnText"></span></div>
+        <div class="note" id="lost"><ha-icon icon="mdi:alert"></ha-icon><span id="lostText"></span></div>
         <div class="osys" id="sys">
           <div class="oboiler" id="oboiler">
             <h2>${esc(tr("Boiler"))}<span id="source"></span></h2>
@@ -145,7 +147,19 @@ export class CloudlessOverviewCard extends HeatingControlCard {
       </ha-card>`;
     const $ = (id) => this.shadowRoot.getElementById(id);
     this._el = /** @type {any} */ ({ card: this.shadowRoot.querySelector("ha-card") });
-    for (const id of ["title", "winner", "sub", "flame", "flowline", "flowText", "sched", "warn", "warnText"])
+    for (const id of [
+      "title",
+      "winner",
+      "sub",
+      "flame",
+      "flowline",
+      "flowText",
+      "sched",
+      "warn",
+      "warnText",
+      "lost",
+      "lostText",
+    ])
       this._el[id] = $(id);
     for (const id of ["menu", "facts", "shadown", "source", "burner", "pump", "bstate", "blines", "rooms", "fault"])
       this._el[id] = $(id);
@@ -526,10 +540,13 @@ export class CloudlessOverviewCard extends HeatingControlCard {
     this._views = new Map(rooms.map((r) => [r.entity, this._roomView(r, b, hub)]));
     this._views.forEach((v, id) => {
       const el = this._tiles.get(id);
-      el.className = `otile k-${v.kind}${v.flows ? " flows" : ""}`;
+      el.className = `otile k-${v.kind}${v.flows ? " flows" : ""}${v.a.sensor_lost ? " lost" : ""}`;
       this._put(el, this._tileHtml(v));
     });
     this._status = b;
+    const lost = lostWarning([...this._views.values()].map((x) => ({ label: x.label, lost: x.a.sensor_lost })));
+    this._el.lost.classList.toggle("show", !!lost);
+    this._el.lostText.textContent = lost;
     this._drawPipes();
     this._renderDetail();
   }
@@ -730,19 +747,22 @@ export class CloudlessOverviewCard extends HeatingControlCard {
       winner: this._winnerEntity,
     };
     const st = this._rowState({ pending: null, timer: null, clear: null, room }, room, ctx);
+    // Survival mode (#529) holds Eco, not the target the climate still remembers
+    const survives = st.a.sensor_lost === "trv" && !st.isOff && !st.paused;
+    const a = survives ? { ...st.a, temperature: st.a.effective_target } : st.a;
     const devs = roomDevices(st.a.devices, st.a.valves, room.label, hub);
     const line = decisionLine(st.a) || this._schedLine(st.a, !st.isOff, st.follows);
     const badge = badgeOf(st, ctx);
     return {
       entity: room.entity,
       label: room.label,
-      a: st.a,
+      a,
       isOff: st.isOff,
       kind: badge.kind,
       badge: badge.text,
       line: line ? line.text : "",
-      gap: gapOf(st.a),
-      asks: asksForHeat(st.a),
+      gap: gapOf(a),
+      asks: asksForHeat(a),
       flows: waterFlows(devs, b),
       onOff: this._source.type === "switch",
       devs,
@@ -752,8 +772,9 @@ export class CloudlessOverviewCard extends HeatingControlCard {
   _tileHtml(v) {
     const id = v.entity.replace(/\W/g, "-");
     const short = v.isOff || v.gap === null ? 0 : Math.max(0, Math.min(1, v.gap / 2)) * 100;
-    return `<div class="oth"><button class="oname" id="name-${esc(id)}">${esc(v.label)}</button><span class="obadge k-${esc(v.kind)}">${esc(v.badge)}</span></div>
-      <button class="otemps" id="temp-${esc(id)}" data-act="target" title="${esc(tr("Set the temperature and for how long"))}"><b>${fmt(v.a.current_temperature)}°</b><span>→ ${esc(v.isOff ? tr("Off") : degrees(v.a.temperature))}</span></button>
+    const sign = v.a.sensor_lost ? `<ha-icon class="osign" icon="mdi:alert"></ha-icon>` : "";
+    return `<div class="oth">${[sign].join("")}<button class="oname" id="name-${esc(id)}">${esc(v.label)}</button><span class="obadge k-${esc(v.kind)}">${esc(v.badge)}</span></div>
+      <button class="otemps" id="temp-${esc(id)}" data-act="target" title="${esc(tr("Set the temperature and for how long"))}"><b>${fmt(v.a.current_temperature)}°</b><span>→ ${esc(v.isOff || v.a.sensor_lost === "off" ? tr("Off") : degrees(v.a.temperature))}</span></button>
       <div class="ogap"><div style="width:${fmt(short, 0)}%"></div></div>
       <div class="owhy">${esc(v.line)}</div>
       <div class="odevs">${this._devicesHtml(v, true)}</div>${this._requestHtml(v.a.flow)}`;

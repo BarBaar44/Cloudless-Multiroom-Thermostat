@@ -214,6 +214,8 @@ class RoomClimate(ClimateEntity, RestoreEntity):
             ATTR_MANUAL_PAUSE: room.manual_pause,
             "window_open": room.window_open,
             "effective_target": ctl.effective_target(room),
+            # The room sensor failed (#529): trv (Eco on the valve's temperature), off (shut down) or open (bypass)
+            "sensor_lost": room.sensor_lost,
             "is_winner": ctl.driving_room_id == room.room_id,
             "drives_heat_source": room.drives,
             # The room's devices for the card (#410, #443)
