@@ -85,6 +85,8 @@ def test_glossary_has_forbidden_terms() -> None:
 def test_no_forbidden_terms(name: str) -> None:
     """Whole words only: kamertemperatuur is fine, kamer is not."""
     terms = _forbidden(name.removesuffix(".json"))
+    if not terms:
+        return  # an empty pattern would match every text
     pattern = re.compile(r"\b(" + "|".join(re.escape(term) for term in terms) + r")\b", re.IGNORECASE)
     found = {}
     for key, text in _load(name).items():
