@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import timedelta
 from typing import Any
 
@@ -47,6 +48,7 @@ from .controller import HeatingController
 from .decision import room_decision
 from .entity import room_device_info
 from .features import FEATURE_WINDOWS
+from .room_store import RoomState
 from .schedule import PRESET_OFF, SCHEDULING_OFF, SCHEDULING_ON
 from .valves import valve_reading
 
@@ -124,6 +126,7 @@ class RoomClimate(ClimateEntity, RestoreEntity):
     def __init__(self, controller: HeatingController, room: Room) -> None:
         self._controller = controller
         self._room = room
+        self._restored = False
         self._attr_unique_id = f"{room.room_id}_climate"
         self._attr_device_info = room_device_info(controller, room)
         cfg = room.config
@@ -134,33 +137,54 @@ class RoomClimate(ClimateEntity, RestoreEntity):
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
-        room = self._room
-        last = await self.async_get_last_state()
-        if last is not None:
-            room.hvac_on = last.state == HVACMode.HEAT
-            preset = last.attributes.get(ATTR_PRESET)
-            scheduler = self._controller.scheduler
-            room.preset = preset if preset in scheduler.preset_ids() else None
-            target = last.attributes.get(ATTR_TEMPERATURE)
-            # A preset takes its temperature from the presets, which an edit
-            # may have changed; a manual target stays within min and max.
-            # A room with a schedule gets both from the scheduler afterwards.
-            if room.preset is not None:
-                room.target = scheduler.preset_temp(room, room.preset)
-            elif target is not None:
-                room.target = min(max(float(target), self.min_temp), self.max_temp)
-            room.manual_pause = bool(last.attributes.get(ATTR_MANUAL_PAUSE, False))
-        else:
-            room.target = room.warm_temp
-            room.preset = PRESET_WARM
+        # A rename of the entity id adds this same entity again: the running room
+        # already has its state, and nothing is saved under the new name (#557)
+        if not self._restored:
+            await self._async_restore()
+            self._restored = True
         self.async_on_remove(
             async_dispatcher_connect(self.hass, signal_update(self._controller.entry.entry_id), self._refresh)
         )
+        self._remember()
         self._controller.request_recompute()
+
+    async def _async_restore(self) -> None:
+        """Home Assistant's restore data, else the room store: that one outlives a rename and 7 days."""
+        room = self._room
+        saved: Mapping[str, Any] | None = self._controller.room_states.get(room.room_id)
+        if (last := await self.async_get_last_state()) is not None:
+            saved = {
+                "on": last.state == HVACMode.HEAT,
+                "preset": last.attributes.get(ATTR_PRESET),
+                "target": last.attributes.get(ATTR_TEMPERATURE),
+                "paused": bool(last.attributes.get(ATTR_MANUAL_PAUSE, False)),
+            }
+        if saved is None:
+            room.target = room.warm_temp
+            room.preset = PRESET_WARM
+            return
+        scheduler = self._controller.scheduler
+        room.hvac_on = saved["on"]
+        room.preset = saved["preset"] if saved["preset"] in scheduler.preset_ids() else None
+        # A preset takes its temperature from the presets, which an edit
+        # may have changed; a manual target stays within min and max.
+        # A room with a schedule gets both from the scheduler afterwards.
+        if room.preset is not None:
+            room.target = scheduler.preset_temp(room, room.preset)
+        elif saved["target"] is not None:
+            room.target = min(max(float(saved["target"]), self.min_temp), self.max_temp)
+        room.manual_pause = saved["paused"]
 
     @callback
     def _refresh(self) -> None:
+        self._remember()
         self.async_write_ha_state()
+
+    @callback
+    def _remember(self) -> None:
+        room = self._room
+        state = RoomState(on=room.hvac_on, target=room.target, preset=room.preset, paused=room.manual_pause)
+        self._controller.room_states.set(room.room_id, state)
 
     # ------------------------------------------------------------------ state
     @property
