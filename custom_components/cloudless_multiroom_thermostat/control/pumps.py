@@ -48,6 +48,7 @@ class PumpControl:
             with guard(f"The pump of {room.name}"):
                 needed = self._needed(room, room.pump, demand, hysteresis, now)
                 pumps[room.pump] = pumps.get(room.pump, False) or needed
+        self._arm_timer(now)
         for pump, on in pumps.items():
             with guard(f"Pump {pump}"):
                 await self.ctl.switches.sync(pump, on)
@@ -69,7 +70,6 @@ class PumpControl:
             self._for_heat.discard(room.room_id)
             if was_for_heat and room.pump_overrun > 0:
                 self._until[room.room_id] = now + room.pump_overrun
-                self._arm_timer(room.pump_overrun)
         overrun = self._until.get(room.room_id)
         if overrun is not None and (now >= overrun or self._return_cooled(room)):
             self._until.pop(room.room_id)
@@ -89,10 +89,12 @@ class PumpControl:
             return False
         return value - room.current <= PUMP_RETURN_MARGIN
 
-    def _arm_timer(self, seconds: float) -> None:
-        if self._timer is not None:
-            self._timer()
-        self._timer = async_call_later(self.hass, seconds + 1, self._due)
+    def _arm_timer(self, now: float) -> None:
+        """Wake up when the next pump overrun ends; the later ones are armed after that one."""
+        self.stop()
+        ends = min((until for until in self._until.values() if until > now), default=None)
+        if ends is not None:
+            self._timer = async_call_later(self.hass, ends - now + 1, self._due)
 
     @callback
     def _due(self, _now: Any) -> None:

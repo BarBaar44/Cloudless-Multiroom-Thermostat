@@ -39,6 +39,11 @@ def _below_target(demands: list[RoomDemand]) -> bool:
     )
 
 
+def valves_issue_id(entry_id: str) -> str:
+    """Repairs issue: every valve is closed."""
+    return f"valves_closed_{entry_id}"
+
+
 class ValveControl:
     """Watches for every valve being closed, and exercises valves and pumps once a week."""
 
@@ -96,7 +101,7 @@ class ValveControl:
         self.ctl.request_recompute()
 
     def _update_repair(self) -> None:
-        issue_id = f"valves_closed_{self.ctl.entry.entry_id}"
+        issue_id = valves_issue_id(self.ctl.entry.entry_id)
         if not self.ctl.valve_guard.stopped:
             ir.async_delete_issue(self.hass, DOMAIN, issue_id)
             return

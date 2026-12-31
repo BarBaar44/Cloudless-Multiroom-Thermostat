@@ -46,6 +46,21 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 
+# The fixed position of a bypass room's TRVZB
+_OPENING = "valve_opening_degree"
+_CLOSING = "valve_closing_degree"
+_HELD = {_OPENING: 100.0, _CLOSING: 0.0}
+
+
+def _held_value(number: str) -> float:
+    return _HELD[_OPENING if number.endswith(_OPENING) else _CLOSING]
+
+
+def trv_issue_id(entry_id: str) -> str:
+    """Repairs issue: a TRV doesn't confirm what it was sent."""
+    return f"trv_not_confirming_{entry_id}"
+
+
 class TrvControl:
     """Writes the TRVs and sorts their reports."""
 
@@ -103,6 +118,8 @@ class TrvControl:
         for room in self.ctl.rooms.values():
             with guard(f"The TRVs of {room.name}"):
                 await self._sync_room(room, force)
+        with guard("Releasing valves held open"):
+            await self._release_held()
 
     async def _sync_room(self, room: Room, force: bool) -> None:
         target = self.ctl.effective_target(room)
@@ -216,24 +233,59 @@ class TrvControl:
     async def hold_bypass(self, entity_id: str, force: bool) -> None:
         """Hold a bypass room's TRV fully open: its highest target, and on a TRVZB the fixed position 100/0."""
         await self.hold_open(entity_id, force)
-        for number, value in self._fixed_position(entity_id, (100.0, 0.0)):
+        for number in self._position_numbers(entity_id):
+            value = _held_value(number)
+            if self.ctl.shadow is None:
+                self._remember(number, value)
             await self._sync_number(number, value)
 
-    def _fixed_position(self, trv: str, values: tuple[float, float]) -> list[tuple[str, float]]:
-        """The TRV's valve opening and closing degree numbers (Sonoff TRVZB), with the value each gets."""
+    def _remember(self, number: str, held: float) -> None:
+        """Keep what the number said before it is held, to put back after the bypass."""
+        state = self.hass.states.get(number)
+        current = to_float(state.state) if state is not None else None
+        if current is None or number in self.ctl.room_states.held:
+            return
+        if current != held:
+            self.ctl.room_states.hold(number, current)
+        elif held == _HELD[_CLOSING]:
+            self.ctl.room_states.hold(number, 100.0)  # held before this was kept: the TRVZB's default
+
+    async def _release_held(self) -> None:
+        """Put the position back on a TRV that is no longer a bypass room's (design rule 6).
+
+        Kept until the number stops saying what it was held at, so a TRV that
+        sleeps or is away gets it later, and a value the user set since stays.
+        """
+        if self.ctl.shadow is not None:
+            return
+        still = {
+            number
+            for room in self.ctl.rooms.values()
+            if room.bypass
+            for trv in room.config.get(CONF_TRVS) or []
+            for number in self._position_numbers(trv)
+        }
+        for number, before in list(self.ctl.room_states.held.items()):
+            state = self.hass.states.get(number)
+            if number in still or state is None or state.state in BAD_STATES:
+                continue
+            if to_float(state.state) != _held_value(number):
+                self.ctl.room_states.release(number)
+            elif not self.ctl._in_flight(number, before):
+                _LOGGER.info("%s set back to %s: no longer held open for a bypass room", number, before)
+                await self.ctl._call("number", "set_value", {ATTR_ENTITY_ID: number, "value": before})
+
+    def _position_numbers(self, trv: str) -> list[str]:
+        """The TRV's valve opening and closing degree numbers (Sonoff TRVZB)."""
         registry = er.async_get(self.hass)
         entry = registry.async_get(trv)
         if entry is None or entry.device_id is None:
             return []
-        out = []
-        for ent in er.async_entries_for_device(registry, entry.device_id):
-            if ent.domain != "number":
-                continue
-            if ent.entity_id.endswith("valve_opening_degree"):
-                out.append((ent.entity_id, values[0]))
-            elif ent.entity_id.endswith("valve_closing_degree"):
-                out.append((ent.entity_id, values[1]))
-        return out
+        return [
+            ent.entity_id
+            for ent in er.async_entries_for_device(registry, entry.device_id)
+            if ent.domain == "number" and ent.entity_id.endswith((_OPENING, _CLOSING))
+        ]
 
     async def _sync_number(self, entity_id: str, value: float) -> None:
         state = self.hass.states.get(entity_id)
@@ -248,7 +300,7 @@ class TrvControl:
         """A repair while a TRV doesn't confirm what it was sent, gone once it does."""
         trvs = [trv for room in self.ctl.rooms.values() for trv in room.config.get(CONF_TRVS) or []]
         failing = self.checks.failing(trvs) if self.ctl.shadow is None else []
-        issue_id = f"trv_not_confirming_{self.ctl.entry.entry_id}"
+        issue_id = trv_issue_id(self.ctl.entry.entry_id)
         if not failing:
             ir.async_delete_issue(self.hass, DOMAIN, issue_id)
             return

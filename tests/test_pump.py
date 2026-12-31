@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 import pytest
 from homeassistant.core import HomeAssistant
+from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 from custom_components.cloudless_multiroom_thermostat.logic import RoomDemand, pump_should_run
 
@@ -285,3 +286,26 @@ async def test_room_form_refuses_another_rooms_trv(hass: HomeAssistant, setup) -
     assert result["description_placeholders"]["other"] == "Living"
     result = await flows.async_configure(result["flow_id"], {**SENSOR_STEP, "trvs": ["climate.trv_office"]})
     assert result["reason"] == "reconfigure_successful"
+
+
+async def test_each_pump_overrun_ends_on_its_own_time(hass: HomeAssistant, setup, freezer) -> None:
+    """Two pumps: the longer overrun, armed last, doesn't delay the end of the shorter one (#562)."""
+    entry, _calls = setup
+    other = "switch.floor_pump_2"
+    hass.states.async_set(other, "off")
+    clock = fake_clock()
+    with patch("custom_components.cloudless_multiroom_thermostat.controller._clock", lambda: clock["now"]):
+        await _pump_on(hass, entry, "Office", pump_overrun_minutes=30)
+        await _pump_on(hass, entry, "Living", pump_switch=other, pump_overrun_minutes=10)
+        pumps = entry.runtime_data.pumps
+        await _heat(hass, "climate.living")
+        await _heat(hass, "climate.office")
+        hass.states.async_set("sensor.living_temp", "19.0", {"device_class": "temperature"})
+        await _tick(hass)
+        hass.states.async_set("sensor.office_temp", "18.0", {"device_class": "temperature"})
+        await _tick(hass)
+        with patch.object(pumps.ctl, "request_recompute") as recompute:
+            freezer.tick(timedelta(minutes=10, seconds=5))
+            async_fire_time_changed(hass)
+            await hass.async_block_till_done()
+            assert recompute.called

@@ -287,7 +287,8 @@ class RoomClimate(ClimateEntity, RestoreEntity):
             await self._controller.scheduler.async_request_hvac(self._room, hvac_mode == HVACMode.HEAT)
         if temperature is not None:
             value = min(max(float(temperature), self.min_temp), self.max_temp)
-            await self._controller.scheduler.async_request_target(self._room, value)
+            # A target sent along with "off" is kept for later: it doesn't turn the room back on
+            await self._controller.scheduler.async_request_target(self._room, value, turn_on=hvac_mode != HVACMode.OFF)
 
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
         await self._controller.scheduler.async_request_hvac(self._room, hvac_mode == HVACMode.HEAT)

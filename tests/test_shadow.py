@@ -563,3 +563,13 @@ def test_guided_forms_hide_the_gains() -> None:
     assert not gains & advanced(cf.room_schema(gains=False))
     assert gains & {str(k) for k in cf.flow_schema("switch")}
     assert not gains & {str(k) for k in cf.flow_schema("switch", gains=False)}
+
+
+async def test_report_counts_a_room_at_target_that_still_asks_for_flow(hass: HomeAssistant, shadow) -> None:
+    """No winner, but the flow PID keeps asking (#544): that is "would heat" too (#562)."""
+    entry, _sent = shadow
+    ctl = entry.runtime_data
+    assert ctl.winner.room_id is None
+    with patch.object(type(ctl), "driving_room_id", new_callable=PropertyMock, return_value="living"):
+        assert ctl.shadow.sample().shadow
+    assert not ctl.shadow.sample().shadow
