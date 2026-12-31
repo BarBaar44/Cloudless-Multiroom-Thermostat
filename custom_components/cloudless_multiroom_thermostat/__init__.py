@@ -41,6 +41,8 @@ from .const import (
 from .control.remote_temp import remote_issue_id
 from .control.source import source_issue_ids
 from .control.switches import async_release_left_switches
+from .control.trvs import trv_issue_id
+from .control.valves import valves_issue_id
 from .controller import HeatingController
 from .diyless import DiylessTelemetry, diyless_mac
 from .exercise import ValveExercise
@@ -421,7 +423,13 @@ async def async_remove_entry(hass: HomeAssistant, entry: CMTConfigEntry) -> None
     await ValveExercise(hass, entry.entry_id).async_remove()
     await RoomStore(hass, entry.entry_id).async_remove()
     await async_remove_shadow(hass, entry.entry_id)
-    for issue_id in (*issue_ids(entry.entry_id), remote_issue_id(entry.entry_id), *source_issue_ids(entry.entry_id)):
+    for issue_id in (
+        *issue_ids(entry.entry_id),
+        remote_issue_id(entry.entry_id),
+        *source_issue_ids(entry.entry_id),
+        valves_issue_id(entry.entry_id),
+        trv_issue_id(entry.entry_id),
+    ):
         ir.async_delete_issue(hass, DOMAIN, issue_id)
     await async_update_panel(hass)
     if not any(e.entry_id != entry.entry_id for e in hass.config_entries.async_entries(DOMAIN)):

@@ -501,24 +501,26 @@ class Scheduler:
             raise _refuse("no_schedule", room=room.name)
         if state == SCHEDULE_BLOCKED:
             raise _refuse("schedules_blocked", room=room.name)
-        if state == SCHEDULE_SUSPENDED:
-            # A change by hand starts this room's schedule again
+        return SCHEDULE_ACTIVE if state == SCHEDULE_SUSPENDED else state
+
+    def _unsuspend(self, room: Room) -> None:
+        """A change by hand starts this room's schedule again; only once nothing can refuse it."""
+        if self.state(room) == SCHEDULE_SUSPENDED:
             self.loaded["unsuspended"].append(room.room_id)
-            return SCHEDULE_ACTIVE
-        return state
 
     def _warms(self, room: Room, target: float) -> bool:
         """A target above the room temperature turns an off room on."""
         return not room.hvac_on and room.current is not None and target > room.current
 
-    async def async_request_target(self, room: Room, target: float) -> None:
+    async def async_request_target(self, room: Room, target: float, turn_on: bool = True) -> None:
         """A target set by hand: a timed change with scheduling off, else an override until the next change."""
-        if self._check_can_change(room) == SCHEDULE_OFF:
-            await self.async_manual_change(
-                room, target=target, preset=None, hvac_on=True if self._warms(room, target) else None
-            )
+        state = self._check_can_change(room)
+        warms = turn_on and self._warms(room, target)
+        if state == SCHEDULE_OFF:
+            await self.async_manual_change(room, target=target, preset=None, hvac_on=True if warms else None)
             return
-        if self._warms(room, target):
+        self._unsuspend(room)
+        if warms:
             room.hvac_on = True
         await self._async_set_override(room, target, None)
 
@@ -607,6 +609,7 @@ class Scheduler:
         state = self._check_can_change(room)
         if preset is not None and preset != PRESET_OFF and preset not in self.preset_ids():
             raise _refuse("unknown_preset", preset=preset)
+        self._unsuspend(room)
         if state == SCHEDULE_OFF:
             if preset is None:
                 self.controller.set_room_state(room.room_id, preset=None)
@@ -662,6 +665,7 @@ class Scheduler:
                 raise _refuse("unknown_preset", preset=preset)
             target = self.preset_temp(room, preset)
         assert target is not None  # one of target and preset is set (checked above)
+        self._unsuspend(room)
         target = float(target)
         warms = self._warms(room, target)
         if state == SCHEDULE_OFF:

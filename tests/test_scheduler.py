@@ -747,3 +747,12 @@ async def test_a_stopped_scheduler_arms_nothing(hass: HomeAssistant, house) -> N
     scheduler.apply()  # what the heat-up loader does when it finishes late
     scheduler._arm(dt_util.utcnow())
     assert scheduler._timer is None
+
+
+async def test_refused_change_leaves_the_room_suspended(hass: HomeAssistant, house) -> None:
+    await _schedule(hass, "climate.living", one_block_week("warm"))
+    await hass.services.async_call(DOMAIN, "suspend_schedules", {}, blocking=True)
+    await hass.async_block_till_done()
+    with pytest.raises(ServiceValidationError):
+        await _call(hass, "set_override", "climate.living", domain=DOMAIN, preset="nope")
+    assert _room(hass, "living")["schedule_state"] == "suspended"

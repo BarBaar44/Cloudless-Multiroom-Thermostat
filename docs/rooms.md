@@ -121,7 +121,7 @@ The room's `external_sensor_ignored` attribute is `true` while one of its select
 When every radiator has a TRV, nothing guarantees water a way through while the boiler heats: if all TRVs close, it fires into a closed circuit. A bypass valve or a radiator without a TRV solves that in the pipes. **Always open (bypass)** solves it in the integration, so the room keeps its TRV:
 
 - its TRVs get their highest target at all times, whatever the room does: off, away, a window, a pause, its schedule; turning the knob doesn't change that;
-- on a Sonoff TRVZB the valve is also fixed open: the integration finds the TRV's **valve opening degree** and **valve closing degree** numbers on its device and holds them at 100 and 0, so it stays open even when its own sensor reads warm (#209). Turning the option off doesn't put them back: set the closing degree to 100 yourself;
+- on a Sonoff TRVZB the valve is also fixed open: the integration finds the TRV's **valve opening degree** and **valve closing degree** numbers on its device and holds them at 100 and 0, so it stays open even when its own sensor reads warm (#209). Turning the option off (or taking the TRV out of the room) puts back what they were before. A sleeping TRV gets it when it wakes up, and a value you changed yourself in the meantime is left alone. Removing the whole heating system doesn't put them back: then set the closing degree to 100 yourself;
 - the room never drives the heat source. It heats along whenever another room does;
 - it counts as an open path for [closed valves](how-it-works.md#closed-valves);
 - its **Why this target** says `bypass`, and the card shows *Bypass · always open*.

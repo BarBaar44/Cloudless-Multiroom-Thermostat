@@ -11,7 +11,12 @@ from datetime import timedelta
 from types import EllipsisType
 from typing import TYPE_CHECKING, Any
 
-from homeassistant.components.climate.const import ATTR_MAX_TEMP, ATTR_MIN_TEMP, SERVICE_SET_TEMPERATURE
+from homeassistant.components.climate.const import (
+    ATTR_MAX_TEMP,
+    ATTR_MIN_TEMP,
+    ATTR_TARGET_TEMP_STEP,
+    SERVICE_SET_TEMPERATURE,
+)
 from homeassistant.components.climate.const import DOMAIN as CLIMATE_DOMAIN
 from homeassistant.const import ATTR_ENTITY_ID, ATTR_TEMPERATURE, STATE_ON
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
@@ -65,7 +70,7 @@ from .control.trvs import TrvControl
 from .control.valves import ValveControl
 from .exercise import ValveExercise
 from .features import FEATURE_PRESENCE, feature_on
-from .logic import ExcessPlan, RoomDemand, Winner, select_winner, switch_should_run
+from .logic import ExcessPlan, RoomDemand, Winner, round_to_step, select_winner, switch_should_run
 from .missing import CHECK_EVERY, update_repairs
 from .room_store import RoomStore
 from .util import BAD_STATES, guard, to_float, within
@@ -438,8 +443,9 @@ class HeatingController:
         heat source are still written (design rule 1).
         """
         demands = self._room_demands()
-        self.winner = select_winner(demands, self.off_temp, self.winner.current)
-        demands = self._apply_excess(demands)
+        previous = self.winner.room_id
+        self.winner = select_winner(demands, self.off_temp, self.winner.current, previous)
+        demands = self._apply_excess(demands, previous)
         closed = False
         with guard("The closed valve check"):
             closed = self.valves.all_closed(demands)
@@ -485,7 +491,7 @@ class HeatingController:
                 )
         return demands
 
-    def _apply_excess(self, demands: list[RoomDemand]) -> list[RoomDemand]:
+    def _apply_excess(self, demands: list[RoomDemand], previous: str | None) -> list[RoomDemand]:
         """Excess heat (#344): who takes it, or the small winner that waits."""
         excess = ExcessPlan()
         with guard("Excess heat"):
@@ -495,7 +501,7 @@ class HeatingController:
         if excess.waiting:
             # A small room alone would make the boiler fire below its minimum: it waits (#344)
             demands = [replace(d, heating=False) if d.room_id == self.winner.room_id else d for d in demands]
-            self.winner = select_winner(demands, self.off_temp, self.winner.current)
+            self.winner = select_winner(demands, self.off_temp, self.winner.current, previous)
         return demands
 
     def _source_demands(self, demands: list[RoomDemand]) -> tuple[list[RoomDemand], float]:
@@ -568,7 +574,12 @@ class HeatingController:
             return
         # An off temperature below the source's minimum would be refused and it would heat on (#550)
         low, high = state.attributes.get(ATTR_MIN_TEMP), state.attributes.get(ATTR_MAX_TEMP)
-        desired = round(within(self.winner.target - cut, low, high), 1)
+        # On the source's own step, else a target it rounds never matches and is sent again and again
+        target = self.winner.target - cut
+        step = to_float(state.attributes.get(ATTR_TARGET_TEMP_STEP))
+        if step:
+            target = round_to_step(target, step)
+        desired = round(within(target, low, high), 1)
         current = to_float(state.attributes.get(ATTR_TEMPERATURE))
         if not force and current is not None and round(current, 1) == desired:
             return

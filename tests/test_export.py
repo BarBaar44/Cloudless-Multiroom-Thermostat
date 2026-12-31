@@ -36,6 +36,7 @@ def _seed(runner, room_id: str, other_id: str) -> None:
                 "area": "Living",
                 "target": 20.0,
                 "valid": True,
+                "people_avg": 1.5,
                 "cost": 1.12,
                 "gas_price": 1.4,
             },
@@ -53,13 +54,15 @@ def _seed(runner, room_id: str, other_id: str) -> None:
                         "room": 18.0,
                         "target": 20.0,
                         "people": 2,
+                        "people_avg": 2.0,
                         "ch_active": True,
                         "rooms": {room_id: [18.0, 20.0], other_id: [17.0, 15.0]},
                     }
                 ],
             },
         )
-    store.append_episode(runner.f_gas_days, {"date": today.isoformat(), "gas": 3.1, "cost": 4.0})
+    store.append_episode(runner.f_nights, {"start": f"{today.isoformat()}T22:00:00+01:00", "people_evening": 2.0})
+    store.append_episode(runner.f_gas_days, {"date": today.isoformat(), "gas": 3.1, "cost": 4.0, "away": False})
 
 
 async def test_export_is_scrubbed(hass: HomeAssistant) -> None:
@@ -89,7 +92,8 @@ async def test_export_is_scrubbed(hass: HomeAssistant) -> None:
     # No room name, room id, entity ID, entry, price or presence ends up in it
     for secret in ('"Living"', '"Office"', living, office, entry.entry_id, "sensor.", "climate.", "number."):
         assert secret not in text
-    for key in ("cost", "gas_price", "people", "area"):
+    assert len(data["nights"]) == 1
+    for key in ("cost", "gas_price", "people", "people_avg", "people_evening", "away", "area"):
         assert f'"{key}"' not in text
     first = data["warm_ups"][0]
     assert first["room_id"] == "room_1"

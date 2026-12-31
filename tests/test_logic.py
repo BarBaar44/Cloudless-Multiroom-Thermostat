@@ -1,5 +1,7 @@
 """Pure logic tests (winner selection, switch hysteresis, TRV targets)."""
 
+import pytest
+
 from custom_components.cloudless_multiroom_thermostat.logic import (
     RoomDemand,
     remote_option,
@@ -183,3 +185,33 @@ def test_remote_option_skips_lost_and_fallback_states():
     assert remote_option(["local", "remote", "remote_lost"]) == "remote"
     assert remote_option(["local", "remote", "remote_fallback"]) == "remote"
     assert remote_option(["local", "remote", "external_offline"]) == "remote"
+
+
+# The winner keeps its place between two equally cold rooms (#561)
+
+
+@pytest.mark.parametrize(("other", "winner"), [(18.9, "a"), (18.8, "b"), (18.0, "b")])
+def test_winner_keeps_its_place_until_another_is_clearly_colder(other: float, winner: str) -> None:
+    rooms = [room("a", target=20, current=19), room("b", target=20, current=other)]
+    w = select_winner(rooms, 10, None, "a")
+    assert w.room_id == winner
+    assert w.delta == round(20 - (19 if winner == "a" else other), 1)
+
+
+def test_winner_keeps_its_place_on_a_tie_wherever_it_is_listed() -> None:
+    rooms = [room("a", target=20, current=19), room("b", target=20, current=19)]
+    assert select_winner(rooms, 10, None, "b").room_id == "b"
+
+
+@pytest.mark.parametrize(
+    "previous",
+    [
+        room("p", target=20, current=20),
+        room("p", heating=False, target=20, current=19),
+        room("p", target=20, current=None),
+        RoomDemand("p", "P", True, 20.0, 19.0, drives=False),
+    ],
+)
+def test_a_previous_winner_without_demand_loses_its_place(previous: RoomDemand) -> None:
+    rooms = [previous, room("a", target=20, current=19.9)]
+    assert select_winner(rooms, 10, None, "p").room_id == "a"

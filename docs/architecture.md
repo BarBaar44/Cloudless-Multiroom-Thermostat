@@ -108,7 +108,7 @@ The controller writes the heat source directly; there is no adapter class per ty
 
 **`shadow.py`** and **`shadow_core.py`** run the full logic next to your current heating, record what would have been written and compare, so you can judge the integration before it touches anything.
 
-**`diagnostics.py`** is the settings and live state in one download. It holds no secrets, and only the sizes of the learning files.
+**`diagnostics.py`** is the settings and live state in one download. The presence and people-at-home entities and whether someone is home are redacted, and of the learning files only the sizes are in it.
 
 ## Learning (`learning/`)
 
@@ -141,7 +141,7 @@ The card holds no heating logic. It changes rooms through their climate entities
 |---|---|---|---|
 | Settings and rooms | the config entry | 1.2, migrated on load | a newer major version is refused |
 | Schedules, presets, overrides | `.storage/cloudless_multiroom_thermostat.schedule.<entry>` | 1; backup before each migration | left untouched, scheduling stops, rooms hold the temperature without schedule |
-| Each room's on/off, target, preset and pause | `.storage/cloudless_multiroom_thermostat.<entry>.rooms`, read when Home Assistant's restore data has nothing | 1 | left untouched |
+| Each room's on/off, target, preset and pause; a bypass TRVZB's valve position from before | `.storage/cloudless_multiroom_thermostat.<entry>.rooms`, read when Home Assistant's restore data has nothing | 1 | left untouched |
 | Valve exercise, shadow report | their own stores in `.storage/` | see `exercise.py`, `shadow.py` | |
 | Learning records | `cloudless_multiroom_thermostat/<entry>/*.jsonl` | per record: warm-ups 3 (4 with flow control), heating curve 2, others 1 | a broken line is skipped |
 | Learning state | `*.json` in the same folder | | moved aside as `.corrupt-<time>`, the feature starts over |

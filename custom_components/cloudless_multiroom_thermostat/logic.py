@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
+# How much further below target another room must be to take over from the winner (#561)
+WINNER_MARGIN = 0.2
+
 
 @dataclass(frozen=True)
 class RoomDemand:
@@ -28,7 +31,9 @@ class Winner:
     delta: float
 
 
-def select_winner(rooms: list[RoomDemand], off_temp: float, fallback_current: float | None) -> Winner:
+def select_winner(
+    rooms: list[RoomDemand], off_temp: float, fallback_current: float | None, previous: str | None = None
+) -> Winner:
     """Pick the room that drives the heat source.
 
     Rule 1+2: among heating rooms, the largest positive demand (target minus current).
@@ -36,6 +41,8 @@ def select_winner(rooms: list[RoomDemand], off_temp: float, fallback_current: fl
     (a room exactly at target counts too, so the current is never left empty).
     Rule 0: no genuine demand means "Off" with the off temperature.
     Rooms that don't drive the heat source never count.
+    The previous winner keeps its place while it has demand, until another room
+    is WINNER_MARGIN further below its target.
     """
     best_delta = -999.0
     best_dev = 0.0
@@ -49,11 +56,28 @@ def select_winner(rooms: list[RoomDemand], off_temp: float, fallback_current: fl
         if (delta > 0 and delta > best_delta) or (best_delta <= 0 and (best is None or dev > best_dev)):
             best_delta, best_dev, best = delta, dev, room
 
+    if best is not None and best_delta > 0:
+        best, best_delta = _keep_previous(rooms, previous, best, best_delta)
     if best is None:
         return Winner(None, "Off", off_temp, fallback_current, 0.0)
     if best_delta <= 0 or best.target is None:  # target is never None here (skipped above)
         return Winner(None, "Off", off_temp, best.current, best_delta)
     return Winner(best.room_id, best.name, best.target, best.current, best_delta)
+
+
+def _keep_previous(
+    rooms: list[RoomDemand], previous: str | None, best: RoomDemand, best_delta: float
+) -> tuple[RoomDemand, float]:
+    """The previous winner instead of the best room, when the two are nearly as cold."""
+    for room in rooms:
+        if room.room_id != previous or not room.heating or not room.drives:
+            continue
+        if room.target is None or room.current is None:
+            continue
+        delta = round(room.target - room.current, 1)
+        if delta > 0 and round(best_delta - delta, 1) < WINNER_MARGIN:
+            return room, delta
+    return best, best_delta
 
 
 def switch_should_run(rooms: list[RoomDemand], currently_on: bool, hysteresis: float) -> bool:

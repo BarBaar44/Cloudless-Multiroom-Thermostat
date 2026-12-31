@@ -185,8 +185,8 @@ def _trv(hass: HomeAssistant, entity_id: str, temperature: float) -> None:
 
 async def test_knob_on_the_trv_is_a_change_by_hand(hass: HomeAssistant, setup) -> None:
     _, calls = setup
-    await _heat(hass, "climate.office")  # 18, not the winner of the two below
-    await _heat(hass, "climate.living")
+    await _heat(hass, "climate.living")  # leads first, so it keeps its place on a tie (#561)
+    await _heat(hass, "climate.office")  # 18, not the winner of the two
     _trv(hass, "climate.trv_office", 18.0)
     await _tick(hass)
     calls.clear()

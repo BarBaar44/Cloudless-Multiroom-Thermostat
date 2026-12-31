@@ -69,7 +69,7 @@ Each cause has its own repair. It is an error when something needed to heat is i
 
 ## Download diagnostics
 
-**Settings → Devices & services → Cloudless Multiroom Thermostat → ⋮ → Download diagnostics** saves one file with the heating system's settings, every room's state (target, role, pause, schedule state, change by hand), the winner, the schedule file and the size of each learning file. Attach it to an [issue](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues): it answers most questions at once. It holds entity ids, room names and temperatures, nothing secret; the learning records themselves are not in it.
+**Settings → Devices & services → Cloudless Multiroom Thermostat → ⋮ → Download diagnostics** saves one file with the heating system's settings, every room's state (target, role, pause, schedule state, change by hand), the winner, the schedule file and the size of each learning file. Attach it to an [issue](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues): it answers most questions at once. It holds no passwords, but it does hold entity ids, room names, temperatures and your week schedules, so look through it before you attach it to a public issue. The names of your presence and people-at-home entities and whether someone is home are hidden (`**REDACTED**`). Room targets, the week schedules and guest mode are in it, and those can still suggest when you are usually home or away. The learning records themselves are not in it.
 
 ## Finding the cause
 
