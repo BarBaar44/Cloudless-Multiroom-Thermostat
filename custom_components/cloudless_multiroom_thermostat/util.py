@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime
 from typing import Any
 
@@ -13,6 +15,26 @@ from homeassistant.util import dt as dt_util
 from .logic import clamp, round_to_step
 
 BAD_STATES = (None, STATE_UNAVAILABLE, STATE_UNKNOWN, "")
+
+
+_LOGGER = logging.getLogger(__name__)
+
+
+class Guard:
+    """What happened inside `guard`."""
+
+    failed = False
+
+
+@contextmanager
+def guard(what: str) -> Iterator[Guard]:
+    """Design rule 1: an error in one part is logged and the rest carries on without it."""
+    result = Guard()
+    try:
+        yield result
+    except Exception:
+        result.failed = True
+        _LOGGER.exception("%s failed; the rest carries on without it", what)
 
 
 def parse_dt(value: str) -> datetime:

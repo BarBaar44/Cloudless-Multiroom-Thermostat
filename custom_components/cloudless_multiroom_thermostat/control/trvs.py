@@ -36,7 +36,7 @@ from ..const import (
 )
 from ..logic import clamp, round_to_step, trv_target
 from ..trv_check import CLAMPED, PERSON, TrvChecks
-from ..util import BAD_STATES, to_float
+from ..util import BAD_STATES, guard, to_float
 from ..valves import POSITION_ATTRS
 
 if TYPE_CHECKING:
@@ -101,11 +101,16 @@ class TrvControl:
     async def sync_rooms(self, force: bool) -> None:
         """Bring every TRV in line with what its room needs now."""
         for room in self.ctl.rooms.values():
-            target = self.ctl.effective_target(room)
-            if room.room_id in self.ctl.excess.takers:
-                target = max(target, room.warm_temp)  # the valves open for the boiler's excess heat
-            buffered = self.ctl.holds_buffer(room.room_id)
-            for trv in room.config.get(CONF_TRVS) or []:
+            with guard(f"The TRVs of {room.name}"):
+                await self._sync_room(room, force)
+
+    async def _sync_room(self, room: Room, force: bool) -> None:
+        target = self.ctl.effective_target(room)
+        if room.room_id in self.ctl.excess.takers:
+            target = max(target, room.warm_temp)  # the valves open for the boiler's excess heat
+        buffered = self.ctl.holds_buffer(room.room_id)
+        for trv in room.config.get(CONF_TRVS) or []:
+            with guard(f"TRV {trv}"):
                 if room.bypass:
                     await self.hold_bypass(trv, force)
                 elif self.ctl.exercise.room_id == room.room_id:
