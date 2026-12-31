@@ -16,7 +16,7 @@ What every change should hold to. A new feature says in its issue which rules it
 | 4. **The card shows and changes; the integration stores, checks and decides.** | `overview-card.test.js` (the card has no valve rule of its own) | No general check for new features. |
 | 5. **Nothing new touches your boiler until you switch it on**, and you can try it first. | `test_flow.py`, `test_exercise.py`, `test_learning.py` (off by default), `test_shadow.py` (shadow mode writes nothing), `test_autotune.py` (a change that does not help is reverted) | No general check for new features. Stopping heat into closed valves is on by default, as a protection. |
 | 6. **Work it out before asking**: find it, calculate it or learn it. Ask only what cannot be worked out, show what was chosen, and let the user correct it. | not checked | Setup still asks for things that could be found. |
-| 7. **Your data stays home and survives updates.** Nothing is sent, and what cannot be read is never overwritten. | `test_export.py`, `test_schedule_store.py`, `test_privacy.py` (nothing is sent; reads the source, so it catches the usual ways, not every one) | |
+| 7. **Your data stays home and survives updates.** Nothing is sent, and what cannot be read is never overwritten. | `test_export.py`, `test_schedule_store.py`, `test_store.py`, `test_privacy.py` (nothing is sent; reads the source, so it catches the usual ways, not every one) | |
 | 8. **Everything on screen can say why.** | `test_decision.py` (every reason for a room's target) | Only room targets have a full "why". |
 
 ## Overview
@@ -143,8 +143,8 @@ The card holds no heating logic. It changes rooms through their climate entities
 | Schedules, presets, overrides | `.storage/cloudless_multiroom_thermostat.schedule.<entry>` | 1; backup before each migration | left untouched, scheduling stops, rooms hold the temperature without schedule |
 | Each room's on/off, target, preset and pause | `.storage/cloudless_multiroom_thermostat.<entry>.rooms`, read when Home Assistant's restore data has nothing | 1 | left untouched |
 | Valve exercise, shadow report | their own stores in `.storage/` | see `exercise.py`, `shadow.py` | |
-| Learning records | `cloudless_multiroom_thermostat/<entry>/*.jsonl` | per record: warm-ups 3 (4 with flow control), heating curve 2, others 1 | a broken line is skipped |
-| Learning state | `*.json` in the same folder | | moved aside as `.corrupt-<time>`, the feature starts over |
+| Learning records | `cloudless_multiroom_thermostat/<entry>/*.jsonl` | per record: warm-ups 3 (4 with flow control), heating curve 2, others 1 | a broken line is skipped on its own, with a warning in the log |
+| Learning state | `*.json` in the same folder | | wrong content: moved aside as `.corrupt-<time>`, the feature starts over. A read error: left where it is, tried again later |
 | Minute samples | `samples/<month>/*.json.gz` in the same folder | | that warm-up has no samples |
 
 Learning records are only appended (a one-time recalculation after an update replaces a file atomically), and state is written to a temporary file first, so a crash loses at most the line being written. Warm-ups of different schema versions are never compared, because they were measured differently.

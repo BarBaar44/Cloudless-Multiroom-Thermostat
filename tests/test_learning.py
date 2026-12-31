@@ -1402,7 +1402,7 @@ def test_report_lines_show_a_dash_for_missing_values() -> None:
 def test_read_episodes_reads_the_whole_history(tmp_path) -> None:
     from custom_components.cloudless_multiroom_thermostat.learning import store
 
-    path = str(tmp_path / "episodes.jsonl")
+    path = str(tmp_path / "records.jsonl")
     for i in range(450):  # more than a year of nights, more than the old cap of 200
         store.append_episode(path, {"n": i})
     assert [e["n"] for e in store.read_episodes(path)] == list(range(450))
@@ -2456,3 +2456,76 @@ async def test_concurrent_model_updates_write_each_record_once(hass: HomeAssista
             runner._async_extra(runner._update_heatup, "the heat-up model"),
         )
     assert [r["start"] for r in store.read_episodes(runner.f_heatup)] == [start]
+
+
+async def test_failed_record_write_keeps_the_warm_up(hass: HomeAssistant, caplog) -> None:
+    entry = await _setup(hass, {**EXP, "learn_room": None})
+    runner = await _start_episode(hass, entry, 10)
+    with patch.object(store, "append_episode", side_effect=OSError("disk full")):
+        await runner._async_finish([])
+    assert "will try again" in caplog.text
+    assert _read_json(runner.f_episode_state)["episode"]["samples"]
+    assert store.read_episodes(runner.f_episodes) == []
+    await runner.async_stop()  # the disk works again
+    assert len(store.read_episodes(runner.f_episodes)) == 1
+
+
+async def test_recorded_warm_up_is_not_picked_up_again(hass: HomeAssistant) -> None:
+    """A crash after the record was written, before the saved progress was cleared."""
+    entry = await _setup(hass, {**EXP, "learn_room": None})
+    runner = await _start_episode(hass, entry, 10)
+    saved = _read_json(runner.f_episode_state)
+    await runner._async_finish([])
+    assert _read_json(runner.f_episode_state) == {}
+    store.write_state(runner.f_episode_state, saved)
+    await runner._async_resume_episode()
+    assert runner._episode is None
+    assert _read_json(runner.f_episode_state) == {}
+
+
+async def test_recorded_night_is_not_picked_up_again(hass: HomeAssistant) -> None:
+    entry = await _setup(hass, EXP)
+    runner = entry.runtime_data.learning
+    night = {"samples": [runner._night_sample()], "gas_start": None, "room_id": _living_id(entry)}
+    store.append_episode(runner.f_nights, {"start": night["samples"][0]["t"]})
+    store.write_state(runner.f_night_state, {"night": night})
+    await runner._async_resume_night()
+    assert runner._night is None
+    assert _read_json(runner.f_night_state)["night"] is None
+
+
+@pytest.mark.parametrize("episode", [{"samples": []}, {"samples": [{"t": "x"}]}, "text"])
+async def test_odd_saved_progress_is_moved_aside(hass: HomeAssistant, episode) -> None:
+    entry = await _setup(hass, EXP)
+    runner = entry.runtime_data.learning
+    store.write_state(runner.f_episode_state, {"episode": episode})
+    await runner._async_resume_episode()
+    store.write_state(runner.f_night_state, {"night": episode})
+    await runner._async_resume_night()
+    assert runner._episode is None
+    assert runner._night is None
+    assert not os.path.exists(runner.f_episode_state)
+    assert not os.path.exists(runner.f_night_state)
+
+
+async def test_read_error_leaves_the_curve_state_alone(hass: HomeAssistant, caplog) -> None:
+    entry = await _setup(hass, EXP)
+    runner = entry.runtime_data.learning
+    store.write_state(runner.f_curve_state, {"before": 55.0})
+    with patch.object(store, "read_state", side_effect=OSError("busy")):
+        await runner._async_load_curve_state()
+        await runner._async_curve_tick()
+        await runner._async_curve_missed({"outdoor_band": "cold"})
+    assert "the heating curve waits" in caplog.text
+    assert _read_json(runner.f_curve_state) == {"before": 55.0}
+    await runner._async_load_curve_state()
+    assert runner._curve_state == {"before": 55.0}
+
+
+async def test_read_errors_do_not_stop_learning_from_starting(hass: HomeAssistant, caplog) -> None:
+    with patch.object(store, "read_state", side_effect=OSError("busy")):
+        entry = await _setup(hass, EXP)
+        await entry.runtime_data.learning._async_on_started(hass)
+    assert "Learning features failed to start" not in caplog.text
+    assert "Could not pick up the warm-up in progress" in caplog.text
+    assert "Could not pick up the night in progress" in caplog.text

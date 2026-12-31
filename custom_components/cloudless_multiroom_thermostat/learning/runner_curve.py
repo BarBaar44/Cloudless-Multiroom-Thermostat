@@ -46,9 +46,17 @@ class CurveMixin:
         except Exception:
             _LOGGER.warning("Could not read the learned heating curve", exc_info=True)
 
+    _curve_state_unread: bool
+
     async def _async_load_curve_state(self: LearningRunner) -> None:
         """The limit from before the curve, the one it wrote last and the missed warm-ups (#563)."""
-        self._curve_state = await self._io(store.read_state, self.f_curve_state)
+        try:
+            self._curve_state = await self._io(store.read_state, self.f_curve_state)
+        except OSError:
+            _LOGGER.warning("Could not read %s; the heating curve waits", self.f_curve_state, exc_info=True)
+            self._curve_state_unread = True
+        else:
+            self._curve_state_unread = False
 
     async def _async_save_curve_state(self: LearningRunner, state: dict[str, Any]) -> None:
         self._curve_state = state
@@ -82,7 +90,7 @@ class CurveMixin:
     async def _async_curve_missed(self: LearningRunner, record: Episode) -> None:
         """A warm-up that fell short: don't trust a limit that low for a while."""
         limit = curve_apply.missed_limit(record)
-        if not self._curve_on() or limit is None:
+        if not self._curve_on() or limit is None or self._curve_state_unread:
             return
         missed = dict(self._curve_state.get("missed") or {})
         missed[record["outdoor_band"]] = {"limit": limit, "at": dt_util.utcnow().timestamp()}
@@ -90,6 +98,10 @@ class CurveMixin:
 
     async def _async_curve_tick(self: LearningRunner, now: datetime | None = None) -> None:
         """Once a minute: sample the outdoor temperature and set the flow limit for its band."""
+        if self._curve_state_unread:
+            await self._async_load_curve_state()
+            if self._curve_state_unread:
+                return
         if not self._curve_on():
             await self._async_curve_off()
             return
