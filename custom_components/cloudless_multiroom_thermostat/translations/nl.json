@@ -1100,6 +1100,14 @@
       "title": "Schema's van {system} kunnen niet worden gebruikt",
       "description": "{reason}. Elke ruimte houdt de temperatuur vast zonder schema, en het schema-bestand blijft zoals het is. Zet een back-up terug of installeer de versie waarmee het is aangemaakt."
     },
+    "heat_source_off": {
+      "title": "De thermostaat van {system} staat uit",
+      "description": "{entity} staat uit, dus de ruimtes vragen warmte en de CV krijgt niets. Hij wordt niet voor je aangezet: dat kan met opzet zijn. Zet hem op verwarmen om weer te verwarmen. De reparatie verdwijnt zodra hij aan staat."
+    },
+    "flow_mode_off": {
+      "title": "De thermostaat van {system} staat niet in aanvoertemperatuur-modus",
+      "description": "{entity} staat uit, dus de thermostaat negeert de gewenste aanvoertemperatuur en verwarmt met zijn eigen instellingen. Zet de schakelaar aan, of zet Aanvoertemperatuur vanuit de integratie (PID per ruimte) uit in de systeeminstellingen. De reparatie verdwijnt zodra de schakelaar aan staat."
+    },
     "remote_control_off": {
       "title": "De thermostaat van {system} negeert de temperatuur van de ruimte",
       "description": "{entity} staat uit, dus de thermostaat regelt op zijn eigen sensor en de Temperatuur winnende ruimte die hij krijgt wordt genegeerd. Zet hem op een type afstandsbediening dat je thermostaat ondersteunt (zie EMS-ESP in Eisen aan de thermostaat, docs/thermostat.md)."

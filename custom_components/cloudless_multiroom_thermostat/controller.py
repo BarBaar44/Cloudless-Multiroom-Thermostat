@@ -59,6 +59,7 @@ from .control.inputs import Inputs
 from .control.pumps import PumpControl
 from .control.remote_temp import RemoteTemperature
 from .control.room import Room
+from .control.source import HeatSource
 from .control.switches import Switches, async_release_left_switches
 from .control.trvs import TrvControl
 from .control.valves import ValveControl
@@ -128,6 +129,7 @@ class HeatingController:
         self.switches = Switches(self)
         self.excess_heat = ExcessHeat(self)
         self.remote = RemoteTemperature(self)
+        self.source = HeatSource(self)
         self._debouncer = Debouncer(
             hass,
             _LOGGER,
@@ -336,7 +338,7 @@ class HeatingController:
         self.inputs.check_all()
         if self.flow.enabled:
             with guard("Switching on the flow"):
-                await self.flow.async_mode(True)
+                await self.source.async_flow_mode_on()
         with guard("The remote temperature repair"):
             self.remote.update_repair()
         self._check_missing()
@@ -461,6 +463,8 @@ class HeatingController:
                 await self.flow.async_send(force)
         with guard("The TRV repair"):
             self.trvs.update_repair()
+        with guard("The thermostat repairs"):
+            self.source.update_repairs()
         with guard("The remote temperature"):
             self.remote.sync(force)
         self._notify()
@@ -525,6 +529,8 @@ class HeatingController:
             self.flow.update(self._demands)
         with guard("Sending the flow"):
             await self.flow.async_send()
+        with guard("The thermostat repairs"):
+            self.source.update_repairs()
         if self.driving_room_id != driving:
             self.request_recompute()  # the TRVs and the closed-valve guard follow (#544)
         self._notify()
