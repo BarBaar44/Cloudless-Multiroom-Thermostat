@@ -20,6 +20,18 @@ from typing import Any
 
 _LOGGER = logging.getLogger(__name__)
 
+# The field every record in a file needs; the models stop on a record without it
+_RECORD_KEYS = {
+    "episodes.jsonl": "start",
+    "nights.jsonl": "start",
+    "heatup.jsonl": "start",
+    "hold.jsonl": "start",
+    "curve.jsonl": "start",
+    "gas_days.jsonl": "date",
+}
+# Unreadable lines already warned about, per file: these files are read every few minutes
+_bad_lines: dict[str, int] = {}
+
 
 def _ends_without_newline(path: str) -> bool:
     """True when path has content and its last byte is not a newline (a torn line)."""
@@ -46,37 +58,64 @@ def append_episode(path: str, episode: Mapping[str, object]) -> None:
         os.fsync(f.fileno())
 
 
+def _record(line: bytes, key: str | None) -> dict[str, Any] | None:
+    """The record on one line, or None when it can't be used."""
+    try:
+        record = json.loads(line.decode("utf-8"))
+    except ValueError:  # not UTF-8, not JSON, or torn by a crash
+        return None
+    if not isinstance(record, dict) or (key is not None and not isinstance(record.get(key), str)):
+        return None
+    return record
+
+
+def _split_lines(path: str) -> tuple[list[dict[str, Any]], list[bytes]]:
+    """The records in path, and the lines that can't be used (as they are)."""
+    key = _RECORD_KEYS.get(os.path.basename(path))
+    records: list[dict[str, Any]] = []
+    bad: list[bytes] = []
+    try:
+        with open(path, "rb") as f:
+            for line in f:
+                if not line.strip():
+                    continue
+                if (record := _record(line, key)) is None:
+                    bad.append(line.rstrip(b"\r\n"))
+                else:
+                    records.append(record)
+    except FileNotFoundError:
+        pass
+    return records, bad
+
+
 def read_episodes(path: str, last_n: int | None = None) -> list[Any]:
-    """All records in path, or the last last_n.
+    """All records in path, or the last last_n. Unusable lines are skipped one by one.
 
     The whole file is parsed either way, so there is no saving in a cap: a
     year of warm-ups is a few thousand lines (about 700 bytes each), parsed
     in tens of milliseconds, and the progress check needs that history.
     """
-    if not os.path.exists(path):
-        return []
-    episodes = []
-    with open(path, encoding="utf-8") as f:
-        for line in f:
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                episodes.append(json.loads(line))
-            except ValueError:
-                continue  # a torn last line after a crash
-    return episodes if last_n is None else episodes[-last_n:]
+    records, bad = _split_lines(path)
+    if len(bad) > _bad_lines.get(path, 0):
+        _LOGGER.warning("Skipping %d unreadable line(s) in %s", len(bad), path)
+    _bad_lines[path] = len(bad)
+    return records if last_n is None else records[-last_n:]
 
 
 def rewrite_episodes(path: str, episodes: list[Any]) -> None:
-    """Replace a .jsonl file with episodes, atomically (for a one-time recalculation after an update)."""
+    """Replace a .jsonl file with episodes, atomically (for a one-time recalculation after an update).
+
+    Lines that can't be read are kept, after the records.
+    """
     directory = os.path.dirname(path)
     os.makedirs(directory, exist_ok=True)
+    _records, bad = _split_lines(path)
     fd, tmp = tempfile.mkstemp(dir=directory, prefix=os.path.basename(path), suffix=".tmp")
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
+        with os.fdopen(fd, "wb") as f:
             for episode in episodes:
-                f.write(json.dumps(episode, sort_keys=True) + "\n")
+                f.write(json.dumps(episode, sort_keys=True).encode() + b"\n")
+            f.writelines(line + b"\n" for line in bad)
             f.flush()
             os.fsync(f.fileno())
         os.replace(tmp, path)
@@ -151,33 +190,39 @@ def write_state(path: str, state: dict[str, Any]) -> None:
 
 
 def read_state(path: str) -> dict[str, Any]:
-    """The state in path, or {} when it is missing or unreadable.
+    """The state in path, or {} when it is missing or its content is wrong.
 
-    An unreadable file (not JSON, or not an object) is moved aside to
-    <path>.corrupt-<time> so it can be looked at, and the feature starts over
-    instead of failing on every read.
+    A file with wrong content (not JSON, or not an object) is moved aside, so
+    the feature starts over instead of failing on every read. A file that
+    can't be read right now raises OSError and stays where it is: the caller
+    must not write over it.
     """
-    if not os.path.exists(path):
-        return {}
     try:
         with open(path, encoding="utf-8") as f:
             state = json.load(f)
-        if isinstance(state, dict):
-            return state
-        reason = f"holds a {type(state).__name__}, not an object"
-    except (OSError, ValueError) as err:
-        reason = str(err)
+    except FileNotFoundError:
+        return {}
+    except ValueError as err:
+        move_aside(path, str(err))
+        return {}
+    if isinstance(state, dict):
+        return state
+    move_aside(path, f"holds a {type(state).__name__}, not an object")
+    return {}
+
+
+def move_aside(path: str, reason: str) -> None:
+    """Rename a state file with wrong content to <path>.corrupt-<time>, so it can be looked at."""
     aside = f"{path}.corrupt-{time.strftime('%Y%m%d-%H%M%S')}"
     try:
         os.replace(path, aside)
     except OSError:
         aside = "(could not be moved aside)"
     _LOGGER.warning("Unreadable %s (%s), starting over; old file: %s", path, reason, aside)
-    return {}
 
 
 def moved_aside_since(directory: str, since: float) -> list[str]:
-    """Names of files read_state moved aside at or after since (epoch seconds)."""
+    """Names of files move_aside renamed at or after since (epoch seconds)."""
     names = []
     for path in sorted(glob.glob(os.path.join(directory, "*.corrupt-*"))):
         stamp = path.rsplit(".corrupt-", 1)[1]

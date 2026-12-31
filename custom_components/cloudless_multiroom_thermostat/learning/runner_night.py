@@ -23,7 +23,7 @@ from ..schedule import current_point, occurrences
 from ..util import parse_dt
 from . import night_core, store
 from .records import Night
-from .runner_common import _LOGGER, MIN_NIGHT_HOURS, _parse_time
+from .runner_common import _LOGGER, MIN_NIGHT_HOURS, _parse_time, check_progress
 
 if TYPE_CHECKING:
     from ..control.room import Room
@@ -72,6 +72,14 @@ class NightMixin:
         saved = (await self._io(store.read_state, self.f_night_state)).get("night")
         if not saved:
             return
+        try:
+            check_progress(saved, ("t", "room", "outdoor"))
+        except (AttributeError, KeyError, TypeError, ValueError) as err:
+            await self._io(store.move_aside, self.f_night_state, repr(err))
+            return
+        if await self._async_recorded(self.f_nights, saved):
+            await self._async_update_night_state(night=None)
+            return
         room = self.room
         if saved.get("room_id") not in (None, room.room_id if room else None):
             # Room to follow changed meanwhile: the samples would mix two rooms
@@ -99,12 +107,17 @@ class NightMixin:
         if n is None:
             return
         n["samples"].append(self._night_sample())
-        prediction = (await self._async_update_night_state(night=None)).get("prediction")
+        try:
+            prediction = (await self._io(store.read_state, self.f_night_state)).get("prediction")
+        except OSError:
+            _LOGGER.warning("Could not read the night's prediction", exc_info=True)
+            prediction = None
 
         samples = n["samples"]
         hours = (parse_dt(samples[-1]["t"]) - parse_dt(samples[0]["t"])).total_seconds() / 3600
         if hours < MIN_NIGHT_HOURS:
             _LOGGER.info("Heating pause of %.1f h from %s is not a night", hours, samples[0]["t"])
+            await self._async_save_night()
             return
         # Only compare with the prediction made for this night
         if prediction and not (samples[0]["t"][:10] <= prediction["made"] <= samples[-1]["t"]):
@@ -112,7 +125,10 @@ class NightMixin:
         record = night_core.analyse(samples, end_reason, prediction, n.get("gas_start"), self._float(CONF_LEARN_GAS))
         record["room_id"] = n.get("room_id")
         record["rooms"] = night_core.room_nights(samples)
-        await self._io(store.append_episode, self.f_nights, record)
+        # The record first, then the saved progress: a crash in between must not lose the night
+        if not await self._async_record(self.f_nights, record):
+            return
+        await self._async_save_night()  # clears it, or saves a new night that started meanwhile
         _LOGGER.info(
             "Night %s valid=%s tau_h=%s error=%s",
             record["start"],

@@ -83,3 +83,12 @@ def _value_at(states: list[Any], when: datetime) -> float | None:
         if number is not None:
             value = number
     return value
+
+
+def check_progress(progress: dict[str, Any], keys: tuple[str, ...]) -> None:
+    """Raise when a saved warm-up or night lacks what picking it up needs."""
+    samples = progress["samples"]
+    if not samples or any(key not in s for s in samples for key in keys):
+        raise ValueError("samples are missing or incomplete")
+    parse_dt(samples[0]["t"])
+    parse_dt(samples[-1]["t"])

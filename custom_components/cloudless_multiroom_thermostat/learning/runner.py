@@ -72,7 +72,7 @@ from ..flow import GAIN_STEPS
 from ..util import parse_dt
 from . import autotune, curve_core, gas_core, heatup_core, hold_core, night_core, store, tuner_core
 from .records import Episode
-from .runner_common import _LOGGER, EPISODE_MAX_GAP_MIN, EPISODE_SAVE_MIN, _num, signal_learning
+from .runner_common import _LOGGER, EPISODE_MAX_GAP_MIN, EPISODE_SAVE_MIN, _num, check_progress, signal_learning
 from .runner_curve import CurveMixin
 
 if TYPE_CHECKING:
@@ -167,6 +167,11 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
         self._heating_on: bool | None = None
         # Serialises read-modify-write of the night state file
         self._night_lock = asyncio.Lock()
+        # Finished records a failed write left behind, oldest first: tried again with the next one and on stop
+        self._unwritten: list[tuple[str, Any]] = []
+        self._write_lock = asyncio.Lock()
+        # curve_state.json could not be read: the curve waits, so it isn't written over
+        self._curve_state_unread = False
         # Serialises the live refresh (after a start, a warm-up, a night, at 21:00)
         self._live_lock = asyncio.Lock()
         # Serialises every model update (start, warm-up finish, live refresh): each appends what it has not seen
@@ -535,9 +540,16 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
 
     # ------------------------------------------------------------ lifecycle
     async def async_start(self) -> None:
-        await self._async_resume_episode()
+        # A file that can't be read right now stays as it is; the rest of the learning still starts
+        try:
+            await self._async_resume_episode()
+        except OSError:
+            _LOGGER.warning("Could not pick up the warm-up in progress", exc_info=True)
         await self._async_load_curve_state()
-        await self._async_publish_stored()
+        try:
+            await self._async_publish_stored()
+        except OSError:
+            _LOGGER.warning("Could not show the stored learning results", exc_info=True)
         self._unsubs.append(async_track_time_interval(self.hass, self._async_tick, timedelta(seconds=60)))
         self._unsubs.append(
             async_track_time_interval(self.hass, self._async_night_sample, timedelta(minutes=night_core.SAMPLE_MIN))
@@ -570,14 +582,19 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
             self._stop_unsub = None
         if self._episode is not None:
             await self._async_save_episode()
+        await self._async_write_unwritten()
 
     async def _async_on_stop(self, _event: Event) -> None:
         self._stop_unsub = None  # a fired once-listener must not be removed again
         if self._episode is not None:
             await self._async_save_episode()
+        await self._async_write_unwritten()
 
     async def _async_on_started(self, _hass: HomeAssistant) -> None:
-        await self._async_resume_night()
+        try:
+            await self._async_resume_night()
+        except OSError:
+            _LOGGER.warning("Could not pick up the night in progress", exc_info=True)
         self._heating_on = self._any_heating()
         self.hass.async_create_background_task(self._async_after_start(), f"{DOMAIN} live learning data")
         self.hass.async_create_background_task(self._async_refresh_curve(), f"{DOMAIN} heating curve")
@@ -614,6 +631,29 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
     def _set(self, key: str, value: Any, attrs: dict[str, Any]) -> None:
         self.values[key] = (value, attrs)
         async_dispatcher_send(self.hass, self.signal)
+
+    # ------------------------------------------------------------- records
+    async def _async_record(self, path: str, record: Any) -> bool:
+        """Add a finished record to its file; False when it could not be written (yet)."""
+        self._unwritten.append((path, record))
+        return await self._async_write_unwritten()
+
+    async def _async_write_unwritten(self) -> bool:
+        async with self._write_lock:
+            while self._unwritten:
+                path, record = self._unwritten[0]
+                try:
+                    await self._io(store.append_episode, path, record)
+                except OSError:
+                    _LOGGER.warning("Could not write %s; will try again", path, exc_info=True)
+                    return False
+                self._unwritten.pop(0)
+        return True
+
+    async def _async_recorded(self, path: str, progress: dict[str, Any]) -> bool:
+        """True when the saved warm-up or night already has its record (a restart before it was cleared)."""
+        start = progress["samples"][0]["t"]
+        return any(r["start"] == start for r in await self._io(store.read_episodes, path))
 
     # ------------------------------------------------------------- episodes
     async def _async_tick(self, _now: Any = None) -> None:
@@ -757,6 +797,16 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
         episode = saved.get("episode")
         if not episode:
             return
+        try:
+            check_progress(episode, ("t", "room", "target"))
+            if not {"reason", "reached", "room_id"} <= episode.keys():
+                raise ValueError("fields are missing")
+        except (AttributeError, KeyError, TypeError, ValueError) as err:
+            await self._io(store.move_aside, self.f_episode_state, repr(err))
+            return
+        if await self._async_recorded(self.f_episodes, episode):
+            await self._io(store.write_state, self.f_episode_state, {})
+            return
         last = episode["samples"][-1]
         gap = int((dt_util.now() - parse_dt(last["t"])).total_seconds() // 60)
         if gap > EPISODE_MAX_GAP_MIN:
@@ -774,7 +824,6 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
         if ep is None:
             return
         self._publish_warm_up()
-        await self._io(store.write_state, self.f_episode_state, {})
         params = self._params()
         record = tuner_core.analyse(
             ep["samples"],
@@ -796,8 +845,15 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
         record["gas_price"] = price
         gas = record.get("gas_used")
         record["cost"] = round(gas * price, 2) if price is not None and gas is not None else None
-        await self._io(store.append_episode, self.f_episodes, record)
         await self._async_keep_samples(record, ep)
+        # The record first, then the saved progress: a crash in between must not lose the warm-up
+        if not await self._async_record(self.f_episodes, record):
+            return
+        # A new warm-up may have started meanwhile: then save that one instead of clearing
+        if self._episode is None:
+            await self._io(store.write_state, self.f_episode_state, {})
+        else:
+            await self._async_save_episode()
         await self._async_extra(self._update_heatup, "the heat-up model")
         await self._async_extra(self._update_hold, "the hold profile")
         await self._async_extra(self._update_curve, "the heating curve")
