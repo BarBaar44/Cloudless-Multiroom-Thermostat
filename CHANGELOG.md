@@ -6,7 +6,7 @@
 
 Russian, and five more fixes from the code review: sun assist, renamed rooms, errors in optional parts, a heat source that is off and a smaller history.
 
-**Thank you, Alex!** We noticed Alex Kvazis (@kvazis) posted about the integration on [Instagram](https://www.instagram.com/p/Dhiq8HDlPZR/) and [YouTube](https://www.youtube.com/post/UgkxCRvRpXjw-8hlcC_ux6MeLWHhr67IQIl1). To thank him, we added Russian translations. As our Russian is very limited, we used machine translation. Improvements are very welcome, see [#608](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/608).
+**Thank you, Alex!** We noticed Alex Kvazis (@kvazis) posted about the integration on [Instagram](https://www.instagram.com/p/Dhiq8HDlPZR/) and [YouTube](https://www.youtube.com/post/UgkxCRvRpXjw-8hlcC_ux6MeLWHhr67IQIl1). To thank him, we added Russian translations. As our Russian is very limited, we used machine translation. Improvements are very welcome, see [#611](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/611).
 
 - **Russian** ([#608](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/608)). The integration's screens and the card follow Home Assistant when it is set to Russian. A text without a translation shows in English.
 - **Fix: a weather forecast that never answers no longer keeps a room cool** ([#556](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/556)). Sun assist gives up after 30 seconds and the room warms up as scheduled.

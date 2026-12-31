@@ -120,7 +120,7 @@ Easier to read, with a menu and search: **[the documentation website](https://ba
 
 ## Translations
 
-The integration speaks English, Dutch and Russian (machine translated, [improvements welcome](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/608)). Translations are done on [Hosted Weblate](https://hosted.weblate.org/engage/cloudless-multiroom-thermostat/), which keeps them in step with the code and checks them against a glossary; new languages are welcome there. See [Translating](https://barbaar44.github.io/Cloudless-Multiroom-Thermostat/translating/).
+The integration speaks English, Dutch and Russian (machine translated, [improvements welcome](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/611)). Translations are done on [Hosted Weblate](https://hosted.weblate.org/engage/cloudless-multiroom-thermostat/), which keeps them in step with the code and checks them against a glossary; new languages are welcome there. See [Translating](https://barbaar44.github.io/Cloudless-Multiroom-Thermostat/translating/).
 
 <a href="https://hosted.weblate.org/engage/cloudless-multiroom-thermostat/"><img src="https://hosted.weblate.org/widget/cloudless-multiroom-thermostat/multi-auto.svg" alt="Translation status"></a>
 
