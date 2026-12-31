@@ -632,9 +632,10 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
         Only top-ups: a warm-up starts too far below the target for the coast
         to matter. The stop is planned once, at the start of the top-up. It
         cuts in once the burner has run (or the room has risen) and the room
-        is within the stop of its target, and holds until the top-up ends:
-        the heat source then sees one lower target, and the start of the
-        reheat is never delayed.
+        is within the stop of its target, and holds until the coast is done:
+        the target is reached, or the room falls again short of it. The lower
+        target must not hold back the reheat, which also ends the top-up
+        (#617), so the start of the reheat is never delayed.
         """
         ep = self._episode
         was = self.early_stop_now
@@ -648,7 +649,9 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
                 self._early_stop_for = first["t"]
                 self._early_stop_plan = self._plan_early_stop(ep)
             plan = self._early_stop_plan
-            if plan is not None and was is None:
+            if ep["reached"] is not None or hold_core.coast_over(ep["samples"]):
+                self.early_stop_now = None
+            elif plan is not None and was is None:
                 ran = any(x.get("flame") for x in ep["samples"]) or (
                     last["room"] is not None and first["room"] is not None and last["room"] > first["room"]
                 )
