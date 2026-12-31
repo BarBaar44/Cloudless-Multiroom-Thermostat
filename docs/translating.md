@@ -1,10 +1,10 @@
 # Translating
 
-The integration's texts are in `custom_components/cloudless_multiroom_thermostat/translations/`: `en.json` is the source, every other file (today `nl.json`) is a translation with the same keys. Translations are done in [Weblate](https://hosted.weblate.org/), which shows the English next to the translation, suggests machine translations and checks every text against the glossary. Weblate sends its changes to this repository as a pull request.
+The integration's texts are in `custom_components/cloudless_multiroom_thermostat/translations/`: `en.json` is the source, every other file is a translation with the same keys. Translations are done in [Weblate](https://hosted.weblate.org/), which shows the English next to the translation, suggests machine translations and checks every text against the glossary. Weblate sends its changes to this repository as a pull request.
 
 ## Rules
 
-- **Every new English text gets its translation in the same pull request.** A missing key fails CI.
+- **Every new English text gets its Dutch translation in the same pull request.** A missing Dutch key fails CI. Other languages are filled in Weblate later; until then Home Assistant shows the English text. When you remove or rename a text, remove its old key from every language file.
 - **Placeholders stay as they are.** `{room}`, `{system}` and the like must appear in the translation exactly as in English. CI and Weblate both check this.
 - **Use the glossary.** The decided terms per language are in `glossary/<language>.tbx`. Weblate shows them beside each text and marks a text that does not follow them. A term marked forbidden fails CI.
 
@@ -27,7 +27,7 @@ To change a term, edit `glossary/nl.tbx` in a pull request (or the glossary in W
 
 `tests/test_translations.py` runs with the other tests, without Weblate:
 
-- the same keys as `en.json`, nothing missing and nothing left over;
+- no key that `en.json` lacks, in any language, and nothing missing in Dutch;
 - the same `{placeholders}` per text;
 - no empty texts;
 - no forbidden glossary term, as a whole word (`kamer` fails, `kamertemperatuur` passes).

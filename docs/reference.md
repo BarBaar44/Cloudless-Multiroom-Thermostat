@@ -9,7 +9,7 @@ Each room is a device with these entities.
 | Entity | What it is |
 |---|---|
 | `switch.<system>_someone_is_home_guest_mode` | Guest mode: on, the house counts as occupied whatever presence says. Attribute `until`. See [Away](away.md#guest-mode) |
-| `climate.<room>` | The room's virtual thermostat: Heat/Off, target, presets **Eco** and **Warm** (a target set by hand shows as **Manual**). Mode, preset and target survive a restart |
+| `climate.<room>` | The room's virtual thermostat: Heat/Off, target, presets **Eco** and **Warm** (a target set by hand shows as **Manual**). Mode, preset and target survive a restart, a new entity id, and being disabled for a while |
 | `binary_sensor.<room>_paused` | On while the room is set to heat but held off |
 | `binary_sensor.<room>_window` | Only with window sensors: open or closed after the open and close delays, as the heating sees it |
 | `sensor.<room>_why_this_target` | Diagnostic. Why the room has its target: the rule that won, as one of the reasons below |
