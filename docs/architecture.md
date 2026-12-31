@@ -108,7 +108,7 @@ The controller writes the heat source directly; there is no adapter class per ty
 
 **`shadow.py`** and **`shadow_core.py`** run the full logic next to your current heating, record what would have been written and compare, so you can judge the integration before it touches anything.
 
-**`diagnostics.py`** is the settings and live state in one download. It holds no secrets, and only the sizes of the learning files.
+**`diagnostics.py`** is the settings and live state in one download. The presence and people-at-home entities and whether someone is home are redacted, and of the learning files only the sizes are in it.
 
 ## Learning (`learning/`)
 
