@@ -231,9 +231,9 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin, AutotuneMixin)
         """The PID runs in the integration (Flow from the integration): advice is on its own gains (#297)."""
         return bool(self.ctl.flow.enabled)
 
-    def _params(self, room_id: str | None = None) -> dict[str, float | None]:
-        """The PID values the followed room (or room_id) runs on."""
-        if self._flow:
+    def _params(self, room_id: str | None = None, flow: bool | None = None) -> dict[str, float | None]:
+        """The PID values the followed room (or room_id) runs on; flow picks the PID, else the one running now."""
+        if self._flow if flow is None else flow:
             room = self.ctl.rooms.get(room_id or "") or self.room
             if room is None:
                 return {"kp": None, "ki": None, "kd": None}

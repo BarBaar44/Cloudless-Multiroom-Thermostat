@@ -342,7 +342,7 @@ Advice only comes when a warm-up misses a target, so values that are already goo
 - **Not better:** the old value is written back and Kp is probed one step down the same way. Neither direction better: the values are **confirmed optimal** for that band, flow limit and schema, and are not probed there again until they change.
 - **Safety:** a probe warm-up that misses a target ends the probe at once and writes the old value back. A probe without 5 warm-ups after 14 days is reverted too: unlike advice, nothing asked for it.
 - **Advice first:** advice always wins; a probe only starts when there is none. Changing Kp, Ki or Kd yourself ends a probe without a revert, as with advice.
-- **Abandoned probes are put back:** switching **Apply PID advice automatically** off, or following another room, writes the old value back. Switching all learning features off does not.
+- **Abandoned probes are put back:** switching **Apply PID advice automatically** or all learning features off, switching **Flow from the integration** on or off, or following another room writes the old value back, in the PID the probe was made in.
 
 A confirmed optimum counts towards [proven](#when-a-feature-is-proven) the same way as a change that helped.
 

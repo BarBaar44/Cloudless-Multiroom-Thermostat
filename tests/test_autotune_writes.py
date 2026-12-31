@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from unittest.mock import patch
+from unittest.mock import PropertyMock, patch
 
 import pytest
 from homeassistant.core import HomeAssistant
@@ -20,6 +20,8 @@ def _numbers(hass: HomeAssistant, ki: float) -> list[float]:
     written: list[float] = []
 
     async def set_value(call):
+        if call.data["entity_id"] != "number.ki":
+            return  # the TRVs use the same service
         written.append(call.data["value"])
         hass.states.async_set(call.data["entity_id"], str(call.data["value"]), {"step": 0.0001})
 
@@ -73,14 +75,14 @@ async def test_the_plan_is_saved_before_the_value_is_written(hass: HomeAssistant
     _numbers(hass, 0.003)
     seen = []
 
-    async def write(name, value, room_id=None):
+    async def write(name, value, room_id=None, flow=None):
         seen.append(_auto(runner))
         return True
 
     action = {"action": "apply", "param": "ki", "value": 0.0033, "old": 0.003, "why": "test"}
     state: dict = {}
     with patch.object(runner, "_async_write_param", write):
-        await runner._async_change(state, action, {"pending": _pending(runner), "log": []}, None, NOW)
+        await runner._async_change(state, action, {"pending": _pending(runner), "log": []}, None, NOW, False)
     assert seen[0]["write"]["value"] == 0.0033
     assert seen[0]["pending"]["param"] == "ki"
     assert "write" not in _auto(runner)
@@ -92,7 +94,7 @@ async def test_nothing_is_written_when_the_plan_cannot_be_saved(hass: HomeAssist
     action = {"action": "apply", "param": "ki", "value": 0.0033, "old": 0.003, "why": "test"}
     state: dict = {}
     with patch.object(store, "write_state", side_effect=OSError("full")):
-        await runner._async_change(state, action, {"pending": _pending(runner), "log": []}, None, NOW)
+        await runner._async_change(state, action, {"pending": _pending(runner), "log": []}, None, NOW, False)
     assert written == []
     assert state["auto"] == {}
 
@@ -199,3 +201,66 @@ async def test_boiler_check_waits_for_the_other_writer(hass: HomeAssistant) -> N
     saved = store.read_state(runner.f_state)
     assert saved["auto"]["pending"]
     assert saved["boiler"]["max_ch"] == 40.0
+
+
+async def test_probe_is_put_back_when_the_learning_features_are_switched_off(hass: HomeAssistant) -> None:
+    runner = await _runner(hass)
+    written = _numbers(hass, 0.0033)
+    await hass.async_block_till_done()
+    _store(runner, pending=_pending(runner, probe="up", verdict=None))
+    entry = runner.ctl.entry
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "learning": False})
+    await hass.async_block_till_done()
+    assert entry.runtime_data.learning is None
+    assert written == [0.003]
+    assert _auto(runner)["log"][-1]["why"] == "the learning features are off"
+
+
+async def test_probe_waits_for_a_reading_with_the_learning_features_off(hass: HomeAssistant) -> None:
+    runner = await _runner(hass)
+    written = _numbers(hass, 0.0033)
+    hass.states.async_set("number.ki", "unavailable")
+    await hass.async_block_till_done()
+    _store(runner, pending=_pending(runner, probe="up", verdict=None))
+    entry = runner.ctl.entry
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "learning": False})
+    await hass.async_block_till_done()
+    assert written == []
+    hass.states.async_set("number.ki", "0.0033", {"step": 0.0001})
+    await hass.async_block_till_done()
+    assert written == [0.003]
+
+
+async def test_probe_in_the_integrations_pid_is_put_back_there_when_flow_is_off(hass: HomeAssistant) -> None:
+    runner = await _runner(hass)
+    written = _numbers(hass, 0.003)
+    await hass.async_block_till_done()
+    kp, ki, kd = runner.ctl.flow.gains(runner.room)
+    _store(
+        runner,
+        pending=_pending(
+            runner,
+            probe="up",
+            verdict=None,
+            flow=True,
+            param="kp",
+            old=kp - 1,
+            new=kp,
+            params_after={"kp": kp, "ki": ki, "kd": kd},
+        ),
+    )
+    await runner._async_check_pid()
+    await hass.async_block_till_done()
+    assert runner.ctl.flow.gains(runner.room)[0] == kp - 1
+    assert written == []
+    assert _auto(runner)["log"][-1]["why"] == "Flow from the integration was switched"
+
+
+async def test_probe_on_the_thermostats_numbers_is_put_back_there_when_flow_is_on(hass: HomeAssistant) -> None:
+    runner = await _runner(hass)
+    written = _numbers(hass, 0.0033)
+    await hass.async_block_till_done()
+    _store(runner, pending=_pending(runner, probe="up", verdict=None, flow=False))
+    with patch.object(type(runner), "_flow", new_callable=PropertyMock, return_value=True):
+        await runner._async_check_pid()
+    assert written == [0.003]
