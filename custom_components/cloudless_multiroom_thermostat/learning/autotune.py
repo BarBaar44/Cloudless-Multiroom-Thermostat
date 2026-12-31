@@ -16,6 +16,9 @@ Guardrails (see docs/learning.md, "Applying the advice automatically"):
 - a reverted change is never made again;
 - values changed by hand (or by anything else) end the check without a revert:
   the user took over;
+- a check belongs to the room it started in, also when another room is
+  followed later; a probe is put back then, and when the option is switched off;
+- a write is saved before it is made and confirmed after (see runner_autotune);
 - a check that has no verdict after CHECK_MAX_DAYS (the weather moved to
   another band, few clean warm-ups) ends as inconclusive and the change stays:
   there is no evidence it made things worse, and the learning can go on.
@@ -167,13 +170,17 @@ def decide(
             return done(action)
 
     if not usable(rec):
-        if probe:
-            return done(_maybe_probe(state, history, params, now, room_id, room_name, round_value))
-        return done(None)
+        if not probe:
+            return done(None)
+        action = _maybe_probe(state, history, params, now, room_id, room_name, round_value)
+        if action:
+            state["pending"].update(room_id=room_id, room_name=room_name)
+        return done(action)
     state["probe_next"] = None  # advice comes first
     if _advice_blocked(state, rec, params):
         return done(None)
     state["pending"] = _pending_for(rec, history, params, now, room_id, room_name)
+    state["pending"].update(room_id=room_id, room_name=room_name)
     state["log"].append(_entry("applied", now, rec["param"], rec["old"], rec["new"], rec["why"]))
     return done({"action": "apply", "param": rec["param"], "value": rec["new"], "old": rec["old"], "why": rec["why"]})
 
@@ -380,8 +387,8 @@ def _maybe_probe(
     nxt = state.get("probe_next")
     if nxt:
         state["probe_next"] = None
-        if not same_params(params, nxt["params"]):
-            return None  # values changed since: start over with a new streak
+        if not same_params(params, nxt["params"]) or nxt.get("room_id", room_id) != room_id:
+            return None  # values or followed room changed since: start over with a new streak
         group = (nxt["band"], nxt["max_ch"], nxt["schema"])
         action = _start_probe(state, params, nxt["direction"], group, nxt["before"], now, round_value)
         if action is None:
@@ -449,9 +456,42 @@ def _judge_probe(
             "schema": group[2],
             "before": pending["before"],
         }
+        if "room_id" in pending:
+            state["probe_next"]["room_id"] = pending["room_id"]
     else:
         _optimum(state, params, group, now, "no better value up or down")
     return {"action": "revert", "param": pending["param"], "value": pending["old"], "old": pending["new"], "why": why}
+
+
+def _logged(state: dict[str, Any], entry: dict[str, Any]) -> list[dict[str, Any]]:
+    return [*state.get("log", []), entry][-LOG_KEEP:]
+
+
+def not_written(state: dict[str, Any], write: dict[str, Any], now: str, why: str) -> dict[str, Any]:
+    """state with a "failed" log entry for a write that did not happen."""
+    entry = _entry("failed", now, write["param"], write["old"], write["value"], why)
+    return {**state, "log": _logged(state, entry)}
+
+
+def put_back(state: dict[str, Any], now: str, why: str) -> tuple[dict[str, Any], dict[str, Any]]:
+    """End the probe in progress early: (the revert action, the new state)."""
+    pending = state["pending"]
+    entry = _entry("reverted", now, pending["param"], pending["new"], pending["old"], why)
+    action = {
+        "action": "revert",
+        "param": pending["param"],
+        "value": pending["old"],
+        "old": pending["new"],
+        "why": why,
+    }
+    return action, {**state, "pending": None, "probe_next": None, "log": _logged(state, entry)}
+
+
+def drop(state: dict[str, Any], now: str, why: str) -> dict[str, Any]:
+    """End the check in progress without writing anything."""
+    pending = state["pending"]
+    entry = _entry("dropped", now, pending["param"], pending["old"], pending["new"], why)
+    return {**state, "pending": None, "log": _logged(state, entry)}
 
 
 def optimum_bands(state: dict[str, Any]) -> dict[str, str]:
@@ -473,6 +513,8 @@ def status_line(
     pending = (state or {}).get("pending")
     if not pending:
         return None
+    # The check's own room, when another one is followed by now
+    room_id, room_name = pending.get("room_id", room_id), pending.get("room_name", room_name)
     n = len(_after(history, pending, room_id, room_name))
     what = "Probing ({})".format(pending["probe"]) if pending.get("probe") else "Checking"
     needed = PROBE_EPISODES if pending.get("probe") else EPISODES_AFTER

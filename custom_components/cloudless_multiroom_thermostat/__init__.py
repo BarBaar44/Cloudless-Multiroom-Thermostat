@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 from collections.abc import Callable, Coroutine, Mapping
 from typing import Any
 
@@ -313,6 +314,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: CMTConfigEntry) -> bool:
             await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
         raise
     entry.async_on_unload(entry.add_update_listener(_async_reload))
+    # After the listener: writing a gain counts on it to skip the reload
+    if controller.learning is None:
+        with guard("Putting back a PID value that was on trial"):
+            await _async_put_back_probe(hass, entry, controller)
     await async_update_panel(hass)
     return True
 
@@ -385,6 +390,18 @@ async def _async_start_learning(controller: HeatingController) -> None:
             await runner.async_stop()
         except Exception:
             _LOGGER.debug("Stopping the learning features after a failed start failed too", exc_info=True)
+
+
+async def _async_put_back_probe(hass: HomeAssistant, entry: CMTConfigEntry, controller: HeatingController) -> None:
+    """With the learning features off, a PID value that was only on trial still goes back (#566)."""
+    state = hass.config.path(DOMAIN, entry.entry_id, "state.json")
+    if not await hass.async_add_executor_job(os.path.exists, state):
+        return
+    from .learning.runner import LearningRunner
+
+    runner = LearningRunner(hass, controller)
+    entry.async_on_unload(runner.async_stop)
+    await runner.async_start_put_back()
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: CMTConfigEntry) -> bool:

@@ -126,14 +126,15 @@ class LiveMixin:
         boiler = {"max_ch": self._float(CONF_LEARN_MAX_CH), "dhw_setpoint": self._float(CONF_LEARN_DHW_SETPOINT)}
         if all(v is None for v in boiler.values()):
             return
-        tuner_state = await self._io(store.read_state, self.f_state)
-        before: Any = tuner_state.get("boiler")
-        line = tuner_core.boiler_change_line(before, boiler)
-        # Keep the last known value of a setting that is unavailable right now
-        known = {**(before or {}), **{k: v for k, v in boiler.items() if v is not None}}
-        if known != before:
-            tuner_state["boiler"] = known
-            await self._io(store.write_state, self.f_state, tuner_state)
+        async with self._state_lock:
+            tuner_state = await self._io(store.read_state, self.f_state)
+            before: Any = tuner_state.get("boiler")
+            line = tuner_core.boiler_change_line(before, boiler)
+            # Keep the last known value of a setting that is unavailable right now
+            known = {**(before or {}), **{k: v for k, v in boiler.items() if v is not None}}
+            if known != before:
+                tuner_state["boiler"] = known
+                await self._io(store.write_state, self.f_state, tuner_state)
         if line:
             self._fire(EVENT_BOILER, before=before, after=known, text=line)
 
