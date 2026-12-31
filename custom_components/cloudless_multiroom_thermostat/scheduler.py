@@ -83,7 +83,7 @@ from .schedule import (
     validate_presets,
     validate_week,
 )
-from .util import parse_dt
+from .util import guard, parse_dt
 
 if TYPE_CHECKING:
     from .control.room import Room
@@ -91,6 +91,8 @@ if TYPE_CHECKING:
     from .schedule_store import ScheduleStore
 
 _LOGGER = logging.getLogger(__name__)
+
+RETRY_AFTER_ERROR = timedelta(minutes=15)
 
 
 def issue_ids(entry_id: str) -> tuple[str, str]:
@@ -251,6 +253,13 @@ class Scheduler:
         override = self.override(room)
         data = self.data
         entry = None if data is None else data["rooms"].get(room.room_id)
+        active = self.state(room) == SCHEDULE_ACTIVE and override is None
+        sun_assist = comfort = None
+        if active:
+            with guard(f"Sun assist for {room.name}"):
+                sun_assist = self.sun.attributes(room)
+            with guard(f"Comfort times for {room.name}"):
+                comfort = self.comfort.attributes(room)
         return {
             "schedule_state": self.state(room),
             # The week for the card's today strip and editor (switch points, local time, Monday first)
@@ -276,16 +285,12 @@ class Scheduler:
                 "until": _local_iso(override["until"]),
                 "keep_when_away": bool(override.get("keep_away")),
             },
-            "sun_assist": self.sun.attributes(room)
-            if self.state(room) == SCHEDULE_ACTIVE and override is None
-            else None,
+            "sun_assist": sun_assist,
             "next_change": None
             if change is None
             else {"at": dt_util.as_local(change[0]).isoformat(), "preset": change[1], "mode": change[2]},
             # A "warm by" switch point next: when the room starts, and whether it learned that
-            "comfort": self.comfort.attributes(room)
-            if self.state(room) == SCHEDULE_ACTIVE and override is None
-            else None,
+            "comfort": comfort,
             "manual": self._manual_attributes(room),
             "manual_change_hours": self.manual_hours(room),
             "override_until": None if override is None else _local_iso(override["until"]),
@@ -346,36 +351,52 @@ class Scheduler:
 
     @callback
     def apply(self) -> None:
-        """Set every scheduled room's target and preset for now, then wait for the next change."""
+        """Set every scheduled room's target and preset for now, then wait for the next change.
+
+        An error in one room, or in comfort times or sun assist, never stops the others or
+        the timer (design rule 1); then it is tried again after RETRY_AFTER_ERROR.
+        """
         if self._stopped:  # a background task of the learning runner can get here after unload
             return
         now = dt_util.utcnow()
-        self._drop_expired(now)
+        with guard("Ending expired changes") as expired:
+            self._drop_expired(now)
+        failed = expired.failed
         for room in self.controller.rooms.values():
-            state = self.state(room)
-            if state == SCHEDULE_OFF:
-                continue
-            if state == SCHEDULE_ACTIVE:
-                override = self.override(room, now)
-                if override is not None:
-                    room.target, room.preset = float(override["target"]), override.get("preset")
-                    self.comfort.forget(room)
-                    continue
-                instant, point = current_occurrence(self._week(room), now, self.tz)
-                room.preset = point["preset"]
-                room.target = self.preset_temp(room, point["preset"])
-                hold = self.sun.hold_for(room, instant, room.target, now)
-                if hold is not None:
-                    room.target = hold  # the preset waits for the sun
-                early = self.comfort.early(room, now, room.target)
-                if early is not None:
-                    room.preset, room.target = early["preset"], early["target"]  # warm by: started early
-            else:
-                room.target, room.preset = self.no_schedule_temp, None
-                self.comfort.forget(room)
-        self._update_repairs()
-        self._arm(now)
+            with guard(f"The schedule of {room.name}") as applied:
+                failed |= self._apply_room(room, now)
+            failed |= applied.failed
+        with guard("The schedule repairs"):
+            self._update_repairs()
+        self._arm(now, retry=failed)
         self.controller.request_recompute()
+
+    def _apply_room(self, room: Room, now: datetime) -> bool:
+        """Set one room's target and preset; True when an optional part failed."""
+        state = self.state(room)
+        if state == SCHEDULE_OFF:
+            return False
+        if state != SCHEDULE_ACTIVE:
+            room.target, room.preset = self.no_schedule_temp, None
+            self.comfort.forget(room)
+            return False
+        override = self.override(room, now)
+        if override is not None:
+            room.target, room.preset = float(override["target"]), override.get("preset")
+            self.comfort.forget(room)
+            return False
+        instant, point = current_occurrence(self._week(room), now, self.tz)
+        room.preset = point["preset"]
+        room.target = self.preset_temp(room, point["preset"])
+        with guard(f"Sun assist for {room.name}") as sun:
+            hold = self.sun.hold_for(room, instant, room.target, now)
+            if hold is not None:
+                room.target = hold  # the preset waits for the sun
+        with guard(f"Comfort times for {room.name}") as comfort:
+            early = self.comfort.early(room, now, room.target)
+            if early is not None:
+                room.preset, room.target = early["preset"], early["target"]  # warm by: started early
+        return sun.failed or comfort.failed
 
     def _drop_expired(self, now: datetime) -> None:
         data = self.data
@@ -402,7 +423,7 @@ class Scheduler:
         if expired or ended:
             self.loaded_store.async_delay_save()
 
-    def _arm(self, now: datetime) -> None:
+    def _arm(self, now: datetime, retry: bool = False) -> None:
         if self._stopped:
             return
         if self._timer is not None:
@@ -410,19 +431,30 @@ class Scheduler:
             self._timer = None
         moments: list[datetime] = []
         for room in self.controller.rooms.values():
-            change = self.next_change(room, now)
-            if change is not None:
-                moments.append(change[0])
-            for timed in (self.override(room, now), self.manual(room, now)):
-                if timed is not None and timed["until"] is not None:
-                    moments.append(parse_dt(timed["until"]))
-        moments.extend(m for m in self.sun.moments() if m > now)
-        moments.extend(self.comfort.moments(now))
-        guest = self.guest(now)
-        if guest is not None and guest["until"] is not None:
-            moments.append(parse_dt(guest["until"]))
+            with guard(f"The next change of {room.name}") as found:
+                moments.extend(self._room_moments(room, now))
+            retry |= found.failed
+        with guard("The sun assist times") as sun:
+            moments.extend(m for m in self.sun.moments() if m > now)
+        with guard("The comfort times") as comfort:
+            moments.extend(self.comfort.moments(now))
+        with guard("The guest mode end") as guests:
+            guest = self.guest(now)
+            if guest is not None and guest["until"] is not None:
+                moments.append(parse_dt(guest["until"]))
+        if retry or sun.failed or comfort.failed or guests.failed:
+            moments.append(now + RETRY_AFTER_ERROR)
         if moments:
             self._timer = async_track_point_in_utc_time(self.hass, self._on_timer, min(moments))
+
+    def _room_moments(self, room: Room, now: datetime) -> list[datetime]:
+        """The room's next schedule change, and when its override or change by hand ends."""
+        change = self.next_change(room, now)
+        moments = [] if change is None else [change[0]]
+        for timed in (self.override(room, now), self.manual(room, now)):
+            if timed is not None and timed["until"] is not None:
+                moments.append(parse_dt(timed["until"]))
+        return moments
 
     @callback
     def _on_timer(self, _now: datetime) -> None:
