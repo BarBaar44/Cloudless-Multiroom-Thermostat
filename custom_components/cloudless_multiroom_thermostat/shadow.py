@@ -176,7 +176,7 @@ class Shadow:
         return shadow_core.Sample(
             at=dt_util.now(),
             actual=actual,
-            shadow=ctl.winner.room_id is not None,
+            shadow=ctl.driving_room_id is not None,  # at target too while its flow PID asks
             present=ctl.present if ctl.feature(FEATURE_PRESENCE) else None,
             valves_closed=not open_path,
             rooms=rooms,

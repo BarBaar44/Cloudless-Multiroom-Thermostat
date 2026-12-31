@@ -14,6 +14,7 @@ from homeassistant.config_entries import ConfigSubentryData
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers import restore_state
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import (
@@ -949,3 +950,48 @@ async def test_unknown_presence_counts_as_home(hass: HomeAssistant, setup, prese
     await _tick(hass)
     assert hass.states.get("binary_sensor.living_paused").state == "off"
     assert hass.states.get("sensor.heating_winning_room").state == "Living"
+
+
+async def test_off_with_a_higher_temperature_stays_off(hass: HomeAssistant, setup) -> None:
+    await hass.services.async_call(
+        "climate",
+        "set_temperature",
+        {"entity_id": "climate.living", "hvac_mode": "off", "temperature": 22},
+        blocking=True,
+    )
+    await _tick(hass)
+    state = hass.states.get("climate.living")
+    assert state.state == "off"
+    assert state.attributes["temperature"] == 22.0
+
+
+async def test_heat_source_target_goes_on_its_own_step(hass: HomeAssistant, setup) -> None:
+    """20.3 on a 0.5 step thermostat is sent as 20.5, once (#562)."""
+    entry, calls = setup
+    hass.states.async_set("climate.boiler", "heat", {"temperature": 15.0, "target_temp_step": 0.5})
+    await hass.services.async_call(
+        "climate",
+        "set_temperature",
+        {"entity_id": "climate.living", "hvac_mode": "heat", "temperature": 20.3},
+        blocking=True,
+    )
+    await _tick(hass)
+    assert calls.last("climate.boiler")[1]["temperature"] == 20.5
+    hass.states.async_set("climate.boiler", "heat", {"temperature": 20.5, "target_temp_step": 0.5})
+    calls.clear()
+    await _tick(hass)
+    await entry.runtime_data._async_apply()
+    assert calls.last("climate.boiler") is None
+
+
+async def test_removing_the_system_removes_the_valve_and_trv_repairs(hass: HomeAssistant, setup) -> None:
+    entry, _calls = setup
+    registry = ir.async_get(hass)
+    keys = (f"valves_closed_{entry.entry_id}", f"trv_not_confirming_{entry.entry_id}")
+    for key in keys:
+        ir.async_create_issue(
+            hass, DOMAIN, key, is_fixable=False, severity=ir.IssueSeverity.WARNING, translation_key="valves_closed"
+        )
+    await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert not [key for key in keys if registry.async_get_issue(DOMAIN, key)]
