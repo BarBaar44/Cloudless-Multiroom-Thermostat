@@ -113,6 +113,8 @@ class Inputs:
             if self.ctl.settings.get(key):
                 self.names.setdefault(self.ctl.settings[key], what)
                 watched.setdefault(self.ctl.settings[key], self._on_device_change)
+        if mode := self.ctl.source.mode_switch:
+            watched[mode] = self.ctl.source.on_mode_change
         control = self.ctl.remote.control_entity
         if control:
             watched[control] = self.ctl.remote.on_control_change
