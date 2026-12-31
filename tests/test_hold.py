@@ -206,6 +206,18 @@ def test_factor_ignores_top_ups_without_an_early_stop() -> None:
     assert hold_core.next_factor(None, {"early_stop": 0.2, "measure": {"reason": "too_short"}}) is None
 
 
+def test_coast_is_over_once_a_stopped_room_falls_with_the_burner_off() -> None:
+    def minutes(*rows: tuple[float | None, float, bool]) -> list[dict]:
+        return [{"room": r, "early_stop": e, "flame": f, "dhw": False} for r, e, f in rows]
+
+    assert not hold_core.coast_over(minutes((18.0, 0.0, False), (17.8, 0.0, False)))  # no stop yet
+    assert not hold_core.coast_over(minutes((17.8, 0.2, False), (17.9, 0.2, False), (None, 0.2, False)))
+    assert not hold_core.coast_over(minutes((17.9, 0.2, True), (17.8, 0.2, True)))  # still burning
+    assert hold_core.coast_over(minutes((17.9, 0.2, False), (17.8, 0.2, False), (17.9, 0.0, False)))
+    hot_water = [{**x, "dhw": True} for x in minutes((17.9, 0.2, True), (17.8, 0.2, True))]
+    assert hold_core.coast_over(hot_water)  # that flame isn't for the radiators
+
+
 def test_record_keeps_the_early_stop() -> None:
     samples = [{**x, "early_stop": 0.2 if i > 3 else 0.0} for i, x in enumerate(_top_up())]
     ep = {"start": samples[0]["t"], "room_id": "r1", "outdoor_avg": 5.0, "params": {}, "valid": True}

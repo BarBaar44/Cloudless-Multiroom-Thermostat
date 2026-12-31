@@ -2361,6 +2361,46 @@ async def test_top_up_stops_early_by_the_predicted_coast(hass: HomeAssistant) ->
     assert ctl.early_stop(room_id) == 0.0
 
 
+def _boiler_target(entry: MockConfigEntry) -> float:
+    return 18.3 - entry.runtime_data.early_stop(_living_id(entry))
+
+
+async def test_early_stop_ends_once_the_target_is_reached(hass: HomeAssistant) -> None:
+    """#617: a lower target held until the burner relit, which the lower target itself prevented."""
+    entry, _ = await _top_up_minutes(hass, early_stop=True)
+    runner = entry.runtime_data.learning
+    await _minute(hass, runner, 18.25, flame=False)  # still coasting, short of the target
+    assert _boiler_target(entry) == pytest.approx(18.1)
+    for temp in (18.3, 18.5, 18.2):
+        await _minute(hass, runner, temp, flame=False)
+        assert _boiler_target(entry) == 18.3
+    assert runner._episode["samples"][0]["early_stop"] == 0.0
+    assert max(s["early_stop"] for s in runner._episode["samples"]) == 0.2  # kept for the hold record
+
+
+async def test_early_stop_ends_when_the_coast_falls_short(hass: HomeAssistant) -> None:
+    """#617: the room never reaches its target: the reheat still starts on the room's own target."""
+    entry, _ = await _top_up_minutes(hass, early_stop=True)
+    runner = entry.runtime_data.learning
+    await _minute(hass, runner, 18.25, flame=False)
+    for temp in (18.15, 18.15, 18.2):  # falls, and a rise again doesn't bring the stop back
+        await _minute(hass, runner, temp, flame=False)
+        assert _boiler_target(entry) == 18.3
+
+
+async def test_early_stop_stays_ended_after_a_restart(hass: HomeAssistant) -> None:
+    entry, _ = await _top_up_minutes(hass, early_stop=True)
+    runner = entry.runtime_data.learning
+    await _minute(hass, runner, 18.3, flame=False)
+    await runner._async_save_episode()
+    runner._episode = None
+    await runner._async_tick()  # what a restart forgets
+    await runner._async_resume_episode()
+    runner._update_early_stop()
+    assert runner._episode["reached"] is not None
+    assert _boiler_target(entry) == 18.3
+
+
 async def test_no_early_stop_by_default(hass: HomeAssistant) -> None:
     entry, sent = await _top_up_minutes(hass, early_stop=False)
     assert entry.runtime_data.early_stop(_living_id(entry)) == 0.0
