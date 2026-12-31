@@ -203,6 +203,22 @@ async def test_winner_gets_buffer_passenger_does_not(hass: HomeAssistant, setup)
     assert calls.last("climate.boiler")[1]["temperature"] == 18.0
 
 
+async def test_winner_does_not_swap_between_two_equally_cold_rooms(hass: HomeAssistant, setup) -> None:
+    """0.1 °C colder is not enough to take over, 0.2 °C is (#561)."""
+    _, calls = setup
+    await _heat(hass, "climate.living")  # 19 vs 18: delta 1
+    await _heat(hass, "climate.office")  # 18 vs 17: delta 1
+    calls.clear()
+
+    hass.states.async_set("sensor.office_temp", "16.9", {"device_class": "temperature"})
+    await _tick(hass)
+    assert hass.states.get("sensor.heating_winning_room").state == "Living"
+
+    hass.states.async_set("sensor.office_temp", "16.8", {"device_class": "temperature"})
+    await _tick(hass)
+    assert hass.states.get("sensor.heating_winning_room").state == "Office"
+
+
 async def test_role_uses_the_same_rounding_as_the_winner(hass: HomeAssistant, setup) -> None:
     """0.04 below target rounds to no demand: no winner, and the room doesn't claim to call for heat."""
     _, _calls = setup
