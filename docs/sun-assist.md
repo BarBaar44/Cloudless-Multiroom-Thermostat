@@ -32,7 +32,7 @@ In rooms with big windows on the east or south, where the morning sun warms the 
 3. At the check (08:00 in this example), once: the room still cold, or the lux sensor dark, starts the preset; otherwise the room keeps waiting for the sun.
 4. The next switch point ends it.
 
-**When the forecast can't be read,** the preset starts as scheduled and the forecast is tried again twice, an hour apart. If it then says sunny and mild, the room goes back to holding and is checked after the check delay.
+**When the forecast can't be read** (it fails, or doesn't answer within 30 seconds), the preset starts as scheduled and the forecast is tried again twice, an hour apart. If it then says sunny and mild, the room goes back to holding and is checked after the check delay.
 
 A change by hand always wins, and so do away, windows and pauses.
 
