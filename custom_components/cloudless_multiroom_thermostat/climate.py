@@ -122,6 +122,22 @@ class RoomClimate(ClimateEntity, RestoreEntity):
         | ClimateEntityFeature.TURN_ON
         | ClimateEntityFeature.TURN_OFF
     )
+    # Not for the recorder (#560): large, static or changing every minute, and every change of
+    # temperature would store them all again. The card reads `role` from the history: keep it.
+    _unrecorded_attributes = frozenset(
+        {
+            "devices",
+            "valves",
+            "decision",
+            "flow",
+            "schedule",
+            "presets",
+            "next_change",
+            "sun_assist",
+            "comfort",
+            "manual_change_hours",
+        }
+    )
 
     def __init__(self, controller: HeatingController, room: Room) -> None:
         self._controller = controller
