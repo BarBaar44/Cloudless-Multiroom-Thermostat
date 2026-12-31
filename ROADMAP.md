@@ -208,6 +208,7 @@ Released 2026-12-30. Milestone [v2.7.0](https://github.com/BarBaar44/Cloudless-M
 - **Dead room sensor** ([#529](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/529)): the room runs on the TRV temperature and the house card warns.
 - **A smaller controller** ([#375](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/375)): `controller.py` split into parts per kind of device.
 - **Home Assistant quality scale Platinum** ([#489](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/489)): strict typing, self-assessed.
+- **v2.7.1, 2026-12-31:** Russian ([#608](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/608)), and more fixes from the code review: a weather forecast that never answers ([#556](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/556)), renamed rooms ([#557](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/557)), errors in optional parts ([#558](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/558)), a heat source that is off or not in flow mode ([#559](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/559)) and a smaller history ([#560](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/560))
 
 ### v2.8: expanding the house card
 
