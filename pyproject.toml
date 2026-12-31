@@ -53,6 +53,7 @@ module = [
     "cloudless_multiroom_thermostat.learning.runner_gas",
     "cloudless_multiroom_thermostat.learning.runner_night",
     "cloudless_multiroom_thermostat.learning.runner_live",
+    "cloudless_multiroom_thermostat.learning.runner_autotune",
 ]
 disable_error_code = ["misc"]
 

@@ -80,6 +80,7 @@ if TYPE_CHECKING:
     from ..controller import HeatingController
 
 
+from .runner_autotune import AutotuneMixin
 from .runner_gas import GasMixin
 from .runner_live import LiveMixin
 from .runner_night import NightMixin
@@ -104,7 +105,7 @@ def _fitted_starts(records: list[dict[str, Any]], episodes: list[Episode]) -> se
     return {r["start"] for r in records} - stale
 
 
-class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
+class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin, AutotuneMixin):
     """Observe-only diagnostics for one heating system."""
 
     # Declared here, so the mixins that set them don't each infer a narrower type
@@ -170,6 +171,8 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
         # Finished records a failed write left behind, oldest first: tried again with the next one and on stop
         self._unwritten: list[tuple[str, Any]] = []
         self._write_lock = asyncio.Lock()
+        # Serialises read-modify-write of state.json (advice, automatic PID check, boiler settings)
+        self._state_lock = asyncio.Lock()
         # curve_state.json could not be read: the curve waits, so it isn't written over
         self._curve_state_unread = False
         # Serialises the live refresh (after a start, a warm-up, a night, at 21:00)
@@ -413,70 +416,6 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
             records.append(rec)
         return records
 
-    async def _async_write_param(self, name: str, value: float) -> bool:
-        if self._flow:
-            # The followed room's gain, where it comes from (its own value or the system's)
-            self.ctl.flow.set_gain(self.room, name, value)
-            return True
-        entity_id = self._entity(self._param_key(name))
-        if not entity_id:
-            return False
-        try:
-            await self.hass.services.async_call(
-                entity_id.split(".", 1)[0], "set_value", {"entity_id": entity_id, "value": value}, blocking=True
-            )
-        except Exception:
-            _LOGGER.warning("Could not set %s to %s", entity_id, value, exc_info=True)
-            return False
-        return True
-
-    async def _async_autotune(
-        self,
-        history: list[Episode],
-        params: dict[str, float | None],
-        rec: dict[str, Any] | None,
-        tuner_state: dict[str, Any],
-    ) -> None:
-        """Apply, probe, keep or revert a PID change after a finished warm-up (autotune.decide)."""
-        room = self.room
-        before = tuner_state.get("auto") or {}
-        now = dt_util.now().isoformat(timespec="seconds")
-        action, after = autotune.decide(
-            history,
-            params,
-            rec,
-            before,
-            now,
-            room_id=room.room_id if room else None,
-            room_name=room.name if room else None,
-            probe=True,
-            round_value=self._round_to_step,
-        )
-        if action and not await self._async_write_param(action["param"], action["value"]):
-            # Keep the old state, so the same step is tried after the next warm-up
-            log = [
-                *list(before.get("log", [])),
-                {
-                    "at": now,
-                    "action": "failed",
-                    "param": action["param"],
-                    "old": action["old"],
-                    "new": action["value"],
-                    "why": f"could not write the value ({action['action']})",
-                },
-            ]
-            after = {**before, "log": log[-autotune.LOG_KEEP :]}
-        elif action:
-            _LOGGER.info(
-                "PID %s: %s %s -> %s (%s)",
-                action["action"],
-                action["param"],
-                action["old"],
-                action["value"],
-                action["why"],
-            )
-        tuner_state["auto"] = after
-
     def _sample(self, room_id: str | None = None) -> dict[str, Any]:
         """One minute of data; room and target follow room_id, else the winner.
 
@@ -601,6 +540,7 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
         self.hass.async_create_background_task(self._async_load_heatup(), f"{DOMAIN} heat-up models")
 
     async def _async_after_start(self) -> None:
+        await self._async_check_pid()  # before the sensors: it may put a value back
         await self.async_refresh_live(gas=True)
         await self.async_check_boiler()
 
@@ -860,27 +800,13 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
         await self._async_refresh_curve()
         await self._async_curve_missed(record)
         history = await self._io(store.read_episodes, self.f_episodes)
-        room = self.room
-        tuner_state = await self._io(store.read_state, self.f_state)
-        if all(v is not None for v in params.values()):
-            rec = tuner_core.recommend(
-                history,
-                params,
-                room_id=room.room_id if room else None,
-                room_name=room.name if room else None,
-                flow=self._flow,
-            )
-        else:
-            # Numbers not configured, or configured but without a value (the
-            # device is offline): keep the stored advice instead of losing it
-            rec = tuner_state.get("recommendation")
-        logged = autotune.log_lines(tuner_state.get("auto"), dt_util.now().date().isoformat())
-        if self._auto:
-            rec = self._round_to_step(rec)
-            await self._async_autotune(history, params, rec, tuner_state)
-        tuner_state["last_episode"] = record["start"]
-        tuner_state["recommendation"] = rec
-        await self._io(store.write_state, self.f_state, tuner_state)
+        async with self._state_lock:
+            tuner_state = await self._io(store.read_state, self.f_state)
+            logged = autotune.log_lines(tuner_state.get("auto"), dt_util.now().date().isoformat())
+            rec = await self._async_advise(history, params, tuner_state)
+            tuner_state["last_episode"] = record["start"]
+            tuner_state["recommendation"] = rec
+            await self._io(store.write_state, self.f_state, tuner_state)
         self._per_room = self._advice_per_room(history)
         self._publish_episode(record, rec, tuner_state.get("auto"))
         self._fire_warm_up(record)
@@ -893,6 +819,31 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
             record["overshoot"],
             rec,
         )
+
+    async def _async_advise(
+        self, history: list[Episode], params: dict[str, float | None], tuner_state: dict[str, Any]
+    ) -> dict[str, Any] | None:
+        """The advice after a warm-up, applied when the option is on. Holds _state_lock (the caller)."""
+        room = self.room
+        if all(v is not None for v in params.values()):
+            rec = tuner_core.recommend(
+                history,
+                params,
+                room_id=room.room_id if room else None,
+                room_name=room.name if room else None,
+                flow=self._flow,
+            )
+        else:
+            # Numbers not configured, or configured but without a value (the
+            # device is offline): keep the stored advice instead of losing it
+            rec = tuner_state.get("recommendation")
+        # A value put back now: this warm-up ran on the old ones, so nothing else changes
+        busy = await self._async_settle(tuner_state)
+        if self._auto:
+            rec = self._round_to_step(rec)
+            if not busy:
+                await self._async_autotune(history, params, rec, tuner_state)
+        return rec
 
     def _rec_text(
         self, rec: dict[str, Any] | None, auto_state: dict[str, Any] | None = None, *, applied: bool = True
@@ -1008,7 +959,11 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin):
 
     @callback
     def _on_pid_number_change(self, _event: Event[EventStateChangedData]) -> None:
-        self.hass.async_create_task(self._async_publish_stored_advice(), f"{DOMAIN} PID advice")
+        self.hass.async_create_task(self._async_on_pid_numbers(), f"{DOMAIN} PID advice")
+
+    async def _async_on_pid_numbers(self) -> None:
+        await self._async_check_pid()
+        await self._async_publish_stored_advice()
 
     async def _async_publish_stored_advice(self) -> None:
         """Show the stored advice again, for instance once the PID numbers have values after a restart."""

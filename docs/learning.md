@@ -326,6 +326,8 @@ Guardrails:
 - **Its own warm-ups first:** a change is only made when the warm-ups the advice is based on ran on the current values. After a change, 2 valid warm-ups of the followed room in the same outdoor band, flow limit and schema decide whether it stays. Until then nothing else changes.
 - **Revert when not better:** the problem the advice acted on must be smaller on average than in the 2 warm-ups before (overshoot for Ki, flame starts or undershoot for swinging, warm-up time for slow), and the other one of a pair must not get worse. Otherwise the old value is written back, and that same change is never tried again.
 - **You can always take over:** change Kp, Ki or Kd yourself and the check in progress ends without a revert.
+- **A check stays with its room:** follow another room and the change is still judged on the warm-ups of the room it started in.
+- **Nothing is forgotten:** a change is saved before the value is written, so a restart or a full disk in between cannot leave a value that is never checked.
 - **No check waits forever:** after 14 days without 2 such warm-ups (the weather moved to another band, few clean mornings) the check ends as inconclusive and the change stays. There is no evidence it made things worse, and the next advice can follow.
 - **Only warm-ups:** top-ups are left out of the advice and of the check.
 - **Failures never block heating:** a value that can't be written is logged and tried again after the next warm-up.
@@ -340,6 +342,7 @@ Advice only comes when a warm-up misses a target, so values that are already goo
 - **Not better:** the old value is written back and Kp is probed one step down the same way. Neither direction better: the values are **confirmed optimal** for that band, flow limit and schema, and are not probed there again until they change.
 - **Safety:** a probe warm-up that misses a target ends the probe at once and writes the old value back. A probe without 5 warm-ups after 14 days is reverted too: unlike advice, nothing asked for it.
 - **Advice first:** advice always wins; a probe only starts when there is none. Changing Kp, Ki or Kd yourself ends a probe without a revert, as with advice.
+- **Abandoned probes are put back:** switching **Apply PID advice automatically** off, or following another room, writes the old value back. Switching all learning features off does not.
 
 A confirmed optimum counts towards [proven](#when-a-feature-is-proven) the same way as a change that helped.
 
