@@ -26,6 +26,7 @@ SCHEMA = 1
 MIN_AFTER_MIN = 10  # minutes of samples after the flame stops, to see the coast
 MIN_N = 5  # coasts per cell before it predicts
 MODEL_N = 9  # median over this many recent coasts
+COAST_DROP = 0.1  # this far under its peak, a stopped room is cooling again (#617)
 DHW_MAX_MIN = 2  # more hot-water minutes than this in the burn: the radiators got less heat
 
 # Time of day blocks, by the hour the flame stopped (local time). The coast
@@ -170,6 +171,24 @@ def early_stop(
     if offset < 0.1:
         return None
     return {"offset": offset, "coast": pred["coast"], "factor": factor, "error": round(error, 2), "n": len(errors)}
+
+
+def coast_over(samples: list[dict[str, Any]]) -> bool:
+    """
+    The room has started to fall while an early stop was on and the burner was
+    off: the coast has done what it will do, short of the target or not (#617).
+    Judged on the samples alone, so it stays true and survives a restart.
+    """
+    peak: float | None = None
+    for s in samples:
+        room = s.get("room")
+        if not s.get("early_stop") or room is None:
+            continue
+        peak = room if peak is None else max(peak, room)
+        burning = s.get("flame") and not s.get("dhw")
+        if not burning and round(peak - room, 2) >= COAST_DROP:
+            return True
+    return False
 
 
 def next_factor(state: dict[str, Any] | None, rec: dict[str, Any]) -> dict[str, Any] | None:
