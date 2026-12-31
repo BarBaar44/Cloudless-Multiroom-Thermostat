@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+## 2.7.1
+
+Russian, and five more fixes from the code review: sun assist, renamed rooms, errors in optional parts, a heat source that is off and a smaller history.
+
+**Thank you, Alex!** We noticed Alex Kvazis (@kvazis) posted about the integration on [Instagram](https://www.instagram.com/p/Dhiq8HDlPZR/) and [YouTube](https://www.youtube.com/post/UgkxCRvRpXjw-8hlcC_ux6MeLWHhr67IQIl1). To thank him, we added Russian translations. As our Russian is very limited, we used machine translation. Improvements are very welcome, see [#611](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/611).
+
+- **Russian** ([#608](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/608)). The integration's screens and the card follow Home Assistant when it is set to Russian. A text without a translation shows in English.
+- **Fix: a weather forecast that never answers no longer keeps a room cool** ([#556](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/556)). Sun assist gives up after 30 seconds and the room warms up as scheduled.
+- **Fix: renaming a room's climate entity no longer sets the room to Warm** ([#557](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/557)). A room that was disabled for more than 7 days now keeps its mode, target and pause too.
+- **Fix: an error in one part no longer stops the heating or the schedules** ([#558](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/558)), whether it is an extra (such as sun assist, comfort times or excess heat), one room or one TRV.
+- **A repair says so when your thermostat is off, or is not in flow setpoint mode** ([#559](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/559)), while Cloudless relies on it. The flow setpoint mode is switched on again after the thermostat was away.
+- **A smaller Home Assistant history** ([#560](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/560)). The large attributes (week schedules, presets, devices, PID values, learning models) are no longer stored with every change.
+
 ## 2.7.0
 
 The quality check: a full review of the code, a safety net for a room sensor that fails, and a tidier codebase.
