@@ -438,8 +438,9 @@ class HeatingController:
         heat source are still written (design rule 1).
         """
         demands = self._room_demands()
-        self.winner = select_winner(demands, self.off_temp, self.winner.current)
-        demands = self._apply_excess(demands)
+        previous = self.winner.room_id
+        self.winner = select_winner(demands, self.off_temp, self.winner.current, previous)
+        demands = self._apply_excess(demands, previous)
         closed = False
         with guard("The closed valve check"):
             closed = self.valves.all_closed(demands)
@@ -485,7 +486,7 @@ class HeatingController:
                 )
         return demands
 
-    def _apply_excess(self, demands: list[RoomDemand]) -> list[RoomDemand]:
+    def _apply_excess(self, demands: list[RoomDemand], previous: str | None) -> list[RoomDemand]:
         """Excess heat (#344): who takes it, or the small winner that waits."""
         excess = ExcessPlan()
         with guard("Excess heat"):
@@ -495,7 +496,7 @@ class HeatingController:
         if excess.waiting:
             # A small room alone would make the boiler fire below its minimum: it waits (#344)
             demands = [replace(d, heating=False) if d.room_id == self.winner.room_id else d for d in demands]
-            self.winner = select_winner(demands, self.off_temp, self.winner.current)
+            self.winner = select_winner(demands, self.off_temp, self.winner.current, previous)
         return demands
 
     def _source_demands(self, demands: list[RoomDemand]) -> tuple[list[RoomDemand], float]:
