@@ -62,7 +62,7 @@ Weblate's pull request runs the same CI. Merge it before a pull request that cha
 
 ## Card
 
-The card follows the language of Home Assistant (`hass.language`): English, and Dutch since [#332](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/332). Any other language shows English.
+The card follows the language of Home Assistant (`hass.language`): English, Dutch since [#332](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/332), and Russian since [#608](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/608). Any other language shows English.
 
 The card's texts are the third Weblate component, *Card*. The English source is [`frontend/translations/en.json`](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/frontend/translations/en.json) and the Dutch is [`nl.json`](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/blob/main/frontend/translations/nl.json) beside it: a flat file, each line the English text of the card and its translation. Translate in Weblate, or edit `nl.json` in a pull request.
 

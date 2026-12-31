@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE martif PUBLIC "ISO 12200:1999A//DTD MARTIF core (DXFcdV04)//EN" "TBXcdv04.dtd">
+<martif type="TBX" xml:lang="en">
+    <martifHeader>
+        <fileDesc>
+            <sourceDesc>
+                <p>Weblate Glossary</p>
+            </sourceDesc>
+        </fileDesc>
+    </martifHeader>
+    <text>
+        <body>
+            <termEntry weblate-flags="terminology">
+                <descrip>Heat source type that is a thermostat (climate entity).</descrip>
+                <langSet xml:lang="en"><tig><term>climate entity</term></tig></langSet>
+                <langSet xml:lang="ru"><tig><term></term></tig></langSet>
+            </termEntry>
+            <termEntry weblate-flags="terminology">
+                <descrip>Week schedule of a room. Het schema, de schema's.</descrip>
+                <langSet xml:lang="en"><tig><term>schedule</term></tig><tig><term>schedules</term></tig></langSet>
+                <langSet xml:lang="ru"><tig><term></term></tig></langSet>
+            </termEntry>
+            <termEntry weblate-flags="terminology">
+                <descrip>Moment in a schedule where the temperature changes.</descrip>
+                <langSet xml:lang="en"><tig><term>switch point</term></tig><tig><term>switch points</term></tig></langSet>
+                <langSet xml:lang="ru"><tig><term></term></tig></langSet>
+            </termEntry>
+            <termEntry weblate-flags="terminology">
+                <descrip>The boiler / central heating. De CV.</descrip>
+                <langSet xml:lang="en"><tig><term>heat source</term></tig><tig><term>heat sources</term></tig></langSet>
+                <langSet xml:lang="ru"><tig><term></term></tig></langSet>
+            </termEntry>
+            <termEntry weblate-flags="terminology">
+                <descrip>De doeltemperatuur, doeltemperaturen. Never a bare 'doel'.</descrip>
+                <langSet xml:lang="en"><tig><term>target</term></tig><tig><term>target temperature</term></tig><tig><term>target temperatures</term></tig></langSet>
+                <langSet xml:lang="ru"><tig><term></term></tig></langSet>
+            </termEntry>
+            <termEntry weblate-flags="terminology">
+                <descrip>A room in the integration. Standard compounds such as kamertemperatuur stay.</descrip>
+                <langSet xml:lang="en"><tig><term>room</term></tig><tig><term>rooms</term></tig></langSet>
+                <langSet xml:lang="ru"><tig><term></term></tig></langSet>
+            </termEntry>
+            <termEntry weblate-flags="terminology">
+                <descrip>Room setting in the advanced section.</descrip>
+                <langSet xml:lang="en"><tig><term>overshoot buffer</term></tig></langSet>
+                <langSet xml:lang="ru"><tig><term></term></tig></langSet>
+            </termEntry>
+            <termEntry weblate-flags="terminology">
+                <descrip>Where things show: 'dashboard'. Our own card: 'Heating Control Card'. Home Assistant's own 'Markdown-kaart' stays.</descrip>
+                <langSet xml:lang="en"><tig><term>card</term></tig></langSet>
+                <langSet xml:lang="ru"><tig><term></term></tig></langSet>
+            </termEntry>
+        </body>
+    </text>
+</martif>

@@ -1,4 +1,5 @@
 // Tests for heating-control-card.js in a simulated browser. Run: npm test
+const RU = require("../translations/ru.json");
 const { JSDOM } = require("jsdom");
 const fs = require("fs");
 const path = require("path");
@@ -2512,6 +2513,8 @@ test("translations: the card follows hass.language, Dutch first, English for any
   assert(read(nl).sub.includes("Ketel in rust"), read(nl).sub);
   // A title typed in the card settings stays as typed
   assert.strictEqual(render(h, { title: "Huis" })._el.title.textContent, "Huis");
+  h.language = "ru";
+  assert.strictEqual(read(render(h)).rows[0].role, RU["Waits to heat along"]);
   // A language without a translation: English
   h.language = "fr";
   assert.strictEqual(read(render(h)).rows[0].role, "Waits to heat along");
