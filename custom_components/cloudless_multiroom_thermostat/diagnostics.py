@@ -1,7 +1,9 @@
 """Download diagnostics: the settings and live state of one heating system in one file.
 
-Nothing in it is secret (entity ids, room names and temperatures), so nothing
-is redacted; the learning files themselves stay out, only their size is given.
+It holds entity ids, room names, temperatures and the week schedules, and people
+attach it to public issues. So the presence and people-at-home entities and
+whether someone is home are redacted; the learning files themselves stay out,
+only their size is given.
 """
 
 from __future__ import annotations
@@ -9,18 +11,23 @@ from __future__ import annotations
 import os
 from typing import Any
 
+from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.core import HomeAssistant
 
 from . import CMTConfigEntry
+from .const import CONF_LEARN_PEOPLE, CONF_PRESENCE
 from .control.room import Room
 from .controller import HeatingController
 from .schedule import SCHEMA_VERSION
+
+# Who is home: the entity (it can be person.<name>) and what it says
+TO_REDACT = {CONF_PRESENCE, CONF_LEARN_PEOPLE, "present", "presence_home"}
 
 
 async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: CMTConfigEntry) -> dict[str, Any]:
     """Settings, rooms, winner, schedules and learning status of a heating system."""
     controller = entry.runtime_data
-    return {
+    diagnostics = {
         "entry": {
             "title": entry.title,
             "version": f"{entry.version}.{entry.minor_version}",
@@ -46,6 +53,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: CMTConf
         "schedules": _schedules(controller),
         "learning": await _learning(hass, controller),
     }
+    return async_redact_data(diagnostics, TO_REDACT)
 
 
 def _room(controller: HeatingController, room: Room) -> dict[str, Any]:

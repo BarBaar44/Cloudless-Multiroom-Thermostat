@@ -45,7 +45,9 @@ FILES = {
 }
 # Keys left out everywhere: names, places, money, and who is home
 DROP_KEYS = frozenset(
-    {"area", "name", "room_name", "entity_id", "gas_price", "gas_price_before6", "gas_price_after6", "cost", "people"}
+    {"area", "name", "room_name", "entity_id", "gas_price", "gas_price_before6", "gas_price_after6", "cost"}
+    # who is home: the counts per sample, their averages per warm-up and night, and the gas day's "nobody home"
+    | {"people", "people_avg", "people_evening", "away"}
 )
 # Keys whose value is a room id
 ROOM_KEYS = frozenset({"room_id", "followed_room_id", "room"})
@@ -79,7 +81,8 @@ What is taken out
 - Room names, areas and entity IDs: rooms are room_1, room_2 and so on.
 - Dates: every time is "d<day> <weekday> <HH:MM>", the day counted from the
   start of the export (d0), with the weekday and local time kept.
-- Gas prices and costs, and how many people were home.
+- Gas prices and costs.
+- How many people were home, and which days nobody was.
 
 Check the file before you share it: it is plain JSON.
 """

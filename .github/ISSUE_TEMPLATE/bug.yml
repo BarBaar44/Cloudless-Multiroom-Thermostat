@@ -31,7 +31,7 @@ body:
     id: diagnostics
     attributes:
       label: Diagnostics file and logs
-      description: Drag the file from ⋮ → Download diagnostics here. Add log lines if you have them. The file holds entity ids and temperatures, nothing secret.
+      description: Drag the file from ⋮ → Download diagnostics here. Add log lines if you have them. The file holds entity ids, room names, temperatures and your week schedules (not who is home), so look through it first: this issue is public.
   - type: textarea
     id: house
     attributes:

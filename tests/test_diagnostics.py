@@ -31,3 +31,17 @@ async def test_diagnostics_without_learning(hass: HomeAssistant) -> None:
     entry = await _setup(hass, {})
     diag = await async_get_config_entry_diagnostics(hass, entry)
     assert diag["learning"] == {"enabled": False}
+
+
+async def test_diagnostics_hide_who_is_home(hass: HomeAssistant) -> None:
+    """The file goes into public bug reports: no presence entity name, no home state (#564)."""
+    hass.states.async_set("person.alex", "not_home")
+    hass.states.async_set("sensor.sam_home", "0")
+    entry = await _setup(hass, {**EXP, "presence_entity": "person.alex", "learn_people": "sensor.sam_home"})
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+
+    text = json.dumps(diag)
+    assert "person.alex" not in text
+    assert "sensor.sam_home" not in text
+    assert diag["system"]["presence_home"] == "**REDACTED**"
+    assert diag["system"]["present"] == "**REDACTED**"
