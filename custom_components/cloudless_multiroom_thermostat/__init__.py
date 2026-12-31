@@ -50,6 +50,7 @@ from .schedule import SCHEDULING_OFF, SCHEDULING_ON, default_week, one_block_wee
 from .schedule_store import ScheduleStore
 from .scheduler import issue_ids
 from .shadow import async_remove_shadow
+from .util import guard
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -292,14 +293,22 @@ async def async_setup_entry(hass: HomeAssistant, entry: CMTConfigEntry) -> bool:
     controller.system_device_id = system_device.id
 
     await _async_load_schedules(hass, entry, controller)
-    await controller.room_states.async_load(controller.rooms)
+    with guard("Loading the room states"):
+        await controller.room_states.async_load(controller.rooms)
 
-    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    await controller.async_start()
-    if controller.diyless is not None:
-        await _async_start_diyless(controller)
-    if controller.learning is not None:
-        await _async_start_learning(controller)
+    try:
+        await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+        await controller.async_start()
+        if controller.diyless is not None:
+            await _async_start_diyless(controller)
+        if controller.learning is not None:
+            await _async_start_learning(controller)
+    except Exception:
+        # Nothing of a half setup keeps listening: after a reload two controllers would run
+        await _async_stop(controller)
+        with guard("Removing the entities of a failed setup"):
+            await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+        raise
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     await async_update_panel(hass)
     return True
@@ -315,7 +324,8 @@ async def _async_load_schedules(hass: HomeAssistant, entry: CMTConfigEntry, cont
     A problem here stops scheduling, never the
     heating: the values then stay with the room until the file can be used.
     """
-    await controller.exercise.async_load()
+    with guard("Loading the valve exercise"):
+        await controller.exercise.async_load()
     store = ScheduleStore(hass, entry.entry_id)
     controller.schedules = store
     await store.async_load(
@@ -377,13 +387,20 @@ async def _async_start_learning(controller: HeatingController) -> None:
 async def async_unload_entry(hass: HomeAssistant, entry: CMTConfigEntry) -> bool:
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:
-        if entry.runtime_data.diyless is not None:
-            entry.runtime_data.diyless.async_stop()
-        if entry.runtime_data.learning is not None:
-            await entry.runtime_data.learning.async_stop()
-        await entry.runtime_data.async_stop()
+        await _async_stop(entry.runtime_data)
         await async_update_panel(hass)  # disabling the system takes its menu item along
     return unloaded
+
+
+async def _async_stop(controller: HeatingController) -> None:
+    """Stop the optional parts and the controller; a failure in one never skips the next."""
+    if controller.diyless is not None:
+        with guard("Stopping the DIYLess telemetry"):
+            controller.diyless.async_stop()
+    if controller.learning is not None:
+        with guard("Stopping the learning features"):
+            await controller.learning.async_stop()
+    await controller.async_stop()
 
 
 async def _async_reload(hass: HomeAssistant, entry: CMTConfigEntry) -> None:

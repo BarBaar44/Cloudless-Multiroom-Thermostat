@@ -67,7 +67,7 @@ from .features import FEATURE_PRESENCE, feature_on
 from .logic import ExcessPlan, RoomDemand, Winner, select_winner, switch_should_run
 from .missing import CHECK_EVERY, update_repairs
 from .room_store import RoomStore
-from .util import BAD_STATES, to_float, within
+from .util import BAD_STATES, guard, to_float, within
 from .valves import ValveGuard
 
 if TYPE_CHECKING:
@@ -335,48 +335,64 @@ class HeatingController:
         self._started = True
         self.inputs.check_all()
         if self.flow.enabled:
-            await self.flow.async_mode(True)
-        self.remote.update_repair()
+            with guard("Switching on the flow"):
+                await self.flow.async_mode(True)
+        with guard("The remote temperature repair"):
+            self.remote.update_repair()
         self._check_missing()
         # Left on by the run before a reload, and no longer this system's: a pump taken out of
         # a room, another relay, or everything when it went to shadow mode (#552)
-        await async_release_left_switches(self.hass, self.entry.entry_id, keep=self.switches.held())
-        for room in self.rooms.values():
-            self.external.push(room, force=True)
-            self.external.enforce(room)
+        with guard("Releasing switches left on"):
+            await async_release_left_switches(self.hass, self.entry.entry_id, keep=self.switches.held())
+        self._push_external()
         await self._async_apply()
 
     async def async_stop(self) -> None:
+        """Stop everything. Each step on its own: one that fails must not leave the others running."""
         self._stopping = True
-        self.scheduler.async_stop()
-        self.external.writer.stop()
-        self.inputs.stop()
-        for unsub in self._unsubs:
-            unsub()
+        for what, stop in (
+            ("Stopping the schedules", self.scheduler.async_stop),
+            ("Stopping the external sensor writes", self.external.writer.stop),
+            ("Stopping the sensor listeners", self.inputs.stop),
+            *(("Stopping a listener", unsub) for unsub in self._unsubs),
+            ("Stopping the recompute", self._debouncer.async_cancel),
+            ("Stopping the valve timers", self.valves.stop),
+            ("Stopping the excess heat timer", self.excess_heat.stop),
+            ("Stopping the pump timer", self.pumps.stop),
+            ("Stopping the remote temperature", self.remote.stop),
+        ):
+            with guard(what):
+                stop()
         self._unsubs.clear()
-        self._debouncer.async_cancel()
-        self.valves.stop()
-        self.excess_heat.stop()
-        self.pumps.stop()
-        await self.exercise.async_flush()
-        await self.room_states.async_flush()
-        self.remote.stop()
-        await self.remote.release()
-        await self.flow.async_release()
-        await self.switches.release()
+        with guard("Saving the valve exercise"):
+            await self.exercise.async_flush()
+        with guard("Saving the room states"):
+            await self.room_states.async_flush()
+        with guard("Releasing the remote temperature"):
+            await self.remote.release()
+        with guard("Releasing the flow"):
+            await self.flow.async_release()
+        with guard("Releasing the switches"):
+            await self.switches.release()
         if self.shadow is not None:
-            await self.shadow.async_stop()
+            with guard("Stopping shadow mode"):
+                await self.shadow.async_stop()
 
     # ------------------------------------------------------------- periodic
     @callback
     def _check_missing(self, _now: Any = None) -> None:
         """What's missing (#311): repairs for missing learning inputs and quiet sensors and TRVs."""
-        update_repairs(self, dt_util.utcnow())
+        with guard("Checking what is missing"):
+            update_repairs(self, dt_util.utcnow())
+
+    def _push_external(self) -> None:
+        for room in self.rooms.values():
+            with guard(f"External temperature of {room.name}"):
+                self.external.push(room, force=True)
+                self.external.enforce(room)
 
     async def _async_heartbeat(self, _now: Any) -> None:
-        for room in self.rooms.values():
-            self.external.push(room, force=True)
-            self.external.enforce(room)
+        self._push_external()
         self.trvs.checks.retry_failed()
         self.remote.repeat = True
         force = not self.settings.get(CONF_SKIP_UNCHANGED, DEFAULT_SKIP_UNCHANGED)
@@ -414,41 +430,69 @@ class HeatingController:
             _LOGGER.warning("Writing %s to %s failed: %s", value, entity_id, str(err) or type(err).__name__)
 
     async def _async_apply(self, force: bool = False) -> None:
-        """Recompute the winner and bring TRVs and the heat source in line."""
-        demands = [
-            RoomDemand(
-                room.room_id,
-                room.name,
-                self.is_heating(room),
-                self.effective_target(room),
-                room.current,
-                room.drives,
-            )
-            for room in self.rooms.values()
-        ]
+        """Recompute the winner and bring TRVs and the heat source in line.
+
+        A room or an optional part that gives an error is left out: the others and the
+        heat source are still written (design rule 1).
+        """
+        demands = self._room_demands()
         self.winner = select_winner(demands, self.off_temp, self.winner.current)
-        self.excess = self.excess_heat.plan()
-        self.excess_waiting_room = self.winner.room_id if self.excess.waiting else None
-        if self.excess.waiting:
-            # A small room alone would make the boiler fire below its minimum: it waits (#344)
-            demands = [replace(d, heating=False) if d.room_id == self.winner.room_id else d for d in demands]
-            self.winner = select_winner(demands, self.off_temp, self.winner.current)
-        if self.valves.all_closed(demands):
+        demands = self._apply_excess(demands)
+        closed = False
+        with guard("The closed valve check"):
+            closed = self.valves.all_closed(demands)
+        if closed:
             # Every valve closed for too long: no heat request into a closed circuit (#186)
             demands = [replace(d, heating=False) for d in demands]
             self.winner = Winner(None, WINNER_OFF, self.off_temp, self.winner.current, 0.0)
         source_demands, cut = self._source_demands(demands)
-        self.valves.exercise_step()
+        with guard("The valve exercise") as exercise:
+            self.valves.exercise_step()
+        if exercise.failed:
+            self.exercise.stop()
         _LOGGER.debug("Recompute: winner %s target %s", self.winner.name, self.winner.target)
 
         await self.trvs.sync_rooms(force)
-        await self.pumps.sync(demands)
+        with guard("The room pumps"):
+            await self.pumps.sync(demands)
         await self._sync_heat_source(source_demands, force, cut)
         if self.flow.enabled:
-            await self.flow.async_send(force)
-        self.trvs.update_repair()
-        self.remote.sync(force)
+            with guard("Sending the flow"):
+                await self.flow.async_send(force)
+        with guard("The TRV repair"):
+            self.trvs.update_repair()
+        with guard("The remote temperature"):
+            self.remote.sync(force)
         self._notify()
+
+    def _room_demands(self) -> list[RoomDemand]:
+        demands = []
+        for room in self.rooms.values():
+            with guard(f"Room {room.name}"):
+                demands.append(
+                    RoomDemand(
+                        room.room_id,
+                        room.name,
+                        self.is_heating(room),
+                        self.effective_target(room),
+                        room.current,
+                        room.drives,
+                    )
+                )
+        return demands
+
+    def _apply_excess(self, demands: list[RoomDemand]) -> list[RoomDemand]:
+        """Excess heat (#344): who takes it, or the small winner that waits."""
+        excess = ExcessPlan()
+        with guard("Excess heat"):
+            excess = self.excess_heat.plan()
+        self.excess = excess
+        self.excess_waiting_room = self.winner.room_id if excess.waiting else None
+        if excess.waiting:
+            # A small room alone would make the boiler fire below its minimum: it waits (#344)
+            demands = [replace(d, heating=False) if d.room_id == self.winner.room_id else d for d in demands]
+            self.winner = select_winner(demands, self.off_temp, self.winner.current)
+        return demands
 
     def _source_demands(self, demands: list[RoomDemand]) -> tuple[list[RoomDemand], float]:
         """What the heat source is asked for, and by how much it was lowered; steps the flow PIDs on it.
@@ -457,7 +501,9 @@ class HeatingController:
         the TRVs keep the room's own (#164). The flow is worked out before the TRVs, so the
         room that sets it keeps its valves open (#544).
         """
-        cut = self.early_stop(self.winner.room_id)
+        cut = 0.0
+        with guard("Early stop"):
+            cut = self.early_stop(self.winner.room_id)
         if cut:
             demands = [
                 replace(d, target=d.target - cut) if d.room_id == self.winner.room_id and d.target is not None else d
@@ -465,7 +511,8 @@ class HeatingController:
             ]
         if self.flow.enabled:
             self._demands = demands
-            self.flow.update(demands)
+            with guard("The flow calculation"):
+                self.flow.update(demands)
         return demands, cut
 
     # --------------------------------------------- excess heat (#344)
@@ -474,8 +521,10 @@ class HeatingController:
         if not self._started:
             return
         driving = self.driving_room_id
-        self.flow.update(self._demands)
-        await self.flow.async_send()
+        with guard("The flow calculation"):
+            self.flow.update(self._demands)
+        with guard("Sending the flow"):
+            await self.flow.async_send()
         if self.driving_room_id != driving:
             self.request_recompute()  # the TRVs and the closed-valve guard follow (#544)
         self._notify()
@@ -495,7 +544,8 @@ class HeatingController:
         any_heating = any(d.heating and d.drives for d in demands)
 
         if settings.get(CONF_CH_SWITCH):
-            await self.switches.sync(settings[CONF_CH_SWITCH], any_heating)
+            with guard("The CH switch"):
+                await self.switches.sync(settings[CONF_CH_SWITCH], any_heating)
 
         if not source:
             return

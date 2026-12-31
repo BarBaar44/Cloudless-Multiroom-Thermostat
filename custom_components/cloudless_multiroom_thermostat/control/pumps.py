@@ -11,7 +11,7 @@ from homeassistant.util import dt as dt_util
 
 from ..const import CONF_HYSTERESIS, CONF_PUMP_RETURN, DEFAULT_HYSTERESIS, PUMP_RETURN_MARGIN
 from ..logic import RoomDemand, pump_should_run
-from ..util import to_float
+from ..util import guard, to_float
 
 if TYPE_CHECKING:
     from ..controller import HeatingController
@@ -45,30 +45,36 @@ class PumpControl:
             room = self.ctl.rooms.get(demand.room_id)
             if room is None or room.pump is None:
                 continue
-            state = self.hass.states.get(room.pump)
-            is_on = state is not None and state.state == STATE_ON
-            # After a start the pump's own state says whether it was running for heat
-            was_for_heat = room.room_id in self._for_heat if room.room_id in self._known else is_on
-            self._known.add(room.room_id)
-            for_heat = pump_should_run(demand, was_for_heat, hysteresis)
-            if for_heat:
-                self._for_heat.add(room.room_id)
-                self._until.pop(room.room_id, None)
-                if is_on:
-                    self.ctl.exercise.seen_running(room.pump, dt_util.utcnow())
-            else:
-                self._for_heat.discard(room.room_id)
-                if was_for_heat and room.pump_overrun > 0:
-                    self._until[room.room_id] = now + room.pump_overrun
-                    self._arm_timer(room.pump_overrun)
-            overrun = self._until.get(room.room_id)
-            if overrun is not None and (now >= overrun or self._return_cooled(room)):
-                self._until.pop(room.room_id)
-                overrun = None
-            needed = for_heat or overrun is not None or self.ctl.exercise.room_id == room.room_id
-            pumps[room.pump] = pumps.get(room.pump, False) or needed
+            with guard(f"The pump of {room.name}"):
+                needed = self._needed(room, room.pump, demand, hysteresis, now)
+                pumps[room.pump] = pumps.get(room.pump, False) or needed
         for pump, on in pumps.items():
-            await self.ctl.switches.sync(pump, on)
+            with guard(f"Pump {pump}"):
+                await self.ctl.switches.sync(pump, on)
+
+    def _needed(self, room: Room, pump: str, demand: RoomDemand, hysteresis: float, now: float) -> bool:
+        """Whether this room needs its pump running now."""
+        state = self.hass.states.get(pump)
+        is_on = state is not None and state.state == STATE_ON
+        # After a start the pump's own state says whether it was running for heat
+        was_for_heat = room.room_id in self._for_heat if room.room_id in self._known else is_on
+        self._known.add(room.room_id)
+        for_heat = pump_should_run(demand, was_for_heat, hysteresis)
+        if for_heat:
+            self._for_heat.add(room.room_id)
+            self._until.pop(room.room_id, None)
+            if is_on:
+                self.ctl.exercise.seen_running(pump, dt_util.utcnow())
+        else:
+            self._for_heat.discard(room.room_id)
+            if was_for_heat and room.pump_overrun > 0:
+                self._until[room.room_id] = now + room.pump_overrun
+                self._arm_timer(room.pump_overrun)
+        overrun = self._until.get(room.room_id)
+        if overrun is not None and (now >= overrun or self._return_cooled(room)):
+            self._until.pop(room.room_id)
+            overrun = None
+        return for_heat or overrun is not None or self.ctl.exercise.room_id == room.room_id
 
     def _return_cooled(self, room: Room) -> bool:
         """The floor loop's return is back near the room temperature: nothing left to spread.

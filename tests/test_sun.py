@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import UTC, datetime, timedelta
 from unittest.mock import PropertyMock, patch
 
@@ -199,6 +200,37 @@ async def test_forecast_is_tried_twice_at_most(hass: HomeAssistant, sunny_house,
         await hass.async_block_till_done()
     assert len(calls) == 3 * 2  # the first try and two retries, hourly and daily each
     assert _room(hass, "living")["temperature"] == 19.0
+
+
+async def test_forecast_that_never_answers_warms_up(hass: HomeAssistant, sunny_house, freezer) -> None:
+    async def _hang(call: ServiceCall):
+        await asyncio.Event().wait()
+
+    hass.services.async_register("weather", "get_forecasts", _hang, supports_response=SupportsResponse.ONLY)
+    with patch("custom_components.cloudless_multiroom_thermostat.sun.FORECAST_TIMEOUT", 0):  # the test clock is frozen
+        await _schedule(hass, "climate.living", WEEK)
+        await _at(hass, freezer, SEVEN)
+        await hass.async_block_till_done()
+    living = _room(hass, "living")
+    assert living["temperature"] == 19.0
+    assert living["sun_assist"] is None
+
+
+async def test_still_pending_at_the_check_time_warms_up(hass: HomeAssistant, sunny_house, freezer) -> None:
+    async def _no_answer(*_args) -> None:
+        return None
+
+    scheduler = sunny_house.runtime_data.scheduler
+    # A decision that never comes back: the check time ends the wait
+    with patch.object(scheduler.sun, "_async_decide", _no_answer):
+        await _schedule(hass, "climate.living", WEEK)
+        await _at(hass, freezer, SEVEN)
+        assert _room(hass, "living")["sun_assist"]["status"] == "pending"
+        assert SEVEN + timedelta(hours=3) in scheduler.sun.moments()
+        await _at(hass, freezer, SEVEN + timedelta(hours=3))
+    living = _room(hass, "living")
+    assert living["temperature"] == 19.0
+    assert living["sun_assist"] is None
 
 
 async def test_change_by_hand_beats_sun_assist(hass: HomeAssistant, sunny_house, freezer) -> None:
