@@ -7,7 +7,7 @@
   var nl_default = {
     "Open the overview": "Open het overzicht",
     "Drives the boiler": "Stuurt de ketel aan",
-    "Calls for heat": "Vraagt warmte",
+    "Calls for heat": "Vraagt om warmte",
     "Heats along": "Verwarmt mee",
     "{h} h {m} min": "{h} u {m} min",
     "{m} min": "{m} min",
