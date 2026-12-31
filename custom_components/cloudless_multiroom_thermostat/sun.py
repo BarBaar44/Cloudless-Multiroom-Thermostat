@@ -8,7 +8,8 @@ starts when the room is still cold, or when the optional lux sensor still
 reads dark; otherwise the room keeps holding until its next switch point.
 One check only. A forecast that can't be read starts the preset and is tried
 again twice, an hour apart; if it then says sunny, the room goes back to
-holding.
+holding. A forecast that doesn't answer in time can't be read either, and no
+room waits for one past the check time.
 
 The decision belongs to one switch point (its instant): the next switch point
 ends it. While the forecast is being read, the room already holds, so the
@@ -18,6 +19,7 @@ schedule file (`sun`), so a restart during a hold keeps it.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import datetime, time, timedelta
 from typing import TYPE_CHECKING, Any, Final, cast
@@ -57,6 +59,7 @@ DEFAULT_SUN_COLD_BELOW: Final = 16.0
 DEFAULT_SUN_MILD_ABOVE: Final = 12.0
 RETRIES: Final = 2
 RETRY_AFTER: Final = timedelta(hours=1)
+FORECAST_TIMEOUT: Final = 30  # seconds per forecast call; no answer counts as unreadable
 DEFAULT_SUN_WINDOW_START: Final = "05:00:00"
 DEFAULT_SUN_WINDOW_END: Final = "12:00:00"
 SUNNY_SHARE: Final = 0.5  # at least half of the forecast hours up to the check
@@ -126,10 +129,12 @@ class SunAssist:
         key = instant.isoformat()
         rec = state.get(room.room_id)
         if rec is None or rec.get("point") != key:
-            # Started up after the check time of a morning switch point: too late to wait
-            late = now >= instant + self.check_delay
-            rec = {"point": key, "status": STARTED if late else PENDING, "check_at": None}
+            rec = {"point": key, "status": PENDING, "check_at": None}
             state[room.room_id] = rec
+            self.scheduler.loaded_store.async_delay_save()
+        if rec["status"] == PENDING and now >= instant + self.check_delay:
+            # No answer yet, or started up after the check time: too late to wait
+            rec["status"] = STARTED
             self.scheduler.loaded_store.async_delay_save()
         retry_due = rec["status"] == STARTED and _due(rec.get("retry_at"), now)
         if (rec["status"] == PENDING or retry_due) and room.room_id not in self._tasks:
@@ -177,13 +182,14 @@ class SunAssist:
 
     async def _async_forecast(self, entity_id: str, kind: str) -> list[dict[str, Any]]:
         try:
-            response = await self.hass.services.async_call(
-                "weather",
-                "get_forecasts",
-                {"entity_id": entity_id, "type": kind},
-                blocking=True,
-                return_response=True,
-            )
+            async with asyncio.timeout(FORECAST_TIMEOUT):
+                response = await self.hass.services.async_call(
+                    "weather",
+                    "get_forecasts",
+                    {"entity_id": entity_id, "type": kind},
+                    blocking=True,
+                    return_response=True,
+                )
         except Exception:  # another integration's code: any failure means no forecast
             _LOGGER.debug("Sun assist: %s forecast of %s failed", kind, entity_id, exc_info=True)
             return []
@@ -264,6 +270,8 @@ class SunAssist:
         data = self.scheduler.data
         for rec in [] if data is None else data["sun"].values():
             check, retry = rec["check_at"], rec.get("retry_at")
+            if rec["status"] == PENDING:
+                out.append(parse_dt(rec["point"]) + self.check_delay)
             if rec["status"] == HOLDING and check:
                 out.append(parse_dt(check))
             if rec["status"] == STARTED and retry:
