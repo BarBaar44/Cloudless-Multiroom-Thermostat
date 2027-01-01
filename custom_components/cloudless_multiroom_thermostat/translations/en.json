@@ -174,8 +174,13 @@
       "reconfigure_successful": "The heat source is changed. The heating system restarted with it."
     },
     "error": {
+      "already_configured": "This heat source already belongs to another heating system.",
       "pump_overrun_one": "With a pump, fill in either the overrun minutes (0: no overrun) or the return temperature, not both.",
-      "already_configured": "This heat source already belongs to another heating system."
+      "heat_source_is_cloudless": "This is a thermostat of Cloudless itself. Pick the one of your boiler.",
+      "heat_source_is_trv": "This is a radiator valve of a room. Pick the thermostat of your boiler.",
+      "trv_is_heat_source": "This is a boiler thermostat, not a radiator valve. Remove it here.",
+      "trv_is_cloudless": "This is a room of Cloudless itself, not a radiator valve. Remove it here.",
+      "trv_in_other_room": "One of these radiator valves already belongs to the room {other}. A valve can be in one room only."
     }
   },
   "options": {
@@ -389,6 +394,11 @@
           "mode": "One choice for the whole system: there is no mix where some rooms are controlled."
         }
       }
+    },
+    "error": {
+      "already_configured": "This heat source already belongs to another heating system.",
+      "heat_source_is_cloudless": "This is a thermostat of Cloudless itself. Pick the one of your boiler.",
+      "heat_source_is_trv": "This is a radiator valve of a room. Pick the thermostat of your boiler."
     }
   },
   "config_subentries": {
@@ -549,7 +559,9 @@
         "name_exists": "A room with this name already exists.",
         "name_required": "Enter a room name.",
         "pump_overrun_one": "With a pump, fill in either the overrun minutes (0: no overrun) or the return temperature, not both.",
-        "trv_in_other_room": "One of these radiator valves already belongs to the room {other}. A valve can be in one room only."
+        "trv_in_other_room": "One of these radiator valves already belongs to the room {other}. A valve can be in one room only.",
+        "trv_is_heat_source": "This is a boiler thermostat, not a radiator valve. Remove it here.",
+        "trv_is_cloudless": "This is a room of Cloudless itself, not a radiator valve. Remove it here."
       },
       "abort": {
         "reconfigure_successful": "Room updated."

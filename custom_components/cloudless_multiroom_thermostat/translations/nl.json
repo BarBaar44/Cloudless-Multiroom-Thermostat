@@ -174,8 +174,13 @@
       "reconfigure_successful": "De CV is gewijzigd. Het verwarmingssysteem is ermee opnieuw gestart."
     },
     "error": {
+      "already_configured": "Deze CV hoort al bij een ander verwarmingssysteem.",
       "pump_overrun_one": "Vul bij vloerverwarming de nadraaitijd (0: niet nadraaien) of de retourtemperatuur in, niet allebei.",
-      "already_configured": "Deze CV hoort al bij een ander verwarmingssysteem."
+      "heat_source_is_cloudless": "Dit is een thermostaat van Cloudless zelf. Kies die van je CV.",
+      "heat_source_is_trv": "Dit is een radiatorkraan van een ruimte. Kies de thermostaat van je CV.",
+      "trv_is_heat_source": "Dit is de thermostaat van een CV, geen radiatorkraan. Haal hem hier weg.",
+      "trv_is_cloudless": "Dit is een ruimte van Cloudless zelf, geen radiatorkraan. Haal hem hier weg.",
+      "trv_in_other_room": "Een van deze radiatorkranen hoort al bij de ruimte {other}. Een kraan kan maar in één ruimte zitten."
     }
   },
   "options": {
@@ -389,6 +394,11 @@
           "mode": "Eén keuze voor het hele systeem: sommige ruimtes regelen en andere niet kan niet."
         }
       }
+    },
+    "error": {
+      "already_configured": "Deze CV hoort al bij een ander verwarmingssysteem.",
+      "heat_source_is_cloudless": "Dit is een thermostaat van Cloudless zelf. Kies die van je CV.",
+      "heat_source_is_trv": "Dit is een radiatorkraan van een ruimte. Kies de thermostaat van je CV."
     }
   },
   "config_subentries": {
@@ -549,7 +559,9 @@
         "name_exists": "Er bestaat al een ruimte met deze naam.",
         "name_required": "Voer een ruimtenaam in.",
         "pump_overrun_one": "Vul bij vloerverwarming de nadraaitijd (0: niet nadraaien) of de retourtemperatuur in, niet allebei.",
-        "trv_in_other_room": "Een van deze radiatorkranen hoort al bij de ruimte {other}. Een kraan kan maar in één ruimte zitten."
+        "trv_in_other_room": "Een van deze radiatorkranen hoort al bij de ruimte {other}. Een kraan kan maar in één ruimte zitten.",
+        "trv_is_heat_source": "Dit is de thermostaat van een CV, geen radiatorkraan. Haal hem hier weg.",
+        "trv_is_cloudless": "Dit is een ruimte van Cloudless zelf, geen radiatorkraan. Haal hem hier weg."
       },
       "abort": {
         "reconfigure_successful": "Ruimte bijgewerkt."

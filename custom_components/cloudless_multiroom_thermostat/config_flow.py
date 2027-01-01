@@ -16,9 +16,10 @@ from homeassistant.config_entries import (
     SubentryFlowResult,
 )
 from homeassistant.const import CONF_NAME, UnitOfTemperature
-from homeassistant.core import callback
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.data_entry_flow import section
 from homeassistant.helpers import area_registry as ar
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 
 from .const import (
@@ -411,6 +412,64 @@ SETTINGS_SCHEMA = vol.Schema(
 )
 
 
+# One check for every form that takes a heat source or radiator valves (#573)
+def heat_sources_in_use(hass: HomeAssistant, own: str | None = None) -> set[str]:
+    """The heat sources of every heating system, without the entry `own`."""
+    return {
+        source
+        for entry in hass.config_entries.async_entries(DOMAIN, include_ignore=False)
+        if entry.entry_id != own and (source := {**entry.data, **entry.options}.get(CONF_HEAT_SOURCE_ENTITY))
+    }
+
+
+def _is_cloudless(hass: HomeAssistant, entity_id: str) -> bool:
+    entry = er.async_get(hass).async_get(entity_id)
+    return entry is not None and entry.platform == DOMAIN
+
+
+def heat_source_errors(hass: HomeAssistant, source: str, own: str | None = None) -> dict[str, str]:
+    """Why a heat source cannot be used, on its form field. `own` is the system being changed."""
+    rooms = [
+        sub.data
+        for entry in hass.config_entries.async_entries(DOMAIN)
+        for sub in entry.subentries.values()
+        if sub.subentry_type == SUBENTRY_ROOM
+    ]
+    if source in heat_sources_in_use(hass, own):
+        error = "already_configured"  # two systems would fight over it
+    elif _is_cloudless(hass, source):
+        error = "heat_source_is_cloudless"
+    elif any(source in (room.get(CONF_TRVS) or []) for room in rooms):
+        error = "heat_source_is_trv"
+    else:
+        return {}
+    return {CONF_HEAT_SOURCE_ENTITY: error}
+
+
+def trv_errors(hass: HomeAssistant, data: dict[str, Any], heat_source: str | None = None) -> dict[str, str]:
+    """A thermostat that is no radiator valve: it would get the room's target, or pass it round in a circle.
+
+    ``heat_source`` is the one of a system still being set up.
+    """
+    sources = heat_sources_in_use(hass) | {heat_source}
+    chosen = data.get(CONF_TRVS) or []
+    if any(trv in sources for trv in chosen):
+        return {CONF_TRVS: "trv_is_heat_source"}
+    if any(_is_cloudless(hass, trv) for trv in chosen):
+        return {CONF_TRVS: "trv_is_cloudless"}
+    return {}
+
+
+def other_room_trvs(hass: HomeAssistant, own_id: str | None = None) -> dict[str, list[str]]:
+    """The TRVs of every room but `own_id`, over all heating systems."""
+    return {
+        sub.title: list(sub.data.get(CONF_TRVS) or [])
+        for entry in hass.config_entries.async_entries(DOMAIN)
+        for sub in entry.subentries.values()
+        if sub.subentry_type == SUBENTRY_ROOM and sub.subentry_id != own_id
+    }
+
+
 class CloudlessMultiroomThermostatFlow(ConfigFlow, domain=DOMAIN):
     """Create a heating system."""
 
@@ -433,23 +492,12 @@ class CloudlessMultiroomThermostatFlow(ConfigFlow, domain=DOMAIN):
     def async_get_options_flow(config_entry: CMTConfigEntry) -> OptionsFlow:
         return SettingsOptionsFlow()
 
-    def _taken(self, own: str | None = None) -> set[str]:
-        """Heat sources another heating system already uses: never offered (two would fight).
-
-        `own` is the entry being reconfigured: its own heat source is not taken.
-        """
-        return {
-            source
-            for entry in self._async_current_entries(include_ignore=False)
-            if entry.entry_id != own and (source := {**entry.data, **entry.options}.get(CONF_HEAT_SOURCE_ENTITY))
-        }
-
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Name, and the heat source: one that was found (#310), or its type for the form as before."""
         if self.hass.config.units.temperature_unit != UnitOfTemperature.CELSIUS:
             return self.async_abort(reason="fahrenheit")
         if user_input is None:
-            self._found = heat_sources(self.hass, self._taken())
+            self._found = heat_sources(self.hass, heat_sources_in_use(self.hass))
         if user_input is not None:
             self._data[CONF_NAME] = user_input[CONF_NAME]
             if CONF_HEAT_SOURCE_FOUND not in user_input:
@@ -513,15 +561,18 @@ class CloudlessMultiroomThermostatFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_heat_source(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if self.source == SOURCE_RECONFIGURE:
             return await self._reconfigure_source(user_input)
-        if user_input is not None:
-            # One heating system per heat source: two would fight over it
-            self._async_abort_entries_match({CONF_HEAT_SOURCE_ENTITY: user_input[CONF_HEAT_SOURCE_ENTITY]})
+        errors: dict[str, str] = {}
+        if user_input is not None and not (
+            errors := heat_source_errors(self.hass, user_input[CONF_HEAT_SOURCE_ENTITY])
+        ):
             self._data.update(flatten(user_input))
             return await self.async_step_room()
         schema = heat_source_schema(self._data[CONF_HEAT_SOURCE_TYPE])
+        values = flatten(user_input) if user_input is not None else self._preselect
         return self.async_show_form(
             step_id="heat_source",
-            data_schema=self.add_suggested_values_to_schema(schema, nest(schema, self._preselect)),
+            data_schema=self.add_suggested_values_to_schema(schema, nest(schema, values)),
+            errors=errors,
         )
 
     async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -533,7 +584,7 @@ class CloudlessMultiroomThermostatFlow(ConfigFlow, domain=DOMAIN):
             self._data[CONF_HEAT_SOURCE_TYPE] = source_type
             self._preselect = carried_over(current, source_type)
             if source_type != current[CONF_HEAT_SOURCE_TYPE]:
-                found = heat_sources(self.hass, self._taken(own=entry.entry_id))
+                found = heat_sources(self.hass, heat_sources_in_use(self.hass, entry.entry_id))
                 if pick := next((f for f in found if f.source_type == source_type), None):
                     self._preselect |= {CONF_HEAT_SOURCE_ENTITY: pick.entity_id, **pick.fields}
             return await self.async_step_heat_source()
@@ -557,9 +608,8 @@ class CloudlessMultiroomThermostatFlow(ConfigFlow, domain=DOMAIN):
         schema = heat_source_schema(source_type, flow_open=bool(self._preselect.get(CONF_FLOW_CONTROL)))
         errors: dict[str, str] = {}
         if user_input is not None:
-            if user_input[CONF_HEAT_SOURCE_ENTITY] in self._taken(own=entry.entry_id):
-                errors["base"] = "already_configured"
-            else:
+            errors = heat_source_errors(self.hass, user_input[CONF_HEAT_SOURCE_ENTITY], entry.entry_id)
+            if not errors:
                 data, options = replace_source(entry, source_type, flatten(user_input), field_names(schema))
                 # A running system has an update listener that reloads it, and asking for
                 # a reload as well is deprecated. One that failed to start has none.
@@ -592,21 +642,27 @@ class CloudlessMultiroomThermostatFlow(ConfigFlow, domain=DOMAIN):
 
     async def async_step_room_sensors(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
+        other = ""
         if user_input is not None:
             flat = flatten(user_input)
-            if not (errors := validate_pump(flat)):
+            errors = validate_pump(flat) or trv_errors(self.hass, flat, self._data.get(CONF_HEAT_SOURCE_ENTITY))
+            if not errors:
+                errors, other = validate_trvs(flat, other_room_trvs(self.hass))
+            if not errors:
                 self._room.update(flat)
                 return await self.async_step_room_schedule()
         suggested = flatten(user_input) if user_input is not None else {}
         suggested = suggested or room_suggestions(
-            self.hass, self._room[CONF_ROOM_NAME], self._data.get(CONF_HEAT_SOURCE_ENTITY)
+            self.hass,
+            self._room[CONF_ROOM_NAME],
+            heat_sources_in_use(self.hass) | {self._data[CONF_HEAT_SOURCE_ENTITY]},
         )
         schema = sensors_schema(windows=False, pump_open=bool(suggested.get(CONF_PUMP)))
         return self.async_show_form(
             step_id="room_sensors",
             data_schema=self.add_suggested_values_to_schema(schema, nest(schema, suggested)),
             errors=errors,
-            description_placeholders={"room": self._room[CONF_ROOM_NAME]},
+            description_placeholders={"room": self._room[CONF_ROOM_NAME], "other": other},
         )
 
     async def async_step_room_schedule(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -802,18 +858,24 @@ class SettingsOptionsFlow(OptionsFlow):
         )
         menu = {vol.Required(CONF_SIDEBAR, default=True): selector.BooleanSelector()}
         schema = vol.Schema({**source.schema, **SETTINGS_SCHEMA.schema, **menu})
+        errors: dict[str, str] = {}
+        values = current
         if user_input is not None:
             changes = flatten(user_input)
             fields = field_names(schema)
-            for optional in OPTIONAL_SOURCE_FIELDS:
-                if optional in fields:
-                    changes.setdefault(optional, None)  # cleared really clears
-            return await self._save(changes)
+            errors = heat_source_errors(self.hass, changes[CONF_HEAT_SOURCE_ENTITY], self.config_entry.entry_id)
+            if not errors:
+                for optional in OPTIONAL_SOURCE_FIELDS:
+                    if optional in fields:
+                        changes.setdefault(optional, None)  # cleared really clears
+                return await self._save(changes)
+            values = changes  # what was filled in stays
         return self.async_show_form(
             step_id="settings",
             data_schema=self.add_suggested_values_to_schema(
-                schema, nest(schema, {k: v for k, v in current.items() if v is not None})
+                schema, nest(schema, {k: v for k, v in values.items() if v is not None})
             ),
+            errors=errors,
         )
 
     async def async_step_mode(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -1108,16 +1170,6 @@ class RoomSubentryFlow(ConfigSubentryFlow):
             for sub in self._get_entry().subentries.values()
         )
 
-    def _other_trvs(self) -> dict[str, list[str]]:
-        """The TRVs of every other room, in this heating system and any other one."""
-        own_id = self._get_reconfigure_subentry().subentry_id if self._editing else None
-        return {
-            sub.title: list(sub.data.get(CONF_TRVS) or [])
-            for entry in self.hass.config_entries.async_entries(DOMAIN)
-            for sub in entry.subentries.values()
-            if sub.subentry_type == SUBENTRY_ROOM and sub.subentry_id != own_id
-        }
-
     # Step 1 -----------------------------------------------------------------
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
         if not self._area_asked:
@@ -1195,9 +1247,11 @@ class RoomSubentryFlow(ConfigSubentryFlow):
         errors: dict[str, str] = {}
         other = ""
         if user_input is not None:
-            errors = validate_pump(flatten(user_input))
+            flat = flatten(user_input)
+            errors = validate_pump(flat) or trv_errors(self.hass, flat)
             if not errors:
-                errors, other = validate_trvs(flatten(user_input), self._other_trvs())
+                own_id = self._get_reconfigure_subentry().subentry_id if self._editing else None
+                errors, other = validate_trvs(flat, other_room_trvs(self.hass, own_id))
         if errors:
             suggested: dict[str, Any] = flatten(user_input or {})
         elif user_input is not None:
@@ -1221,10 +1275,7 @@ class RoomSubentryFlow(ConfigSubentryFlow):
         else:
             # A new room gets its sensor and TRVs suggested from the area with its name (#308)
             suggested = self._current or room_suggestions(
-                self.hass,
-                self._data[CONF_ROOM_NAME],
-                self._get_entry().data.get(CONF_HEAT_SOURCE_ENTITY),
-                self._area_id,
+                self.hass, self._data[CONF_ROOM_NAME], heat_sources_in_use(self.hass), self._area_id
             )
         schema = sensors_schema(self._windows_on(), pump_open=bool(suggested.get(CONF_PUMP)))
         return self.async_show_form(

@@ -8,10 +8,11 @@ fits: a guess between two is no help and can be wrong.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass, field
 from typing import Any, Final
 
+from homeassistant.components.climate.const import HVACMode
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
@@ -158,8 +159,16 @@ def free_areas(hass: HomeAssistant, room_names: Iterable[str]) -> dict[str, str]
     return dict(sorted(areas.items(), key=lambda item: item[1].casefold()))
 
 
+def _can_be_trv(hass: HomeAssistant, entry: er.RegistryEntry) -> bool:
+    """A thermostat that can heat and does not cool: not an air conditioner (#573)."""
+    state = hass.states.get(entry.entity_id)
+    # The registry still knows the modes of a valve that is asleep or unavailable
+    modes = (state and state.attributes.get("hvac_modes")) or (entry.capabilities or {}).get("hvac_modes") or []
+    return HVACMode.HEAT in modes and not {HVACMode.COOL, HVACMode.HEAT_COOL} & set(modes)
+
+
 def room_suggestions(
-    hass: HomeAssistant, room_name: str, heat_source: str | None, area_id: str | None = None
+    hass: HomeAssistant, room_name: str, heat_sources: Collection[str], area_id: str | None = None
 ) -> dict[str, Any]:
     """Room sensor and TRVs from the area picked at Add room, else the area with the room's name."""
     registry = ar.async_get(hass)
@@ -167,7 +176,11 @@ def room_suggestions(
     if area is None:
         return {}
     in_area = _area_entities(hass, area.id)
-    trvs = sorted(entry.entity_id for entry in in_area if entry.domain == "climate" and entry.entity_id != heat_source)
+    trvs = sorted(
+        entry.entity_id
+        for entry in in_area
+        if entry.domain == "climate" and entry.entity_id not in heat_sources and _can_be_trv(hass, entry)
+    )
     entities = er.async_get(hass)
     trv_devices = {dev for trv in trvs if (entry := entities.async_get(trv)) and (dev := entry.device_id)}
     on_trvs = [

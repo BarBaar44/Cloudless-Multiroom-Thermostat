@@ -907,8 +907,8 @@ async def test_config_flow_refuses_a_heat_source_already_in_use(hass: HomeAssist
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {"heat_source_entity": "switch.boiler", "hysteresis": 0.3}
     )
-    assert result["type"] is FlowResultType.ABORT
-    assert result["reason"] == "already_configured"
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"heat_source_entity": "already_configured"}
 
 
 def _initial_form_data(schema: list[dict[str, Any]]) -> dict[str, Any]:
