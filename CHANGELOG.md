@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 2.7.3
+
+Five more fixes from the code review: Fahrenheit, odd data in the schedule file, emptied settings, wrong choices in the settings and some small leftovers in the learning. **On a Home Assistant set to Fahrenheit, Cloudless no longer starts**: switch it to Celsius first.
+
+- **Fix: Fahrenheit is no longer read as Celsius** ([#580](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/580)), which made 68 °F count as 68 °C so rooms were not heated. Fahrenheit isn't supported: setup is refused and an existing system doesn't start, with a message saying how to switch to Celsius. A single temperature sensor set to °F is converted.
+- **Fix: odd data in the schedule file no longer stops the heating** ([#568](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/568)). A damaged entry is dropped. A file that can't be read or upgraded is left as it is, and Repairs gives the right reason. A last-second schedule change can no longer overwrite newer data after a reload, and a failed settings upgrade from before 1.2 is tried again.
+- **Fix: emptying an optional setting really clears it** ([#572](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/572)): a room's PID values or radiator output, and the boiler minimum power and heating curve limits on the Learning page. Before, the old value stayed in use.
+- **Fix: wrong choices in the settings are refused** ([#573](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/573)): a heat source that is already in use, or a boiler thermostat or Cloudless room chosen as radiator valve. Suggested radiator valves no longer include air conditioners. If you already have such a choice, it keeps working, but saving those settings asks you to fix it.
+- **Fix: small learning leftovers** ([#569](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/569)). The heating curve no longer sends the flow limit again every minute when the boiler rounds it or is unavailable, and a weather service that never answers no longer holds up the evening's night prediction. The docs now say that a reinstall starts with an empty learning history and that learning files are never removed automatically.
+
 ## 2.7.2
 
 Six more fixes, mostly from the code review: your privacy in exports, rooms taking turns as the winner, damaged learning files, automatic PID changes, early stop and some small control slips.
