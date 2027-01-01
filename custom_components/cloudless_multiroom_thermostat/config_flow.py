@@ -141,7 +141,6 @@ from .const import (
     DOCS_LEARNING_URL,
     DOCS_SHADOW_URL,
     DOMAIN,
-    EXP_ENTITY_KEYS,
     FOUND_OTHER,
     HEAT_SOURCE_CLIMATE,
     HEAT_SOURCE_OTGW,
@@ -228,6 +227,21 @@ def field_names(schema: vol.Schema) -> set[str]:
     names: set[str] = set()
     for key, val in schema.schema.items():
         names |= field_names(val.schema) if isinstance(val, section) else {str(key)}
+    return names
+
+
+def cleared_fields(schema: vol.Schema, values: dict[str, Any]) -> set[str]:
+    """Optional fields the form showed that came back empty (#572).
+
+    An emptied field is left out of the input, so merging over the stored
+    settings would keep the old value. Fields the form didn't show stay.
+    """
+    names: set[str] = set()
+    for key, val in schema.schema.items():
+        if isinstance(val, section):
+            names |= cleared_fields(val.schema, values)
+        elif isinstance(key, vol.Optional) and key.default is vol.UNDEFINED and values.get(str(key)) in (None, ""):
+            names.add(str(key))
     return names
 
 
@@ -902,18 +916,16 @@ class SettingsOptionsFlow(OptionsFlow):
             for sub in self.config_entry.subentries.values()
             if sub.subentry_type == SUBENTRY_ROOM
         }
-        if user_input is not None:
-            data = dict(user_input)
-            for key in (*EXP_ENTITY_KEYS, CONF_LEARN_DHW_RATE):  # cleared fields really clear
-                if not user_input.get(key):
-                    data[key] = None
-            return await self._save(data)
         current = self._current
+        source = current.get(CONF_HEAT_SOURCE_ENTITY)
+        diyless = diyless_mac(self.hass, source) is not None
+        schema = learning_schema(rooms, diyless)
+        if user_input is not None:
+            cleared = dict.fromkeys(cleared_fields(schema, user_input))  # cleared fields really clear
+            return await self._save({**user_input, **cleared})
         suggested = {k: v for k, v in current.items() if v is not None}
         if CONF_LEARN_PEOPLE not in current and self.hass.states.get("zone.home"):
             suggested[CONF_LEARN_PEOPLE] = "zone.home"
-        source = current.get(CONF_HEAT_SOURCE_ENTITY)
-        diyless = diyless_mac(self.hass, source) is not None
         # Fields never set yet get the entity that fits from the heat source's own
         # device (#308). A cleared field stays cleared; a DIYLess fills its own.
         for key, entity_id in learning_suggestions(self.hass, None if diyless else source).items():
@@ -923,10 +935,7 @@ class SettingsOptionsFlow(OptionsFlow):
             suggested.pop(CONF_LEARN_ROOM, None)
         return self.async_show_form(
             step_id="learning",
-            data_schema=self.add_suggested_values_to_schema(
-                learning_schema(rooms, diyless),
-                suggested,
-            ),
+            data_schema=self.add_suggested_values_to_schema(schema, suggested),
             description_placeholders={"docs_url": DOCS_LEARNING_URL},
         )
 
@@ -1060,6 +1069,7 @@ class RoomSubentryFlow(ConfigSubentryFlow):
 
     def __init__(self) -> None:
         self._data: dict[str, Any] = {}
+        self._cleared: set[str] = set()  # emptied on step 1
         self._editing = False
         self._area_id: str | None = None
         self._area_asked = False
@@ -1143,6 +1153,8 @@ class RoomSubentryFlow(ConfigSubentryFlow):
 
     async def _room_step(self, step_id: str, user_input: dict[str, Any] | None) -> SubentryFlowResult:
         errors: dict[str, str] = {}
+        entry = self._get_entry()
+        schema = room_schema(asks_gains({**entry.data, **entry.options}))
         if user_input is not None:
             user_input = flatten({**user_input, CONF_ROOM_NAME: user_input[CONF_ROOM_NAME].strip()})
             errors = validate_room(user_input)
@@ -1153,9 +1165,8 @@ class RoomSubentryFlow(ConfigSubentryFlow):
             if not errors:
                 user_input[CONF_STEP] = float(user_input[CONF_STEP])
                 self._data.update(user_input)
+                self._cleared = cleared_fields(schema, user_input)
                 return await self.async_step_sensors()
-        entry = self._get_entry()
-        schema = room_schema(asks_gains({**entry.data, **entry.options}))
         values = user_input if user_input is not None else self._current or dict(self._data)
         if values:
             values = {**values, CONF_STEP: str(values.get(CONF_STEP, DEFAULT_STEP))}
@@ -1194,9 +1205,10 @@ class RoomSubentryFlow(ConfigSubentryFlow):
             user_input = flatten(user_input)
             data = {**kept, **{k: v for k, v in self._data.items() if k != "area"}, **user_input}
             data.pop("area", None)
-            for key in (CONF_PUMP, CONF_PUMP_RETURN, CONF_PUMP_OVERRUN):
-                if user_input.get(key) in (None, ""):
-                    data.pop(key, None)  # cleared in the form (overrun 0 is kept: no overrun)
+            # Cleared on either step really clears (overrun 0 is kept: no overrun)
+            shown = sensors_schema(self._windows_on())
+            for key in self._cleared | cleared_fields(shown, user_input):
+                data.pop(key, None)
             title = data[CONF_ROOM_NAME]
             if self._editing:
                 return self.async_update_and_abort(
