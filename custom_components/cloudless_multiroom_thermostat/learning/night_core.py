@@ -285,15 +285,6 @@ def cooling_per_room(nights: list[Night], rooms: list[tuple[str, str]]) -> list[
     return out
 
 
-def cooling_line(per_room: list[dict[str, Any]]) -> str | None:
-    """Evening report line: how fast each room cools."""
-    if not per_room:
-        return None
-    return "- Cooling per room (time constant, higher keeps heat longer): " + ", ".join(
-        f"{r['room']} {r['tau_h']:g} h ({r['nights']} nights)" for r in per_room
-    )
-
-
 def _avg(values: list[Any]) -> float | None:
     values = [v for v in values if v is not None]
     return round(sum(values) / len(values), 1) if values else None
@@ -476,55 +467,3 @@ def predict(
         out["warmup_min"] = round(deficit / rate)
         out["suggested_start"] = _iso_from(comfort_at, -out["warmup_min"])
     return out
-
-
-def _temp(value: float | None) -> str:
-    """One decimal, "-" when missing (was shown as 0.0)."""
-    return "-" if value is None else f"{value:.1f}"
-
-
-def night_line(n: Night) -> str:
-    """One human-readable line about last night for the daily notification."""
-    start = n["start"][11:16]
-    end = n["end"][11:16]
-    base = "- Night {}-{}: {} -> {} degC (outside avg {}, people home in the evening {}), evening hold {} min, evening drop {}".format(
-        start,
-        end,
-        _temp(n["room_start"]),
-        _temp(n["room_end"]),
-        "-" if n["outdoor_avg"] is None else n["outdoor_avg"],
-        n["people_evening"] if n.get("people_evening") is not None else "-",
-        n["hold_min"] if n["hold_min"] is not None else "-",
-        "-" if (drop := n.get("evening_drop")) is None else f"{drop:+.1f}",
-    )
-    if n["valid"]:
-        base += ", cooling tau {} h".format(n["tau_h"])
-    else:
-        base += ", not used ({})".format(", ".join(n["invalid_reasons"]))
-    predicted, error = n.get("predicted_end_room"), n["prediction_error"]
-    if predicted is not None and error is not None:  # they are set together
-        base += f", predicted {predicted:.1f} (error {error:+.1f})"
-    return base
-
-
-def prediction_line(p: dict[str, Any]) -> str:
-    """One human-readable line about tonight's prediction."""
-    if p["k"] is None:
-        return "- Tonight: still learning the cooling rate ({}/{} usable nights)".format(p["nights_used"], MIN_NIGHTS)
-    if p["room_at_comfort"] is None:
-        return "- Tonight: no prediction (room temperature or forecast missing)"
-    line = "- Tonight: room {:.1f} at {} (outside min {}, tau {} h, evening drop {:+.1f})".format(
-        p["room_at_comfort"], p["comfort_at"][11:16], p["outdoor_min"], p["tau_h"], p["evening_drop"]
-    )
-    if p["suggested_start"]:
-        line += "; to be {:.0f} degC by then I would start at {} ({} min warm-up, {})".format(
-            p.get("morning_target", MORNING_TARGET),
-            p["suggested_start"][11:16],
-            p["warmup_min"],
-            "outside band " + p["warmup_band"] if p.get("warmup_band") else "all mornings",
-        )
-    else:
-        line += "; warm-up time still learning ({}/{} mornings)".format(p["warmups_used"], MIN_WARMUPS)
-    if p["gas_before6"] is not None and p["gas_after6"] is not None:
-        line += "; gas before/after 06:00 {:.3f}/{:.3f}".format(p["gas_before6"], p["gas_after6"])
-    return line

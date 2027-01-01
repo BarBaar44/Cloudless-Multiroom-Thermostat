@@ -94,12 +94,6 @@ def test_pid_progress_change_not_better() -> None:
     )
 
 
-def test_report_lines() -> None:
-    lines = progress.lines_from(progress.statuses(None, [], []))
-    assert len(lines) == 3
-    assert all(line.startswith("- ") for line in lines)
-
-
 def test_pid_progress_compares_same_flow_limit() -> None:
     """A lower boiler flow limit alone cuts overshoot; it must not be credited to the PID change."""
     before = [{**_ep(1, P1, 0.6), "max_ch": 47.5}, {**_ep(2, P1, 0.5), "max_ch": 47.5}]
@@ -156,10 +150,10 @@ def test_pid_progress_follows_the_room_followed_now() -> None:
     assert progress.pid_changes(episodes, "a", "A") == {}
 
 
-def test_report_lines_count_nights_of_the_followed_room() -> None:
+def test_night_progress_counts_nights_of_the_followed_room() -> None:
     nights = [{**_night(d, 0.1, 5.0), "room_id": "b"} for d in range(1, 4)] + [_night(4, 0.1, 5.0)]
-    lines = progress.lines_from(progress.statuses(None, nights, [], "a", "A"))
-    assert "Night model: 1 of 30" in lines[1]
+    status = progress.statuses(None, nights, [], "a", "A")
+    assert "Night model: 1 of 30" in status["night"]["text"]
 
 
 def test_one_change_counts_in_every_band() -> None:

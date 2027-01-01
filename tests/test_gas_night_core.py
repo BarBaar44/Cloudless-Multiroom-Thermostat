@@ -53,7 +53,7 @@ def test_summary_without_a_base() -> None:
     s = gas_core.summary(gas_core.build_days(gas, outdoor, "2026-12-01"))
     assert s["base"] is None
     assert s["w7"] is None
-    assert "no baseline yet (0/5 days without heating)" in gas_core.summary_line(s)
+    assert s["base_days"] == 0
 
 
 def test_summary_windows_leave_away_days_out() -> None:
@@ -68,44 +68,6 @@ def test_summary_windows_leave_away_days_out() -> None:
     # 7 home days at 10 degree-days each, 3.0 m3 heating gas each
     assert s["w7"]["dd"] == 70.0
     assert s["w7"]["per_dd"] == 0.3
-    line = gas_core.summary_line(s)
-    assert "(nobody home, not counted)" in line
-    assert "7 days 0.300 m3/dd" in line
-    assert "1 away day in the last 28 left out" in line
-
-
-def test_summary_line_shows_split_cost_and_short_windows() -> None:
-    s = {
-        "base": 0.5,
-        "base_days": 5,
-        "base_source": "measured",
-        "last": {"date": "2026-11-30", "gas": 3.0, "dd": 2.0, "cost": 4.2, "dhw_gas": 0.5, "heating_gas": 2.5},
-        "w7": {"per_dd": None, "dd": 3.0},
-        "w28": {"per_dd": 0.25, "dd": 40.0},
-        "away_28": 2,
-        "rate": {"source": "setting", "rate": 0.02},
-    }
-    line = gas_core.summary_line(s)
-    assert "cost 4.20" in line
-    assert "(0.50 hot water, 2.50 heating)" in line
-    assert "7 days n/a (3.0 dd)" in line
-    assert "2 away days" in line
-    assert line.endswith("; hot water rate 0.0200 m3/min (setting)")
-
-
-@pytest.mark.parametrize(
-    ("rate", "text"),
-    [
-        (None, ""),
-        ({"source": "measured", "rate": 0.021, "minutes": 75}, "; hot water rate 0.0210 m3/min measured over 75 min"),
-        (
-            {"source": "default", "rate": 0.019, "minutes": 12},
-            "; hot water rate 0.0190 m3/min default, measuring (12/60 min)",
-        ),
-    ],
-)
-def test_rate_line(rate, text) -> None:
-    assert gas_core.rate_line(rate) == text
 
 
 # ------------------------------------------------------------------- night
@@ -174,7 +136,7 @@ def test_predict_still_learning() -> None:
     )
     assert p["k"] is None
     assert p["points"] == []
-    assert "still learning the cooling rate (0/2 usable nights)" in night_core.prediction_line(p)
+    assert p["nights_used"] == 0
 
 
 def test_predict_with_evening_drop_and_warm_up() -> None:
@@ -204,9 +166,7 @@ def test_predict_with_evening_drop_and_warm_up() -> None:
     assert p["warmups_used"] == 2
     assert p["warmup_min"] > 0
     assert p["suggested_start"] < "2026-12-02T07:00:00+01:00"
-    line = night_core.prediction_line(p)
-    assert "to be 19 degC by then I would start at" in line
-    assert "gas before/after 06:00 0.100/0.200" in line
+    assert (p["morning_target"], p["gas_before6"], p["gas_after6"]) == (19.0, 0.1, 0.2)
 
 
 def test_predict_after_midnight_simulates_from_now() -> None:
@@ -223,10 +183,10 @@ def test_predict_after_midnight_simulates_from_now() -> None:
     )
     assert p["points"][0] == ("2026-12-02T02:00:00+01:00", 19.0)
     assert p["warmups_used"] == 0
-    assert "warm-up time still learning (0/2 mornings)" in night_core.prediction_line(p)
+    assert p["suggested_start"] is None
 
 
-def test_prediction_line_without_room_temperature() -> None:
+def test_no_prediction_without_room_temperature() -> None:
     p = night_core.predict(
         None,
         "2026-12-01T21:00:00+01:00",
@@ -237,7 +197,7 @@ def test_prediction_line_without_room_temperature() -> None:
         room_id="living",
         room_name="Living",
     )
-    assert night_core.prediction_line(p) == "- Tonight: no prediction (room temperature or forecast missing)"
+    assert p["room_at_comfort"] is None
 
 
 def test_warmup_rate_uses_the_outdoor_band_once_it_has_enough() -> None:
@@ -249,20 +209,3 @@ def test_warmup_rate_uses_the_outdoor_band_once_it_has_enough() -> None:
     rate, n, band = night_core.warmup_rate(episodes, -3.0, room_id="living", room_name="Living")
     assert band is None
     assert n == 3
-
-
-def test_night_line_invalid_night() -> None:
-    n = {
-        "start": "2026-11-30T22:10:00+01:00",
-        "end": "2026-12-01T06:30:00+01:00",
-        "room_start": 20.1,
-        "room_end": None,
-        "outdoor_avg": None,
-        "hold_min": None,
-        "valid": False,
-        "invalid_reasons": ["garden_doors", "short"],
-        "prediction_error": None,
-    }
-    line = night_core.night_line(n)
-    assert line.startswith("- Night 22:10-06:30: 20.1 -> - degC (outside avg -, people home in the evening -)")
-    assert line.endswith("not used (garden_doors, short)")
