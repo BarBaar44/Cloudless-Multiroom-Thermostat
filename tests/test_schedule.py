@@ -223,7 +223,7 @@ def test_broken_data_is_refused(breakage) -> None:
 def test_round_trip_keeps_every_part() -> None:
     data = _data()
     data["rooms"]["living"] = {"scheduling": "on", "week": one_block_week("warm")}
-    data["overrides"]["living"] = {"target": 21.0, "until": "2026-12-01T22:00:00+00:00", "keep_away": True}
+    data["overrides"]["living"] = {"target": 21.0, "preset": None, "until": "2026-12-01T22:00:00+00:00", "keep_away": True}
     data["suspended"] = True
     data["unsuspended"] = ["living"]
     data["guest"] = {"until": "2026-12-02T08:00:00+00:00"}
@@ -449,3 +449,45 @@ def test_schedule_error_keeps_its_key_and_placeholders() -> None:
         validate_presets([*builtin_presets(), {"id": "eco", "name": "Eco 2"}])
     assert (err.value.key, err.value.placeholders) == ("preset_twice", {"preset": "eco"})
     assert str(err.value) == "Preset 'eco' is listed twice"
+
+
+@pytest.mark.parametrize(
+    "record",
+    [
+        "nonsense",
+        {"until": None},
+        {"target": "warm", "until": None},
+        {"target": float("nan"), "until": None},
+        {"target": 21.0, "until": 5},
+        {"target": 21.0, "until": "later"},
+        {"target": 21.0, "until": "2026-12-01T22:00:00"},
+    ],
+)
+def test_odd_overrides_are_dropped_not_refused(record) -> None:
+    data = _data()
+    data["overrides"] = {"living": record}
+    assert validate_data(data)["overrides"] == {}
+
+
+def test_override_with_parts_missing_gets_defaults() -> None:
+    data = _data()
+    data["overrides"] = {"living": {"target": "21"}}
+    assert validate_data(data)["overrides"] == {
+        "living": {"target": 21.0, "preset": None, "until": None, "keep_away": False}
+    }
+
+
+@pytest.mark.parametrize("retries", ["once", None, float("inf")])
+def test_sun_record_with_odd_retries_is_dropped(retries) -> None:
+    data = _data()
+    data["sun"] = {"living": {"point": "07:00", "status": "started", "retries": retries}}
+    assert validate_data(data)["sun"] == {}
+
+
+def test_unreadable_end_times_drop_the_record() -> None:
+    data = _data()
+    data["guest"] = {"until": "tomorrow"}
+    data["manual"] = {"office": {"until": "later", "restore": {"hvac_on": True, "target": 19.0}}}
+    clean = validate_data(data)
+    assert clean["guest"] is None
+    assert clean["manual"] == {}
