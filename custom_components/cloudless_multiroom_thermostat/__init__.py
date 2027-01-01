@@ -247,21 +247,29 @@ async def async_migrate_entry(hass: HomeAssistant, entry: CMTConfigEntry) -> boo
     if entry.minor_version < 2:
         # 1.2: the experimental settings are the learning settings, and their sensors follow
         hass.config_entries.async_update_entry(
-            entry,
-            data=_learning_keys(entry.data),
-            options=_learning_keys(entry.options),
-            minor_version=2,
+            entry, data=_learning_keys(entry.data), options=_learning_keys(entry.options)
         )
-        old = f"{entry.entry_id}_exp_"
-
-        @callback
-        def _unique_id(reg: er.RegistryEntry) -> dict[str, Any] | None:
-            if not reg.unique_id.startswith(old):
-                return None
-            return {"new_unique_id": f"{entry.entry_id}_learn_{reg.unique_id.removeprefix(old)}"}
-
-        await er.async_migrate_entries(hass, entry.entry_id, _unique_id)
+        with guard("Renaming the learning sensors") as renamed:
+            await _async_rename_learning_sensors(hass, entry)
+        if not renamed.failed:  # otherwise tried again at the next start
+            hass.config_entries.async_update_entry(entry, minor_version=2)
     return True
+
+
+async def _async_rename_learning_sensors(hass: HomeAssistant, entry: CMTConfigEntry) -> None:
+    old = f"{entry.entry_id}_exp_"
+    registry = er.async_get(hass)
+
+    @callback
+    def _unique_id(reg: er.RegistryEntry) -> dict[str, Any] | None:
+        if not reg.unique_id.startswith(old):
+            return None
+        new = f"{entry.entry_id}_learn_{reg.unique_id.removeprefix(old)}"
+        if registry.async_get_entity_id(reg.domain, reg.platform, new) is not None:
+            return None  # the new sensor exists already (an earlier try failed): the old one stays
+        return {"new_unique_id": new}
+
+    await er.async_migrate_entries(hass, entry.entry_id, _unique_id)
 
 
 def _learning_keys(settings: Mapping[str, Any]) -> dict[str, Any]:
@@ -421,6 +429,9 @@ async def _async_stop(controller: HeatingController) -> None:
         with guard("Stopping the learning features"):
             await controller.learning.async_stop()
     await controller.async_stop()
+    if controller.schedules is not None:
+        with guard("Saving the schedules"):
+            await controller.schedules.async_flush()
 
 
 async def _async_reload(hass: HomeAssistant, entry: CMTConfigEntry) -> None:

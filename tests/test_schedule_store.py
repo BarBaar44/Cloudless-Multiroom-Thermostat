@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 import pytest
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.cloudless_multiroom_thermostat import schedule_store
 from custom_components.cloudless_multiroom_thermostat.schedule import SCHEMA_VERSION, one_block_week
@@ -208,3 +209,42 @@ async def test_removing_the_system_removes_its_schedules(hass: HomeAssistant, se
     await hass.config_entries.async_remove(entry.entry_id)
     await hass.async_block_till_done()
     assert store_key(entry.entry_id) not in hass_storage
+
+
+async def test_unreadable_file_says_so(hass: HomeAssistant) -> None:
+    store = ScheduleStore(hass, "e1")
+    with patch.object(store._file, "async_load", side_effect=HomeAssistantError("no permission")):
+        await store.async_load(ROOMS, DEFAULTS)
+    assert "couldn't be read" in store.blocked
+    assert "newer version" not in store.blocked
+
+
+@pytest.mark.parametrize("error", [KeyError("presets"), OSError("disk full")])
+async def test_any_migration_failure_stops_scheduling_only(hass: HomeAssistant, hass_storage, error) -> None:
+    old = _stored({"presets": []}, version=1)
+    hass_storage[store_key("e1")] = old
+    store = ScheduleStore(hass, "e1")
+    store._file.version = 2
+    with patch.object(store._file, "_backup", side_effect=error):
+        await store.async_load(ROOMS, DEFAULTS)
+    assert "couldn't be migrated" in store.blocked
+    assert hass_storage[store_key("e1")] == old
+
+
+async def test_flush_writes_a_waiting_change(hass: HomeAssistant, hass_storage) -> None:
+    store = ScheduleStore(hass, "e1")
+    await store.async_load(ROOMS, DEFAULTS)
+    store.data["suspended"] = True
+    store.async_delay_save()
+    assert hass_storage[store_key("e1")]["data"]["suspended"] is False
+    await store.async_flush()
+    assert hass_storage[store_key("e1")]["data"]["suspended"] is True
+
+
+async def test_unload_writes_a_waiting_change(hass: HomeAssistant, setup, hass_storage) -> None:  # noqa: F811
+    entry, _ = setup
+    store = entry.runtime_data.schedules
+    store.data["suspended"] = True
+    store.async_delay_save()
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert hass_storage[store_key(entry.entry_id)]["data"]["suspended"] is True

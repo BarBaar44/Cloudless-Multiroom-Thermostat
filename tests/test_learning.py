@@ -2049,6 +2049,31 @@ async def test_experimental_settings_move_to_learning(hass: HomeAssistant, entit
     assert entity_registry.async_get(other.entity_id).unique_id == f"{entry.entry_id}_demand"
 
 
+async def test_failed_sensor_rename_is_tried_again(hass: HomeAssistant, entity_registry: er.EntityRegistry) -> None:
+    """The settings upgrade is only marked done once the sensors are renamed (#568); the heating starts anyway."""
+    _states(hass)
+    entry = MockConfigEntry(domain=DOMAIN, title="Heating", data=SYSTEM, version=1, minor_version=1)
+    entry.add_to_hass(hass)
+    old = entity_registry.async_get_or_create("sensor", DOMAIN, f"{entry.entry_id}_exp_recommendation")
+    with patch.object(er, "async_migrate_entries", side_effect=ValueError("no")):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.minor_version == 1
+
+    # A sensor that already has the new name is left as it is, and doesn't stop the upgrade
+    taken = entity_registry.async_get_or_create(
+        "sensor", DOMAIN, f"{entry.entry_id}_exp_taken", config_entry=entry, suggested_object_id="old_taken"
+    )
+    entity_registry.async_get_or_create("sensor", DOMAIN, f"{entry.entry_id}_learn_taken", config_entry=entry)
+    entity_registry.async_update_entity(old.entity_id, config_entry_id=entry.entry_id)
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.minor_version == 2
+    assert entity_registry.async_get(old.entity_id).unique_id == f"{entry.entry_id}_learn_recommendation"
+    assert entity_registry.async_get(taken.entity_id).unique_id == f"{entry.entry_id}_exp_taken"
+
+
 async def test_entry_of_a_newer_version_is_left_alone(hass: HomeAssistant) -> None:
     entry = MockConfigEntry(domain=DOMAIN, title="Heating", data=SYSTEM, version=2, minor_version=1)
     entry.add_to_hass(hass)
