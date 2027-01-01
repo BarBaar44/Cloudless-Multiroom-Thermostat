@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from datetime import datetime
 from typing import Any
 
-from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT, STATE_UNAVAILABLE, STATE_UNKNOWN, UnitOfTemperature
 from homeassistant.core import State
 from homeassistant.util import dt as dt_util
 
@@ -54,6 +54,16 @@ def to_float(value: Any) -> float | None:
         return float(value)
     except TypeError, ValueError:
         return None
+
+
+def to_celsius(value: float | None, state: State | None) -> float | None:
+    """A sensor value in °C when its entity reports °F; any other value as it is (#580).
+
+    Only a °C Home Assistant is supported, but one sensor's unit can still be set to °F there.
+    """
+    if value is None or state is None or state.attributes.get(ATTR_UNIT_OF_MEASUREMENT) != UnitOfTemperature.FAHRENHEIT:
+        return value
+    return (value - 32) * 5 / 9
 
 
 def number_value(state: Any, value: float) -> float:

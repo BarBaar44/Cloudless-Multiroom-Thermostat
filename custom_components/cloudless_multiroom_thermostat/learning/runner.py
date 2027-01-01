@@ -69,7 +69,7 @@ from ..const import (
 )
 from ..decision import SCHEDULE, room_decision
 from ..flow import GAIN_STEPS
-from ..util import parse_dt
+from ..util import parse_dt, to_celsius
 from . import autotune, curve_core, gas_core, heatup_core, hold_core, night_core, store, tuner_core
 from .records import Episode
 from .runner_common import _LOGGER, EPISODE_MAX_GAP_MIN, EPISODE_SAVE_MIN, _num, check_progress, signal_learning
@@ -208,7 +208,7 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin, AutotuneMixin)
         if not entity_id:
             return None
         state = self.hass.states.get(entity_id)
-        value = _num(state.state) if state else None
+        value = to_celsius(_num(state.state), state) if state else None
         return value * scale if value is not None else None
 
     def _is_on(self, key: str) -> bool:

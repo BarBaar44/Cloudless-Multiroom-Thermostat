@@ -170,6 +170,7 @@
     },
     "abort": {
       "already_configured": "Deze CV hoort al bij een verwarmingssysteem. Voeg de ruimtes daar in plaats daarvan toe.",
+      "fahrenheit": "Cloudless Multiroom Thermostat ondersteunt Fahrenheit nog niet. Zet Home Assistant op Celsius om het te gebruiken: Instellingen > Systeem > Algemeen > Eenhedenstelsel.",
       "reconfigure_successful": "De CV is gewijzigd. Het verwarmingssysteem is ermee opnieuw gestart."
     },
     "error": {
@@ -993,6 +994,9 @@
     },
     "feature_off": {
       "message": "{feature} is uitgeschakeld voor {system}: zet het aan onder Configureren > Functies"
+    },
+    "fahrenheit": {
+      "message": "Cloudless Multiroom Thermostat ondersteunt Fahrenheit nog niet. Zet Home Assistant op Celsius om het te gebruiken: Instellingen > Systeem > Algemeen > Eenhedenstelsel. Herlaad daarna de integratie."
     },
     "which_system": {
       "message": "Geef het verwarmingssysteem een naam (config_entry_id): er is er meer dan één, of er is er geen"
