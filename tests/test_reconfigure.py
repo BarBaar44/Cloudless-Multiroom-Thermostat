@@ -129,7 +129,7 @@ async def test_heat_source_of_another_system_is_refused(hass: HomeAssistant, no_
         result["flow_id"], {"heat_source_entity": "switch.other", "hysteresis": 0.3}
     )
     assert result["type"] is FlowResultType.FORM
-    assert result["errors"] == {"base": "already_configured"}
+    assert result["errors"] == {"heat_source_entity": "already_configured"}
     assert _suggested(result)["heat_source_entity"] == "switch.other"  # what was typed stays
     # Its own heat source is fine
     result = await hass.config_entries.flow.async_configure(
