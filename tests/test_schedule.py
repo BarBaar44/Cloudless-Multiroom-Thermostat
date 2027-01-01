@@ -223,7 +223,12 @@ def test_broken_data_is_refused(breakage) -> None:
 def test_round_trip_keeps_every_part() -> None:
     data = _data()
     data["rooms"]["living"] = {"scheduling": "on", "week": one_block_week("warm")}
-    data["overrides"]["living"] = {"target": 21.0, "preset": None, "until": "2026-12-01T22:00:00+00:00", "keep_away": True}
+    data["overrides"]["living"] = {
+        "target": 21.0,
+        "preset": None,
+        "until": "2026-12-01T22:00:00+00:00",
+        "keep_away": True,
+    }
     data["suspended"] = True
     data["unsuspended"] = ["living"]
     data["guest"] = {"until": "2026-12-02T08:00:00+00:00"}
