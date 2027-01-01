@@ -52,7 +52,7 @@ def test_your_value_beats_the_learned_one() -> None:
         ({"episode": True}, curve_apply.WAITING),
         ({"available": False}, curve_apply.UNAVAILABLE),
         ({"written": 45.0, "current": 45.5}, curve_apply.AT_VALUE),
-        ({"written": 45.0, "current": None}, curve_apply.AT_VALUE),
+        ({"written": 45.0, "current": None}, None),
         ({"written": 45.0, "current": 40.0}, None),
         ({"written": 42.0, "current": 45.5}, None),
         ({}, None),

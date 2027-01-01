@@ -134,8 +134,8 @@ def status(
         return NO_VALUE
     if current is not None and abs(current - wanted) < MIN_CHANGE:
         return AT_VALUE
-    # Written before: the boiler rounded it, or shows no value at all
-    if written == wanted and (current is None or same_limit(current, written)):
+    # Written before, and the boiler rounded it
+    if current is not None and written == wanted and same_limit(current, written):
         return AT_VALUE
     if episode:
         return WAITING
