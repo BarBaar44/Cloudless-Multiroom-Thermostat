@@ -11,6 +11,7 @@ Five more fixes from the code review: Fahrenheit, odd data in the schedule file,
 - **Fix: emptying an optional setting really clears it** ([#572](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/572)): a room's PID values or radiator output, and the boiler minimum power and heating curve limits on the Learning page. Before, the old value stayed in use.
 - **Fix: wrong choices in the settings are refused** ([#573](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/573)): a heat source that is already in use, or a boiler thermostat or Cloudless room chosen as radiator valve. Suggested radiator valves no longer include air conditioners. If you already have such a choice, it keeps working, but saving those settings asks you to fix it.
 - **Fix: small learning leftovers** ([#569](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/569)). The heating curve no longer sends the flow limit again every minute when the boiler rounds it or is unavailable, and a weather service that never answers no longer holds up the evening's night prediction. The docs now say that a reinstall starts with an empty learning history and that learning files are never removed automatically.
+- **Russian** translation updates from Weblate.
 
 ## 2.7.2
 
