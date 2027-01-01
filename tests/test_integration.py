@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 import pytest
 from homeassistant import config_entries
-from homeassistant.config_entries import ConfigSubentryData
+from homeassistant.config_entries import ConfigEntryState, ConfigSubentryData
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er
@@ -23,7 +23,8 @@ from pytest_homeassistant_custom_component.common import (
     async_mock_service,
 )
 
-from custom_components.cloudless_multiroom_thermostat.const import DOMAIN
+from custom_components.cloudless_multiroom_thermostat.config_flow import cleared_fields, learning_schema
+from custom_components.cloudless_multiroom_thermostat.const import CURVE_BANDS, DOMAIN, curve_key
 from custom_components.cloudless_multiroom_thermostat.controller import HeatingController
 from custom_components.cloudless_multiroom_thermostat.room_store import store_key
 
@@ -458,6 +459,44 @@ async def test_options_flow_clears_optional_entities(hass: HomeAssistant, setup)
     assert entry.options["ch_switch"] is None
     assert entry.options.get("presence_entity", entry.data["presence_entity"]) == "input_boolean.somebody_home"
     assert entry.runtime_data.off_temp == 8
+
+
+async def test_learning_page_clears_every_optional_field(hass: HomeAssistant, setup) -> None:
+    entry, _ = setup
+    schema = learning_schema({}, diyless=False)
+    optional = cleared_fields(schema, {})
+    assert {"learn_min_power", curve_key(CURVE_BANDS[0]), "learn_dhw_rate", "learn_outdoor"} <= optional
+    numbers = {"learn_min_power": 8.0, "learn_dhw_rate": 0.02, **{curve_key(band): 45.0 for band in CURVE_BANDS}}
+    hass.config_entries.async_update_entry(entry, options={"learning": True, **numbers})
+    await hass.async_block_till_done()
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "learning"})
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"learn_room": next(iter(entry.subentries))}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert {key: entry.options[key] for key in optional} == dict.fromkeys(optional)
+
+
+async def test_room_form_clears_gains_and_radiator_output(hass: HomeAssistant, setup) -> None:
+    entry, _ = setup
+    office = next(s for s in entry.subentries.values() if s.title == "Office")
+    own = {"flow_kp": 30.0, "flow_ki": 0.01, "flow_kd": 10.0, "emitter_power": 1.5}
+    hass.config_entries.async_update_entry(entry, options={"feature_windows": False})
+    hass.config_entries.async_update_subentry(entry, office, data={**office.data, **own, "window_sensors": ["x.y"]})
+    await hass.async_block_till_done()
+    flows = hass.config_entries.subentries
+    result = await entry.start_subentry_reconfigure_flow(hass, office.subentry_id)
+    result = await flows.async_configure(
+        result["flow_id"], {"name": "Office", "eco_temperature": 16, "warm_temperature": 20, "advanced": {}}
+    )
+    result = await flows.async_configure(result["flow_id"], {"temperature_sensor": "sensor.office_temp", "pump": {}})
+    assert result["reason"] == "reconfigure_successful"
+    await hass.async_block_till_done()
+    data = entry.subentries[office.subentry_id].data
+    assert not set(own) & set(data)
+    assert data["window_sensors"] == ["x.y"]  # Windows off: not on the form, so kept
 
 
 async def test_state_restored_after_reload(hass: HomeAssistant, setup) -> None:
@@ -995,3 +1034,23 @@ async def test_removing_the_system_removes_the_valve_and_trv_repairs(hass: HomeA
     await hass.config_entries.async_remove(entry.entry_id)
     await hass.async_block_till_done()
     assert not [key for key in keys if registry.async_get_issue(DOMAIN, key)]
+
+
+async def test_fahrenheit_sensor_is_converted(hass, setup) -> None:
+    hass.states.async_set("sensor.living_temp", "68", {"device_class": "temperature", "unit_of_measurement": "°F"})
+    await hass.async_block_till_done()
+    assert hass.states.get("climate.living").attributes["current_temperature"] == 20.0
+
+
+async def test_switching_home_assistant_to_fahrenheit_stops_the_system(hass, setup) -> None:
+    entry, _ = setup
+    await hass.config.async_update(unit_system="us_customary")
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+    assert entry.error_reason_translation_key == "fahrenheit"
+
+    # Back to Celsius, a reload starts it again
+    await hass.config.async_update(unit_system="metric")
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED

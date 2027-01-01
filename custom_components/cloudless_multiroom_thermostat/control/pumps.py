@@ -11,7 +11,7 @@ from homeassistant.util import dt as dt_util
 
 from ..const import CONF_HYSTERESIS, CONF_PUMP_RETURN, DEFAULT_HYSTERESIS, PUMP_RETURN_MARGIN
 from ..logic import RoomDemand, pump_should_run
-from ..util import guard, to_float
+from ..util import guard, to_celsius, to_float
 
 if TYPE_CHECKING:
     from ..controller import HeatingController
@@ -84,7 +84,7 @@ class PumpControl:
         """
         entity_id = room.config.get(CONF_PUMP_RETURN)
         state = self.hass.states.get(entity_id) if entity_id else None
-        value = to_float(state.state) if state is not None else None
+        value = to_celsius(to_float(state.state), state) if state is not None else None
         if value is None or room.current is None:
             return False
         return value - room.current <= PUMP_RETURN_MARGIN

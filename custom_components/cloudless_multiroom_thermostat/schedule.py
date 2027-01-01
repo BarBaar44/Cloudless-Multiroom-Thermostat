@@ -27,6 +27,7 @@ Everything is keyed on the room id (the room's subentry id), never its name.
 from __future__ import annotations
 
 import copy
+import math
 import re
 from collections.abc import Mapping
 from datetime import UTC, date, datetime, timedelta, tzinfo
@@ -323,7 +324,7 @@ def validate_data(data: Any) -> ScheduleData:
     overrides = data.get("overrides", {})
     if not isinstance(overrides, Mapping):
         raise ScheduleError("Overrides must be an object per room")
-    clean["overrides"] = copy.deepcopy(dict(overrides))  # kept as stored
+    clean["overrides"] = _clean_overrides(overrides)
     clean["suspended"] = bool(data.get("suspended", False))
     unsuspended = data.get("unsuspended", [])
     if not isinstance(unsuspended, list):
@@ -371,26 +372,72 @@ def _clean_guest(guest: Any) -> Guest | None:
         return None
     if not isinstance(guest, Mapping) or not (guest.get("until") is None or isinstance(guest["until"], str)):
         raise ScheduleError("Guest mode must be an object with an optional end time")
-    return {"until": guest.get("until")}
+    until = guest.get("until")
+    return {"until": until} if _readable_end(until) else None  # no guessing when it ends: dropped
+
+
+def _readable_end(until: Any) -> bool:
+    """None (no end), or a time with its time zone, as the integration stores it."""
+    if until is None:
+        return True
+    try:
+        return datetime.fromisoformat(until).tzinfo is not None
+    except TypeError, ValueError:
+        return False
+
+
+def _clean_overrides(overrides: Mapping[str, Any]) -> dict[str, Override]:
+    """Overrides: dropped rather than refused when odd."""
+    clean: dict[str, Override] = {}
+    for rid, rec in overrides.items():
+        record = _clean_override(rec)
+        if record is not None:
+            clean[str(rid)] = record
+    return clean
+
+
+def _clean_override(rec: Any) -> Override | None:
+    if not isinstance(rec, Mapping) or not _readable_end(rec.get("until")):
+        return None
+    try:
+        target = float(rec["target"])
+    except KeyError, TypeError, ValueError, OverflowError:
+        return None
+    if not math.isfinite(target):
+        return None
+    return {
+        "target": target,
+        "preset": None if rec.get("preset") is None else str(rec["preset"]),
+        "until": rec.get("until"),
+        "keep_away": bool(rec.get("keep_away")),
+    }
 
 
 def _clean_sun(sun: Any) -> dict[str, SunRecord]:
     """Sun assist decisions: dropped rather than refused when odd."""
     if not isinstance(sun, Mapping):
         return {}
-    return {
-        str(rid): _clean_sun_record(rec)
-        for rid, rec in sun.items()
-        if isinstance(rec, Mapping)
+    clean: dict[str, SunRecord] = {}
+    for rid, rec in sun.items():
+        record = _clean_sun_record(rec)
+        if record is not None:
+            clean[str(rid)] = record
+    return clean
+
+
+def _clean_sun_record(rec: Any) -> SunRecord | None:
+    if not (
+        isinstance(rec, Mapping)
         and isinstance(rec.get("point"), str)
         and rec.get("status") in ("pending", "holding", "started")
-    }
-
-
-def _clean_sun_record(rec: Mapping[str, Any]) -> SunRecord:
+    ):
+        return None
     clean: SunRecord = {"point": rec["point"], "status": rec["status"], "check_at": rec.get("check_at")}
     if "retries" in rec:
-        clean["retries"] = int(rec["retries"])
+        try:
+            clean["retries"] = int(rec["retries"])
+        except TypeError, ValueError, OverflowError:
+            return None
         clean["retry_at"] = rec.get("retry_at")
     return clean
 
@@ -409,7 +456,7 @@ def _clean_manual(manual: Any) -> dict[str, ManualChange]:
 
 def _clean_manual_record(rec: Any) -> ManualChange | None:
     back = rec.get("restore") if isinstance(rec, Mapping) else None
-    if not isinstance(back, Mapping) or not (rec.get("until") is None or isinstance(rec["until"], str)):
+    if not isinstance(back, Mapping) or not _readable_end(rec.get("until")):
         return None
     try:
         return {

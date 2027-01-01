@@ -22,7 +22,7 @@ To get it running at all:
   - an OpenTherm controller you run yourself (see Recommended below);
   - an **on/off relay** on the boiler: full multi-room control, but the boiler only knows on and off, so no gentle low flow heating;
   - a **smart room thermostat** or an **OpenTherm Gateway** with its room thermostat: *target only*. The boiler follows the room where that thermostat hangs, so a cold bedroom can't start it while that room is warm, and the PID advice has nothing to tune. [How it works](how-it-works.md) explains why.
-- **A temperature sensor in every room.** Any temperature sensor in Home Assistant, in °C. A room without TRVs still tells the boiler it needs heat.
+- **A temperature sensor in every room.** Any temperature sensor in Home Assistant, in °C. Fahrenheit isn't supported: Home Assistant must be set to Celsius. A room without TRVs still tells the boiler it needs heat.
 - **TRVs are optional.** With them, a room that doesn't need heat closes while another one heats. Any TRV that Home Assistant controls works.
 
 [What a room sensor and a TRV need](rooms.md#what-a-room-sensor-and-a-trv-need) lists the details.

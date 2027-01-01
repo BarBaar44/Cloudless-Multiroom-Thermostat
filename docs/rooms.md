@@ -91,7 +91,7 @@ The room's `decision` shows `takes_excess_heat` or `waits_for_excess_heat`.
 
 No brand is required. The integration only talks to Home Assistant; the hardware named in these pages is what it was tested with.
 
-**Room sensor:** a `sensor` entity with the device class temperature, in °C (Fahrenheit isn't supported). For the learning features, finer steps are better: see [sensor resolution](learning.md#heat-up-model-per-room).
+**Room sensor:** a `sensor` entity with the device class temperature, in °C. Home Assistant itself must be set to Celsius: on Fahrenheit the integration can't be added, and an existing system doesn't start. For the learning features, finer steps are better: see [sensor resolution](learning.md#heat-up-model-per-room).
 
 **TRV:** a `climate` entity with one target temperature that Home Assistant can set, in °C. Switch off the TRV's own schedule, or it changes the target behind the integration's back.
 

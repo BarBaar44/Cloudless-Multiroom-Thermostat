@@ -170,6 +170,7 @@
     },
     "abort": {
       "already_configured": "This heat source already belongs to a heating system. Add the rooms there instead.",
+      "fahrenheit": "Cloudless Multiroom Thermostat does not support Fahrenheit yet. To use it, set Home Assistant to Celsius: Settings > System > General > Unit system.",
       "reconfigure_successful": "The heat source is changed. The heating system restarted with it."
     },
     "error": {
@@ -1005,6 +1006,9 @@
     },
     "feature_off": {
       "message": "{feature} is off for {system}: turn it on under Configure > Features"
+    },
+    "fahrenheit": {
+      "message": "Cloudless Multiroom Thermostat does not support Fahrenheit yet. To use it, set Home Assistant to Celsius: Settings > System > General > Unit system. Then reload the integration."
     },
     "which_system": {
       "message": "Name the heating system (config_entry_id): there is more than one, or none"
