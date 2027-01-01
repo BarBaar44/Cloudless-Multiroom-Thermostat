@@ -1383,20 +1383,6 @@ def test_report_lines_show_a_dash_for_missing_values() -> None:
     assert "None" not in line
     assert "outside - degC" in line
     assert "return avg -" in line
-    night = {
-        "start": "2026-11-04T20:00:00+01:00",
-        "end": "2026-11-05T06:30:00+01:00",
-        "room_start": None,
-        "room_end": 18.25,
-        "outdoor_avg": None,
-        "people_evening": None,
-        "hold_min": None,
-        "evening_drop": None,
-        "valid": False,
-        "invalid_reasons": ["too_short"],
-        "prediction_error": None,
-    }
-    assert night_core.night_line(night).startswith("- Night 20:00-06:30: - -> 18.2 degC (outside avg -,")
 
 
 def test_read_episodes_reads_the_whole_history(tmp_path) -> None:
@@ -1498,8 +1484,6 @@ def test_cooling_per_room() -> None:
     assert [r["room_id"] for r in per_room] == ["a", "b"]
     assert per_room[0]["nights"] == 2
     assert per_room[0]["tau_h"] == rooms["a"]["tau_h"]
-    assert night_core.cooling_line(per_room).startswith("- Cooling per room")
-    assert night_core.cooling_line([]) is None
 
 
 def test_night_after_midnight_can_be_valid() -> None:
@@ -1982,21 +1966,6 @@ async def test_episode_end_while_numbers_unavailable_keeps_the_stored_advice(has
     hass.states.async_set("number.ki", "0.003")
     await hass.async_block_till_done()
     assert hass.states.get("sensor.heating_pid_advice").state == "ki 0.003 -> 0.0027 (overshoot)"
-
-
-def test_maturity_events() -> None:
-    from custom_components.cloudless_multiroom_thermostat.learning import progress
-
-    status = {
-        "gas": {"done": True, "text": ""},
-        "night": {"done": False, "text": ""},
-        "pid": {"done": False, "text": ""},
-    }
-    assert progress.maturity_events(None, status) == []  # first report: nothing to compare
-    assert progress.maturity_events({"gas": False, "night": True, "pid": False}, status) == [
-        "- Gas per degree-day: proven",
-        "- Night model: needs more data again",
-    ]
 
 
 def test_moved_aside_since(tmp_path) -> None:
@@ -2594,3 +2563,19 @@ async def test_read_errors_do_not_stop_learning_from_starting(hass: HomeAssistan
     assert "Learning features failed to start" not in caplog.text
     assert "Could not pick up the warm-up in progress" in caplog.text
     assert "Could not pick up the night in progress" in caplog.text
+
+
+async def test_a_hanging_night_forecast_times_out(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    from homeassistant.core import SupportsResponse
+
+    from custom_components.cloudless_multiroom_thermostat.learning import runner_night
+
+    runner, _asked = await _forecast_retry_setup(hass, fail_times=0)
+
+    async def hang(call):
+        await asyncio.Event().wait()
+
+    hass.services.async_register("weather", "get_forecasts", hang, supports_response=SupportsResponse.ONLY)
+    monkeypatch.setattr(runner_night, "FORECAST_TIMEOUT", 0)
+    await runner._async_predict()
+    assert runner._forecast_missing

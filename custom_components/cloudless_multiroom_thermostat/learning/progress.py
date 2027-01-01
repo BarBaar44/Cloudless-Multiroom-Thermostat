@@ -410,18 +410,3 @@ def statuses(
         "night": night_progress(nights),
         "pid": pid_progress(episodes, room_id, room_name, optimum),
     }
-
-
-def lines_from(status: dict[str, Any]) -> list[str]:
-    """Report lines, one per feature, from statuses()."""
-    return ["- " + status[key]["text"] + ("; proven" if status[key]["done"] else "") for key, _name in FEATURES]
-
-
-def maturity_events(before: dict[str, Any] | None, status: dict[str, Any]) -> list[str]:
-    """Lines for features that became proven, or need more data again, since before ({key: done})."""
-    events = []
-    before = before or {}
-    for key, name in FEATURES:
-        if key in before and before[key] != status[key]["done"]:
-            events.append(f"- {name}: " + ("proven" if status[key]["done"] else "needs more data again"))
-    return events

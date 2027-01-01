@@ -556,10 +556,10 @@ The same is in `sensor.<system>_heating_curve_learned`; the records are in `curv
 - **In doubt, warm** ([#563](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/563)): a learned limit is never lower in a colder band than the value of a warmer one. A band with neither goes back to the limit from before the curve, or to the highest known value if that is higher. When a warm-up of 2 hours or more doesn't reach its target, a learned limit that low is not used for 7 days, for that band and the colder ones. The values you set yourself are always used as they are.
 - **Switching it off** puts the limit from before the curve back, unless you changed the limit by hand since. A limit you set by hand while the curve is on counts as the new limit from before, until the curve changes it again.
 - **Which outdoor temperature:** the mean of the last 3 hours, so a passing shower or a sunny hour doesn't move it, and a temperature near a band edge doesn't make it flip.
-- **When:** checked every minute, changed only between episodes: never during a warm-up or a top-up.
+- **When:** checked every minute, changed only between episodes: never during a warm-up or a top-up. While the limit entity is unavailable nothing is sent, and a boiler that rounds the value by less than 1 °C is not sent it again.
 - **Needs:** the outdoor temperature, and a Boiler maximum flow temperature that is a `number` or `input_number` (with [`thermostat.yaml`](thermostat.md) the *Central heating max flow temperature* number). A sensor there is read, never written.
 
-`sensor.<system>_heating_curve_flow_limit` (only with the option on) shows the limit the curve wants now, with `outdoor_mean`, `band`, `source` (`set`, `learned` or `fallback`), `status` (`changed`, `at_value`, `waiting_for_episode`, `no_outdoor_temperature`, `no_value_for_band`, `flow_limit_not_writable`, `write_failed`), the `flow_limit` now, the `last_change` and the `learned` limits per band.
+`sensor.<system>_heating_curve_flow_limit` (only with the option on) shows the limit the curve wants now, with `outdoor_mean`, `band`, `source` (`set`, `learned` or `fallback`), `status` (`changed`, `at_value`, `waiting_for_episode`, `no_outdoor_temperature`, `no_value_for_band`, `flow_limit_not_writable`, `flow_limit_unavailable`, `write_failed`), the `flow_limit` now, the `last_change` and the `learned` limits per band.
 
 **The PID and the limit.** With `thermostat.yaml` the PID output is a share of the flow limit, so a lower limit also makes the PID respond more gently. The PID advice already keeps warm-ups apart per outdoor band and flow limit, and with the curve on those are the same groups, so advice and [Apply PID advice automatically](#applying-the-advice-automatically) only compare warm-ups at the same limit. The PID values themselves are not rescaled when the limit changes: with the PID per room ([#82](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/82)) the integration works out the flow in degrees itself, and that coupling goes away.
 
@@ -591,6 +591,8 @@ Everything stays on your Home Assistant. Files are stored in `config/cloudless_m
 - `episodes.jsonl`, `nights.jsonl`, `gas_days.jsonl`, `heatup.jsonl`, `hold.jsonl`, `curve.jsonl`: append-only, one JSON record per line.
 - `samples/<YYYY-MM>/<start>.json.gz`: the minute samples of each episode (warm-ups and top-ups, every room), gzipped, one file per episode. `episodes.jsonl` only keeps a summary of each, and Home Assistant keeps raw history for about 10 days, so these are what a future model of how each room heats up learns from ([#135](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/135)). Each sample also holds every room's temperature and target (`rooms`). Expect a few MB a year.
 - `state.json`, `night_state.json`, `episode_state.json`, `live.json`: small state files (`episode_state.json` holds the warm-up episode in progress, `live.json` what the next learning progress check compares against for events). `report.json` from before v2.2.0 is removed.
+
+The records, minute samples and exports are never removed automatically, so the folder keeps growing. You can delete old files in `samples/` and `export/` yourself; without its samples, an old warm-up can't be used by features that read them.
 
 ### Export your learning data
 

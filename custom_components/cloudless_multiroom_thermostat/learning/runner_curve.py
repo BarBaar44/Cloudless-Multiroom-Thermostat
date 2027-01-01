@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
+from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.util import dt as dt_util
 
 from ..const import CONF_LEARN_CURVE, CONF_LEARN_MAX_CH, CONF_LEARN_OUTDOOR, curve_key
@@ -68,7 +69,7 @@ class CurveMixin:
         written = state.get("written")
         if state.get("entity") != entity or written is None:
             return current
-        if current is not None and abs(current - written) >= curve_apply.MIN_CHANGE:
+        if current is not None and not curve_apply.same_limit(current, written):
             return current
         return state.get("before")
 
@@ -82,7 +83,7 @@ class CurveMixin:
         if entity and entity == state.get("entity") and before is not None and written is not None:
             if current is None:
                 return  # not there yet: try again next minute
-            unchanged = abs(current - written) < curve_apply.MIN_CHANGE
+            unchanged = curve_apply.same_limit(current, written)
             if unchanged and await self._async_write_limit(entity, before, current, None) != curve_apply.CHANGED:
                 return
         await self._async_save_curve_state({})
@@ -122,12 +123,15 @@ class CurveMixin:
             if band is None
             else curve_apply.choose(band, self._curve_set_values(), self.curve_learned, before, missed)
         )
+        entity_state = self.hass.states.get(entity) if entity else None
         state = curve_apply.status(
             writable=entity is not None and entity.split(".", 1)[0] in ("number", "input_number"),
             outdoor=outdoor,
             wanted=wanted,
             current=current,
             episode=self._episode is not None,
+            available=entity_state is not None and entity_state.state != STATE_UNAVAILABLE,
+            written=self._curve_state.get("written") if self._curve_state.get("entity") == entity else None,
         )
         if state is None and entity and wanted is not None:
             state = await self._async_write_limit(entity, wanted, current, band)

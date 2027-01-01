@@ -28,6 +28,7 @@ from .records import Episode
 
 SMOOTH_H = 3.0  # hours of outdoor temperature in the mean
 MIN_CHANGE = 0.25  # degC; the number's step is 0.5
+ROUNDING = 1.0  # degC; a boiler may round a written limit by less than this (#569)
 MISS_DAYS = 7  # how long a missed warm-up keeps a learned limit from being used
 MISS_MIN = 120  # minutes; a shorter warm-up says nothing about the limit
 
@@ -38,6 +39,7 @@ WAITING = "waiting_for_episode"  # a warm-up or top-up runs: changed after it
 NO_OUTDOOR = "no_outdoor_temperature"
 NO_VALUE = "no_value_for_band"  # not set and not learned yet: left as it is
 NOT_WRITABLE = "flow_limit_not_writable"
+UNAVAILABLE = "flow_limit_unavailable"
 WRITE_FAILED = "write_failed"
 
 
@@ -106,6 +108,11 @@ def current_misses(missed: dict[str, Any], now_ts: float) -> dict[str, float]:
     return {b: m["limit"] for b, m in missed.items() if now_ts - m["at"] <= MISS_DAYS * 86400}
 
 
+def same_limit(current: float, written: float | None) -> bool:
+    """True when current is what was written, as far as the boiler's rounding goes."""
+    return written is not None and abs(current - written) < ROUNDING
+
+
 def status(
     *,
     writable: bool,
@@ -113,15 +120,22 @@ def status(
     wanted: float | None,
     current: float | None,
     episode: bool,
+    available: bool = True,
+    written: float | None = None,
 ) -> str | None:
     """What to do now; None means write `wanted`."""
     if not writable:
         return NOT_WRITABLE
+    if not available:
+        return UNAVAILABLE
     if outdoor is None:
         return NO_OUTDOOR
     if wanted is None:
         return NO_VALUE
     if current is not None and abs(current - wanted) < MIN_CHANGE:
+        return AT_VALUE
+    # Written before, and the boiler rounded it
+    if current is not None and written == wanted and same_limit(current, written):
         return AT_VALUE
     if episode:
         return WAITING
