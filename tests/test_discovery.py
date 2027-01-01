@@ -174,7 +174,7 @@ async def test_new_room_suggested_from_area(hass: HomeAssistant, setup) -> None:
         hass,
         "trvzb",
         [
-            ("climate", "attic_trv", {}),
+            ("climate", "attic_trv", {"capabilities": {"hvac_modes": ["off", "heat"]}}),
             ("sensor", "attic_trv_temperature", {"original_device_class": "temperature"}),
             ("number", "attic_trv_external_temperature_input", {}),
             ("select", "attic_trv_temperature_sensor_select", {}),
