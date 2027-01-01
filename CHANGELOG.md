@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## 2.7.2
+
+Six more fixes, mostly from the code review: your privacy in exports, rooms taking turns as the winner, damaged learning files, automatic PID changes, early stop and some small control slips.
+
+- **Fix: the learning data export no longer says how many people were home** ([#564](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/564)) or which days nobody was. **Export files you made earlier still do, so check them before sharing.** Download diagnostics now hides your presence and people-at-home entities and whether someone is home. It still holds room names and your week schedules.
+- **Fix: two rooms that are about equally cold no longer take turns as the winner** ([#561](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/561)), so their radiator valves are not adjusted back and forth. Another room takes over once it is at least 0.2 °C further below its target.
+- **Fix: a damaged line in a learning file no longer loses other data or stops the learning** ([#565](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/565)). A warm-up or night is no longer lost when saving it fails or Home Assistant stops at the wrong moment, and a passing read error no longer makes a feature start over.
+- **Fix: an automatic PID change can no longer stay without being checked** ([#566](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/566)) after a restart, a full disk or a change of the room to follow. A value that was only being tried is put back when you switch automatic applying or the learning features off, switch Flow from the integration, or follow another room.
+- **Fix: with Stop top-ups early on, the next reheat no longer waits** ([#617](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/617)) until the room has cooled below the lowered target.
+- **Fix: small control slips** ([#562](https://github.com/BarBaar44/Cloudless-Multiroom-Thermostat/issues/562)). Switching off Always open (bypass) puts a Sonoff TRVZB's valve position back by itself. A temperature sent together with "off" no longer turns the room back on, and a refused change no longer starts a suspended room's schedule again. A floor heating pump's overrun is no longer stretched by another pump's, and a thermostat that rounds the target is no longer sent the same value again and again. Two repairs about valves and TRVs no longer stay behind after removing a heating system, and the shadow report also counts the time a room at target keeps asking for flow.
+- **Russian** translation updates from Weblate.
+
 ## 2.7.1
 
 Russian, and five more fixes from the code review: sun assist, renamed rooms, errors in optional parts, a heat source that is off and a smaller history.
