@@ -19,7 +19,7 @@ from collections.abc import Callable, Mapping
 from typing import Any, cast
 
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, UnsupportedStorageVersionError
 from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN
@@ -64,6 +64,7 @@ class ScheduleStore:
         self.data: ScheduleData | None = None
         # Why scheduling is stopped, for the log now and the card and Repairs later.
         self.blocked: str | None = None
+        self._waiting = False  # a delayed save was asked for and may not have run yet
 
     @property
     def path(self) -> str:
@@ -81,18 +82,23 @@ class ScheduleStore:
         """
         try:
             stored = await self._file.async_load()
-        except HomeAssistantError as err:  # UnsupportedStorageVersionError among them
+        except UnsupportedStorageVersionError as err:
             self._block(f"Schedules were saved by a newer version of the integration ({err})")
             return
-        except ScheduleError as err:
-            self._block(f"Schedules couldn't be migrated: {err}")
+        except HomeAssistantError as err:
+            self._block(f"The schedule file couldn't be read ({err})")
+            return
+        except Exception as err:  # a migration step or its backup, however it fails
+            _LOGGER.debug("Loading the schedules failed", exc_info=True)
+            self._block(f"Schedules couldn't be migrated: {err!r}")
             return
         if stored is None:
             data = empty_data()
         else:
             try:
                 data = validate_data(stored)
-            except (ScheduleError, TypeError, ValueError) as err:
+            except Exception as err:  # whatever is odd in the file, the heating starts
+                _LOGGER.debug("Checking the stored schedules failed", exc_info=True)
                 self._block(f"Stored schedules don't pass the checks: {err}")
                 return
         changed = sync_rooms(data, rooms, defaults) or stored is None
@@ -103,13 +109,20 @@ class ScheduleStore:
     async def async_save(self) -> None:
         if self.blocked is not None or self.data is None:
             return  # never overwrite a file this version couldn't read
+        self._waiting = False
         await self._file.async_save(_raw(self.data))
 
     def async_delay_save(self) -> None:
         """Save soon, for changes made from a callback."""
         data = self.data
         if self.blocked is None and data is not None:
+            self._waiting = True
             self._file.async_delay_save(lambda: _raw(data), 1)
+
+    async def async_flush(self) -> None:
+        """Write a waiting change now, so it can't land on top of what a reload saves."""
+        if self._waiting:
+            await self.async_save()
 
     def temperatures(self, room_id: str) -> dict[str, float | None] | None:
         """The room's preset temperatures, None while the file can't be used."""
