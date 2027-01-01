@@ -9,9 +9,17 @@ from typing import Any
 
 import probatio as vol
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.const import EVENT_CORE_CONFIG_UPDATE, Platform, UnitOfTemperature
+from homeassistant.core import (
+    CALLBACK_TYPE,
+    Event,
+    HomeAssistant,
+    ServiceCall,
+    ServiceResponse,
+    SupportsResponse,
+    callback,
+)
+from homeassistant.exceptions import ConfigEntryError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -276,6 +284,10 @@ def _learning_keys(settings: Mapping[str, Any]) -> dict[str, Any]:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: CMTConfigEntry) -> bool:
+    if hass.config.units.temperature_unit != UnitOfTemperature.CELSIUS:
+        # TRV and heat source temperatures would be in °F and taken as °C (#580)
+        await async_release_left_switches(hass, entry.entry_id)
+        raise ConfigEntryError(translation_domain=DOMAIN, translation_key="fahrenheit")
     controller = HeatingController(hass, entry)
     entry.runtime_data = controller
     if controller.settings.get(CONF_LEARNING):
@@ -314,12 +326,26 @@ async def async_setup_entry(hass: HomeAssistant, entry: CMTConfigEntry) -> bool:
             await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
         raise
     entry.async_on_unload(entry.add_update_listener(_async_reload))
+    entry.async_on_unload(_reload_on_unit_change(hass, entry))
     # After the listener: writing a gain counts on it to skip the reload
     if controller.learning is None:
         with guard("Putting back a PID value that was on trial"):
             await _async_put_back_probe(hass, entry, controller)
     await async_update_panel(hass)
     return True
+
+
+@callback
+def _reload_on_unit_change(hass: HomeAssistant, entry: CMTConfigEntry) -> CALLBACK_TYPE:
+    """Reload when Home Assistant's temperature unit changes, so switching to °F stops the system at once."""
+    unit = hass.config.units.temperature_unit
+
+    @callback
+    def _changed(_event: Event) -> None:
+        if hass.config.units.temperature_unit != unit:
+            hass.config_entries.async_schedule_reload(entry.entry_id)
+
+    return hass.bus.async_listen(EVENT_CORE_CONFIG_UPDATE, _changed)
 
 
 async def _async_load_schedules(hass: HomeAssistant, entry: CMTConfigEntry, controller: HeatingController) -> None:

@@ -15,7 +15,7 @@ from homeassistant.config_entries import (
     OptionsFlow,
     SubentryFlowResult,
 )
-from homeassistant.const import CONF_NAME
+from homeassistant.const import CONF_NAME, UnitOfTemperature
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import section
 from homeassistant.helpers import area_registry as ar
@@ -432,6 +432,8 @@ class CloudlessMultiroomThermostatFlow(ConfigFlow, domain=DOMAIN):
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Name, and the heat source: one that was found (#310), or its type for the form as before."""
+        if self.hass.config.units.temperature_unit != UnitOfTemperature.CELSIUS:
+            return self.async_abort(reason="fahrenheit")
         if user_input is None:
             self._found = heat_sources(self.hass, self._taken())
         if user_input is not None:
