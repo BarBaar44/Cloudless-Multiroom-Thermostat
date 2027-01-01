@@ -34,6 +34,7 @@ from .const import (
     HEAT_SOURCE_SWITCH,
 )
 from .features import FEATURE_PRESENCE
+from .util import to_celsius
 from .valves import trv_closed
 
 if TYPE_CHECKING:
@@ -188,7 +189,7 @@ class Shadow:
         entity_id = self.ctl.settings.get(key)
         state = self.ctl.hass.states.get(entity_id) if entity_id else None
         try:
-            return float(state.state) if state is not None else None
+            return to_celsius(float(state.state), state) if state is not None else None
         except ValueError:
             return None
 

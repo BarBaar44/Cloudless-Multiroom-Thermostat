@@ -28,7 +28,7 @@ from ..const import (
     SENSOR_LOST_AFTER_S,
 )
 from ..features import FEATURE_PRESENCE, FEATURE_WINDOWS
-from ..util import BAD_STATES, UnavailableLog, to_float
+from ..util import BAD_STATES, UnavailableLog, to_celsius, to_float
 
 if TYPE_CHECKING:
     from ..controller import HeatingController
@@ -221,7 +221,7 @@ class Inputs:
 
     def read_temperature(self, room: Room) -> None:
         state = self.hass.states.get(room.config[CONF_TEMP_SENSOR])
-        room.measured = to_float(state.state) if state else None
+        room.measured = to_celsius(to_float(state.state), state) if state else None
         if room.measured is not None:
             if room.lost:
                 _LOGGER.info("%s: the room sensor reads again", room.name)

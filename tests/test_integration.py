@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 import pytest
 from homeassistant import config_entries
-from homeassistant.config_entries import ConfigSubentryData
+from homeassistant.config_entries import ConfigEntryState, ConfigSubentryData
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er
@@ -1034,3 +1034,23 @@ async def test_removing_the_system_removes_the_valve_and_trv_repairs(hass: HomeA
     await hass.config_entries.async_remove(entry.entry_id)
     await hass.async_block_till_done()
     assert not [key for key in keys if registry.async_get_issue(DOMAIN, key)]
+
+
+async def test_fahrenheit_sensor_is_converted(hass, setup) -> None:
+    hass.states.async_set("sensor.living_temp", "68", {"device_class": "temperature", "unit_of_measurement": "°F"})
+    await hass.async_block_till_done()
+    assert hass.states.get("climate.living").attributes["current_temperature"] == 20.0
+
+
+async def test_switching_home_assistant_to_fahrenheit_stops_the_system(hass, setup) -> None:
+    entry, _ = setup
+    await hass.config.async_update(unit_system="us_customary")
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+    assert entry.error_reason_translation_key == "fahrenheit"
+
+    # Back to Celsius, a reload starts it again
+    await hass.config.async_update(unit_system="metric")
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED
