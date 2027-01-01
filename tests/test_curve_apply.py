@@ -50,6 +50,11 @@ def test_your_value_beats_the_learned_one() -> None:
         ({"wanted": None}, curve_apply.NO_VALUE),
         ({"current": 45.2}, curve_apply.AT_VALUE),
         ({"episode": True}, curve_apply.WAITING),
+        ({"available": False}, curve_apply.UNAVAILABLE),
+        ({"written": 45.0, "current": 45.5}, curve_apply.AT_VALUE),
+        ({"written": 45.0, "current": None}, curve_apply.AT_VALUE),
+        ({"written": 45.0, "current": 40.0}, None),
+        ({"written": 42.0, "current": 45.5}, None),
         ({}, None),
     ],
 )
@@ -208,3 +213,24 @@ async def test_switching_off_keeps_a_limit_set_by_hand(hass: HomeAssistant, monk
     await runner._async_curve_tick()
     assert len(calls) == 1
     assert runner._curve_state == {}
+
+
+async def test_a_rounded_or_unavailable_limit_is_not_sent_again(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = _number(hass)
+    entry = await _setup(hass, {**CURVE, "learn_curve_0_8": 45.5})
+    runner = entry.runtime_data.learning
+    await runner._async_curve_tick()
+    hass.states.async_set("number.max_flow", "46.0")  # the boiler takes whole degrees
+    await runner._async_curve_tick()
+    hass.states.async_set("number.max_flow", "unavailable")
+    await runner._async_curve_tick()
+    assert [c.data["value"] for c in calls] == [45.5]
+    sensor = hass.states.get("sensor.heating_heating_curve_flow_limit")
+    assert sensor.attributes["status"] == "flow_limit_unavailable"
+    # Switching off still knows the rounded value is the curve's own, not set by hand
+    hass.states.async_set("number.max_flow", "46.0")
+    monkeypatch.setattr(runner, "_curve_on", lambda: False)
+    await runner._async_curve_tick()
+    assert [c.data["value"] for c in calls] == [45.5, 40.0]

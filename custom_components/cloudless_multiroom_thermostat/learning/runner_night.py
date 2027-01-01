@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, cast
 
@@ -20,6 +21,7 @@ from ..const import (
     SCHEDULE_ACTIVE,
 )
 from ..schedule import current_point, occurrences
+from ..sun import FORECAST_TIMEOUT
 from ..util import parse_dt
 from . import night_core, store
 from .records import Night
@@ -193,17 +195,18 @@ class NightMixin:
         weather = self._entity(CONF_LEARN_WEATHER)
         if weather:
             try:
-                response = await self.hass.services.async_call(
-                    "weather",
-                    "get_forecasts",
-                    {"entity_id": weather, "type": "hourly"},
-                    blocking=True,
-                    return_response=True,
-                )
+                async with asyncio.timeout(FORECAST_TIMEOUT):
+                    response = await self.hass.services.async_call(
+                        "weather",
+                        "get_forecasts",
+                        {"entity_id": weather, "type": "hourly"},
+                        blocking=True,
+                        return_response=True,
+                    )
                 forecasts = cast(dict[str, Any], response)
                 forecast = [(f["datetime"], f.get("temperature")) for f in forecasts[weather]["forecast"]]
             except Exception as err:
-                _LOGGER.warning("No hourly forecast from %s: %s", weather, err)
+                _LOGGER.warning("No hourly forecast from %s: %r", weather, err)
             self._forecast_missing = not forecast
         morning_at, morning_target, comfort_from = self._morning(room, now)
         prediction = night_core.predict(
