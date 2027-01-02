@@ -227,9 +227,21 @@ def test_coast_is_over_once_a_stopped_room_stalls() -> None:
     flat = [17.79, *[17.89] * hold_core.STALL_MIN]
     assert not hold_core.coast_over(stopped(*flat))  # one minute to go
     assert hold_core.coast_over(stopped(*flat, 17.89))
-    slow = [17.5 + 0.1 * (i // 15) for i in range(60)]  # a step every 15 minutes: still coasting
+    slow = [17.5 + 0.1 * (i // 15) for i in range(44)]  # a step every 15 minutes: still coasting
     assert not hold_core.coast_over(stopped(*slow))
     assert not hold_core.coast_over(stopped(*flat, 17.89, flame=True))  # still burning
+
+
+def test_an_early_stop_never_lasts_past_its_limit() -> None:
+    """#640: whatever the room does, or without a reading at all, the reheat can't wait for ever."""
+
+    def stopped(rooms: list[float | None]) -> list[dict]:
+        return [{"room": r, "early_stop": 0.3, "flame": False, "dhw": False} for r in rooms]
+
+    creeping = [17.5 + 0.001 * i for i in range(hold_core.STOP_MAX_MIN)]  # a new peak every minute
+    for rooms in (creeping, [None] * hold_core.STOP_MAX_MIN):
+        assert not hold_core.coast_over(stopped(rooms[:-1]))
+        assert hold_core.coast_over(stopped(rooms))
 
 
 def test_record_keeps_the_early_stop() -> None:
