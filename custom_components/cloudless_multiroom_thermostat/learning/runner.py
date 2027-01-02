@@ -629,7 +629,8 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin, AutotuneMixin)
                 self._early_stop_for = first["t"]
                 self._early_stop_plan = self._plan_early_stop(ep)
             plan = self._early_stop_plan
-            if ep["reached"] is not None or hold_core.coast_over(ep["samples"]):
+            samples = ep["samples"]
+            if ep["reached"] is not None or hold_core.target_changed(samples) or hold_core.coast_over(samples):
                 self.early_stop_now = None
             elif plan is not None and was is None:
                 ran = any(x.get("flame") for x in ep["samples"]) or (

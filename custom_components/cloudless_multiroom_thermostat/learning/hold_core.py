@@ -191,6 +191,14 @@ def coast_over(samples: list[dict[str, Any]]) -> bool:
     return False
 
 
+def target_changed(samples: list[dict[str, Any]]) -> bool:
+    """
+    The target moved during the top-up: what is left is not the top-up the
+    early stop was planned for (#643). Judged on the samples, so it survives a restart.
+    """
+    return any(s.get("target") != samples[0].get("target") for s in samples)
+
+
 def next_factor(state: dict[str, Any] | None, rec: dict[str, Any]) -> dict[str, Any] | None:
     """
     One step at a time: after an early-stopped top-up, the room's factor and

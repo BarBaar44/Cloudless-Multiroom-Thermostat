@@ -458,7 +458,7 @@ With **Stop top-ups early by the predicted coast** on (off by default, on the le
 - **What changes:** only the target the heat source gets (and the room's demand for Flow from the integration or a switch heat source). The room, its TRVs and the card keep the room's target. Its **Why this target** shows `early_stop` while it is in use, and each minute sample keeps the stop in `early_stop`.
 - **Needs:** the burner flame (the coast is measured from when it stops). The outdoor temperature makes the model per band; without it the time of day block is used.
 
-The coast keeps being measured and predicted with the early stop on, so the model keeps checking itself. A lower flow limit for reheats, which would also mean less coast, is left out: the flow limit stays yours to set.
+A change of the room's target during a top-up ends its early stop. The coast keeps being measured and predicted with the early stop on, so the model keeps checking itself. A lower flow limit for reheats, which would also mean less coast, is left out: the flow limit stays yours to set.
 
 ## Cost per warm-up and per day
 

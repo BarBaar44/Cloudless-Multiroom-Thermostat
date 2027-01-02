@@ -2395,6 +2395,27 @@ async def test_early_stop_stays_ended_after_a_restart(hass: HomeAssistant) -> No
     assert _boiler_target(entry) == 18.3
 
 
+@pytest.mark.parametrize("restart", [False, True])
+async def test_early_stop_ends_when_the_target_is_raised(hass: HomeAssistant, restart: bool) -> None:
+    """#643: the top-up goes on as a warm-up, which is never stopped early."""
+    entry, _ = await _top_up_minutes(hass, early_stop=True)
+    ctl = entry.runtime_data
+    runner = ctl.learning
+    await hass.services.async_call(
+        "climate", "set_temperature", {"entity_id": "climate.living", "temperature": 20.0}, blocking=True
+    )
+    for temp in (18.25, 19.0):
+        await _minute(hass, runner, temp)
+        assert ctl.early_stop(_living_id(entry)) == 0.0
+    if restart:
+        await runner._async_save_episode()
+        runner._episode = None
+        runner._update_early_stop()  # what a restart forgets
+        await runner._async_resume_episode()
+    await _minute(hass, runner, 19.9)  # within the old offset of the new target
+    assert ctl.early_stop(_living_id(entry)) == 0.0
+
+
 async def test_no_early_stop_by_default(hass: HomeAssistant) -> None:
     entry, sent = await _top_up_minutes(hass, early_stop=False)
     assert entry.runtime_data.early_stop(_living_id(entry)) == 0.0
