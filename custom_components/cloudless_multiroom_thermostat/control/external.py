@@ -1,4 +1,4 @@
-"""The room temperature on TRVs that take an external one, and the select that makes them use it."""
+"""The room temperature on TRVs that take an external one, and the select or switch that makes them use it."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ _LOGGER = logging.getLogger(__name__)
 
 
 class ExternalSensors:
-    """Feeds the TRVs' external temperature inputs and keeps their sensor selects right."""
+    """Feeds the TRVs' external temperature inputs and keeps their sensor selects and switches right."""
 
     def __init__(self, ctl: HeatingController) -> None:
         self.ctl = ctl
@@ -43,12 +43,13 @@ class ExternalSensors:
         return value, to_float(state.state) == value
 
     def ignored(self, room: Room) -> list[tuple[str, str]]:
-        """TRV sensor selects not on the option they should be on.
+        """TRV sensor selects and switches not on what they should be on.
 
         The remote option while the room sensor works, the TRV's own sensor once it failed.
 
-        Returns (select, remote option) pairs. A select that is unavailable, or
-        whose options don't show which one is remote, is never reported.
+        Returns (entity, wanted state) pairs. A switch (ZHA) is on for the external
+        sensor. One that is unavailable, or a select whose options don't show which
+        one is remote, is never reported.
         """
         if room.measured is None and not room.lost:
             return []
@@ -58,7 +59,11 @@ class ExternalSensors:
             state = self.hass.states.get(entity_id)
             if state is None or state.state == STATE_UNAVAILABLE:
                 continue
-            remote = pick(state.attributes.get("options"))
+            remote: str | None
+            if entity_id.startswith("switch."):
+                remote = "off" if room.lost else "on"
+            else:
+                remote = pick(state.attributes.get("options"))
             if remote is None:
                 if entity_id not in self._warned_selects:
                     self._warned_selects.add(entity_id)
@@ -74,13 +79,19 @@ class ExternalSensors:
         return ignored
 
     def enforce(self, room: Room) -> None:
-        """Put each configured TRV sensor select on its remote option.
+        """Put each configured TRV sensor select or switch on the external sensor.
 
         Once the room sensor failed, on its own sensor instead: survival mode reads that.
         """
         for entity_id, remote in self.ignored(room):
             key = f"{entity_id}#select"
-            if self.ctl._in_flight(key, remote):
+            if entity_id.startswith("switch."):
+                domain, service, data = "switch", f"turn_{remote}", {ATTR_ENTITY_ID: entity_id}
+                sent = service
+            else:
+                domain, service, data = "select", "select_option", {ATTR_ENTITY_ID: entity_id, "option": remote}
+                sent = remote
+            if self.ctl._in_flight(key, sent):
                 continue
             state = self.hass.states.get(entity_id)
             _LOGGER.info(
@@ -90,11 +101,4 @@ class ExternalSensors:
                 state.state if state else None,
                 remote,
             )
-            self.hass.async_create_task(
-                self.ctl._call(
-                    "select",
-                    "select_option",
-                    {ATTR_ENTITY_ID: entity_id, "option": remote},
-                    key=key,
-                )
-            )
+            self.hass.async_create_task(self.ctl._call(domain, service, data, key=key))

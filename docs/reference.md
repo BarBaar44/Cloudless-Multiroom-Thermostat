@@ -29,7 +29,7 @@ Each room is a device with these entities.
 | `sensor_lost` | The room temperature sensor failed: `trv` (holds Eco on the valve's temperature), `off` (no temperature at all, shut down) or `open` (bypass room). None while it works ([what happens](rooms.md#when-the-room-sensor-fails)) |
 | `devices` | The room's own devices as entity ids: `trvs` (list), `sensor` (temperature sensor), `windows` (list, empty without window sensors or with the Windows feature off) and `pump` (the [floor heating pump](rooms.md#floor-heating-pump), or none) |
 | `valves` | Each radiator valve as the integration reads it, by entity id: `position` (how far it is open in %, or none) and `open` (`false`: it says it isn't heating, or is open 10 % or less; none: it doesn't say, which counts as open). See [Closed valves](how-it-works.md#closed-valves) |
-| `external_sensor_ignored` | `true` while a TRV external sensor select is not on its remote option and the room sensor works. See [Rooms](rooms.md#trv-external-sensor-selects) |
+| `external_sensor_ignored` | `true` while a TRV external sensor select is not on its remote option (or switch is off) and the room sensor works. See [Rooms](rooms.md#trv-external-sensor-selects-and-switches) |
 | `schedule_state` | `active` (follows its schedule), `none` (no schedule: holds the Temperature without schedule), `off` (scheduling off), `suspended`, `blocked` (schedule file can't be used). See [Schedules](schedules.md) |
 | `next_change` | Next schedule change: `at` (local time), `preset` and `mode` (`at`, or `by` for a comfort time), or none |
 | `override` | The change by hand in force: `target`, `preset`, `until` (local time, none for until I change it) and `keep_when_away`, or none |

@@ -850,6 +850,37 @@ async def test_select_left_alone_without_room_sensor(hass: HomeAssistant) -> Non
         patcher.stop()
 
 
+@pytest.mark.parametrize("failed", [False, True])
+async def test_zha_sensor_switch_follows_the_room_sensor(hass: HomeAssistant, failed: bool) -> None:
+    """ZHA has a switch where Zigbee2MQTT has a select (#648): on for the external sensor."""
+    _states(hass)
+    hass.states.async_set("switch.trv_living_external_sensor", "on" if failed else "off")
+    calls = Calls()
+
+    async def _fake_call(self, domain, service, data, key=None):
+        self._sent[key or data["entity_id"]] = (service, time.monotonic())
+        calls.items.append((domain, service, dict(data)))
+
+    living = {**LIVING, "external_sensor_selects": ["switch.trv_living_external_sensor"]}
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Heating",
+        data=SYSTEM,
+        subentries_data=[ConfigSubentryData(data=living, subentry_type="room", title="Living", unique_id=None)],
+    )
+    entry.add_to_hass(hass)
+    with patch("custom_components.cloudless_multiroom_thermostat.controller.HeatingController._call", _fake_call):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await _tick(hass)
+        if failed:
+            room = next(r for r in entry.runtime_data.rooms.values() if r.name == "Living")
+            room.lost = True
+            entry.runtime_data.external.enforce(room)
+            await _tick(hass)
+        expected = "turn_off" if failed else "turn_on"
+        assert calls.last("switch.trv_living_external_sensor")[0] == expected
+
+
 async def test_select_without_clear_remote_option_is_left_alone(hass: HomeAssistant, caplog) -> None:
     _states(hass)
     hass.states.async_set("select.trv_living_sensor", "a", {"options": ["a", "b"]})

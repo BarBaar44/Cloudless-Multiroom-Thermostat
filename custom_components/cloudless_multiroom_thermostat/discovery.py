@@ -212,8 +212,10 @@ def room_suggestions(
             suggestions[CONF_EXT_TEMP] = ext
         selects = sorted(
             entry.entity_id
-            for entry, _ in on_trvs
-            if entry.domain == "select" and _select_has_remote(hass, entry.entity_id)
+            for entry, words in on_trvs
+            if (entry.domain == "select" and _select_has_remote(hass, entry.entity_id))
+            # ZHA: a switch called "External temperature sensor"
+            or (entry.domain == "switch" and {"external", "remote"} & words and "sensor" in words)
         )
         if selects:
             suggestions[CONF_EXT_SELECT] = selects
