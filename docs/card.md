@@ -58,7 +58,7 @@ All options are optional:
 | Option | Default |
 |---|---|
 | `title` | `Heating` |
-| `thermostats` | every room of the integration, sorted by name. A list of entities, or objects with `entity`, `name`, `step`, `on_mode` |
+| `thermostats` | every room of the integration (of one heating system), sorted by name. A list of entities, or objects with `entity`, `name`, `step`, `on_mode` |
 | `show_off` | `true`. With `false`, rooms that are off are hidden |
 | `boiler` | `binary_sensor.main_thermostat_central_heating_active` |
 | `hot_water` | `binary_sensor.main_thermostat_domestic_hot_water_active` |
@@ -168,6 +168,8 @@ Each room gets a schedule line and a thin strip for today in its presets' colour
 <p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/card-suspended.png" alt="Schedules suspended: the Suspended pill in the header and every room Suspended, holds 15°, while the boiler runs for hot water" width="412"></p>
 
 A refused change (a room without a schedule, for example) shows its reason at the bottom of the screen.
+
+**Two heating systems.** A card shows one heating system: the header, the buttons, Presets, Boiler view and Learning all belong to it. It is the system of the first room under `thermostats`, and without a list the system you set up first. For the other system, add a second card and list its rooms.
 
 **Rooms the card doesn't list.** A card with a `thermostats` list still counts every room in the header: tap **N rooms without a schedule** for a list of all of them, each with **Make schedule** and **Scheduling off**.
 

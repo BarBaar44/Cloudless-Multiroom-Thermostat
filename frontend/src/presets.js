@@ -10,7 +10,7 @@ export const PresetsMixin = {
   // Rooms by presets: a temperature per room or not used (Off there); add,
   // rename, colour and remove presets. Saved with set_presets.
   _presetsDialog() {
-    const rooms = this._houseRooms(this._rooms()).filter((r) => {
+    const rooms = this._systemRooms(this._houseRooms(this._rooms())).filter((r) => {
       const s = this._state(r.entity);
       return s && Array.isArray(s.attributes.presets);
     });
@@ -181,7 +181,7 @@ export const PresetsMixin = {
         Object.fromEntries(Object.entries(t).map(([k, v]) => [ids[k] || k, v])),
       ]),
     );
-    if (!(await this._call(INTEGRATION, "set_presets", { presets, temperatures }))) return;
+    if (!(await this._call(INTEGRATION, "set_presets", this._systemData({ presets, temperatures })))) return;
     this._closeDialog();
   },
 };

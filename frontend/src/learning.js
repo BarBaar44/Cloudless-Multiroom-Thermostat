@@ -46,19 +46,12 @@ export const LearningMixin = {
   _learningEntities() {
     const ents = this._hass.entities || {};
     const out = {};
+    const system = this._system();
     Object.keys(ents).forEach((k) => {
       const key = ents[k].platform === INTEGRATION && LEARN_KEYS[ents[k].translation_key];
-      if (key && k.startsWith(key === "events" ? "event." : "sensor.")) out[key] = k;
+      if (key && k.startsWith(key === "events" ? "event." : "sensor.") && this._inSystem(k, system)) out[key] = k;
     });
     return out;
-  },
-
-  // The heating system's config entry, from the device of one of its entities (null: ask for the only one).
-  _entryOf(entityId) {
-    const ent = (this._hass.entities || {})[entityId];
-    const dev = ent && ent.device_id && this._hass.devices && this._hass.devices[ent.device_id];
-    const entries = (dev && dev.config_entries) || [];
-    return entries.length === 1 ? entries[0] : null;
   },
 
   // The records behind the graphs, through get_learning_history: the warm-ups of the last days (without

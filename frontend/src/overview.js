@@ -289,13 +289,6 @@ export class CloudlessOverviewCard extends HeatingControlCard {
     return id ? this._attrs(id) : {};
   }
 
-  // An entity of the integration by its translation key, or null.
-  _ownEntity(key) {
-    const ents = this._hass.entities || {};
-    const id = Object.keys(ents).find((k) => ents[k].platform === INTEGRATION && ents[k].translation_key === key);
-    return id && this._state(id) ? id : null;
-  }
-
   // Boiler entities the configuration leaves out: from the integration, else the defaults.
   _fillConfig(system) {
     const known = system.boiler_entities || {};
@@ -331,7 +324,7 @@ export class CloudlessOverviewCard extends HeatingControlCard {
     this._source = system.heat_source || {};
     this._fillConfig(system);
     const rooms = this._rooms();
-    const house = this._houseRooms(rooms);
+    const house = this._systemRooms(this._houseRooms(rooms));
     const b = this._boilerStatus();
     const w = this._winnerInfo(house);
     this._winnerEntity = w.entity;

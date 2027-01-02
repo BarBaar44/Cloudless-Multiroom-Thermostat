@@ -1,5 +1,5 @@
 import { dateLocale, tr, trMark, trPlural } from "./i18n.js";
-import { INTEGRATION, SHADOW_FLAGS, esc, fmt, hhmm, num, pad } from "./util.js";
+import { SHADOW_FLAGS, esc, fmt, hhmm, num, pad } from "./util.js";
 
 /** @import { HeatingControlCard } from "./card.js" */
 
@@ -9,12 +9,7 @@ export const ShadowMixin = {
   // The integration's learning entities by LEARN_KEYS name (none without the learning features).
   // The Shadow report sensor: only there in shadow mode (#282).
   _shadowEntity() {
-    const ents = this._hass.entities || {};
-    return (
-      Object.keys(ents).find(
-        (k) => ents[k].platform === INTEGRATION && ents[k].translation_key === "shadow_report" && this._state(k),
-      ) || null
-    );
+    return this._ownEntity("shadow_report");
   },
 
   _updateShadowNote(entityId) {

@@ -19,7 +19,7 @@ import {
 } from "./boiler-model.js";
 import { tr, trMark, trPlural } from "./i18n.js";
 import { bindDragZoom, zoomBarHtml, zoomStep } from "./zoom.js";
-import { BOILER_FROM_INTEGRATION, DEFAULTS, INTEGRATION, esc, fmt, hhmm, num } from "./util.js";
+import { BOILER_FROM_INTEGRATION, DEFAULTS, esc, fmt, hhmm, num } from "./util.js";
 
 /** @import { HeatingControlCard } from "./card.js" */
 
@@ -29,10 +29,7 @@ export const BoilerMixin = {
   // for the options the card config leaves out; the card options still win (#343).
   _boilerFromIntegration() {
     if (!this._config || !this._hass) return;
-    const ents = this._hass.entities || {};
-    const winner = Object.keys(ents).find(
-      (k) => ents[k].platform === INTEGRATION && ents[k].translation_key === "winner" && k.startsWith("sensor."),
-    );
+    const winner = this._ownEntity("winner");
     const known = (winner && this._state(winner) && this._state(winner).attributes.boiler_entities) || {};
     BOILER_FROM_INTEGRATION.forEach((k) => {
       if (this._own[k] === undefined) this._config[k] = known[k] || DEFAULTS[k];
@@ -50,7 +47,7 @@ export const BoilerMixin = {
   // The floor heating pumps of the rooms (#443): the pump entity each room climate lists in its devices
   // attribute, that exists in Home Assistant.
   _pumpEntities() {
-    const ids = this._rooms()
+    const ids = this._systemRooms(this._rooms())
       .map((r) => {
         const s = this._state(r.entity);
         const d = s && s.attributes && s.attributes.devices;
@@ -94,7 +91,7 @@ export const BoilerMixin = {
           })
         : Promise.resolve({});
     // The rooms with their attributes: the role (drives, calls for heat, heats along) is one.
-    const rooms = this._rooms().map((r) => r.entity);
+    const rooms = this._systemRooms(this._rooms()).map((r) => r.entity);
     try {
       const [res, roomRes] = await Promise.all([ask([...ids, ...this._pumpEntities()], false), ask(rooms, true)]);
       this._boilerHist = { start, end, data: res || {}, rooms: roomRes || {} };
@@ -107,7 +104,12 @@ export const BoilerMixin = {
 
   _renderBoiler() {
     const ids = this._boilerEntities();
-    const idsKey = JSON.stringify([ids, this._rooms().map((r) => r.entity), this._pumpEntities(), this._boilerHours()]);
+    const idsKey = JSON.stringify([
+      ids,
+      this._systemRooms(this._rooms()).map((r) => r.entity),
+      this._pumpEntities(),
+      this._boilerHours(),
+    ]);
     if (idsKey !== this._boilerIds || !this._boilerAt || Date.now() - this._boilerAt > BOILER_REFRESH_MS) {
       if (idsKey !== this._boilerIds) {
         this._boilerHist = null;
@@ -268,7 +270,7 @@ export const BoilerMixin = {
 
   // Per room, over the period: its role as merged spans, from the room climate's role attribute.
   _roomLanes(data, t0, t1) {
-    return this._rooms()
+    return this._systemRooms(this._rooms())
       .map((r) => {
         const pts = histPoints(data[r.entity], (p) => (p.a && p.a.role) || "");
         return { entity: r.entity, label: r.label, roles: spansByValue(histSpans(pts, t0, t1)) };
