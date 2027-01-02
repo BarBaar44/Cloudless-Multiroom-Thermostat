@@ -11,7 +11,7 @@ import {
   weekBlocks,
 } from "./schedule-model.js";
 import { tr } from "./i18n.js";
-import { INTEGRATION, esc, fmt, presetMap } from "./util.js";
+import { INTEGRATION, esc, fmt, presetMap, wall } from "./util.js";
 
 /** @import { HeatingControlCard } from "./card.js" */
 
@@ -31,7 +31,7 @@ export const ScheduleEditorMixin = {
     const fresh = !Array.isArray(a.schedule);
     const days = weekBlocks(fresh ? defaultWeek() : a.schedule);
     const wide = (window.innerWidth || 1024) >= 900;
-    const first = day ?? (new Date().getDay() + 6) % 7;
+    const first = day ?? (wall().getDay() + 6) % 7;
     this._ed = {
       entity: entityId,
       label,

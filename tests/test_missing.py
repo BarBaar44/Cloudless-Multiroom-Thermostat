@@ -151,3 +151,14 @@ async def test_floor_heating_pump_gone(hass: HomeAssistant, freezer) -> None:
         "- Office floor heating pump: switch.floor_pump",
         "- Office pump return temperature: sensor.floor_return",
     ]
+
+
+async def test_repair_lines_follow_the_language(hass: HomeAssistant, freezer) -> None:
+    """The lines inside a repair are in the house's language, not always English."""
+    hass.config.language = "nl"
+    entry = await _setup(hass, EXP)
+    hass.states.async_remove("sensor.office_temp")
+    freezer.tick(timedelta(minutes=16))
+    await _tick(hass)
+    gone = _issue(hass, "not_found", entry)
+    assert gone.translation_placeholders["inputs"] == "- Office: temperatuursensor: sensor.office_temp"

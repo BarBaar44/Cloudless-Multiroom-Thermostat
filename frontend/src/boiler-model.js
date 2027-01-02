@@ -1,7 +1,7 @@
 import { dateLocale, tr, trMark } from "./i18n.js";
 import { hm } from "./schedule-model.js";
 import { clampRange } from "./zoom.js";
-import { BAD, esc, hhmm, num, pad } from "./util.js";
+import { BAD, esc, hhmm, num, pad, wall } from "./util.js";
 
 /* ---------- Boiler view (#317) ---------- */
 
@@ -181,10 +181,10 @@ export function isTopUp(r) {
 
 // "Today 06:15", or "Mon 8 06:15" (the history spans two weeks)
 export function dayTime(iso) {
-  const d = new Date(iso);
+  const d = wall(iso);
   if (isNaN(d.getTime())) return "";
   const day =
-    d.toDateString() === new Date().toDateString()
+    d.toDateString() === wall().toDateString()
       ? tr("Today")
       : `${d.toLocaleDateString(dateLocale(), { weekday: "short" })} ${d.getDate()}`;
   return `${day} ${hhmm(iso)}`;

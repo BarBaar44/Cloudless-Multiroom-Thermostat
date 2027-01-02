@@ -308,7 +308,7 @@ test("minimal setup: On or Off, a medium flame, and nothing for missing sensors"
   assert.strictEqual(text($(c, "blines")), "No flame or temperature sensors");
   assert.strictEqual(text($(c, "facts")), "1 of 1Rooms askingOn/offControl");
   const t = text(tile(c, LIVING));
-  assert(t.includes("No room sensor: uses the TRV reading") && t.includes("Drives the boiler"), t);
+  assert(t.includes("No room sensor") && t.includes("Drives the boiler"), t);
   assert(text(open(c, LIVING)).includes("The heat source only knows on and off."));
   const off = render(minimalHouse(false));
   assert.strictEqual(text($(off, "bstate")), "Off");

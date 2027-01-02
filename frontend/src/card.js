@@ -80,7 +80,20 @@ import { ShadowMixin } from "./shadow.js";
 import { setLanguage, tr, trPlural } from "./i18n.js";
 import { STYLE } from "./style.js";
 import { TodayMixin } from "./today.js";
-import { BAD, COLORS, DEFAULTS, INTEGRATION, ROLES, TABS, cssColor, esc, fmt, num } from "./util.js";
+import {
+  BAD,
+  COLORS,
+  DEFAULTS,
+  INTEGRATION,
+  ROLES,
+  TABS,
+  cssColor,
+  esc,
+  fmt,
+  num,
+  ownIds,
+  setTimeZone,
+} from "./util.js";
 
 export class HeatingControlCard extends HTMLElement {
   constructor() {
@@ -130,6 +143,7 @@ export class HeatingControlCard extends HTMLElement {
 
   set hass(hass) {
     this._hass = hass;
+    setTimeZone(hass && hass.config && hass.config.time_zone);
     // Another language: the static texts and every cached view are built again.
     if (setLanguage(hass && hass.language) && this._config) {
       const view = this._view;
@@ -314,8 +328,8 @@ export class HeatingControlCard extends HTMLElement {
     if (c.thermostats) {
       list = c.thermostats.map((t) => (typeof t === "string" ? { entity: t } : { ...t })).filter((t) => t.entity);
     } else {
-      list = Object.keys(this._hass.states)
-        .filter((id) => id.startsWith("climate.") && this._isIntegration(id))
+      list = ownIds(this._hass.entities)
+        .filter((id) => id.startsWith("climate.") && this._hass.states[id])
         .map((entity) => ({ entity }));
     }
     list.forEach((t) => {
@@ -334,8 +348,8 @@ export class HeatingControlCard extends HTMLElement {
   _houseRooms(rooms) {
     if (!this._config.thermostats) return rooms;
     const listed = new Set(rooms.map((r) => r.entity));
-    const extra = Object.keys(this._hass.states)
-      .filter((id) => id.startsWith("climate.") && !listed.has(id) && this._isIntegration(id))
+    const extra = ownIds(this._hass.entities)
+      .filter((id) => id.startsWith("climate.") && !listed.has(id) && this._hass.states[id])
       .map((entity) => {
         const s = this._state(entity);
         const label = (s && s.attributes.friendly_name) || entity;

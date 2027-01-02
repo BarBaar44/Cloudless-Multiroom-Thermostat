@@ -1191,7 +1191,8 @@ test("guest pill only with the guest switch; dialog starts and stops it", () => 
   });
   const c0 = render(h);
   assert.strictEqual(c0._el.gpill.style.display, "none", "not an integration entity yet");
-  h.entities[GUEST] = { entity_id: GUEST, platform: INT, translation_key: "guest_mode" };
+  // Home Assistant hands out a new registry object when it changes
+  h.entities = { ...h.entities, [GUEST]: { entity_id: GUEST, platform: INT, translation_key: "guest_mode" } };
   const c = render(h);
   assert.strictEqual(c._el.gpill.style.display, "");
   c._el.gpill.click();
@@ -1645,8 +1646,12 @@ const LEARN = {
     st(1, {
       features: 3,
       gas: { proven: true, text: "30 days, steady" },
-      night: { proven: false, text: "Night model: 12 of 30 predicted nights, 0 of 1 outdoor bands confirmed" },
-      pid: { proven: false, text: "PID advice: 1 of 3 outdoor bands confirmed" },
+      night: {
+        proven: false,
+        count: [12, 30],
+        text: "Night model: 12 of 30 predicted nights, 0 of 1 outdoor bands confirmed",
+      },
+      pid: { proven: false, count: [1, 3], text: "PID advice: 1 of 3 outdoor bands confirmed" },
     }),
   ],
   "sensor.heating_warm_up": [
@@ -2016,8 +2021,12 @@ test("learning view: a full bar that isn't proven says why; one room names itsel
   h.states["sensor.heating_learning_progress"] = st(1, {
     features: 3,
     gas: { proven: true, text: "30 days, steady" },
-    night: { proven: false, text: "Night model: 30 of 30 predicted nights, 0 of 1 outdoor bands confirmed" },
-    pid: { proven: false, text: "PID advice: 3 of 3 outdoor bands confirmed" },
+    night: {
+      proven: false,
+      count: [30, 30],
+      text: "Night model: 30 of 30 predicted nights, 0 of 1 outdoor bands confirmed",
+    },
+    pid: { proven: false, count: [3, 3], text: "PID advice: 3 of 3 outdoor bands confirmed" },
   });
   h.states["sensor.heating_hold_profile"] = st(5, { text: "- Coast after top-ups: Living Room" });
   const c = render(h);
@@ -2562,6 +2571,46 @@ test("translations: dialogs, week days and the editor labels in Dutch (#332)", (
   assert.strictEqual(ed._schema().find((x) => x.name === "colors").title, "Kleuren");
   h.language = undefined;
   render(h);
+});
+
+test("a refused + tap says why and shows the real target again (#578)", async () => {
+  const h = intHass({ [LIVING]: room("Living Room", 20, 19, sched()) });
+  h.callService = () => Promise.reject(new Error("not allowed"));
+  const c = render(h);
+  const said = [];
+  c.addEventListener("hass-notification", (ev) => said.push(ev.detail.message));
+  c.shadowRoot.querySelector(".row .up").click();
+  await new Promise((r) => setTimeout(r, 900));
+  same(said, ["not allowed"]);
+  assert.strictEqual(c.shadowRoot.querySelector(".row .rtgt").textContent, "19.0°");
+});
+
+test("guest mode without an end date says so; times follow the house's clock (#578)", () => {
+  const GUEST = "switch.guest";
+  const h = intHass({ [LIVING]: room("Living Room", 20, 19, sched()) }, "idle", {
+    extra: { [GUEST]: st("off", { until: null }) },
+  });
+  h.entities[GUEST] = { entity_id: GUEST, platform: INT, translation_key: "guest_mode" };
+  h.config = { time_zone: "Asia/Tokyo" };
+  const c = render(h);
+  assert.strictEqual(c._when("2020-01-01T00:00:00Z").slice(-5), "09:00");
+  const said = [];
+  c.addEventListener("hass-notification", (ev) => said.push(ev.detail.message));
+  c._el.gpill.click();
+  const d = c.shadowRoot.querySelector(".dlg");
+  d.querySelector('input[value="at"]').checked = true;
+  d.querySelector(".at").value = "2030-01-01T09:00";
+  d.querySelector(".start").click();
+  same(h.calls.pop(), [INT, "set_guest_mode", { on: true, until: "2030-01-01T00:00:00.000Z" }]);
+  c._el.gpill.click();
+  d.querySelector('input[value="at"]').checked = true;
+  d.querySelector(".at").value = "";
+  d.querySelector(".start").click();
+  assert.strictEqual(h.calls.length, 0);
+  assert.strictEqual(said.length, 1);
+  // Back to the browser's clock for the other tests
+  h.config = undefined;
+  c.hass = h;
 });
 
 chain.then(

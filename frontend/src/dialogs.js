@@ -1,7 +1,20 @@
 import { tr } from "./i18n.js";
 import { hoursText, laterTime, manualBack, tempRange } from "./room-model.js";
 import { defaultWeek, weekBlocks } from "./schedule-model.js";
-import { BAD, INTEGRATION, esc, fmt, hhmm, holdRepeat, num, pad, presetMap, typedTemp } from "./util.js";
+import {
+  BAD,
+  INTEGRATION,
+  esc,
+  fmt,
+  hhmm,
+  holdRepeat,
+  num,
+  pad,
+  presetMap,
+  typedTemp,
+  fromWall,
+  wall,
+} from "./util.js";
 
 /** @import { HeatingControlCard } from "./card.js" */
 
@@ -250,7 +263,7 @@ export const DialogsMixin = {
     const gs = this._state(id);
     if (!gs) return;
     const on = gs.state === "on";
-    const end = new Date(Date.now() + 24 * 3600e3);
+    const end = wall(Date.now() + 24 * 3600e3);
     const local = `${end.getFullYear()}-${pad(end.getMonth() + 1)}-${pad(end.getDate())}T${pad(end.getHours())}:00`;
     const html = `${this._head(tr("Someone is home"), tr("For visitors Home Assistant doesn't track. Presence is ignored and every room follows its schedule, as if you were home."))}
       <fieldset><legend>${esc(tr("Ends"))}</legend>
@@ -270,8 +283,11 @@ export const DialogsMixin = {
       });
       d.querySelector(".start").addEventListener("click", () => {
         const data = { on: true };
-        if (d.querySelector('input[name="ends"]:checked').value === "at")
-          data.until = new Date(d.querySelector(".at").value).toISOString();
+        if (d.querySelector('input[name="ends"]:checked').value === "at") {
+          const at = d.querySelector(".at").value;
+          if (!at) return this._notify(tr("Pick the date and time it ends first."));
+          data.until = fromWall(at).toISOString();
+        }
         this._call(INTEGRATION, "set_guest_mode", data);
         this._closeDialog();
       });
@@ -312,15 +328,26 @@ export const DialogsMixin = {
     clearTimeout(r.clear);
     r.timer = setTimeout(() => {
       r.timer = null;
-      this._hass.callService("climate", "set_temperature", { entity_id: entityId, temperature: v });
-      // Fallback if HA never confirms (rejected call, rounding)
-      r.clear = setTimeout(() => {
-        r.pending = null;
-        this._update();
-      }, 5000);
+      this._sendTarget(r, entityId, v);
       this._update();
     }, 800);
     this._update();
+  },
+
+  async _sendTarget(r, entityId, temperature) {
+    // Fallback if HA never confirms (rounding)
+    const clear = setTimeout(() => {
+      r.pending = null;
+      this._update();
+    }, 5000);
+    r.clear = clear;
+    const ok = await this._call("climate", "set_temperature", { entity_id: entityId, temperature });
+    // Refused: back to the real target at once, unless a newer tap took over
+    if (!ok && r.clear === clear && r.timer === null) {
+      clearTimeout(clear);
+      r.pending = null;
+      this._update();
+    }
   },
 
   _modeTap(entityId) {
@@ -332,7 +359,7 @@ export const DialogsMixin = {
       (r && r.room.on_mode) ||
       this._config.on_mode ||
       (modes.includes("heat") ? "heat" : modes.find((m) => m !== "off"));
-    this._hass.callService("climate", "set_hvac_mode", {
+    this._call("climate", "set_hvac_mode", {
       entity_id: entityId,
       hvac_mode: s.state === "off" ? onMode : "off",
     });

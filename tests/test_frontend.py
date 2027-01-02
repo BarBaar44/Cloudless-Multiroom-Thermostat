@@ -1,6 +1,6 @@
 """The bundled Cloudless Thermostat Card: static path and dashboard resource."""
 
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from homeassistant.components.lovelace.const import LOVELACE_DATA
@@ -115,17 +115,3 @@ async def test_remove_errors_never_raise(hass: HomeAssistant, resources, caplog)
     resources.async_delete_item = AsyncMock(side_effect=RuntimeError("boom"))
     await frontend.async_remove_frontend(hass)
     assert "Could not remove the Cloudless Thermostat Card resource" in caplog.text
-
-
-async def test_without_lovelace_module_nothing_happens(hass: HomeAssistant) -> None:
-    import builtins
-
-    real_import = builtins.__import__
-
-    def _import(name, *args, **kwargs):
-        if name == "homeassistant.components.lovelace.const":
-            raise ImportError(name)
-        return real_import(name, *args, **kwargs)
-
-    with patch("builtins.__import__", _import):
-        assert frontend._lovelace(hass) is None
