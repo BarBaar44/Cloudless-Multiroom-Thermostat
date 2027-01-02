@@ -13,7 +13,7 @@ import re
 from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass, field
 from functools import wraps
-from typing import Any, Final
+from typing import Any, Final, cast
 
 from homeassistant.components.climate.const import HVACMode
 from homeassistant.core import HomeAssistant
@@ -69,7 +69,7 @@ def _or_nothing[**P, T](empty: Callable[[], Any]) -> Callable[[Callable[P, T]], 
                 return search(*args, **kwargs)
             except Exception:
                 _LOGGER.exception("Could not search for suggestions; the form opens without them")
-                return empty()
+                return cast(T, empty())
 
         return run
 
