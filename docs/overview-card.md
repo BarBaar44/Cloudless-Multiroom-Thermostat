@@ -26,6 +26,8 @@ type: custom:cloudless-overview-card
 
 It also works in an ordinary view, and on a phone everything stands below each other.
 
+**Two heating systems:** the overview shows one of them, the system you set up first. For the other, add the card to a dashboard and list its rooms under `thermostats`; it then speaks for the system of the first room listed.
+
 ## Settings
 
 None are needed: the card finds the rooms and their devices by itself, and takes the boiler entities from the integration's [learning page](learning.md) or the DIYLess telemetry. To point it at other entities, it has the same options as the other card ([Settings](card.md#settings)): `title`, `thermostats`, `boiler`, `hot_water`, `flame`, `modulation`, `ch_enabled`, `fault`, `pressure`, `pressure_min`, `pressure_max`, `water_flow`, `flow_temp`, `return_temp`, `flow_setpoint` and `colors`, plus:

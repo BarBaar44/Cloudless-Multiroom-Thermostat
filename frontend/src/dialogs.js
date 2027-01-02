@@ -181,7 +181,7 @@ export const DialogsMixin = {
   // Every room without a schedule, also the ones this card doesn't list
   // (a card with `thermostats`), each with Make schedule and Scheduling off.
   _noSchedDialog() {
-    const rooms = this._houseRooms(this._rooms()).filter((r) => {
+    const rooms = this._systemRooms(this._houseRooms(this._rooms())).filter((r) => {
       const t = this._state(r.entity);
       return t && t.attributes.schedule_state === "none";
     });
@@ -262,7 +262,7 @@ export const DialogsMixin = {
       const stop = d.querySelector(".stop");
       if (stop)
         stop.addEventListener("click", () => {
-          this._call(INTEGRATION, "set_guest_mode", { on: false });
+          this._call(INTEGRATION, "set_guest_mode", this._systemData({ on: false }));
           this._closeDialog();
         });
       d.querySelector(".at").addEventListener("focus", () => {
@@ -272,7 +272,7 @@ export const DialogsMixin = {
         const data = { on: true };
         if (d.querySelector('input[name="ends"]:checked').value === "at")
           data.until = new Date(d.querySelector(".at").value).toISOString();
-        this._call(INTEGRATION, "set_guest_mode", data);
+        this._call(INTEGRATION, "set_guest_mode", this._systemData(data));
         this._closeDialog();
       });
     });

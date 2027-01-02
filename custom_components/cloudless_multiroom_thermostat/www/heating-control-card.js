@@ -1721,10 +1721,7 @@
     // for the options the card config leaves out; the card options still win (#343).
     _boilerFromIntegration() {
       if (!this._config || !this._hass) return;
-      const ents = this._hass.entities || {};
-      const winner = Object.keys(ents).find(
-        (k) => ents[k].platform === INTEGRATION && ents[k].translation_key === "winner" && k.startsWith("sensor.")
-      );
+      const winner = this._ownEntity("winner");
       const known = winner && this._state(winner) && this._state(winner).attributes.boiler_entities || {};
       BOILER_FROM_INTEGRATION.forEach((k) => {
         if (this._own[k] === void 0) this._config[k] = known[k] || DEFAULTS[k];
@@ -1740,7 +1737,7 @@
     // The floor heating pumps of the rooms (#443): the pump entity each room climate lists in its devices
     // attribute, that exists in Home Assistant.
     _pumpEntities() {
-      const ids = this._rooms().map((r) => {
+      const ids = this._systemRooms(this._rooms()).map((r) => {
         const s = this._state(r.entity);
         const d = s && s.attributes && s.attributes.devices;
         return d && d.pump;
@@ -1773,7 +1770,7 @@
         no_attributes: !attributes,
         significant_changes_only: false
       }) : Promise.resolve({});
-      const rooms = this._rooms().map((r) => r.entity);
+      const rooms = this._systemRooms(this._rooms()).map((r) => r.entity);
       try {
         const [res, roomRes] = await Promise.all([ask([...ids, ...this._pumpEntities()], false), ask(rooms, true)]);
         this._boilerHist = { start, end, data: res || {}, rooms: roomRes || {} };
@@ -1785,7 +1782,12 @@
     },
     _renderBoiler() {
       const ids = this._boilerEntities();
-      const idsKey = JSON.stringify([ids, this._rooms().map((r) => r.entity), this._pumpEntities(), this._boilerHours()]);
+      const idsKey = JSON.stringify([
+        ids,
+        this._systemRooms(this._rooms()).map((r) => r.entity),
+        this._pumpEntities(),
+        this._boilerHours()
+      ]);
       if (idsKey !== this._boilerIds || !this._boilerAt || Date.now() - this._boilerAt > BOILER_REFRESH_MS) {
         if (idsKey !== this._boilerIds) {
           this._boilerHist = null;
@@ -1929,7 +1931,7 @@
     },
     // Per room, over the period: its role as merged spans, from the room climate's role attribute.
     _roomLanes(data, t0, t1) {
-      return this._rooms().map((r) => {
+      return this._systemRooms(this._rooms()).map((r) => {
         const pts = histPoints(data[r.entity], (p) => p.a && p.a.role || "");
         return { entity: r.entity, label: r.label, roles: spansByValue(histSpans(pts, t0, t1)) };
       }).filter((l) => ROOM_LANES.some(([role]) => l.roles[role]));
@@ -2475,7 +2477,7 @@
     // Every room without a schedule, also the ones this card doesn't list
     // (a card with `thermostats`), each with Make schedule and Scheduling off.
     _noSchedDialog() {
-      const rooms = this._houseRooms(this._rooms()).filter((r) => {
+      const rooms = this._systemRooms(this._houseRooms(this._rooms())).filter((r) => {
         const t = this._state(r.entity);
         return t && t.attributes.schedule_state === "none";
       });
@@ -2549,7 +2551,7 @@
         const stop = d.querySelector(".stop");
         if (stop)
           stop.addEventListener("click", () => {
-            this._call(INTEGRATION, "set_guest_mode", { on: false });
+            this._call(INTEGRATION, "set_guest_mode", this._systemData({ on: false }));
             this._closeDialog();
           });
         d.querySelector(".at").addEventListener("focus", () => {
@@ -2559,7 +2561,7 @@
           const data = { on: true };
           if (d.querySelector('input[name="ends"]:checked').value === "at")
             data.until = new Date(d.querySelector(".at").value).toISOString();
-          this._call(INTEGRATION, "set_guest_mode", data);
+          this._call(INTEGRATION, "set_guest_mode", this._systemData(data));
           this._closeDialog();
         });
       });
@@ -2768,18 +2770,12 @@
     _learningEntities() {
       const ents = this._hass.entities || {};
       const out = {};
+      const system = this._system();
       Object.keys(ents).forEach((k) => {
         const key = ents[k].platform === INTEGRATION && LEARN_KEYS[ents[k].translation_key];
-        if (key && k.startsWith(key === "events" ? "event." : "sensor.")) out[key] = k;
+        if (key && k.startsWith(key === "events" ? "event." : "sensor.") && this._inSystem(k, system)) out[key] = k;
       });
       return out;
-    },
-    // The heating system's config entry, from the device of one of its entities (null: ask for the only one).
-    _entryOf(entityId) {
-      const ent = (this._hass.entities || {})[entityId];
-      const dev = ent && ent.device_id && this._hass.devices && this._hass.devices[ent.device_id];
-      const entries = dev && dev.config_entries || [];
-      return entries.length === 1 ? entries[0] : null;
     },
     // The records behind the graphs, through get_learning_history: the warm-ups of the last days (without
     // them there is nothing to show), and the heat-up model, nights and heating curve over longer. Fetched
@@ -3224,7 +3220,7 @@
     // Rooms by presets: a temperature per room or not used (Off there); add,
     // rename, colour and remove presets. Saved with set_presets.
     _presetsDialog() {
-      const rooms = this._houseRooms(this._rooms()).filter((r) => {
+      const rooms = this._systemRooms(this._houseRooms(this._rooms())).filter((r) => {
         const s = this._state(r.entity);
         return s && Array.isArray(s.attributes.presets);
       });
@@ -3382,7 +3378,7 @@
           Object.fromEntries(Object.entries(t).map(([k, v]) => [ids[k] || k, v]))
         ])
       );
-      if (!await this._call(INTEGRATION, "set_presets", { presets, temperatures })) return;
+      if (!await this._call(INTEGRATION, "set_presets", this._systemData({ presets, temperatures }))) return;
       this._closeDialog();
     }
   };
@@ -3661,11 +3657,7 @@
     },
     // The integration's guest mode switch (only there with the Guest mode feature on).
     _guestEntity() {
-      const ents = this._hass.entities || {};
-      const id = Object.keys(ents).find(
-        (k) => k.startsWith("switch.") && ents[k].platform === INTEGRATION && ents[k].translation_key === "guest_mode"
-      );
-      return id || null;
+      return this._ownEntity("guest_mode");
     },
     // A service call whose refusal (a room without a schedule, say) is shown.
     // True when it went through.
@@ -3681,12 +3673,12 @@
       }
     },
     _suspendTap() {
-      const anyRoom = this._houseRooms(this._rooms()).find((r) => {
+      const anyRoom = this._systemRooms(this._houseRooms(this._rooms())).find((r) => {
         const s = this._state(r.entity);
         return s && s.attributes.schedule_state !== void 0;
       });
       const susp = !!anyRoom && this._state(anyRoom.entity).attributes.schedules_suspended === true;
-      this._call(INTEGRATION, susp ? "resume_schedules" : "suspend_schedules", {});
+      this._call(INTEGRATION, susp ? "resume_schedules" : "suspend_schedules", this._systemData());
     }
   };
 
@@ -4491,10 +4483,7 @@
     // The integration's learning entities by LEARN_KEYS name (none without the learning features).
     // The Shadow report sensor: only there in shadow mode (#282).
     _shadowEntity() {
-      const ents = this._hass.entities || {};
-      return Object.keys(ents).find(
-        (k) => ents[k].platform === INTEGRATION && ents[k].translation_key === "shadow_report" && this._state(k)
-      ) || null;
+      return this._ownEntity("shadow_report");
     },
     _updateShadowNote(entityId) {
       const s = entityId && this._state(entityId);
@@ -5379,7 +5368,46 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       const ent = this._hass.entities && this._hass.entities[entityId];
       return !!ent && ent.platform === INTEGRATION;
     }
-    // Configured rooms, else every room of the integration sorted by name.
+    // The heating system's config entry, from the device of one of its entities (null: not known).
+    _entryOf(entityId) {
+      const ent = (this._hass.entities || {})[entityId];
+      const dev = ent && ent.device_id && this._hass.devices && this._hass.devices[ent.device_id];
+      const entries = dev && dev.config_entries || [];
+      return entries.length === 1 ? entries[0] : null;
+    }
+    // The one heating system the card speaks for (#576): that of the first room listed in `thermostats`,
+    // else the one set up first (entry ids sort by creation time). Null: not known.
+    _system() {
+      const of = (id) => this._isIntegration(id) ? this._entryOf(id) : null;
+      const listed = (this._config && this._config.thermostats || []).map((t) => of(typeof t === "string" ? t : t.entity)).find(Boolean);
+      if (listed) return listed;
+      const all = Object.keys(this._hass.entities || {}).filter((id) => id.startsWith("climate.") && this._state(id)).map(of).filter(Boolean);
+      return all.sort()[0] || null;
+    }
+    // False only for an integration entity of another heating system than the card's.
+    _inSystem(entityId, system = this._system()) {
+      const entry = system && this._isIntegration(entityId) ? this._entryOf(entityId) : null;
+      return !entry || entry === system;
+    }
+    _systemRooms(rooms) {
+      const system = this._system();
+      return rooms.filter((r) => this._inSystem(r.entity, system));
+    }
+    // An entity of the card's heating system by its translation key, or null.
+    _ownEntity(key) {
+      const ents = this._hass.entities || {};
+      const system = this._system();
+      const id = Object.keys(ents).find(
+        (k) => ents[k].platform === INTEGRATION && ents[k].translation_key === key && this._inSystem(k, system)
+      );
+      return id && this._state(id) ? id : null;
+    }
+    // Service data naming the card's heating system, for the services that act on a whole system.
+    _systemData(data = {}) {
+      const system = this._system();
+      return system ? { ...data, config_entry_id: system } : data;
+    }
+    // Configured rooms, else every room of the card's heating system sorted by name.
     _rooms() {
       const c = this._config;
       if (!c || !this._hass) return [];
@@ -5388,6 +5416,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
         list = c.thermostats.map((t) => typeof t === "string" ? { entity: t } : { ...t }).filter((t) => t.entity);
       } else {
         list = Object.keys(this._hass.states).filter((id) => id.startsWith("climate.") && this._isIntegration(id)).map((entity) => ({ entity }));
+        list = this._systemRooms(list);
       }
       list.forEach((t) => {
         const s = this._state(t.entity);
@@ -5397,7 +5426,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       return list;
     }
     // The header speaks for the whole house: it reads every room of the
-    // integration, also the ones a `thermostats` list leaves
+    // card's heating system, also the ones a `thermostats` list leaves
     // out, so a card that shows only the living room still says the boiler is
     // heating for the bedroom. The rows stay the listed rooms.
     _houseRooms(rooms) {
@@ -5408,7 +5437,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
         const label = s && s.attributes.friendly_name || entity;
         return { entity, label };
       });
-      return rooms.concat(extra);
+      return rooms.concat(this._systemRooms(extra));
     }
     // The rooms say themselves which one wins (is_winner).
     _winnerInfo(rooms) {
@@ -5428,7 +5457,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
     _update() {
       if (!this._el || !this._hass) return;
       const rooms = this._rooms();
-      const house = this._houseRooms(rooms);
+      const house = this._systemRooms(this._houseRooms(rooms));
       const b = this._boilerStatus();
       const w = this._winnerInfo(house);
       this._winnerEntity = w.entity;
@@ -6852,12 +6881,6 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       const id = this._ownEntity("winner");
       return id ? this._attrs(id) : {};
     }
-    // An entity of the integration by its translation key, or null.
-    _ownEntity(key) {
-      const ents = this._hass.entities || {};
-      const id = Object.keys(ents).find((k) => ents[k].platform === INTEGRATION && ents[k].translation_key === key);
-      return id && this._state(id) ? id : null;
-    }
     // Boiler entities the configuration leaves out: from the integration, else the defaults.
     _fillConfig(system) {
       const known = system.boiler_entities || {};
@@ -6887,7 +6910,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       this._source = system.heat_source || {};
       this._fillConfig(system);
       const rooms = this._rooms();
-      const house = this._houseRooms(rooms);
+      const house = this._systemRooms(this._houseRooms(rooms));
       const b = this._boilerStatus();
       const w = this._winnerInfo(house);
       this._winnerEntity = w.entity;

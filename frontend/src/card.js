@@ -306,7 +306,57 @@ export class HeatingControlCard extends HTMLElement {
     return !!ent && ent.platform === INTEGRATION;
   }
 
-  // Configured rooms, else every room of the integration sorted by name.
+  // The heating system's config entry, from the device of one of its entities (null: not known).
+  _entryOf(entityId) {
+    const ent = (this._hass.entities || {})[entityId];
+    const dev = ent && ent.device_id && this._hass.devices && this._hass.devices[ent.device_id];
+    const entries = (dev && dev.config_entries) || [];
+    return entries.length === 1 ? entries[0] : null;
+  }
+
+  // The one heating system the card speaks for (#576): that of the first room listed in `thermostats`,
+  // else the one set up first (entry ids sort by creation time). Null: not known.
+  _system() {
+    const of = (id) => (this._isIntegration(id) ? this._entryOf(id) : null);
+    const listed = ((this._config && this._config.thermostats) || [])
+      .map((t) => of(typeof t === "string" ? t : t.entity))
+      .find(Boolean);
+    if (listed) return listed;
+    const all = Object.keys(this._hass.entities || {})
+      .filter((id) => id.startsWith("climate.") && this._state(id))
+      .map(of)
+      .filter(Boolean);
+    return all.sort()[0] || null;
+  }
+
+  // False only for an integration entity of another heating system than the card's.
+  _inSystem(entityId, system = this._system()) {
+    const entry = system && this._isIntegration(entityId) ? this._entryOf(entityId) : null;
+    return !entry || entry === system;
+  }
+
+  _systemRooms(rooms) {
+    const system = this._system();
+    return rooms.filter((r) => this._inSystem(r.entity, system));
+  }
+
+  // An entity of the card's heating system by its translation key, or null.
+  _ownEntity(key) {
+    const ents = this._hass.entities || {};
+    const system = this._system();
+    const id = Object.keys(ents).find(
+      (k) => ents[k].platform === INTEGRATION && ents[k].translation_key === key && this._inSystem(k, system),
+    );
+    return id && this._state(id) ? id : null;
+  }
+
+  // Service data naming the card's heating system, for the services that act on a whole system.
+  _systemData(data = {}) {
+    const system = this._system();
+    return system ? { ...data, config_entry_id: system } : data;
+  }
+
+  // Configured rooms, else every room of the card's heating system sorted by name.
   _rooms() {
     const c = this._config;
     if (!c || !this._hass) return [];
@@ -317,6 +367,7 @@ export class HeatingControlCard extends HTMLElement {
       list = Object.keys(this._hass.states)
         .filter((id) => id.startsWith("climate.") && this._isIntegration(id))
         .map((entity) => ({ entity }));
+      list = this._systemRooms(list);
     }
     list.forEach((t) => {
       const s = this._state(t.entity);
@@ -328,7 +379,7 @@ export class HeatingControlCard extends HTMLElement {
   }
 
   // The header speaks for the whole house: it reads every room of the
-  // integration, also the ones a `thermostats` list leaves
+  // card's heating system, also the ones a `thermostats` list leaves
   // out, so a card that shows only the living room still says the boiler is
   // heating for the bedroom. The rows stay the listed rooms.
   _houseRooms(rooms) {
@@ -341,7 +392,7 @@ export class HeatingControlCard extends HTMLElement {
         const label = (s && s.attributes.friendly_name) || entity;
         return { entity, label };
       });
-    return rooms.concat(extra);
+    return rooms.concat(this._systemRooms(extra));
   }
 
   // The rooms say themselves which one wins (is_winner).
@@ -363,7 +414,7 @@ export class HeatingControlCard extends HTMLElement {
   _update() {
     if (!this._el || !this._hass) return;
     const rooms = this._rooms();
-    const house = this._houseRooms(rooms);
+    const house = this._systemRooms(this._houseRooms(rooms));
     const b = this._boilerStatus();
     const w = this._winnerInfo(house);
     this._winnerEntity = w.entity;

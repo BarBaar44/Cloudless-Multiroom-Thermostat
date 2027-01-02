@@ -312,11 +312,7 @@ export const RowsMixin = {
 
   // The integration's guest mode switch (only there with the Guest mode feature on).
   _guestEntity() {
-    const ents = this._hass.entities || {};
-    const id = Object.keys(ents).find(
-      (k) => k.startsWith("switch.") && ents[k].platform === INTEGRATION && ents[k].translation_key === "guest_mode",
-    );
-    return id || null;
+    return this._ownEntity("guest_mode");
   },
 
   // A service call whose refusal (a room without a schedule, say) is shown.
@@ -334,11 +330,11 @@ export const RowsMixin = {
   },
 
   _suspendTap() {
-    const anyRoom = this._houseRooms(this._rooms()).find((r) => {
+    const anyRoom = this._systemRooms(this._houseRooms(this._rooms())).find((r) => {
       const s = this._state(r.entity);
       return s && s.attributes.schedule_state !== undefined;
     });
     const susp = !!anyRoom && this._state(anyRoom.entity).attributes.schedules_suspended === true;
-    this._call(INTEGRATION, susp ? "resume_schedules" : "suspend_schedules", {});
+    this._call(INTEGRATION, susp ? "resume_schedules" : "suspend_schedules", this._systemData());
   },
 };

@@ -1784,6 +1784,73 @@ function learnHass(o = {}) {
 const tabsShown = (c) =>
   [...c.shadowRoot.querySelectorAll(".tab")].filter((t) => t.style.display !== "none").map((t) => t.dataset.v);
 
+/* ---------------- two heating systems (#576) ---------------- */
+
+const BARN = "climate.barn";
+// Living room on the system set up first (entry "a1"), barn on a second one ("b2").
+function twoSystems() {
+  const attrs = (suspended) => ({
+    schedule_state: suspended ? "suspended" : "active",
+    schedules_suspended: suspended,
+    presets: [{ id: "eco", name: "Eco", temperature: 17 }],
+  });
+  const h = intHass({
+    [BARN]: room("Barn", 15, 16, attrs(true)),
+    [LIVING]: room("Living Room", 20, 21, attrs(false)),
+  });
+  h.devices = {};
+  const device = (id, entry) => {
+    h.entities[id].device_id = `d_${id}`;
+    h.devices[`d_${id}`] = { config_entries: [entry] };
+  };
+  device(BARN, "b2");
+  device(LIVING, "a1");
+  // The second system's entities come first: the first found would be the wrong one
+  [
+    ["switch.guest_b", "guest_mode", "b2", "on"],
+    ["switch.guest_a", "guest_mode", "a1", "off"],
+    ["sensor.winner_b", "winner", "b2", "Barn"],
+    ["sensor.winner_a", "winner", "a1", "Living Room"],
+  ].forEach(([id, key, entry, state]) => {
+    h.states[id] = st(state);
+    h.entities[id] = { entity_id: id, platform: INT, translation_key: key };
+    device(id, entry);
+  });
+  return h;
+}
+const names = (c) => read(c).rows.map((r) => r.name);
+
+test("two systems: a card without a room list shows the one set up first, and switches only that", () => {
+  const h = twoSystems();
+  const c = render(h);
+  same(names(c), ["Living Room"]);
+  assert.strictEqual(c._guest, "switch.guest_a");
+  assert.strictEqual(c._ownEntity("winner"), "sensor.winner_a");
+  assert(!c._el.spill.classList.contains("susp"), "the barn's suspended schedules don't count");
+  c._suspendTap();
+  same(h.calls.at(-1), [INT, "suspend_schedules", { config_entry_id: "a1" }]);
+});
+
+test("two systems: a room list picks the system of its first room, and names it in each call", async () => {
+  const h = twoSystems();
+  const c = render(h, { thermostats: [BARN, LIVING] });
+  same(names(c), ["Barn", "Living Room"]);
+  assert.strictEqual(c._guest, "switch.guest_b");
+  assert.strictEqual(c._ownEntity("winner"), "sensor.winner_b");
+  c._suspendTap();
+  same(h.calls.at(-1), [INT, "resume_schedules", { config_entry_id: "b2" }]);
+  c._guestDialog();
+  c.shadowRoot.querySelector(".stop").click();
+  same(h.calls.at(-1), [INT, "set_guest_mode", { on: false, config_entry_id: "b2" }]);
+  c._presetsDialog();
+  same(
+    c._pd.rooms.map((r) => r.entity),
+    [BARN],
+  );
+  await c._savePresets();
+  assert.strictEqual(h.calls.at(-1)[2].config_entry_id, "b2");
+});
+
 test("learning view: a tab only with the learning features, next to Rooms without schedules", () => {
   const noBoiler = { history_hours: 0 };
   assert.strictEqual(
