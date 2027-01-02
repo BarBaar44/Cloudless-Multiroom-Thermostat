@@ -13,7 +13,9 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.cloudless_multiroom_thermostat import discovery
 from custom_components.cloudless_multiroom_thermostat.const import DOMAIN
+from custom_components.cloudless_multiroom_thermostat.discovery import heat_sources, learning_suggestions
 
 from .test_integration import _room_step, setup  # noqa: F401 - fixture
 
@@ -229,3 +231,52 @@ async def test_add_room_from_picked_area(hass: HomeAssistant, setup) -> None:  #
     result = await flows.async_configure(result["flow_id"], _room_step("Zolder"))
     assert result["step_id"] == "sensors"
     assert _suggested(result["data_schema"]) == {"temperature_sensor": "sensor.attic_temperature"}
+
+
+async def test_unusual_identifiers_do_not_break_setup(hass: HomeAssistant) -> None:
+    """#574: another integration's identifiers can have three parts, or one."""
+    source = MockConfigEntry(domain="test")
+    source.add_to_hass(hass)
+    devices = dr.async_get(hass)
+    for name, identifiers, climate in (
+        ("valve", {("test", "bus", 3), ("test",)}, "valve"),
+        ("ems", {("test", "gw", "ems-esp")}, "ems_boiler"),
+        ("diy", {("test", "x", "diyless_thermostat_aabbccddeeff")}, "diy_boiler"),
+    ):
+        device = devices.async_get_or_create(config_entry_id=source.entry_id, identifiers={("test", name)})
+        devices.async_update_device(device.id, new_identifiers=identifiers)
+        er.async_get(hass).async_get_or_create(
+            "climate", "test", name, suggested_object_id=climate, config_entry=source, device_id=device.id
+        )
+
+    assert {(f.entity_id, f.kind) for f in heat_sources(hass)} == {
+        ("climate.ems_boiler", "EMS-ESP"),
+        ("climate.diy_boiler", "DIYLess"),
+    }
+
+
+async def test_learning_suggestions_skip_disabled_entities(hass: HomeAssistant) -> None:
+    """#574: a disabled entity is neither suggested nor in the way of the right one."""
+    off = {"disabled_by": er.RegistryEntryDisabler.USER}
+    _device(
+        hass,
+        "otbox",
+        [
+            ("climate", "boiler", {}),
+            ("binary_sensor", "otbox_flame_on", {}),
+            ("binary_sensor", "otbox_flame_old", off),
+            ("number", "otbox_kp", off),
+        ],
+    )
+
+    assert learning_suggestions(hass, "climate.boiler") == {"learn_flame": "binary_sensor.otbox_flame_on"}
+
+
+async def test_failed_search_still_opens_the_form(hass: HomeAssistant, caplog) -> None:
+    """#574: a search that fails gives no suggestions instead of an unknown error."""
+    with patch(f"{discovery.__name__}.diyless_mac", side_effect=ValueError("boom")):
+        er.async_get(hass).async_get_or_create("climate", "test", "x", suggested_object_id="boiler")
+        result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+        assert result["type"] is FlowResultType.FORM
+        assert heat_sources(hass) == []
+    assert "Could not search for suggestions" in caplog.text
