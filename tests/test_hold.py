@@ -63,6 +63,51 @@ def test_measure_refuses_what_it_cannot_judge() -> None:
     assert hold_core.measure(samples)["reason"] == "hot_water"
 
 
+def _relit(coast_rooms: list[float], early_stop: float = 0.3) -> list[dict]:
+    """A top-up cut at 17.89, then these minutes with the burner off, then a reheat to 18.1."""
+
+    def s(room: float, flame: bool, stop: float = 0.0) -> dict:
+        return {
+            "t": "2026-11-19T09:00:00+01:00",
+            "room": room,
+            "target": 18.0,
+            "flame": flame,
+            "dhw": False,
+            "early_stop": stop,
+        }
+
+    off = [s(r, False, early_stop) for r in coast_rooms]
+    reheat = [s(17.8, True), s(17.9, True), s(18.0, True), *[s(18.1, False)] * 10]
+    return [s(17.79, False), s(17.79, True), s(17.89, True), *off, *reheat]
+
+
+def test_a_reheat_is_not_part_of_the_coast() -> None:
+    """#641: the reheat's rise made a top-up that fell short look like it reached the target."""
+    m = hold_core.measure(_relit([17.89] * 10 + [17.94] * 5 + [17.79]))
+    assert m["coast"] == 0.05
+    assert m["at_off"] == -0.11
+    assert hold_core.next_factor(None, {"early_stop": 0.3, "measure": m}) == {"factor": 0.5, "streak": 0}
+    # Fallen and relit within 10 minutes: the coast has still been seen
+    assert hold_core.measure(_relit([17.89, 17.94, 17.79]))["coast"] == 0.05
+    # Relit within 10 minutes with the room still rising: nothing to judge
+    assert hold_core.measure(_relit([17.89, 17.94]))["reason"] == "too_short"
+
+
+def test_short_cycling_is_one_burn() -> None:
+    m = hold_core.measure(_relit([17.89, 17.9], early_stop=0.0))
+    assert m["at_off"] == 0.1  # when the flame stopped for good
+    assert m["coast"] == 0.0
+    still_on = _relit([17.89, 17.9], early_stop=0.0)[:7]
+    assert hold_core.measure(still_on)["reason"] == "too_short"
+
+
+def test_a_hot_water_flame_is_not_the_burn() -> None:
+    samples = _top_up()
+    draw = {**samples[0], "flame": True, "dhw": True, "room": 17.8}
+    pause = {**samples[0], "flame": False, "room": 17.8}
+    assert hold_core.measure([draw, pause, *samples]) == hold_core.measure(samples) | {"dip": 0.2}
+
+
 def test_a_target_change_ends_the_data_but_keeps_the_coast_before_it() -> None:
     samples = _top_up(coast=0.3)
     for s in samples[25:]:

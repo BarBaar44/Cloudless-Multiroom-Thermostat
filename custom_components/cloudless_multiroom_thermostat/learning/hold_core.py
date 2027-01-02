@@ -59,6 +59,44 @@ def _at_limit(samples: list[dict[str, Any]]) -> int | None:
     return sum(1 for s in known if s["flow_req"] >= s["max_ch"] - 0.5)
 
 
+def _heating(sample: dict[str, Any]) -> bool:
+    """The burner fires for the radiators, not for hot water."""
+    return bool(sample.get("flame")) and not sample.get("dhw")
+
+
+def _fell(samples: list[dict[str, Any]]) -> bool:
+    """The room got COAST_DROP under its highest point so far."""
+    rooms = [s["room"] for s in samples if s.get("room") is not None]
+    return any(round(max(rooms[: i + 1]) - r, 2) >= COAST_DROP for i, r in enumerate(rooms))
+
+
+def _stopped(sample: dict[str, Any]) -> bool:
+    """The heat source had the lower target of an early stop."""
+    return bool(sample.get("early_stop")) and not sample.get("early_stop_unsent")
+
+
+def _burn_end(samples: list[dict[str, Any]], on: int) -> tuple[int | None, int]:
+    """
+    Where the burn that starts at on stops, and where its coast ends: (off, end).
+    A relight ends the coast, as its rise isn't the coast's (#641). One that
+    follows soon, with no early stop and before the room fell, is the boiler
+    cycling: still the same burn.
+    """
+    off = next((i for i in range(on + 1, len(samples)) if not samples[i].get("flame")), None)
+    while off is not None:
+        relit = next((i for i in range(off + 1, len(samples)) if _heating(samples[i])), None)
+        if relit is None:
+            break
+        pause = samples[off:relit]
+        if len(pause) >= MIN_AFTER_MIN or any(map(_stopped, pause)) or _fell(pause):
+            return off, relit
+        again = next((i for i in range(relit + 1, len(samples)) if not samples[i].get("flame")), None)
+        if again is None:
+            return off, relit
+        off = again
+    return off, len(samples)
+
+
 def measure(samples: list[dict[str, Any]]) -> dict[str, Any]:
     """
     The coast of one top-up from its minute samples.
@@ -72,14 +110,15 @@ def measure(samples: list[dict[str, Any]]) -> dict[str, Any]:
     # before it still counts when enough of it was seen
     end = next((i for i, s in enumerate(samples) if s.get("target") != target or s.get("garden_paused")), len(samples))
     samples = samples[:end]
-    on = next((i for i, s in enumerate(samples) if s.get("flame")), None)
+    on = next((i for i, s in enumerate(samples) if _heating(s)), None)
     if on is None:
         return {"reason": "no_burn"}
-    off = next((i for i in range(on + 1, len(samples)) if not samples[i].get("flame")), None)
+    off, end = _burn_end(samples, on)
     if off is None:
         return {"reason": "burn_not_ended"}
-    after = samples[off:]
-    if len(after) < MIN_AFTER_MIN:
+    after = samples[off:end]
+    # A short coast counts when the room had already fallen before the relight
+    if len(after) < MIN_AFTER_MIN and not (end < len(samples) and _fell(after)):
         return {"reason": "too_short"}
     if len([1 for s in samples[on:off] if s.get("dhw")]) > DHW_MAX_MIN:
         return {"reason": "hot_water"}
