@@ -56,6 +56,7 @@ from .controller import HeatingController
 from .diyless import DiylessTelemetry, diyless_mac
 from .exercise import ValveExercise
 from .frontend import async_remove_frontend, async_setup_frontend
+from .missing import missing_issue_ids
 from .panel import async_update_panel
 from .room_store import RoomStore
 from .schedule import SCHEDULING_OFF, SCHEDULING_ON, default_week, one_block_week
@@ -442,6 +443,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: CMTConfigEntry) -> bool
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:
         await _async_stop(entry.runtime_data)
+        if entry.disabled_by is not None:  # not on a reload: that would forget an ignored repair
+            _delete_repairs(hass, entry.entry_id)
         await async_update_panel(hass)  # disabling the system takes its menu item along
     return unloaded
 
@@ -470,6 +473,24 @@ async def _async_reload(hass: HomeAssistant, entry: CMTConfigEntry) -> None:
     await hass.config_entries.async_reload(entry.entry_id)
 
 
+def _repair_ids(entry_id: str) -> tuple[str, ...]:
+    """Every repair one heating system can raise; a new repair belongs in this list."""
+    return (
+        *issue_ids(entry_id),
+        remote_issue_id(entry_id),
+        *source_issue_ids(entry_id),
+        valves_issue_id(entry_id),
+        trv_issue_id(entry_id),
+        *missing_issue_ids(entry_id),
+    )
+
+
+def _delete_repairs(hass: HomeAssistant, entry_id: str) -> None:
+    """A system that is removed or disabled has nothing left to repair (#575)."""
+    for issue_id in _repair_ids(entry_id):
+        ir.async_delete_issue(hass, DOMAIN, issue_id)
+
+
 async def async_remove_entry(hass: HomeAssistant, entry: CMTConfigEntry) -> None:
     """Turn off its switches, remove its schedules, and the card's dashboard resource with the last system."""
     await async_release_left_switches(hass, entry.entry_id)
@@ -477,14 +498,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: CMTConfigEntry) -> None
     await ValveExercise(hass, entry.entry_id).async_remove()
     await RoomStore(hass, entry.entry_id).async_remove()
     await async_remove_shadow(hass, entry.entry_id)
-    for issue_id in (
-        *issue_ids(entry.entry_id),
-        remote_issue_id(entry.entry_id),
-        *source_issue_ids(entry.entry_id),
-        valves_issue_id(entry.entry_id),
-        trv_issue_id(entry.entry_id),
-    ):
-        ir.async_delete_issue(hass, DOMAIN, issue_id)
+    _delete_repairs(hass, entry.entry_id)
     await async_update_panel(hass)
     if not any(e.entry_id != entry.entry_id for e in hass.config_entries.async_entries(DOMAIN)):
         await async_remove_frontend(hass)

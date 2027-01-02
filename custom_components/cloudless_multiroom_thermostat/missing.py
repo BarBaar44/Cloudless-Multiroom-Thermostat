@@ -57,6 +57,8 @@ TRV_SILENT_AFTER: Final = timedelta(hours=24)  # a TRV in a steady room can stay
 CHECK_EVERY: Final = timedelta(minutes=15)
 # One repair per cause, so each says what is wrong and what to do
 PROBLEMS: Final = ("not_found", "unavailable", "quiet_sensor", "quiet_trv")
+SHADOW_LEARNING: Final = "shadow_learning"
+SHADOW_READY: Final = "shadow_ready"
 
 # Repair key -> (learning option it asks for, entity domain, device class)
 FIXABLE: Final[dict[str, tuple[str, str, str | None]]] = {
@@ -67,6 +69,11 @@ FIXABLE: Final[dict[str, tuple[str, str, str | None]]] = {
 
 def issue_id(key: str, entry_id: str) -> str:
     return f"{key}_{entry_id}"
+
+
+def missing_issue_ids(entry_id: str) -> tuple[str, ...]:
+    """Every repair this module can raise for one heating system."""
+    return tuple(issue_id(key, entry_id) for key in (*FIXABLE, *PROBLEMS, SHADOW_LEARNING, SHADOW_READY))
 
 
 def missing_learning(ctl: HeatingController) -> list[str]:
@@ -196,9 +203,6 @@ def update_repairs(ctl: HeatingController, now: datetime) -> None:
             translation_placeholders={"system": entry.title, "inputs": "\n".join(lines)},
         )
 
-
-SHADOW_LEARNING: Final = "shadow_learning"
-SHADOW_READY: Final = "shadow_ready"
 
 _MISSING_TEXT: Final = {
     "no_heating_sensor": "Nothing says when your heating is on: add a CH active or burner flame sensor on the learning page",
