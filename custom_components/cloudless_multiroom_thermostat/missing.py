@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING, Any, Final
 
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.translation import async_get_cached_translations
 
 from .const import (
     CONF_CH_SWITCH,
@@ -48,6 +49,8 @@ from .const import (
 from .features import FEATURE_LEARNING, FEATURE_PRESENCE, FEATURE_WINDOWS
 
 if TYPE_CHECKING:
+    from homeassistant.core import HomeAssistant
+
     from .controller import HeatingController
 
 DOWN_AFTER: Final = timedelta(minutes=30)  # a restart or a short drop is not worth a repair
@@ -69,6 +72,13 @@ def issue_id(key: str, entry_id: str) -> str:
     return f"{key}_{entry_id}"
 
 
+def _text(hass: HomeAssistant, key: str, **values: Any) -> str:
+    """A line inside a repair, in the house's language (translations: exceptions, repair_*)."""
+    full = f"component.{DOMAIN}.exceptions.repair_{key}.message"
+    texts = async_get_cached_translations(hass, hass.config.language, "exceptions", DOMAIN)
+    return texts.get(full, key).format(**values)
+
+
 def missing_learning(ctl: HeatingController) -> list[str]:
     """Learning inputs that are missing while the learning features are on."""
     if not ctl.feature(FEATURE_LEARNING):
@@ -88,31 +98,31 @@ def _inputs(ctl: HeatingController) -> list[tuple[str, str, bool, timedelta | No
     settings = ctl.settings
     out: list[tuple[str, str, bool, timedelta | None]] = []
 
-    def add(what: str, entity_id: Any, critical: bool, quiet: timedelta | None = None) -> None:
+    def add(key: str, entity_id: Any, critical: bool, quiet: timedelta | None = None, room: str = "") -> None:
         if entity_id:
-            out.append((what, str(entity_id), critical, quiet))
+            out.append((_text(ctl.hass, key, room=room), str(entity_id), critical, quiet))
 
-    add("Heat source", settings.get(CONF_HEAT_SOURCE_ENTITY), True)
-    add("Central heating switch", settings.get(CONF_CH_SWITCH), True)
+    add("heat_source", settings.get(CONF_HEAT_SOURCE_ENTITY), True)
+    add("ch_switch", settings.get(CONF_CH_SWITCH), True)
     if ctl.flow.enabled:
-        add("Flow setpoint", settings.get(CONF_FLOW_SETPOINT), True)
-        add("Flow setpoint mode switch", settings.get(CONF_FLOW_MODE_SWITCH), True)
-    add("Room temperature input", settings.get(CONF_SOURCE_ROOM_TEMP), False)
-    add("Room temperature mode", settings.get(CONF_SOURCE_CONTROL), False)
+        add("flow_setpoint", settings.get(CONF_FLOW_SETPOINT), True)
+        add("flow_mode", settings.get(CONF_FLOW_MODE_SWITCH), True)
+    add("room_input", settings.get(CONF_SOURCE_ROOM_TEMP), False)
+    add("room_mode", settings.get(CONF_SOURCE_CONTROL), False)
     if ctl.feature(FEATURE_PRESENCE):
-        add("Presence", settings.get(CONF_PRESENCE), False)
+        add("presence", settings.get(CONF_PRESENCE), False)
     windows = ctl.feature(FEATURE_WINDOWS)
     for room in ctl.rooms.values():
         cfg = room.config
-        add(f"{room.name} temperature sensor", cfg.get(CONF_TEMP_SENSOR), True, quiet=SENSOR_SILENT_AFTER)
+        add("sensor", cfg.get(CONF_TEMP_SENSOR), True, SENSOR_SILENT_AFTER, room.name)
         for trv in cfg.get(CONF_TRVS) or []:
-            add(f"{room.name} TRV", trv, False, quiet=TRV_SILENT_AFTER)
+            add("trv", trv, False, TRV_SILENT_AFTER, room.name)
         for number in cfg.get(CONF_EXT_TEMP) or []:
-            add(f"{room.name} TRV external temperature input", number, False)
+            add("ext_temp", number, False, room=room.name)
         for select in cfg.get(CONF_EXT_SELECT) or []:
-            add(f"{room.name} TRV external sensor select", select, False)
+            add("ext_select", select, False, room=room.name)
         for window in (cfg.get(CONF_WINDOWS) or []) if windows else []:
-            add(f"{room.name} window sensor", window, False)
+            add("window", window, False, room=room.name)
         _add_pump(add, room.name, cfg)
     return out
 
@@ -120,8 +130,8 @@ def _inputs(ctl: HeatingController) -> list[tuple[str, str, bool, timedelta | No
 def _add_pump(add: Callable[..., None], name: str, cfg: dict[str, Any]) -> None:
     """A floor heating pump, and its return sensor only while there is a pump (#324)."""
     if cfg.get(CONF_PUMP):
-        add(f"{name} floor heating pump", cfg[CONF_PUMP], False)
-        add(f"{name} pump return temperature", cfg.get(CONF_PUMP_RETURN), False)
+        add("pump", cfg[CONF_PUMP], False, room=name)
+        add("pump_return", cfg.get(CONF_PUMP_RETURN), False, room=name)
 
 
 def _hours(age: timedelta) -> str:
@@ -200,11 +210,6 @@ def update_repairs(ctl: HeatingController, now: datetime) -> None:
 SHADOW_LEARNING: Final = "shadow_learning"
 SHADOW_READY: Final = "shadow_ready"
 
-_MISSING_TEXT: Final = {
-    "no_heating_sensor": "Nothing says when your heating is on: add a CH active or burner flame sensor on the learning page",
-    "learning_off": "The learning features are off: switch them on, so warm-ups are learned",
-}
-
 
 def _shadow_repairs(ctl: HeatingController) -> None:
     """In shadow mode: what is still missing for Control, or a repair that switches to it (#312)."""
@@ -229,8 +234,11 @@ def _shadow_repairs(ctl: HeatingController) -> None:
             data={"entry_id": entry.entry_id, "key": SHADOW_READY},
         )
         return
-    lines = [f"- {_MISSING_TEXT[key]}" for key in state["missing"]]
-    lines += [f"- {r['room']}: {r['warm_ups']} of {state['needed']} warm-ups learned" for r in state["rooms"]]
+    lines = [f"- {_text(hass, key)}" for key in state["missing"]]
+    lines += [
+        f"- {_text(hass, 'warm_ups', room=r['room'], done=r['warm_ups'], needed=state['needed'])}"
+        for r in state["rooms"]
+    ]
     ir.async_create_issue(
         hass,
         DOMAIN,

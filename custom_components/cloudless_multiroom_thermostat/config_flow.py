@@ -954,6 +954,8 @@ class SettingsOptionsFlow(OptionsFlow):
             }
         )
         current = self._current
+        known = {room["value"] for room in rooms}  # a removed room drops off the list
+        current = {**current, CONF_SUN_ROOMS: [r for r in current.get(CONF_SUN_ROOMS) or [] if r in known]}
         if CONF_SUN_MILD_ABOVE not in current:  # first time: suggest the default, can be cleared
             current = {**current, CONF_SUN_MILD_ABOVE: DEFAULT_SUN_MILD_ABOVE}
         return self.async_show_form(

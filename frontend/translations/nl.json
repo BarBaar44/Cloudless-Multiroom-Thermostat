@@ -511,7 +511,6 @@
   "{n} · sets the flow": "{n} · bepaalt de aanvoer",
   "Flow request": "Gevraagde aanvoer",
   "unavailable": "niet beschikbaar",
-  "No room sensor: uses the TRV reading": "Geen temperatuursensor: gebruikt de radiatorkraan",
   "No room sensor": "Geen temperatuursensor",
   "open": "open",
   "closed": "dicht",
@@ -565,5 +564,7 @@
   "There is no temperature at all, so the room is shut down, without frost protection.": "Er is helemaal geen temperatuur, dus de ruimte is uitgeschakeld, zonder vorstbeveiliging.",
   "No room sensor reading in {rooms}: holding Eco on the valve's temperature.": "Geen meting van de temperatuursensor in {rooms}: Eco op de temperatuur van de radiatorkraan.",
   "No temperature at all in {rooms}: shut down, without frost protection.": "Helemaal geen temperatuur in {rooms}: uitgeschakeld, zonder vorstbeveiliging.",
-  "No room sensor reading in {rooms}.": "Geen meting van de temperatuursensor in {rooms}."
+  "No room sensor reading in {rooms}.": "Geen meting van de temperatuursensor in {rooms}.",
+  "Reached · heats along only": "Bereikt · verwarmt alleen mee",
+  "Pick the date and time it ends first.": "Kies eerst de datum en tijd waarop het eindigt."
 }

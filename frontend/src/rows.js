@@ -1,8 +1,8 @@
 import { isBad } from "./boiler-model.js";
-import { dateLocale, tr } from "./i18n.js";
+import { dateLocale, tr, trMark } from "./i18n.js";
 import { decisionLine, isBelow, presetLine, rowRole, settlePending, sunLine, tempRange } from "./room-model.js";
 import { degrees, todayBlocks } from "./schedule-model.js";
-import { INTEGRATION, esc, fmt, hhmm, holdRepeat, num, presetMap } from "./util.js";
+import { INTEGRATION, esc, fmt, hhmm, holdRepeat, num, presetMap, ownIds, wall } from "./util.js";
 
 /** @import { HeatingControlCard } from "./card.js" */
 
@@ -121,7 +121,7 @@ export const RowsMixin = {
     const st = this._rowState(r, room, ctx);
     const { role, icon, along } = rowRole(st, ctx);
     // Heats along only: on, but it never starts the boiler itself
-    const shown = st.follows && role === "Reached" ? "Reached · heats along only" : role;
+    const shown = st.follows && role === "Reached" ? trMark("Reached · heats along only") : role;
     this._rowText(r.refs, st, tr(shown), icon);
     this._rowSchedule(r.refs, st);
     this._rowButtons(r.refs, st);
@@ -279,7 +279,7 @@ export const RowsMixin = {
       return;
     }
     const P = presetMap(a);
-    const now = new Date();
+    const now = wall();
     const nowMin = now.getHours() * 60 + now.getMinutes();
     const pct = (m) => `${(Math.max(0, Math.min(1440, m)) / 1440) * 100}%`;
     const box = (from, to, cls, bg = "") =>
@@ -293,7 +293,7 @@ export const RowsMixin = {
       .join("");
     const untilMin = (iso) => {
       if (!iso) return 1440;
-      const d = new Date(iso);
+      const d = wall(iso);
       return d.toDateString() === now.toDateString() ? d.getHours() * 60 + d.getMinutes() : 1440;
     };
     if (a.override) html += box(nowMin, untilMin(a.override.until), "over");
@@ -303,9 +303,9 @@ export const RowsMixin = {
   },
 
   _when(iso) {
-    const d = new Date(iso);
+    const d = wall(iso);
     if (isNaN(d.getTime())) return "";
-    const today = new Date();
+    const today = wall();
     if (d.toDateString() === today.toDateString()) return hhmm(iso);
     return `${d.toLocaleDateString(dateLocale(), { weekday: "short" })} ${hhmm(iso)}`;
   },
@@ -313,9 +313,7 @@ export const RowsMixin = {
   // The integration's guest mode switch (only there with the Guest mode feature on).
   _guestEntity() {
     const ents = this._hass.entities || {};
-    const id = Object.keys(ents).find(
-      (k) => k.startsWith("switch.") && ents[k].platform === INTEGRATION && ents[k].translation_key === "guest_mode",
-    );
+    const id = ownIds(ents).find((k) => k.startsWith("switch.") && ents[k].translation_key === "guest_mode");
     return id || null;
   },
 
@@ -326,11 +324,16 @@ export const RowsMixin = {
       await this._hass.callService(domain, service, data);
       return true;
     } catch (err) {
-      const ev = new Event("hass-notification", { bubbles: true, composed: true });
-      ev.detail = { message: (err && err.message) || String(err) };
-      this.dispatchEvent(ev);
+      this._notify((err && err.message) || String(err));
       return false;
     }
+  },
+
+  // Home Assistant's message bar.
+  _notify(message) {
+    const ev = new Event("hass-notification", { bubbles: true, composed: true });
+    ev.detail = { message };
+    this.dispatchEvent(ev);
   },
 
   _suspendTap() {

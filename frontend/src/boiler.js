@@ -19,7 +19,7 @@ import {
 } from "./boiler-model.js";
 import { tr, trMark, trPlural } from "./i18n.js";
 import { bindDragZoom, zoomBarHtml, zoomStep } from "./zoom.js";
-import { BOILER_FROM_INTEGRATION, DEFAULTS, INTEGRATION, esc, fmt, hhmm, num } from "./util.js";
+import { BOILER_FROM_INTEGRATION, DEFAULTS, esc, fmt, hhmm, num, ownIds } from "./util.js";
 
 /** @import { HeatingControlCard } from "./card.js" */
 
@@ -30,9 +30,7 @@ export const BoilerMixin = {
   _boilerFromIntegration() {
     if (!this._config || !this._hass) return;
     const ents = this._hass.entities || {};
-    const winner = Object.keys(ents).find(
-      (k) => ents[k].platform === INTEGRATION && ents[k].translation_key === "winner" && k.startsWith("sensor."),
-    );
+    const winner = ownIds(ents).find((k) => ents[k].translation_key === "winner" && k.startsWith("sensor."));
     const known = (winner && this._state(winner) && this._state(winner).attributes.boiler_entities) || {};
     BOILER_FROM_INTEGRATION.forEach((k) => {
       if (this._own[k] === undefined) this._config[k] = known[k] || DEFAULTS[k];
@@ -81,6 +79,7 @@ export const BoilerMixin = {
     const end = Date.now();
     const start = end - this._boilerHours() * 3600000;
     this._boilerAt = end;
+    const asked = (this._boilerAsked = (this._boilerAsked || 0) + 1);
     const ask = (entityIds, attributes) =>
       entityIds.length
         ? this._hass.callWS({
@@ -97,8 +96,11 @@ export const BoilerMixin = {
     const rooms = this._rooms().map((r) => r.entity);
     try {
       const [res, roomRes] = await Promise.all([ask([...ids, ...this._pumpEntities()], false), ask(rooms, true)]);
+      // Another period was asked meanwhile: its answer is the one to show
+      if (asked !== this._boilerAsked) return;
       this._boilerHist = { start, end, data: res || {}, rooms: roomRes || {} };
     } catch (err) {
+      if (asked !== this._boilerAsked) return;
       this._boilerHist = { error: (err && err.message) || String(err) };
     }
     this._boilerKey = null;

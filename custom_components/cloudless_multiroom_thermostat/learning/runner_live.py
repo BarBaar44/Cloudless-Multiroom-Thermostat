@@ -221,7 +221,10 @@ class LiveMixin:
             sum(1 for st in maturity.values() if st["done"]),
             {
                 "features": len(maturity),
-                **{key: {"proven": st["done"], "text": st["text"]} for key, st in maturity.items()},
+                **{
+                    key: {"proven": st["done"], "text": st["text"], "count": st.get("count")}
+                    for key, st in maturity.items()
+                },
             },
         )
         followed = self.room

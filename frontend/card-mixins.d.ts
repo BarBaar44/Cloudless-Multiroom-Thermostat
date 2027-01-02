@@ -34,6 +34,7 @@ declare module "./src/card.js" {
     _boilerIds: any;
     _boilerKey: any;
     _boilerPick: any;
+    _boilerAsked: any;
     _boilerView: any;
     _dlg: any;
     _dragEnd: any;
@@ -44,6 +45,7 @@ declare module "./src/card.js" {
     _learnRanges: any;
     _learnZoom: any;
     _learnKey: any;
+    _learnShown: any;
     _pd: any;
     _shadowKey: any;
     _single: any;

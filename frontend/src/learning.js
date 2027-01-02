@@ -10,7 +10,6 @@ import {
   NIGHT_TARGET,
   OUTDOOR_BANDS,
   OUTDOOR_MIN_ZOOM,
-  PROGRESS_PATTERNS,
   STEADY_BAND,
   curvePoints,
   holdTable,
@@ -36,6 +35,8 @@ import {
   mainSkip,
   num,
   skipText,
+  ownIds,
+  wall,
 } from "./util.js";
 import { bindDragZoom, clampRange, zoomBarHtml, zoomStep } from "./zoom.js";
 
@@ -46,8 +47,8 @@ export const LearningMixin = {
   _learningEntities() {
     const ents = this._hass.entities || {};
     const out = {};
-    Object.keys(ents).forEach((k) => {
-      const key = ents[k].platform === INTEGRATION && LEARN_KEYS[ents[k].translation_key];
+    ownIds(ents).forEach((k) => {
+      const key = LEARN_KEYS[ents[k].translation_key];
       if (key && k.startsWith(key === "events" ? "event." : "sensor.")) out[key] = k;
     });
     return out;
@@ -107,10 +108,11 @@ export const LearningMixin = {
         const s = S(LEARN_KEYS[t]);
         return s ? [s.state, s.attributes] : null;
       }),
-      this._history,
     ]);
-    if (key === this._learnKey) return;
+    // The history by identity: comparing all of it on every state change is slow
+    if (key === this._learnKey && this._history === this._learnShown) return;
     this._learnKey = key;
+    this._learnShown = this._history;
     const box = this._el.learnv;
     this._learnDetail = {};
     this._learnRanges = {};
@@ -190,7 +192,7 @@ export const LearningMixin = {
   },
 
   _learnBar(L, k, name, f) {
-    const { n, done, stalled } = barState(f, PROGRESS_PATTERNS[k]);
+    const { n, done, stalled } = barState(f);
     const value = f.proven ? tr("proven") : n ? `${n[0]}/${n[1]}` : tr("learning");
     const reason = k === "night" ? tr("Enough nights, not accurate enough yet") : tr("Enough data, not proven yet");
     const note = stalled ? `<em class="lnote">${esc(reason)}</em>` : "";
@@ -289,7 +291,7 @@ export const LearningMixin = {
   },
 
   _shortDate(iso) {
-    const d = new Date(iso);
+    const d = wall(iso);
     return isNaN(d.getTime()) ? "" : d.toLocaleDateString(dateLocale(), { day: "numeric", month: "short" });
   },
 

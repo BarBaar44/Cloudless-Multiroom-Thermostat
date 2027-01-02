@@ -1,4 +1,4 @@
-# Learning features (observe only)
+# Learning features
 
 **In one sentence:** optional features that record how your house and boiler behave and say what they would change, without changing the heating.
 
@@ -12,7 +12,7 @@ When you want to know how your house heats: what a degree colder costs in gas, h
 
 ## How to turn it on
 
-A new system starts with them on, observing only, filled with what Home Assistant already knows; systems set up before v2.3.0 keep what they had. To switch them on or off: **Settings > Devices & services > Cloudless Multiroom Thermostat > Configure > Features**, **Learning features (observe only)**. Fill in the entities on the next page (later under **Configure > Learning features**). Every entity is optional; each feature runs as soon as the entities it needs are set. Fields you never filled in come prefilled where Home Assistant already knows the answer: the flame, hot water, central heating, return water, boiler and PID entities from the heat source's own device, and the weather entity when you have exactly one. Nothing is saved until you save the page, and a field you cleared stays empty. [The entities on the settings page](#the-entities-on-the-settings-page) explains each one and where to get it.
+A new system starts with them on, observing only, filled with what Home Assistant already knows; systems set up before v2.3.0 keep what they had. To switch them on or off: **Settings > Devices & services > Cloudless Multiroom Thermostat > Configure > Features**, **Learning features**. Fill in the entities on the next page (later under **Configure > Learning features**). Every entity is optional; each feature runs as soon as the entities it needs are set. Fields you never filled in come prefilled where Home Assistant already knows the answer: the flame, hot water, central heating, return water, boiler and PID entities from the heat source's own device, and the weather entity when you have exactly one. Nothing is saved until you save the page, and a field you cleared stays empty. [The entities on the settings page](#the-entities-on-the-settings-page) explains each one and where to get it.
 
 <p align="center"><img src="https://raw.githubusercontent.com/BarBaar44/Cloudless-Multiroom-Thermostat/main/docs/images/learning-settings.png" alt="The learning features page with the room to follow, comfort times, outdoor temperature, weather forecast and people at home" width="420"></p>
 

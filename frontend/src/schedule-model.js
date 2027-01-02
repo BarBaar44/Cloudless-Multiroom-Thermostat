@@ -1,5 +1,5 @@
 import { tr, trMark } from "./i18n.js";
-import { fmt, minutes, pad } from "./util.js";
+import { fmt, minutes, pad, wall } from "./util.js";
 
 // A room with Drives the heat source off: its schedule only sets what it heats along to
 export const ALONG_TEXT = trMark(
@@ -138,7 +138,7 @@ export const toWeek = (days) =>
 
 // Today's blocks [start, end, preset] in minutes from a week (Monday first),
 // with the point in force at midnight carried over from earlier days.
-export function todayBlocks(week, now = new Date()) {
+export function todayBlocks(week, now = wall()) {
   if (!Array.isArray(week) || week.length !== 7) return [];
   return dayBlocks(week, (now.getDay() + 6) % 7, undefined);
 }

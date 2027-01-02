@@ -186,8 +186,8 @@
   "options": {
     "step": {
       "learning": {
-        "title": "Leerfuncties (alleen ter informatie)",
-        "description": "Alles is alleen ter informatie: hiermee verander je niets aan de verwarming. Elke entiteit is optioneel; een functie werkt zodra de benodigde entiteiten zijn ingesteld. Wat elke functie doet, wat er voor nodig is en hoe ver de ontwikkeling ervan is: [Leerfuncties]({docs_url})",
+        "title": "Leerfuncties",
+        "description": "Deze functies kijken mee en leren. Ze veranderen niets aan de verwarming, behalve wat je hier zelf aanzet: PID-advies toepassen, opwarmen eerder stoppen en de stooklijn. Elke entiteit is optioneel; een functie werkt zodra de entiteiten die ze nodig heeft zijn ingesteld. Wat elke functie doet, wat ze nodig heeft en hoe volwassen ze is: [Leerfuncties]({docs_url})",
         "data": {
           "learn_room": "Te volgen ruimte",
           "learn_comfort_weekday": "Comforttijd op weekdagen",
@@ -343,7 +343,7 @@
           "feature_presence": "Aanwezig en afwezig",
           "feature_windows": "Ramen",
           "feature_guest_mode": "Gastmode",
-          "learning": "Leerfuncties (alleen ter informatie)",
+          "learning": "Leerfuncties",
           "feature_sun_assist": "Zonhulp"
         },
         "data_description": {
@@ -1105,6 +1105,57 @@
     },
     "week_empty": {
       "message": "Een schema heeft minstens één schakelmoment nodig"
+    },
+    "repair_heat_source": {
+      "message": "CV"
+    },
+    "repair_ch_switch": {
+      "message": "CV-schakelaar"
+    },
+    "repair_flow_setpoint": {
+      "message": "Aanvoersetpoint"
+    },
+    "repair_flow_mode": {
+      "message": "Schakelaar aanvoersetpointmodus"
+    },
+    "repair_room_input": {
+      "message": "Invoer ruimtetemperatuur"
+    },
+    "repair_room_mode": {
+      "message": "Modus ruimtetemperatuur"
+    },
+    "repair_presence": {
+      "message": "Aanwezigheid"
+    },
+    "repair_sensor": {
+      "message": "{room}: temperatuursensor"
+    },
+    "repair_trv": {
+      "message": "{room}: radiatorkraan"
+    },
+    "repair_ext_temp": {
+      "message": "{room}: invoer externe temperatuur van de radiatorkraan"
+    },
+    "repair_ext_select": {
+      "message": "{room}: keuze externe sensor van de radiatorkraan"
+    },
+    "repair_window": {
+      "message": "{room}: raamsensor"
+    },
+    "repair_pump": {
+      "message": "{room}: vloerverwarmingspomp"
+    },
+    "repair_pump_return": {
+      "message": "{room}: retourtemperatuur van de pomp"
+    },
+    "repair_no_heating_sensor": {
+      "message": "Niets geeft aan wanneer je verwarming aan staat: voeg op de leerpagina een sensor voor CV actief of de brandervlam toe"
+    },
+    "repair_learning_off": {
+      "message": "De leerfuncties staan uit: zet ze aan, dan worden opwarmingen geleerd"
+    },
+    "repair_warm_ups": {
+      "message": "{room}: {done} van {needed} opwarmingen geleerd"
     }
   },
   "issues": {

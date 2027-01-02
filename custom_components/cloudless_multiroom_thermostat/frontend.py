@@ -28,10 +28,8 @@ WWW = Path(__file__).parent / "www"
 
 def _lovelace(hass: HomeAssistant) -> Any:
     """Return the Lovelace data, or None when dashboards are not loaded."""
-    try:
-        from homeassistant.components.lovelace.const import LOVELACE_DATA
-    except ImportError:
-        return None
+    from homeassistant.components.lovelace.const import LOVELACE_DATA
+
     return hass.data.get(LOVELACE_DATA)
 
 

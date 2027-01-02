@@ -40,7 +40,7 @@ import { heatersOf, housePlaces, oneColumn, pipesHtml, tilePlaces, waterShade } 
 import { OVERVIEW_STYLE } from "./overview-style.js";
 import { decisionLine, editable } from "./room-model.js";
 import { degrees } from "./schedule-model.js";
-import { DEFAULTS, INTEGRATION, esc, fmt, num, presetMap } from "./util.js";
+import { DEFAULTS, INTEGRATION, esc, fmt, num, presetMap, ownIds, setTimeZone } from "./util.js";
 
 // Options the integration fills in when the card configuration leaves them out (boiler_entities of the
 // winning room sensor), and the DIYLess sensors that fill in what is left.
@@ -103,6 +103,7 @@ export class CloudlessOverviewCard extends HeatingControlCard {
   }
 
   set hass(hass) {
+    setTimeZone(hass && hass.config && hass.config.time_zone);
     if (!this._config) this.setConfig({});
     super.hass = hass;
   }
@@ -292,7 +293,7 @@ export class CloudlessOverviewCard extends HeatingControlCard {
   // An entity of the integration by its translation key, or null.
   _ownEntity(key) {
     const ents = this._hass.entities || {};
-    const id = Object.keys(ents).find((k) => ents[k].platform === INTEGRATION && ents[k].translation_key === key);
+    const id = ownIds(ents).find((k) => ents[k].translation_key === key);
     return id && this._state(id) ? id : null;
   }
 
@@ -793,7 +794,7 @@ export class CloudlessOverviewCard extends HeatingControlCard {
     // Sensors open their history in the room window; a pump is a switch the integration runs, so it doesn't
     const row = (icon, d, value, warn) =>
       `<div class="odev"${d === pump ? "" : ` data-e="${esc(d.id)}"`}><ha-icon icon="${esc(icon)}"></ha-icon><span class="n">${esc(d.name)}${this._batteryHtml(d)}</span><span class="v${d.gone || warn ? " warn" : ""}">${d.gone ? esc(tr("unavailable")) : esc(value)}</span></div>`;
-    const out = tile && repeatsReading(sensor, v.a.current_temperature) ? [] : [this._sensorHtml(sensor, trvs, row)];
+    const out = tile && repeatsReading(sensor, v.a.current_temperature) ? [] : [this._sensorHtml(sensor, row)];
     trvs.forEach((t) => out.push(this._trvHtml(t)));
     windows.forEach((x) =>
       out.push(
@@ -804,10 +805,9 @@ export class CloudlessOverviewCard extends HeatingControlCard {
     return out.join("");
   }
 
-  _sensorHtml(sensor, trvs, row) {
+  _sensorHtml(sensor, row) {
     if (sensor) return row("mdi:thermometer", sensor, sensor.temp === null ? "–" : signed(sensor.temp));
-    const text = trvs.length ? tr("No room sensor: uses the TRV reading") : tr("No room sensor");
-    return `<div class="odev miss"><ha-icon icon="mdi:thermometer-off"></ha-icon><span class="n">${esc(text)}</span></div>`;
+    return `<div class="odev miss"><ha-icon icon="mdi:thermometer-off"></ha-icon><span class="n">${esc(tr("No room sensor"))}</span></div>`;
   }
 
   _batteryHtml(d) {

@@ -1,6 +1,6 @@
 import { tr, trMark } from "./i18n.js";
 import { degrees, hm, pick } from "./schedule-model.js";
-import { esc, fmt, hhmm, num, pad } from "./util.js";
+import { esc, fmt, hhmm, num, pad, wall } from "./util.js";
 
 const lacksReading = (st) => num(st.a.current_temperature) === null;
 
@@ -314,7 +314,7 @@ export function capturePointer(el, ev) {
 
 // The clock time h hours from now.
 export function laterTime(h) {
-  const d = new Date(Date.now() + h * 3600e3);
+  const d = wall(Date.now() + h * 3600e3);
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 

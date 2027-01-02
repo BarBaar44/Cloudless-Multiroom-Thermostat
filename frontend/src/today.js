@@ -2,7 +2,7 @@ import { comingHtml } from "./boiler-model.js";
 import { dayPct } from "./room-model.js";
 import { ALONG_TEXT, dayNames, daysFull, todayBlocks, weekBlocks } from "./schedule-model.js";
 import { tr } from "./i18n.js";
-import { INTEGRATION, esc, fmt, presetMap } from "./util.js";
+import { INTEGRATION, esc, fmt, presetMap, wall } from "./util.js";
 
 /** @import { HeatingControlCard } from "./card.js" */
 
@@ -35,7 +35,7 @@ export const TodayMixin = {
     const a = this._state(this._weekRoom).attributes;
     const P = presetMap(a);
     const days = weekBlocks(a.schedule);
-    const today = (new Date().getDay() + 6) % 7;
+    const today = (wall().getDay() + 6) % 7;
     const used = new Set(days.flat().map((b) => b[2]));
     const key = JSON.stringify([
       this._weekRoom,
@@ -88,7 +88,7 @@ export const TodayMixin = {
   // Every room on one timeline for today, and the changes still to come.
   _renderToday(rooms) {
     const box = this._el.todayv;
-    const now = new Date();
+    const now = wall();
     const nowMin = now.getHours() * 60 + now.getMinutes();
     const key = JSON.stringify([
       rooms.map((r) => [
@@ -96,6 +96,7 @@ export const TodayMixin = {
         this._state(r.entity).attributes.schedule,
         this._state(r.entity).attributes.override,
         this._state(r.entity).attributes.schedule_state,
+        this._state(r.entity).attributes.presets,
       ]),
       Math.floor(nowMin / 5),
     ]);
@@ -112,7 +113,7 @@ export const TodayMixin = {
     box.querySelectorAll(".tlane[data-e]").forEach((l) =>
       l.addEventListener("click", () => {
         if (l.dataset.act === "make") this._makeDialog(l.dataset.e);
-        else this._editor(l.dataset.e, (new Date().getDay() + 6) % 7);
+        else this._editor(l.dataset.e, (wall().getDay() + 6) % 7);
       }),
     );
   },
@@ -159,7 +160,7 @@ export const TodayMixin = {
   // The hatched change by hand from now; its end today goes to `coming`.
   _todayOverride(override, room, now, coming) {
     const nowMin = now.getHours() * 60 + now.getMinutes();
-    const until = override.until ? new Date(override.until) : null;
+    const until = override.until ? wall(override.until) : null;
     const today = until && until.toDateString() === now.toDateString();
     const end = today ? until.getHours() * 60 + until.getMinutes() : 1440;
     if (until && end < 1440)

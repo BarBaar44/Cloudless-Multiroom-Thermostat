@@ -171,7 +171,12 @@ export const ScheduleListMixin = {
         .filter(Boolean);
       const html = `${this._head(
         tr("Copy schedule"),
-        tr("From {room} to", { room: (this._rows.get(entityId) || { room: { label: entityId } }).room.label }),
+        tr("From {room} to", {
+          room:
+            this._houseRooms(this._rooms()).find((r) => r.entity === entityId)?.label ||
+            s.attributes.friendly_name ||
+            entityId,
+        }),
       )}
         <div class="chips">${targets.map((r) => `<button class="chip${picked.has(r.entity) ? " pick" : ""}" data-e="${esc(r.entity)}">${esc(r.label)}</button>`).join("")}</div>
         ${warn.map((w) => `<div class="warnline">${esc(w)}</div>`).join("")}

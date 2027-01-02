@@ -55,7 +55,7 @@ def gas_progress(summary: dict[str, Any] | None) -> dict[str, Any]:
     else:
         rate_ok = True
         text += "; hot-water rate {}".format(rate["source"])
-    return {"done": days >= GAS_DAYS and rate_ok, "text": text}
+    return {"done": days >= GAS_DAYS and rate_ok, "text": text, "count": [min(days, GAS_DAYS), GAS_DAYS]}
 
 
 def night_bands(nights: list[Night]) -> dict[str, dict[str, Any]]:
@@ -93,7 +93,8 @@ def night_progress(nights: list[Night]) -> dict[str, Any]:
     """
     judged = [n for n in nights if n.get("valid") and n.get("prediction_error") is not None][-NIGHTS:]
     if not judged:
-        return {"done": False, "text": f"Night model: 0 of {NIGHTS} predicted nights", "bands": {}}
+        text = f"Night model: 0 of {NIGHTS} predicted nights"
+        return {"done": False, "text": text, "bands": {}, "count": [0, NIGHTS]}
     bands = night_bands(nights)
     seen = [b for b in tuner_core.BAND_NAMES if b in bands and bands[b]["nights"] >= NIGHT_BAND_MIN]
     done = len(judged) >= NIGHTS and bool(seen) and all(bands[b]["ok"] for b in seen)
@@ -119,7 +120,7 @@ def night_progress(nights: list[Night]) -> dict[str, Any]:
     text = f"Night model: {len(judged)} of {NIGHTS} predicted nights, {good} of {len(seen)} outdoor bands confirmed"
     if parts:
         text += ". " + "; ".join(parts)
-    return {"done": done, "text": text, "bands": bands}
+    return {"done": done, "text": text, "bands": bands, "count": [len(judged), NIGHTS]}
 
 
 def _mean(values: list[Any]) -> float | None:
@@ -380,13 +381,15 @@ def pid_progress(
         good = 0
         text = f"PID advice: no outdoor band with {PID_BAND_MIN} of the last {PID_RECENT} warm-ups yet"
     done = bool(seen) and good == len(seen)
+    count = {"count": [good, len(seen)]} if seen else {}
     if not parts:
-        return {"done": False, "text": text + ", no change applied yet. Check gas per degree-day did not get worse"}
+        text += ", no change applied yet. Check gas per degree-day did not get worse"
+        return {"done": False, "text": text, **count}
     if changes and shared:
         text += ", for " + next(iter(labels.values()))
     text += ". " + "; ".join(parts)
     text += ". Check gas per degree-day did not get worse"
-    return {"done": done, "text": text}
+    return {"done": done, "text": text, **count}
 
 
 FEATURES = (("gas", "Gas per degree-day"), ("night", "Night model"), ("pid", "PID advice"))

@@ -169,23 +169,13 @@ export function fitLine(pts) {
   return { slope, at: (x) => my + slope * (x - mx) };
 }
 
-/** "113/365" style progress out of the text of a progress feature; null when the text has no numbers. */
-export function progressOf(text, pattern) {
-  const m = String(text || "").match(pattern);
-  return m ? [Number(m[1]), Number(m[2])] : null;
-}
-/** A progress bar: how full (0 to 100), the count, and whether it is full without being proven. */
-export function barState(f, pattern) {
-  const n = progressOf(f.text, pattern);
+/** A progress bar: how full (0 to 100), the count the integration sends ([done, needed]), and whether it
+ * is full without being proven. */
+export function barState(f) {
+  const n = Array.isArray(f.count) ? f.count.map(Number) : null;
   const done = n ? Math.min(100, n[1] ? (n[0] / n[1]) * 100 : 0) : f.proven ? 100 : 0;
   return { n, done, stalled: !f.proven && !!n && n[1] > 0 && n[0] >= n[1] };
 }
-export const PROGRESS_PATTERNS = {
-  gas: /(\d+) of (\d+) days/,
-  night: /(\d+) of (\d+) predicted nights/,
-  pid: /(\d+) of (\d+) outdoor bands/,
-};
-
 /** The hold profile's coast per room as table rows: [{room, topUps, rows: [{block, coast, n, within}]}]. */
 export function holdTable(rooms, blocks) {
   return (Array.isArray(rooms) ? rooms : [])

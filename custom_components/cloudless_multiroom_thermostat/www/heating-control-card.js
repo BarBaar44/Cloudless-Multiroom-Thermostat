@@ -517,7 +517,6 @@
     "{n} · sets the flow": "{n} · bepaalt de aanvoer",
     "Flow request": "Gevraagde aanvoer",
     unavailable: "niet beschikbaar",
-    "No room sensor: uses the TRV reading": "Geen temperatuursensor: gebruikt de radiatorkraan",
     "No room sensor": "Geen temperatuursensor",
     open: "open",
     closed: "dicht",
@@ -571,7 +570,9 @@
     "There is no temperature at all, so the room is shut down, without frost protection.": "Er is helemaal geen temperatuur, dus de ruimte is uitgeschakeld, zonder vorstbeveiliging.",
     "No room sensor reading in {rooms}: holding Eco on the valve's temperature.": "Geen meting van de temperatuursensor in {rooms}: Eco op de temperatuur van de radiatorkraan.",
     "No temperature at all in {rooms}: shut down, without frost protection.": "Helemaal geen temperatuur in {rooms}: uitgeschakeld, zonder vorstbeveiliging.",
-    "No room sensor reading in {rooms}.": "Geen meting van de temperatuursensor in {rooms}."
+    "No room sensor reading in {rooms}.": "Geen meting van de temperatuursensor in {rooms}.",
+    "Reached · heats along only": "Bereikt · verwarmt alleen mee",
+    "Pick the date and time it ends first.": "Kies eerst de datum en tijd waarop het eindigt."
   };
 
   // translations/ru.json
@@ -909,7 +910,6 @@
     closed: "закрыто",
     running: "работает",
     off: "выкл.",
-    "No room sensor: uses the TRV reading": "Если датчика в комнате нет: используются показания терморегулирующего клапана (TRV)",
     "No room sensor": "Нет датчика в комнате",
     "battery {n}%": "заряд батареи {n} %",
     "battery low": "заряд батареи низкий",
@@ -1309,8 +1309,53 @@
   var fmt = (v, d = 1) => num(v) === null ? "--" : Number(v).toFixed(d);
   var esc = (s) => String(s).replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
   var pad = (n) => String(n).padStart(2, "0");
+  var houseClock = null;
+  var houseZone = null;
+  function setTimeZone(zone) {
+    if (zone === houseZone) return;
+    houseZone = zone;
+    houseClock = null;
+    try {
+      if (zone) {
+        const part = "2-digit";
+        houseClock = new Intl.DateTimeFormat("en-US", {
+          timeZone: zone,
+          hourCycle: "h23",
+          year: "numeric",
+          month: part,
+          day: part,
+          hour: part,
+          minute: part,
+          second: part
+        });
+      }
+    } catch {
+    }
+  }
+  function wall(when = Date.now()) {
+    const d = new Date(when);
+    if (!houseClock || isNaN(d.getTime())) return d;
+    const p = Object.fromEntries(houseClock.formatToParts(d).map((x) => [x.type, Number(x.value)]));
+    return new Date(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
+  }
+  function fromWall(text) {
+    const asBrowser = new Date(text).getTime();
+    let at = asBrowser - (wall(asBrowser).getTime() - asBrowser);
+    at += asBrowser - wall(at).getTime();
+    return new Date(at);
+  }
+  var ownCache = /* @__PURE__ */ new WeakMap();
+  function ownIds(entities) {
+    if (!entities) return [];
+    let ids = ownCache.get(entities);
+    if (!ids) {
+      ids = Object.keys(entities).filter((id) => entities[id].platform === INTEGRATION);
+      ownCache.set(entities, ids);
+    }
+    return ids;
+  }
   var hhmm = (iso) => {
-    const d = iso ? new Date(iso) : null;
+    const d = iso ? wall(iso) : null;
     return d && !isNaN(d.getTime()) ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : "";
   };
   var minutes = (t) => {
@@ -1464,7 +1509,7 @@
   var toWeek = (days) => days.map(
     (blocks) => merge(blocks).map(([a, , p, by]) => ({ time: hm(a), preset: p, ...by ? { mode: "by" } : {} }))
   );
-  function todayBlocks(week, now = /* @__PURE__ */ new Date()) {
+  function todayBlocks(week, now = wall()) {
     if (!Array.isArray(week) || week.length !== 7) return [];
     return dayBlocks(week, (now.getDay() + 6) % 7, void 0);
   }
@@ -1679,9 +1724,9 @@
     return num(r.target) !== null && num(r.start_temp) !== null && r.target - r.start_temp < 0.5;
   }
   function dayTime(iso) {
-    const d = new Date(iso);
+    const d = wall(iso);
     if (isNaN(d.getTime())) return "";
-    const day = d.toDateString() === (/* @__PURE__ */ new Date()).toDateString() ? tr("Today") : `${d.toLocaleDateString(dateLocale(), { weekday: "short" })} ${d.getDate()}`;
+    const day = d.toDateString() === wall().toDateString() ? tr("Today") : `${d.toLocaleDateString(dateLocale(), { weekday: "short" })} ${d.getDate()}`;
     return `${day} ${hhmm(iso)}`;
   }
   function comingHtml(coming) {
@@ -1722,9 +1767,7 @@
     _boilerFromIntegration() {
       if (!this._config || !this._hass) return;
       const ents = this._hass.entities || {};
-      const winner = Object.keys(ents).find(
-        (k) => ents[k].platform === INTEGRATION && ents[k].translation_key === "winner" && k.startsWith("sensor.")
-      );
+      const winner = ownIds(ents).find((k) => ents[k].translation_key === "winner" && k.startsWith("sensor."));
       const known = winner && this._state(winner) && this._state(winner).attributes.boiler_entities || {};
       BOILER_FROM_INTEGRATION.forEach((k) => {
         if (this._own[k] === void 0) this._config[k] = known[k] || DEFAULTS[k];
@@ -1764,6 +1807,7 @@
       const end = Date.now();
       const start = end - this._boilerHours() * 36e5;
       this._boilerAt = end;
+      const asked = this._boilerAsked = (this._boilerAsked || 0) + 1;
       const ask = (entityIds, attributes) => entityIds.length ? this._hass.callWS({
         type: "history/history_during_period",
         start_time: new Date(start).toISOString(),
@@ -1776,8 +1820,10 @@
       const rooms = this._rooms().map((r) => r.entity);
       try {
         const [res, roomRes] = await Promise.all([ask([...ids, ...this._pumpEntities()], false), ask(rooms, true)]);
+        if (asked !== this._boilerAsked) return;
         this._boilerHist = { start, end, data: res || {}, rooms: roomRes || {} };
       } catch (err) {
+        if (asked !== this._boilerAsked) return;
         this._boilerHist = { error: err && err.message || String(err) };
       }
       this._boilerKey = null;
@@ -2300,7 +2346,7 @@
     }
   }
   function laterTime(h) {
-    const d = new Date(Date.now() + h * 36e5);
+    const d = wall(Date.now() + h * 36e5);
     return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }
   var hoursText = (h) => {
@@ -2537,7 +2583,7 @@
       const gs = this._state(id);
       if (!gs) return;
       const on = gs.state === "on";
-      const end = new Date(Date.now() + 24 * 36e5);
+      const end = wall(Date.now() + 24 * 36e5);
       const local = `${end.getFullYear()}-${pad(end.getMonth() + 1)}-${pad(end.getDate())}T${pad(end.getHours())}:00`;
       const html = `${this._head(tr("Someone is home"), tr("For visitors Home Assistant doesn't track. Presence is ignored and every room follows its schedule, as if you were home."))}
       <fieldset><legend>${esc(tr("Ends"))}</legend>
@@ -2557,8 +2603,11 @@
         });
         d.querySelector(".start").addEventListener("click", () => {
           const data = { on: true };
-          if (d.querySelector('input[name="ends"]:checked').value === "at")
-            data.until = new Date(d.querySelector(".at").value).toISOString();
+          if (d.querySelector('input[name="ends"]:checked').value === "at") {
+            const at = d.querySelector(".at").value;
+            if (!at) return this._notify(tr("Pick the date and time it ends first."));
+            data.until = fromWall(at).toISOString();
+          }
           this._call(INTEGRATION, "set_guest_mode", data);
           this._closeDialog();
         });
@@ -2594,14 +2643,23 @@
       clearTimeout(r.clear);
       r.timer = setTimeout(() => {
         r.timer = null;
-        this._hass.callService("climate", "set_temperature", { entity_id: entityId, temperature: v });
-        r.clear = setTimeout(() => {
-          r.pending = null;
-          this._update();
-        }, 5e3);
+        this._sendTarget(r, entityId, v);
         this._update();
       }, 800);
       this._update();
+    },
+    async _sendTarget(r, entityId, temperature) {
+      const clear = setTimeout(() => {
+        r.pending = null;
+        this._update();
+      }, 5e3);
+      r.clear = clear;
+      const ok = await this._call("climate", "set_temperature", { entity_id: entityId, temperature });
+      if (!ok && r.clear === clear && r.timer === null) {
+        clearTimeout(clear);
+        r.pending = null;
+        this._update();
+      }
     },
     _modeTap(entityId) {
       const r = this._rows.get(entityId);
@@ -2609,7 +2667,7 @@
       if (!s) return;
       const modes = s.attributes.hvac_modes || [];
       const onMode = r && r.room.on_mode || this._config.on_mode || (modes.includes("heat") ? "heat" : modes.find((m) => m !== "off"));
-      this._hass.callService("climate", "set_hvac_mode", {
+      this._call("climate", "set_hvac_mode", {
         entity_id: entityId,
         hvac_mode: s.state === "off" ? onMode : "off"
       });
@@ -2732,20 +2790,11 @@
     const slope = pts.reduce((s, p) => s + (p.x - mx) * (p.y - my), 0) / sxx;
     return { slope, at: (x) => my + slope * (x - mx) };
   }
-  function progressOf(text, pattern) {
-    const m = String(text || "").match(pattern);
-    return m ? [Number(m[1]), Number(m[2])] : null;
-  }
-  function barState(f, pattern) {
-    const n = progressOf(f.text, pattern);
+  function barState(f) {
+    const n = Array.isArray(f.count) ? f.count.map(Number) : null;
     const done = n ? Math.min(100, n[1] ? n[0] / n[1] * 100 : 0) : f.proven ? 100 : 0;
     return { n, done, stalled: !f.proven && !!n && n[1] > 0 && n[0] >= n[1] };
   }
-  var PROGRESS_PATTERNS = {
-    gas: /(\d+) of (\d+) days/,
-    night: /(\d+) of (\d+) predicted nights/,
-    pid: /(\d+) of (\d+) outdoor bands/
-  };
   function holdTable(rooms, blocks) {
     return (Array.isArray(rooms) ? rooms : []).map((r) => ({
       room: String(r.room || ""),
@@ -2768,8 +2817,8 @@
     _learningEntities() {
       const ents = this._hass.entities || {};
       const out = {};
-      Object.keys(ents).forEach((k) => {
-        const key = ents[k].platform === INTEGRATION && LEARN_KEYS[ents[k].translation_key];
+      ownIds(ents).forEach((k) => {
+        const key = LEARN_KEYS[ents[k].translation_key];
         if (key && k.startsWith(key === "events" ? "event." : "sensor.")) out[key] = k;
       });
       return out;
@@ -2824,11 +2873,11 @@
         Object.keys(LEARN_KEYS).map((t) => {
           const s = S(LEARN_KEYS[t]);
           return s ? [s.state, s.attributes] : null;
-        }),
-        this._history
+        })
       ]);
-      if (key === this._learnKey) return;
+      if (key === this._learnKey && this._history === this._learnShown) return;
       this._learnKey = key;
+      this._learnShown = this._history;
       const box = this._el.learnv;
       this._learnDetail = {};
       this._learnRanges = {};
@@ -2894,7 +2943,7 @@
       return LEARN_FEATURES.filter(([k]) => a[k]).map(([k, name]) => this._learnBar(L, k, name, a[k])).join("");
     },
     _learnBar(L, k, name, f) {
-      const { n, done, stalled } = barState(f, PROGRESS_PATTERNS[k]);
+      const { n, done, stalled } = barState(f);
       const value = f.proven ? tr("proven") : n ? `${n[0]}/${n[1]}` : tr("learning");
       const reason = k === "night" ? tr("Enough nights, not accurate enough yet") : tr("Enough data, not proven yet");
       const note = stalled ? `<em class="lnote">${esc(reason)}</em>` : "";
@@ -2981,7 +3030,7 @@
       return ticks;
     },
     _shortDate(iso) {
-      const d = new Date(iso);
+      const d = wall(iso);
       return isNaN(d.getTime()) ? "" : d.toLocaleDateString(dateLocale(), { day: "numeric", month: "short" });
     },
     _warmUpGraphHtml(h) {
@@ -3499,7 +3548,7 @@
       r.room = room;
       const st = this._rowState(r, room, ctx);
       const { role, icon, along: along2 } = rowRole(st, ctx);
-      const shown = st.follows && role === "Reached" ? "Reached · heats along only" : role;
+      const shown = st.follows && role === "Reached" ? trMark("Reached · heats along only") : role;
       this._rowText(r.refs, st, tr(shown), icon);
       this._rowSchedule(r.refs, st);
       this._rowButtons(r.refs, st);
@@ -3634,7 +3683,7 @@
         return;
       }
       const P = presetMap(a);
-      const now = /* @__PURE__ */ new Date();
+      const now = wall();
       const nowMin = now.getHours() * 60 + now.getMinutes();
       const pct = (m) => `${Math.max(0, Math.min(1440, m)) / 1440 * 100}%`;
       const box = (from, to, cls, bg = "") => `<i class="${esc(cls)}" style="left:${pct(from)};width:${pct(to - from)}${bg ? `;background:${esc(bg)}` : ""}"></i>`;
@@ -3644,7 +3693,7 @@
       }).join("");
       const untilMin = (iso) => {
         if (!iso) return 1440;
-        const d = new Date(iso);
+        const d = wall(iso);
         return d.toDateString() === now.toDateString() ? d.getHours() * 60 + d.getMinutes() : 1440;
       };
       if (a.override) html += box(nowMin, untilMin(a.override.until), "over");
@@ -3653,18 +3702,16 @@
       el.innerHTML = html;
     },
     _when(iso) {
-      const d = new Date(iso);
+      const d = wall(iso);
       if (isNaN(d.getTime())) return "";
-      const today = /* @__PURE__ */ new Date();
+      const today = wall();
       if (d.toDateString() === today.toDateString()) return hhmm(iso);
       return `${d.toLocaleDateString(dateLocale(), { weekday: "short" })} ${hhmm(iso)}`;
     },
     // The integration's guest mode switch (only there with the Guest mode feature on).
     _guestEntity() {
       const ents = this._hass.entities || {};
-      const id = Object.keys(ents).find(
-        (k) => k.startsWith("switch.") && ents[k].platform === INTEGRATION && ents[k].translation_key === "guest_mode"
-      );
+      const id = ownIds(ents).find((k) => k.startsWith("switch.") && ents[k].translation_key === "guest_mode");
       return id || null;
     },
     // A service call whose refusal (a room without a schedule, say) is shown.
@@ -3674,11 +3721,15 @@
         await this._hass.callService(domain, service, data);
         return true;
       } catch (err) {
-        const ev = new Event("hass-notification", { bubbles: true, composed: true });
-        ev.detail = { message: err && err.message || String(err) };
-        this.dispatchEvent(ev);
+        this._notify(err && err.message || String(err));
         return false;
       }
+    },
+    // Home Assistant's message bar.
+    _notify(message) {
+      const ev = new Event("hass-notification", { bubbles: true, composed: true });
+      ev.detail = { message };
+      this.dispatchEvent(ev);
     },
     _suspendTap() {
       const anyRoom = this._houseRooms(this._rooms()).find((r) => {
@@ -4067,7 +4118,7 @@
       const fresh = !Array.isArray(a.schedule);
       const days = weekBlocks(fresh ? defaultWeek() : a.schedule);
       const wide = (window.innerWidth || 1024) >= 900;
-      const first = day ?? ((/* @__PURE__ */ new Date()).getDay() + 6) % 7;
+      const first = day ?? (wall().getDay() + 6) % 7;
       this._ed = {
         entity: entityId,
         label,
@@ -4460,7 +4511,9 @@
         }).filter(Boolean);
         const html = `${this._head(
           tr("Copy schedule"),
-          tr("From {room} to", { room: (this._rows.get(entityId) || { room: { label: entityId } }).room.label })
+          tr("From {room} to", {
+            room: this._houseRooms(this._rooms()).find((r) => r.entity === entityId)?.label || s.attributes.friendly_name || entityId
+          })
         )}
         <div class="chips">${targets.map((r) => `<button class="chip${picked.has(r.entity) ? " pick" : ""}" data-e="${esc(r.entity)}">${esc(r.label)}</button>`).join("")}</div>
         ${warn.map((w) => `<div class="warnline">${esc(w)}</div>`).join("")}
@@ -4492,9 +4545,7 @@
     // The Shadow report sensor: only there in shadow mode (#282).
     _shadowEntity() {
       const ents = this._hass.entities || {};
-      return Object.keys(ents).find(
-        (k) => ents[k].platform === INTEGRATION && ents[k].translation_key === "shadow_report" && this._state(k)
-      ) || null;
+      return ownIds(ents).find((k) => ents[k].translation_key === "shadow_report" && this._state(k)) || null;
     },
     _updateShadowNote(entityId) {
       const s = entityId && this._state(entityId);
@@ -4524,7 +4575,7 @@
       return m < 0 ? tr("would stop {t} earlier", { t }) : tr("would stop {t} later", { t });
     },
     _whenRange(f) {
-      const d = new Date(f.start);
+      const d = wall(f.start);
       const day = isNaN(d.getTime()) ? "" : d.toLocaleDateString(dateLocale(), { weekday: "short", day: "numeric", month: "short" });
       return `${day} ${tr("{from} to {to}", { from: f.start.slice(11, 16), to: f.end.slice(11, 16) })}`;
     },
@@ -5056,7 +5107,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       const a = this._state(this._weekRoom).attributes;
       const P = presetMap(a);
       const days = weekBlocks(a.schedule);
-      const today = ((/* @__PURE__ */ new Date()).getDay() + 6) % 7;
+      const today = (wall().getDay() + 6) % 7;
       const used = new Set(days.flat().map((b) => b[2]));
       const key = JSON.stringify([
         this._weekRoom,
@@ -5104,14 +5155,15 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
     // Every room on one timeline for today, and the changes still to come.
     _renderToday(rooms) {
       const box = this._el.todayv;
-      const now = /* @__PURE__ */ new Date();
+      const now = wall();
       const nowMin = now.getHours() * 60 + now.getMinutes();
       const key = JSON.stringify([
         rooms.map((r) => [
           r.entity,
           this._state(r.entity).attributes.schedule,
           this._state(r.entity).attributes.override,
-          this._state(r.entity).attributes.schedule_state
+          this._state(r.entity).attributes.schedule_state,
+          this._state(r.entity).attributes.presets
         ]),
         Math.floor(nowMin / 5)
       ]);
@@ -5127,7 +5179,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       box.querySelectorAll(".tlane[data-e]").forEach(
         (l) => l.addEventListener("click", () => {
           if (l.dataset.act === "make") this._makeDialog(l.dataset.e);
-          else this._editor(l.dataset.e, ((/* @__PURE__ */ new Date()).getDay() + 6) % 7);
+          else this._editor(l.dataset.e, (wall().getDay() + 6) % 7);
         })
       );
     },
@@ -5164,7 +5216,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
     // The hatched change by hand from now; its end today goes to `coming`.
     _todayOverride(override, room, now, coming) {
       const nowMin = now.getHours() * 60 + now.getMinutes();
-      const until = override.until ? new Date(override.until) : null;
+      const until = override.until ? wall(override.until) : null;
       const today = until && until.toDateString() === now.toDateString();
       const end = today ? until.getHours() * 60 + until.getMinutes() : 1440;
       if (until && end < 1440)
@@ -5216,6 +5268,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
     }
     set hass(hass) {
       this._hass = hass;
+      setTimeZone(hass && hass.config && hass.config.time_zone);
       if (setLanguage(hass && hass.language) && this._config) {
         const view = this._view;
         this._rebuild();
@@ -5387,7 +5440,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       if (c.thermostats) {
         list = c.thermostats.map((t) => typeof t === "string" ? { entity: t } : { ...t }).filter((t) => t.entity);
       } else {
-        list = Object.keys(this._hass.states).filter((id) => id.startsWith("climate.") && this._isIntegration(id)).map((entity) => ({ entity }));
+        list = ownIds(this._hass.entities).filter((id) => id.startsWith("climate.") && this._hass.states[id]).map((entity) => ({ entity }));
       }
       list.forEach((t) => {
         const s = this._state(t.entity);
@@ -5403,7 +5456,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
     _houseRooms(rooms) {
       if (!this._config.thermostats) return rooms;
       const listed = new Set(rooms.map((r) => r.entity));
-      const extra = Object.keys(this._hass.states).filter((id) => id.startsWith("climate.") && !listed.has(id) && this._isIntegration(id)).map((entity) => {
+      const extra = ownIds(this._hass.entities).filter((id) => id.startsWith("climate.") && !listed.has(id) && this._hass.states[id]).map((entity) => {
         const s = this._state(entity);
         const label = s && s.attributes.friendly_name || entity;
         return { entity, label };
@@ -6681,6 +6734,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       return this._hass;
     }
     set hass(hass) {
+      setTimeZone(hass && hass.config && hass.config.time_zone);
       if (!this._config) this.setConfig({});
       super.hass = hass;
     }
@@ -6855,7 +6909,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
     // An entity of the integration by its translation key, or null.
     _ownEntity(key) {
       const ents = this._hass.entities || {};
-      const id = Object.keys(ents).find((k) => ents[k].platform === INTEGRATION && ents[k].translation_key === key);
+      const id = ownIds(ents).find((k) => ents[k].translation_key === key);
       return id && this._state(id) ? id : null;
     }
     // Boiler entities the configuration leaves out: from the integration, else the defaults.
@@ -7290,7 +7344,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
     _devicesHtml(v, tile = false) {
       const { sensor, trvs, windows, pump } = v.devs;
       const row = (icon, d, value, warn) => `<div class="odev"${d === pump ? "" : ` data-e="${esc(d.id)}"`}><ha-icon icon="${esc(icon)}"></ha-icon><span class="n">${esc(d.name)}${this._batteryHtml(d)}</span><span class="v${d.gone || warn ? " warn" : ""}">${d.gone ? esc(tr("unavailable")) : esc(value)}</span></div>`;
-      const out = tile && repeatsReading(sensor, v.a.current_temperature) ? [] : [this._sensorHtml(sensor, trvs, row)];
+      const out = tile && repeatsReading(sensor, v.a.current_temperature) ? [] : [this._sensorHtml(sensor, row)];
       trvs.forEach((t) => out.push(this._trvHtml(t)));
       windows.forEach(
         (x) => out.push(
@@ -7300,10 +7354,9 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
       if (pump) out.push(row("mdi:pump", pump, pump.on ? tr("running") : tr("off")));
       return out.join("");
     }
-    _sensorHtml(sensor, trvs, row) {
+    _sensorHtml(sensor, row) {
       if (sensor) return row("mdi:thermometer", sensor, sensor.temp === null ? "–" : signed(sensor.temp));
-      const text = trvs.length ? tr("No room sensor: uses the TRV reading") : tr("No room sensor");
-      return `<div class="odev miss"><ha-icon icon="mdi:thermometer-off"></ha-icon><span class="n">${esc(text)}</span></div>`;
+      return `<div class="odev miss"><ha-icon icon="mdi:thermometer-off"></ha-icon><span class="n">${esc(tr("No room sensor"))}</span></div>`;
     }
     _batteryHtml(d) {
       if (d.battery === null) return "";

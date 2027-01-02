@@ -169,9 +169,65 @@ export const num = (v) => (v === undefined || v === null || v === "" || isNaN(Nu
 export const fmt = (v, d = 1) => (num(v) === null ? "--" : Number(v).toFixed(d));
 export const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
 export const pad = (n) => String(n).padStart(2, "0");
-// Local wall time of an ISO time from the integration, e.g. 17:00
+// The house's time zone (hass.config.time_zone): schedules run on its clock, not the browser's.
+let houseClock = null;
+let houseZone = null;
+export function setTimeZone(zone) {
+  if (zone === houseZone) return;
+  houseZone = zone;
+  houseClock = null;
+  try {
+    if (zone) {
+      const part = "2-digit";
+      houseClock = new Intl.DateTimeFormat("en-US", {
+        timeZone: zone,
+        hourCycle: "h23",
+        year: "numeric",
+        month: part,
+        day: part,
+        hour: part,
+        minute: part,
+        second: part,
+      });
+    }
+  } catch {
+    // A zone this browser doesn't know: its own clock then
+  }
+}
+
+/** A Date whose getHours(), getDate() and so on read the house's clock at that moment. */
+export function wall(when = Date.now()) {
+  const d = new Date(when);
+  if (!houseClock || isNaN(d.getTime())) return d;
+  const p = Object.fromEntries(houseClock.formatToParts(d).map((x) => [x.type, Number(x.value)]));
+  return new Date(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
+}
+
+/** The moment the house's clock shows "YYYY-MM-DDTHH:mm" (a datetime-local value). */
+export function fromWall(text) {
+  const asBrowser = new Date(text).getTime();
+  // Twice: the first guess can sit on the other side of a clock change.
+  let at = asBrowser - (wall(asBrowser).getTime() - asBrowser);
+  at += asBrowser - wall(at).getTime();
+  return new Date(at);
+}
+
+// The integration's entities, looked up once per entity registry: Home Assistant hands the card a new
+// state object on every change, and searching everything each time is slow.
+const ownCache = new WeakMap();
+export function ownIds(entities) {
+  if (!entities) return [];
+  let ids = ownCache.get(entities);
+  if (!ids) {
+    ids = Object.keys(entities).filter((id) => entities[id].platform === INTEGRATION);
+    ownCache.set(entities, ids);
+  }
+  return ids;
+}
+
+// Wall time in the house of an ISO time from the integration, e.g. 17:00
 export const hhmm = (iso) => {
-  const d = iso ? new Date(iso) : null;
+  const d = iso ? wall(iso) : null;
   return d && !isNaN(d.getTime()) ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : "";
 };
 export const minutes = (t) => {

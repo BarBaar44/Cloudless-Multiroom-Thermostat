@@ -186,8 +186,8 @@
   "options": {
     "step": {
       "learning": {
-        "title": "Learning features (observe only)",
-        "description": "All observe only: nothing here changes the heating. Every entity is optional; a feature runs once the entities it needs are set. What each feature does, what it needs and how mature it is: [Learning features]({docs_url})",
+        "title": "Learning features",
+        "description": "These watch and learn. They change nothing in the heating, except what you switch on yourself here: applying PID advice, stopping warm-ups early and the heating curve. Every entity is optional; a feature runs once the entities it needs are set. What each feature does, what it needs and how mature it is: [Learning features]({docs_url})",
         "data": {
           "learn_room": "Room to follow",
           "learn_comfort_weekday": "Comfort time on weekdays",
@@ -343,7 +343,7 @@
           "feature_presence": "Presence and away",
           "feature_windows": "Windows",
           "feature_guest_mode": "Guest mode",
-          "learning": "Learning features (observe only)",
+          "learning": "Learning features",
           "feature_sun_assist": "Sun assist"
         },
         "data_description": {
@@ -1105,6 +1105,57 @@
     },
     "week_empty": {
       "message": "A schedule needs at least one switch point"
+    },
+    "repair_heat_source": {
+      "message": "Heat source"
+    },
+    "repair_ch_switch": {
+      "message": "Central heating switch"
+    },
+    "repair_flow_setpoint": {
+      "message": "Flow setpoint"
+    },
+    "repair_flow_mode": {
+      "message": "Flow setpoint mode switch"
+    },
+    "repair_room_input": {
+      "message": "Room temperature input"
+    },
+    "repair_room_mode": {
+      "message": "Room temperature mode"
+    },
+    "repair_presence": {
+      "message": "Presence"
+    },
+    "repair_sensor": {
+      "message": "{room} temperature sensor"
+    },
+    "repair_trv": {
+      "message": "{room} TRV"
+    },
+    "repair_ext_temp": {
+      "message": "{room} TRV external temperature input"
+    },
+    "repair_ext_select": {
+      "message": "{room} TRV external sensor select"
+    },
+    "repair_window": {
+      "message": "{room} window sensor"
+    },
+    "repair_pump": {
+      "message": "{room} floor heating pump"
+    },
+    "repair_pump_return": {
+      "message": "{room} pump return temperature"
+    },
+    "repair_no_heating_sensor": {
+      "message": "Nothing says when your heating is on: add a CH active or burner flame sensor on the learning page"
+    },
+    "repair_learning_off": {
+      "message": "The learning features are off: switch them on, so warm-ups are learned"
+    },
+    "repair_warm_ups": {
+      "message": "{room}: {done} of {needed} warm-ups learned"
     }
   },
   "issues": {
