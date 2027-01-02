@@ -127,7 +127,7 @@
         "data_description": {
           "trvs": "Optioneel. Een ruimte zonder thermostaatkranen voegt alleen warmtebehoefte toe.",
           "external_temperature_inputs": "Optioneel. Getalentiteiten die de kamertemperatuur ontvangen (bijvoorbeeld Sonoff TRVZB of Shelly BLU TRV).",
-          "external_sensor_selects": "Optioneel. Select-entiteiten die een TRV de externe temperatuur laten gebruiken (Sonoff TRVZB: de select temperatuursensor). Blijft op de externe optie zolang de kamersensor werkt.",
+          "external_sensor_selects": "Optioneel. Selects of schakelaars die een TRV de externe temperatuur laten gebruiken (Sonoff TRVZB: de select temperatuursensor in Zigbee2MQTT, de schakelaar External temperature sensor in ZHA). Blijft op de externe sensor zolang de kamersensor werkt.",
           "trv_changes_by_hand": "Aan: een doeltemperatuur die op de TRV zelf wordt ingesteld (via de knop of de eigen app) wordt een handmatige aanpassing in de ruimte, alsof die via het dashboard komt. Uit: de TRV krijgt de doeltemperatuur van de ruimte terug.",
           "bypass": "Houdt de TRV's van deze ruimte altijd volledig open, ongeacht de status van de ruimte, zodat het water altijd kan doorstromen: voor een huis waar elke radiator een TRV heeft en er geen bypass is. De ruimte stuurt de CV nooit aan; hij verwarmt mee wanneer een andere ruimte dat doet. Op een Sonoff TRVZB staat de kraan ook vast open (openen 100, sluiten 0)."
         },
@@ -519,7 +519,7 @@
           "data_description": {
             "trvs": "Optioneel. Een ruimte zonder thermostaatkranen voegt alleen warmtebehoefte toe.",
             "external_temperature_inputs": "Optioneel. Getalentiteiten die de kamertemperatuur ontvangen (bijvoorbeeld Sonoff TRVZB of Shelly BLU TRV).",
-            "external_sensor_selects": "Optioneel. Select-entiteiten die een TRV de externe temperatuur laten gebruiken (Sonoff TRVZB: de select temperatuursensor). Blijft op de externe optie zolang de kamersensor werkt.",
+            "external_sensor_selects": "Optioneel. Selects of schakelaars die een TRV de externe temperatuur laten gebruiken (Sonoff TRVZB: de select temperatuursensor in Zigbee2MQTT, de schakelaar External temperature sensor in ZHA). Blijft op de externe sensor zolang de kamersensor werkt.",
             "trv_changes_by_hand": "Aan: een doeltemperatuur die op de TRV zelf wordt ingesteld (via de knop of de eigen app) wordt een handmatige aanpassing in de ruimte, alsof die via het dashboard komt. Uit: de TRV krijgt de doeltemperatuur van de ruimte terug.",
             "bypass": "Houdt de TRV's van deze ruimte altijd volledig open, ongeacht de status van de ruimte, zodat het water altijd kan doorstromen: voor een huis waar elke radiator een TRV heeft en er geen bypass is. De ruimte stuurt de CV nooit aan; hij verwarmt mee wanneer een andere ruimte dat doet. Op een Sonoff TRVZB staat de kraan ook vast open (openen 100, sluiten 0).",
             "window_sensors": "Optioneel. Een of meer sensoren waarbij aan open betekent. De ruimte telt als open zolang een ervan openstaat.",

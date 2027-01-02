@@ -100,7 +100,7 @@ Everything else is extra. A TRV without it still works:
 | If the TRV also has | You get |
 |---|---|
 | An external temperature input (a number entity) | It regulates on the room's temperature instead of its own sensor on the radiator. Without one it may close before the room is warm, or stay open too long |
-| A select to choose that input | The integration keeps it on the external temperature |
+| A select or switch to choose that input | The integration keeps it on the external temperature |
 | `hvac_action` or a valve position | [Closed valves](how-it-works.md#closed-valves) can stop the boiler firing into a closed circuit. Without either, the TRV counts as open |
 | Valve opening and closing degree numbers (Sonoff TRVZB) | [Always open (bypass)](#always-open-bypass) also fixes the valve open. Without them it only sets the TRV's highest target |
 
@@ -108,20 +108,20 @@ Everything else is extra. A TRV without it still works:
 
 A TRV's own sensor sits on the radiator and reads warm. The integration sends the room sensor's reading to the TRVs' external temperature inputs, so the room, the winner choice and the TRV all work from the same number. A changed temperature is sent to each input at most once every 5 minutes, and never while the previous write is still under way, so that slow TRVs (such as a Shelly BLU TRV behind its gateway) can keep up. It resends the value every heartbeat (heating system settings, 60 minutes by default), because some TRVs, like the Sonoff TRVZB, fall back to their own sensor after 2 hours without an update.
 
-### TRV external sensor selects
+### TRV external sensor selects and switches
 
-Sending the room temperature only helps when the TRV is set to use it. Some TRVs have a separate setting for that: on the Sonoff TRVZB in Zigbee2MQTT it is the temperature sensor select, with `local_temperature`, `remote_temperature` and `remote_source_offline`. On `local_temperature` the TRV silently ignores every value it gets. A factory reset, re-pairing or a press on the valve can put it there.
+Sending the room temperature only helps when the TRV is set to use it. Some TRVs have a separate setting for that: on the Sonoff TRVZB in Zigbee2MQTT it is the temperature sensor select, with `local_temperature`, `remote_temperature` and `remote_source_offline`. On `local_temperature` the TRV silently ignores every value it gets. A factory reset, re-pairing or a press on the valve can put it there. In ZHA the same TRV has a switch instead, **External temperature sensor**: off means it uses its own sensor.
 
-Add these selects to the room and the integration keeps them on the remote option: at startup, whenever a select changes and every heartbeat. It picks the one option that says `remote` or `external` (an option with `offline` in it is a fallback state, not a choice); a select where that isn't clear is left alone, with a warning in the log. It only does this while the room sensor works. Without it there is nothing to send, and the TRVZB falls back to its own sensor by itself.
+Add these selects or switches to the room (the field **TRV external sensor selects or switches**) and the integration keeps them on the remote option: at startup, whenever a select changes and every heartbeat. It picks the one option that says `remote` or `external` (an option with `offline` in it is a fallback state, not a choice); a select where that isn't clear is left alone, with a warning in the log. A switch is kept on. It only does this while the room sensor works. Without it there is nothing to send, and the TRVZB falls back to its own sensor by itself.
 
-The room's `external_sensor_ignored` attribute is `true` while one of its selects is not on the remote option and the room sensor works, so a dashboard or an automation can flag it. Shelly BLU TRVs only have the number and need no select.
+The room's `external_sensor_ignored` attribute is `true` while one of its selects is not on the remote option (or a switch is off) and the room sensor works, so a dashboard or an automation can flag it. Shelly BLU TRVs only have the number and need neither.
 
 ### Always open (bypass)
 
 When every radiator has a TRV, nothing guarantees water a way through while the boiler heats: if all TRVs close, it fires into a closed circuit. A bypass valve or a radiator without a TRV solves that in the pipes. **Always open (bypass)** solves it in the integration, so the room keeps its TRV:
 
 - its TRVs get their highest target at all times, whatever the room does: off, away, a window, a pause, its schedule; turning the knob doesn't change that;
-- on a Sonoff TRVZB the valve is also fixed open: the integration finds the TRV's **valve opening degree** and **valve closing degree** numbers on its device and holds them at 100 and 0, so it stays open even when its own sensor reads warm (#209). Turning the option off (or taking the TRV out of the room) puts back what they were before. A sleeping TRV gets it when it wakes up, and a value you changed yourself in the meantime is left alone. Removing the whole heating system doesn't put them back: then set the closing degree to 100 yourself;
+- on a Sonoff TRVZB the valve is also fixed open: the integration finds the TRV's **valve opening degree** and **valve closing degree** numbers on its device and holds them at 100 and 0 (ZHA ships these two numbers disabled: enable them on the TRV's device page first), so it stays open even when its own sensor reads warm (#209). Turning the option off (or taking the TRV out of the room) puts back what they were before. A sleeping TRV gets it when it wakes up, and a value you changed yourself in the meantime is left alone. Removing the whole heating system doesn't put them back: then set the closing degree to 100 yourself;
 - the room never drives the heat source. It heats along whenever another room does;
 - it counts as an open path for [closed valves](how-it-works.md#closed-valves);
 - its **Why this target** says `bypass`, and the card shows *Bypass · always open*.
@@ -170,7 +170,7 @@ A room sensor that is unavailable or gives no number for 5 minutes counts as fai
 
 A room that is switched off or paused (window, away) stays off. A room set to Always open (bypass) stays open. The [overview card](overview-card.md) shows a warning and the room blinks (it stays still with "reduce motion"). Everything goes back to normal as soon as the sensor reads again. Learning ignores the room meanwhile.
 
-A valve that was fed the room temperature is put back on its own sensor through its [sensor select](#trv-external-sensor-selects). A valve with an external temperature input but no select may keep reporting the last value it was sent.
+A valve that was fed the room temperature is put back on its own sensor through its [sensor select or switch](#trv-external-sensor-selects-and-switches). A valve with an external temperature input but neither may keep reporting the last value it was sent.
 
 A sensor that stops updating but keeps its last value is not seen as failed; the **Room temperature sensors quiet** repair reports that after 6 hours.
 

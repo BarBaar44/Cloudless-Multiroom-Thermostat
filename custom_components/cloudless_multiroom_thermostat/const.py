@@ -75,7 +75,7 @@ CONF_ROOM_NAME: Final = "name"
 CONF_TEMP_SENSOR: Final = "temperature_sensor"
 CONF_TRVS: Final = "trvs"
 CONF_EXT_TEMP: Final = "external_temperature_inputs"
-CONF_EXT_SELECT: Final = "external_sensor_selects"  # TRV "use external sensor" selects
+CONF_EXT_SELECT: Final = "external_sensor_selects"  # TRV "use external sensor" selects and switches (ZHA)
 # A target set on the TRV itself (knob, its own app) counts as a change by hand on the room (#220)
 CONF_TRV_BY_HAND: Final = "trv_changes_by_hand"
 DEFAULT_TRV_BY_HAND: Final = True

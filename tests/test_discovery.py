@@ -179,6 +179,8 @@ async def test_new_room_suggested_from_area(hass: HomeAssistant, setup) -> None:
             ("number", "attic_trv_external_temperature_input", {}),
             ("select", "attic_trv_temperature_sensor_select", {}),
             ("select", "attic_trv_child_lock", {}),
+            ("switch", "attic_trv_external_temperature_sensor", {}),
+            ("switch", "attic_trv_open_window", {}),
         ],
         area=attic.id,
     )
@@ -200,7 +202,10 @@ async def test_new_room_suggested_from_area(hass: HomeAssistant, setup) -> None:
         "temperature_sensor": "sensor.attic_temperature",
         "trvs": ["climate.attic_trv"],
         "external_temperature_inputs": ["number.attic_trv_external_temperature_input"],
-        "external_sensor_selects": ["select.attic_trv_temperature_sensor_select"],
+        "external_sensor_selects": [
+            "select.attic_trv_temperature_sensor_select",
+            "switch.attic_trv_external_temperature_sensor",  # ZHA (#648)
+        ],
     }
 
 

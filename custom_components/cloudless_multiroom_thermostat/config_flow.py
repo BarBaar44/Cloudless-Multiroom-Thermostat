@@ -1076,7 +1076,7 @@ def sensors_schema(windows: bool, pump_open: bool = False) -> vol.Schema:
         vol.Required(CONF_TEMP_SENSOR): _entities("sensor", device_class="temperature"),
         vol.Optional(CONF_TRVS, default=[]): _entities("climate", multiple=True),
         vol.Optional(CONF_EXT_TEMP, default=[]): _entities("number", multiple=True),
-        vol.Optional(CONF_EXT_SELECT, default=[]): _entities("select", multiple=True),
+        vol.Optional(CONF_EXT_SELECT, default=[]): _entities(["select", "switch"], multiple=True),
         vol.Required(CONF_TRV_BY_HAND, default=DEFAULT_TRV_BY_HAND): selector.BooleanSelector(),
         vol.Required(CONF_BYPASS, default=False): selector.BooleanSelector(),
     }
