@@ -70,8 +70,8 @@ export function merge(blocks) {
   return out;
 }
 
-// Paint [from, to) with a preset over a day's blocks.
-export function paint(blocks, from, to, preset) {
+// Paint [from, to) with a preset over a day's blocks; `by` gives it a warm by.
+export function paint(blocks, from, to, preset, by = false) {
   const out = [];
   blocks.forEach((b) => {
     const [a, e, p] = b;
@@ -81,7 +81,7 @@ export function paint(blocks, from, to, preset) {
       if (e > to) out.push([to, e, p]);
     }
   });
-  out.push([from, to, preset]);
+  out.push(by ? [from, to, preset, true] : [from, to, preset]);
   out.sort((x, y) => x[0] - y[0]);
   return merge(out);
 }
@@ -101,7 +101,7 @@ export function moveBoundary(blocks, k, to) {
 // leaves goes to the block before it (the one after, for the first block),
 // like Remove block; then it is painted at its new place.
 export function moveBlock(blocks, i, start) {
-  const [a, e, p] = blocks[i];
+  const [a, e, p, by] = blocks[i];
   const len = e - a;
   const from = Math.min(Math.max(start, 0), 1440 - len);
   const base = blocks.map((b) => b.slice());
@@ -109,7 +109,7 @@ export function moveBlock(blocks, i, start) {
     base[i][2] = i > 0 ? base[i - 1][2] : base[i + 1][2];
     base[i].length = 3; // its warm by moves with it
   }
-  return paint(merge(base), from, from + len, p);
+  return paint(merge(base), from, from + len, p, by);
 }
 
 // Split block i at minute m: from m on it gets `other`. Both parts keep at least 15 minutes.

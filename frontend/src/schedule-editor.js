@@ -44,6 +44,7 @@ export const ScheduleEditorMixin = {
       also: new Set(),
       wide,
       switchTo: null,
+      closing: false,
       fresh,
       wasOff: a.schedule_state === "off",
       empty: fresh || ["off", "none"].includes(a.schedule_state),
@@ -148,8 +149,44 @@ export const ScheduleEditorMixin = {
     });
   },
 
+  // A room shown without a schedule has no grid, so nothing to lose
   _edDirty() {
+    if (this._ed.empty) return false;
     return JSON.stringify(toWeek(this._ed.days)) !== this._ed.orig;
+  },
+
+  // Closing by a tap beside the window, ✕ or Escape: ask first with unsaved changes. Cancel doesn't.
+  _askClose() {
+    if (!this._edDirty()) return this._closeDialog();
+    this._ed.closing = true;
+    this._ed.switchTo = null;
+    this._renderEd();
+  },
+
+  // Presets opens over the editor and comes back to it, unsaved changes and all
+  _editorPresets() {
+    const ed = this._ed;
+    this._presetsDialog((saved) => {
+      this._ed = ed;
+      if (saved) this._usePresets(saved);
+      this._renderEd();
+    });
+  },
+
+  // The presets just saved, without waiting for Home Assistant to report them. A removed preset
+  // can only be in unsaved blocks (the integration refuses otherwise): those become Eco.
+  _usePresets({ presets, temperatures }) {
+    const ed = this._ed;
+    const mine = temperatures[ed.entity] || {};
+    const P = presetMap({ presets: presets.map((p) => ({ ...p, temperature: mine[p.id] ?? null })) });
+    if (Object.keys(ed.P).some((id) => !P[id])) {
+      ed.days = ed.days.map((blocks) => merge(blocks.map((b) => (P[b[2]] ? b : [b[0], b[1], "eco"]))));
+      ed.hist = null;
+      ed.also = new Set();
+      ed.before = {};
+      if (!P[ed.tool]) ed.tool = null;
+    }
+    ed.P = P;
   },
 
   _roomChipsHtml() {
@@ -173,10 +210,11 @@ export const ScheduleEditorMixin = {
         : ed.wasOff
           ? `<div class="hint" style="margin-top:6px">${esc(tr("Scheduling is off for {room}: Save turns it on with this week.", { room: ed.label }))}</div>`
           : "");
-    const ask = ed.switchTo
-      ? `<div class="warnline" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px">${esc(tr("Unsaved changes in {room}.", { room: ed.label }))}
-        <button class="btn swsave" style="flex:none">${esc(tr("Save and switch"))}</button><button class="btn swdrop" style="flex:none">${esc(tr("Discard"))}</button><button class="btn swstay" style="flex:none">${esc(tr("Stay"))}</button></div>`
-      : "";
+    const ask =
+      ed.switchTo || ed.closing
+        ? `<div class="warnline" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px">${esc(tr("Unsaved changes in {room}.", { room: ed.label }))}
+        <button class="btn primary swsave" style="flex:none">${esc(ed.closing ? tr("Save and close") : tr("Save and switch"))}</button><button class="btn swdrop" style="flex:none">${esc(tr("Discard"))}</button><button class="btn swstay" style="flex:none">${esc(tr("Stay"))}</button></div>`
+        : "";
     const pick =
       rooms.length < 2
         ? ""
@@ -186,31 +224,33 @@ export const ScheduleEditorMixin = {
 
   _wireRoomChips(d) {
     const ed = this._ed;
-    const go = (id) => this._editor(id, ed.wide ? ed.sel[0] : ed.day);
+    // Where the question leads: the other room, or closed
+    const go = () => (ed.closing ? this._closeDialog() : this._editor(ed.switchTo, ed.wide ? ed.sel[0] : ed.day));
+    this._dismiss = () => this._askClose();
     const pick = d.querySelector(".edroom");
     if (pick)
       pick.addEventListener("change", () => {
         const id = pick.value;
         if (id === ed.entity) return;
-        if (this._edDirty()) {
-          ed.switchTo = id;
-          this._renderEd();
-        } else go(id);
+        ed.switchTo = id;
+        ed.closing = false;
+        if (this._edDirty()) this._renderEd();
+        else go();
       });
     const save = d.querySelector(".swsave");
     if (save)
       save.addEventListener("click", async () => {
-        const to = ed.switchTo;
         if (this._tooMany()) return;
         const ok = await this._call(INTEGRATION, "set_schedule", { entity_id: ed.entity, week: toWeek(ed.days) });
-        if (ok) go(to);
+        if (ok) go();
       });
     const drop = d.querySelector(".swdrop");
-    if (drop) drop.addEventListener("click", () => go(ed.switchTo));
+    if (drop) drop.addEventListener("click", go);
     const stay = d.querySelector(".swstay");
     if (stay)
       stay.addEventListener("click", () => {
         ed.switchTo = null;
+        ed.closing = false;
         this._renderEd();
       });
   },
@@ -287,7 +327,7 @@ export const ScheduleEditorMixin = {
       this._wireRoomChips(d);
       d.querySelector(".cancel").addEventListener("click", () => this._closeDialog());
       d.querySelector(".save").addEventListener("click", () => this._saveWeek());
-      d.querySelector(".openpresets").addEventListener("click", () => this._presetsDialog());
+      d.querySelector(".openpresets").addEventListener("click", () => this._editorPresets());
       this._wireUndo(d);
     });
   },

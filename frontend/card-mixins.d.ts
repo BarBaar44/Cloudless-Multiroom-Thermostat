@@ -36,6 +36,7 @@ declare module "./src/card.js" {
     _boilerPick: any;
     _boilerView: any;
     _dlg: any;
+    _dismiss: (() => void) | null;
     _dragEnd: any;
     _ed: any;
     _histKey: any;

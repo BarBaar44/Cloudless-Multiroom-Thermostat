@@ -1637,6 +1637,79 @@ test("comfort times: the phone list has a by switch per point (#155)", async () 
   same(lastSchedule(h).week[0][1], { time: "07:00", preset: "off" });
 });
 
+test("editor: dragging a warm by block keeps its warm by (#577)", async () => {
+  const c = render(intHass({ [LIVING]: room("Living Room", 20, 19, sched()) }));
+  c._editor(LIVING, 0);
+  c._ed.days[0][1] = [420, 1320, "warm", true];
+  c._renderWide();
+  const bar = c.shadowRoot.querySelector('.bar.ed[data-d="0"]');
+  bar.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1440, height: 30 });
+  const ev = (type, x) => Object.assign(new w.Event(type), { button: 0, clientX: x, clientY: 0 });
+  bar.dispatchEvent(ev("pointerdown", 800));
+  bar.dispatchEvent(ev("pointermove", 860));
+  bar.dispatchEvent(ev("pointerup", 860));
+  same(c._ed.days[0][1], [480, 1380, "warm", true]);
+});
+
+test("editor: ✕ and a tap beside the window ask first with unsaved changes (#577)", async () => {
+  const h = intHass({ [LIVING]: room("Living Room", 20, 19, sched()) });
+  const c = render(h);
+  const q = (sel) => c.shadowRoot.querySelector(`.dlg ${sel}`);
+  const beside = () => c.shadowRoot.querySelector(".dlg").click();
+  const change = () => {
+    c._ed.sel = [0, 1];
+    c._renderWide();
+    q('.trow .adj[data-t="0"][data-d="1"]').click();
+  };
+  c._editor(LIVING, 0);
+  beside();
+  assert(!c._dlg, "nothing changed: closes straight away");
+
+  c._editor(LIVING, 0);
+  change();
+  beside();
+  assert(q(".swsave").textContent === "Save and close");
+  beside();
+  assert(q(".swstay"), "still asking");
+  q(".swstay").click();
+  assert(c._dlg && !q(".swstay"));
+  q(".dclose").click();
+  q(".swdrop").click();
+  assert(!c._dlg && !lastSchedule(h));
+
+  c._editor(LIVING, 0);
+  change();
+  q(".dclose").click();
+  q(".swsave").click();
+  await new Promise((r) => setTimeout(r, 0));
+  same(lastSchedule(h).week[0][1], { time: "07:15", preset: "warm" });
+  assert(!c._dlg);
+});
+
+test("editor: Presets comes back to the editor with its unsaved changes (#577)", async () => {
+  const h = intHass({ [LIVING]: room("Living Room", 20, 19, sched()) });
+  const c = render(h);
+  const q = (sel) => c.shadowRoot.querySelector(`.dlg ${sel}`);
+  c._editor(LIVING, 0);
+  c._ed.days[0][1] = [420, 1320, "sleep"];
+  c._renderWide();
+
+  q(".openpresets").click();
+  q(".dclose").click();
+  same(c._ed.days[0][1], [420, 1320, "sleep"]);
+  assert(q(".edgrid"), "back in the editor");
+
+  // A removed preset that only an unsaved block used becomes Eco
+  q(".openpresets").click();
+  const i = c._pd.presets.findIndex((p) => p.id === "sleep");
+  q(`.ph[data-h="${i}"]`).click();
+  q(".premove").click();
+  q(".save").click();
+  await new Promise((r) => setTimeout(r, 0));
+  assert(q(".edgrid") && !c._ed.P.sleep);
+  same(c._ed.days[0], [[0, 1440, "eco"]]);
+});
+
 /* ---------------- learning view (#119) ---------------- */
 
 const LEARN = {

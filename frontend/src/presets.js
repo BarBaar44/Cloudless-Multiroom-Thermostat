@@ -9,7 +9,8 @@ export const PresetsMixin = {
   // -------------------------------------------------------- presets dialog
   // Rooms by presets: a temperature per room or not used (Off there); add,
   // rename, colour and remove presets. Saved with set_presets.
-  _presetsDialog() {
+  // `back` (from the schedule editor) runs instead of closing, with what was saved, if anything.
+  _presetsDialog(back = null) {
     const rooms = this._houseRooms(this._rooms()).filter((r) => {
       const s = this._state(r.entity);
       return s && Array.isArray(s.attributes.presets);
@@ -31,6 +32,7 @@ export const PresetsMixin = {
       ),
       cell: null,
       head: null,
+      back,
     };
     this._pd = st;
     this._renderPresets();
@@ -49,7 +51,10 @@ export const PresetsMixin = {
         ${editor}
         <div class="opt" style="cursor:default"><span><b>${esc(tr("Off"))}</b><small>${esc(tr("uses the system off temperature for every room"))}</small></span></div>
         <div class="dbtns"><button class="btn addp"${st.presets.length >= 10 ? " disabled" : ""}>${esc(tr("+ Add preset"))}</button><button class="btn primary save">${esc(tr("Save"))}</button></div>`;
-    this._openDialog(html, (d) => this._wirePresets(d));
+    this._openDialog(html, (d) => {
+      this._wirePresets(d);
+      if (st.back) this._dismiss = () => st.back();
+    });
   },
 
   _wirePresets(d) {
@@ -182,6 +187,7 @@ export const PresetsMixin = {
       ]),
     );
     if (!(await this._call(INTEGRATION, "set_presets", { presets, temperatures }))) return;
-    this._closeDialog();
+    if (st.back) st.back({ presets, temperatures });
+    else this._closeDialog();
   },
 };

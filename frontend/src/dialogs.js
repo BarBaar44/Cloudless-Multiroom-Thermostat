@@ -14,12 +14,12 @@ export const DialogsMixin = {
     d.className = "dlg";
     d.innerHTML = `<div class="dbox" role="dialog" aria-modal="true">${html}</div>`;
     d.addEventListener("click", (ev) => {
-      if (ev.target === d) this._closeDialog();
+      if (ev.target === d) this._dismissDialog();
     });
     this.shadowRoot.appendChild(d);
     this._dlg = d;
     const close = d.querySelector(".dclose");
-    if (close) close.addEventListener("click", () => this._closeDialog());
+    if (close) close.addEventListener("click", () => this._dismissDialog());
     wire(d);
     const first = d.querySelector("input:checked, button.primary");
     if (first && first.focus) first.focus();
@@ -28,6 +28,14 @@ export const DialogsMixin = {
   _closeDialog() {
     if (this._dlg) this._dlg.remove();
     this._dlg = null;
+    this._dismiss = null;
+  },
+
+  // A tap beside the window, its ✕ or Escape. A window can set `_dismiss` to
+  // do something else than close: ask first, or go back where it came from.
+  _dismissDialog() {
+    if (this._dismiss) this._dismiss();
+    else this._closeDialog();
   },
 
   _head(title, sub) {
