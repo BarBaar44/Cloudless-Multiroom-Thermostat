@@ -218,6 +218,32 @@ def test_coast_is_over_once_a_stopped_room_falls_with_the_burner_off() -> None:
     assert hold_core.coast_over(hot_water)  # that flame isn't for the radiators
 
 
+def test_coast_is_over_once_a_stopped_room_stalls() -> None:
+    """#640: held just short of the target, the room neither reaches it nor falls."""
+
+    def stopped(*rooms: float, flame: bool = False) -> list[dict]:
+        return [{"room": r, "early_stop": 0.3, "flame": flame, "dhw": False} for r in rooms]
+
+    flat = [17.79, *[17.89] * hold_core.STALL_MIN]
+    assert not hold_core.coast_over(stopped(*flat))  # one minute to go
+    assert hold_core.coast_over(stopped(*flat, 17.89))
+    slow = [17.5 + 0.1 * (i // 15) for i in range(44)]  # a step every 15 minutes: still coasting
+    assert not hold_core.coast_over(stopped(*slow))
+    assert not hold_core.coast_over(stopped(*flat, 17.89, flame=True))  # still burning
+
+
+def test_an_early_stop_never_lasts_past_its_limit() -> None:
+    """#640: whatever the room does, or without a reading at all, the reheat can't wait for ever."""
+
+    def stopped(rooms: list[float | None]) -> list[dict]:
+        return [{"room": r, "early_stop": 0.3, "flame": False, "dhw": False} for r in rooms]
+
+    creeping = [17.5 + 0.001 * i for i in range(hold_core.STOP_MAX_MIN)]  # a new peak every minute
+    for rooms in (creeping, [None] * hold_core.STOP_MAX_MIN):
+        assert not hold_core.coast_over(stopped(rooms[:-1]))
+        assert hold_core.coast_over(stopped(rooms))
+
+
 def test_record_keeps_the_early_stop() -> None:
     samples = [{**x, "early_stop": 0.2 if i > 3 else 0.0} for i, x in enumerate(_top_up())]
     ep = {"start": samples[0]["t"], "room_id": "r1", "outdoor_avg": 5.0, "params": {}, "valid": True}

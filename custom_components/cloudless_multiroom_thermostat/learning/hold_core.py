@@ -27,6 +27,8 @@ MIN_AFTER_MIN = 10  # minutes of samples after the flame stops, to see the coast
 MIN_N = 5  # coasts per cell before it predicts
 MODEL_N = 9  # median over this many recent coasts
 COAST_DROP = 0.1  # this far under its peak, a stopped room is cooling again (#617)
+STALL_MIN = 20  # minutes without a new peak, burner off: the coast has stalled (#640)
+STOP_MAX_MIN = 45  # burner-off minutes after which an early stop ends, whatever the room does (#640)
 DHW_MAX_MIN = 2  # more hot-water minutes than this in the burn: the radiators got less heat
 
 # Time of day blocks, by the hour the flame stopped (local time). The coast
@@ -175,18 +177,29 @@ def early_stop(
 
 def coast_over(samples: list[dict[str, Any]]) -> bool:
     """
-    The room has started to fall while an early stop was on and the burner was
-    off: the coast has done what it will do, short of the target or not (#617).
-    Judged on the samples alone, so it stays true and survives a restart.
+    The coast has done what it will do while an early stop was on and the
+    burner off, short of the target or not: the room fell from its peak
+    (#617), or set no new peak for STALL_MIN minutes (#640). STOP_MAX_MIN
+    is the backstop for a case neither of those sees. Judged on the samples
+    alone, so it stays true and survives a restart.
     """
     peak: float | None = None
+    stalled = waited = 0
     for s in samples:
-        room = s.get("room")
-        if not s.get("early_stop") or room is None:
+        if not s.get("early_stop"):
             continue
-        peak = room if peak is None else max(peak, room)
         burning = s.get("flame") and not s.get("dhw")
-        if not burning and round(peak - room, 2) >= COAST_DROP:
+        waited += not burning
+        if waited >= STOP_MAX_MIN:
+            return True
+        room = s.get("room")
+        if room is None:
+            continue
+        if peak is None or room > peak:
+            peak, stalled = room, 0
+        elif not burning:
+            stalled += 1
+        if not burning and (round(peak - room, 2) >= COAST_DROP or stalled >= STALL_MIN):
             return True
     return False
 

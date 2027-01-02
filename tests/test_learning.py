@@ -23,7 +23,7 @@ from pytest_homeassistant_custom_component.common import (
 )
 
 from custom_components.cloudless_multiroom_thermostat.const import DOCS_LEARNING_URL, DOMAIN
-from custom_components.cloudless_multiroom_thermostat.learning import gas_core, night_core, store, tuner_core
+from custom_components.cloudless_multiroom_thermostat.learning import gas_core, hold_core, night_core, store, tuner_core
 from custom_components.cloudless_multiroom_thermostat.learning import runner as runner_mod
 from custom_components.cloudless_multiroom_thermostat.learning import runner_live as live_mod
 
@@ -2380,6 +2380,23 @@ async def test_early_stop_ends_when_the_coast_falls_short(hass: HomeAssistant) -
     for temp in (18.15, 18.15, 18.2):  # falls, and a rise again doesn't bring the stop back
         await _minute(hass, runner, temp, flame=False)
         assert _boiler_target(entry) == 18.3
+
+
+async def test_early_stop_ends_when_the_room_stalls(hass: HomeAssistant) -> None:
+    """#640: 0.1 short of the target and not falling: the reheat may not wait for a drop."""
+    entry, _ = await _top_up_minutes(hass, early_stop=True)
+    runner = entry.runtime_data.learning
+    for _ in range(hold_core.STALL_MIN - 1):  # the last minute of the setup already had the stop
+        await _minute(hass, runner, 18.2, flame=False)
+        assert _boiler_target(entry) == pytest.approx(18.1)
+    await _minute(hass, runner, 18.2, flame=False)
+    assert _boiler_target(entry) == 18.3
+    await runner._async_save_episode()
+    runner._episode = None
+    await runner._async_tick()
+    await runner._async_resume_episode()
+    runner._update_early_stop()
+    assert _boiler_target(entry) == 18.3
 
 
 async def test_early_stop_stays_ended_after_a_restart(hass: HomeAssistant) -> None:

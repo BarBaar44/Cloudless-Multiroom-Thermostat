@@ -613,9 +613,9 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin, AutotuneMixin)
         to matter. The stop is planned once, at the start of the top-up. It
         cuts in once the burner has run (or the room has risen) and the room
         is within the stop of its target, and holds until the coast is done:
-        the target is reached, or the room falls again short of it. The lower
-        target must not hold back the reheat, which also ends the top-up
-        (#617), so the start of the reheat is never delayed.
+        the target is reached, or the room falls again or stalls short of it.
+        The lower target must not hold back the reheat, which also ends the
+        top-up (#617, #640).
         """
         ep = self._episode
         was = self.early_stop_now
