@@ -260,6 +260,7 @@
     "Scheduling is off for {room}: Save turns it on with this week.": "Schema is uit voor {room}: Opslaan zet het aan met deze week.",
     "Unsaved changes in {room}.": "Niet-opgeslagen wijzigingen in {room}.",
     "Save and switch": "Opslaan en wisselen",
+    "Save and close": "Opslaan en sluiten",
     Discard: "Verwerpen",
     Stay: "Blijven",
     Room: "Ruimte",
@@ -1416,7 +1417,7 @@
     });
     return out;
   }
-  function paint(blocks, from, to, preset) {
+  function paint(blocks, from, to, preset, by = false) {
     const out = [];
     blocks.forEach((b) => {
       const [a, e, p] = b;
@@ -1426,7 +1427,7 @@
         if (e > to) out.push([to, e, p]);
       }
     });
-    out.push([from, to, preset]);
+    out.push(by ? [from, to, preset, true] : [from, to, preset]);
     out.sort((x, y) => x[0] - y[0]);
     return merge(out);
   }
@@ -1439,7 +1440,7 @@
     return merge(out);
   }
   function moveBlock(blocks, i, start) {
-    const [a, e, p] = blocks[i];
+    const [a, e, p, by] = blocks[i];
     const len = e - a;
     const from = Math.min(Math.max(start, 0), 1440 - len);
     const base = blocks.map((b) => b.slice());
@@ -1447,7 +1448,7 @@
       base[i][2] = i > 0 ? base[i - 1][2] : base[i + 1][2];
       base[i].length = 3;
     }
-    return paint(merge(base), from, from + len, p);
+    return paint(merge(base), from, from + len, p, by);
   }
   function splitAt(blocks, i, m, other) {
     const [a, e] = blocks[i];
@@ -2333,12 +2334,12 @@
       d.className = "dlg";
       d.innerHTML = `<div class="dbox" role="dialog" aria-modal="true">${html}</div>`;
       d.addEventListener("click", (ev) => {
-        if (ev.target === d) this._closeDialog();
+        if (ev.target === d) this._dismissDialog();
       });
       this.shadowRoot.appendChild(d);
       this._dlg = d;
       const close = d.querySelector(".dclose");
-      if (close) close.addEventListener("click", () => this._closeDialog());
+      if (close) close.addEventListener("click", () => this._dismissDialog());
       wire(d);
       const first = d.querySelector("input:checked, button.primary");
       if (first && first.focus) first.focus();
@@ -2346,6 +2347,13 @@
     _closeDialog() {
       if (this._dlg) this._dlg.remove();
       this._dlg = null;
+      this._dismiss = null;
+    },
+    // A tap beside the window, its ✕ or Escape. A window can set `_dismiss` to
+    // do something else than close: ask first, or go back where it came from.
+    _dismissDialog() {
+      if (this._dismiss) this._dismiss();
+      else this._closeDialog();
     },
     _head(title, sub) {
       return `<div class="dhead"><div><div class="dtitle">${esc(title)}</div><div class="dsub">${esc(sub || "")}</div></div>
@@ -3223,7 +3231,8 @@
     // -------------------------------------------------------- presets dialog
     // Rooms by presets: a temperature per room or not used (Off there); add,
     // rename, colour and remove presets. Saved with set_presets.
-    _presetsDialog() {
+    // `back` (from the schedule editor) runs instead of closing, with what was saved, if anything.
+    _presetsDialog(back = null) {
       const rooms = this._houseRooms(this._rooms()).filter((r) => {
         const s = this._state(r.entity);
         return s && Array.isArray(s.attributes.presets);
@@ -3244,7 +3253,8 @@
           ])
         ),
         cell: null,
-        head: null
+        head: null,
+        back
       };
       this._pd = st;
       this._renderPresets();
@@ -3262,7 +3272,10 @@
         ${editor}
         <div class="opt" style="cursor:default"><span><b>${esc(tr("Off"))}</b><small>${esc(tr("uses the system off temperature for every room"))}</small></span></div>
         <div class="dbtns"><button class="btn addp"${st.presets.length >= 10 ? " disabled" : ""}>${esc(tr("+ Add preset"))}</button><button class="btn primary save">${esc(tr("Save"))}</button></div>`;
-      this._openDialog(html, (d) => this._wirePresets(d));
+      this._openDialog(html, (d) => {
+        this._wirePresets(d);
+        if (st.back) this._dismiss = () => st.back();
+      });
     },
     _wirePresets(d) {
       const st = this._pd;
@@ -3383,7 +3396,8 @@
         ])
       );
       if (!await this._call(INTEGRATION, "set_presets", { presets, temperatures })) return;
-      this._closeDialog();
+      if (st.back) st.back({ presets, temperatures });
+      else this._closeDialog();
     }
   };
 
@@ -4080,6 +4094,7 @@
         also: /* @__PURE__ */ new Set(),
         wide,
         switchTo: null,
+        closing: false,
         fresh,
         wasOff: a.schedule_state === "off",
         empty: fresh || ["off", "none"].includes(a.schedule_state)
@@ -4176,8 +4191,41 @@
         return t && t.attributes.schedule_state !== void 0 && t.attributes.schedule_state !== "blocked";
       });
     },
+    // A room shown without a schedule has no grid, so nothing to lose
     _edDirty() {
+      if (this._ed.empty) return false;
       return JSON.stringify(toWeek(this._ed.days)) !== this._ed.orig;
+    },
+    // Closing by a tap beside the window, ✕ or Escape: ask first with unsaved changes. Cancel doesn't.
+    _askClose() {
+      if (!this._edDirty()) return this._closeDialog();
+      this._ed.closing = true;
+      this._ed.switchTo = null;
+      this._renderEd();
+    },
+    // Presets opens over the editor and comes back to it, unsaved changes and all
+    _editorPresets() {
+      const ed = this._ed;
+      this._presetsDialog((saved) => {
+        this._ed = ed;
+        if (saved) this._usePresets(saved);
+        this._renderEd();
+      });
+    },
+    // The presets just saved, without waiting for Home Assistant to report them. A removed preset
+    // can only be in unsaved blocks (the integration refuses otherwise): those become Eco.
+    _usePresets({ presets, temperatures }) {
+      const ed = this._ed;
+      const mine = temperatures[ed.entity] || {};
+      const P = presetMap({ presets: presets.map((p) => ({ ...p, temperature: mine[p.id] ?? null })) });
+      if (Object.keys(ed.P).some((id) => !P[id])) {
+        ed.days = ed.days.map((blocks) => merge(blocks.map((b) => P[b[2]] ? b : [b[0], b[1], "eco"])));
+        ed.hist = null;
+        ed.also = /* @__PURE__ */ new Set();
+        ed.before = {};
+        if (!P[ed.tool]) ed.tool = null;
+      }
+      ed.P = P;
     },
     _roomChipsHtml() {
       const ed = this._ed;
@@ -4191,38 +4239,39 @@
       const cur = this._state(ed.entity);
       const along2 = cur && cur.attributes.drives_heat_source === false ? `<div class="hint along" style="margin-top:6px"><ha-icon icon="mdi:radiator" style="--mdc-icon-size:14px;vertical-align:-2px"></ha-icon> ${esc(tr(ALONG_TEXT))}</div>` : "";
       const note = along2 + (ed.fresh ? `<div class="hint" style="margin-top:6px">${esc(tr("{room} has no schedule yet: this is the default week. Save starts it.", { room: ed.label }))}</div>` : ed.wasOff ? `<div class="hint" style="margin-top:6px">${esc(tr("Scheduling is off for {room}: Save turns it on with this week.", { room: ed.label }))}</div>` : "");
-      const ask = ed.switchTo ? `<div class="warnline" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px">${esc(tr("Unsaved changes in {room}.", { room: ed.label }))}
-        <button class="btn swsave" style="flex:none">${esc(tr("Save and switch"))}</button><button class="btn swdrop" style="flex:none">${esc(tr("Discard"))}</button><button class="btn swstay" style="flex:none">${esc(tr("Stay"))}</button></div>` : "";
+      const ask = ed.switchTo || ed.closing ? `<div class="warnline" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px">${esc(tr("Unsaved changes in {room}.", { room: ed.label }))}
+        <button class="btn primary swsave" style="flex:none">${esc(ed.closing ? tr("Save and close") : tr("Save and switch"))}</button><button class="btn swdrop" style="flex:none">${esc(tr("Discard"))}</button><button class="btn swstay" style="flex:none">${esc(tr("Stay"))}</button></div>` : "";
       const pick2 = rooms.length < 2 ? "" : `<select class="edroom" aria-label="${esc(tr("Room"))}">${rooms.map((r) => `<option value="${esc(r.entity)}"${r.entity === ed.entity ? " selected" : ""}>${esc(r.label)}${why(r.entity)}</option>`).join("")}</select>`;
       return `${pick2}${ask}${note}`;
     },
     _wireRoomChips(d) {
       const ed = this._ed;
-      const go = (id) => this._editor(id, ed.wide ? ed.sel[0] : ed.day);
+      const go = () => ed.closing ? this._closeDialog() : this._editor(ed.switchTo, ed.wide ? ed.sel[0] : ed.day);
+      this._dismiss = () => this._askClose();
       const pick2 = d.querySelector(".edroom");
       if (pick2)
         pick2.addEventListener("change", () => {
           const id = pick2.value;
           if (id === ed.entity) return;
-          if (this._edDirty()) {
-            ed.switchTo = id;
-            this._renderEd();
-          } else go(id);
+          ed.switchTo = id;
+          ed.closing = false;
+          if (this._edDirty()) this._renderEd();
+          else go();
         });
       const save = d.querySelector(".swsave");
       if (save)
         save.addEventListener("click", async () => {
-          const to = ed.switchTo;
           if (this._tooMany()) return;
           const ok = await this._call(INTEGRATION, "set_schedule", { entity_id: ed.entity, week: toWeek(ed.days) });
-          if (ok) go(to);
+          if (ok) go();
         });
       const drop = d.querySelector(".swdrop");
-      if (drop) drop.addEventListener("click", () => go(ed.switchTo));
+      if (drop) drop.addEventListener("click", go);
       const stay = d.querySelector(".swstay");
       if (stay)
         stay.addEventListener("click", () => {
           ed.switchTo = null;
+          ed.closing = false;
           this._renderEd();
         });
     },
@@ -4282,7 +4331,7 @@
         this._wireRoomChips(d);
         d.querySelector(".cancel").addEventListener("click", () => this._closeDialog());
         d.querySelector(".save").addEventListener("click", () => this._saveWeek());
-        d.querySelector(".openpresets").addEventListener("click", () => this._presetsDialog());
+        d.querySelector(".openpresets").addEventListener("click", () => this._editorPresets());
         this._wireUndo(d);
       });
     },
@@ -6651,7 +6700,7 @@ ${BOILER_SERIES.map((k) => `  .boilv.off-${k} [data-s="${k}"] { display: none; }
         if (
           /** @type {KeyboardEvent} */
           ev.key === "Escape"
-        ) this._closeDialog();
+        ) this._dismissDialog();
       });
     }
     static getConfigElement() {

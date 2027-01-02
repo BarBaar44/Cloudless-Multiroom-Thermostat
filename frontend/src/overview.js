@@ -69,7 +69,7 @@ export class CloudlessOverviewCard extends HeatingControlCard {
     this._resize = window.ResizeObserver && new ResizeObserver(() => this._resized());
     this.shadowRoot.addEventListener("click", (ev) => this._tap(ev));
     this.shadowRoot.addEventListener("keydown", (ev) => {
-      if (/** @type {KeyboardEvent} */ (ev).key === "Escape") this._closeDialog();
+      if (/** @type {KeyboardEvent} */ (ev).key === "Escape") this._dismissDialog();
     });
   }
 

@@ -445,6 +445,7 @@
   "{room} has no schedule yet: this is the default week. Save starts it.": "{room} has no schedule yet: this is the default week. Save starts it.",
   "Scheduling is off for {room}: Save turns it on with this week.": "Scheduling is off for {room}: Save turns it on with this week.",
   "Unsaved changes in {room}.": "Unsaved changes in {room}.",
+  "Save and close": "Save and close",
   "Save and switch": "Save and switch",
   "Discard": "Discard",
   "Stay": "Stay",

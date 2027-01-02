@@ -254,6 +254,7 @@
   "Scheduling is off for {room}: Save turns it on with this week.": "Schema is uit voor {room}: Opslaan zet het aan met deze week.",
   "Unsaved changes in {room}.": "Niet-opgeslagen wijzigingen in {room}.",
   "Save and switch": "Opslaan en wisselen",
+  "Save and close": "Opslaan en sluiten",
   "Discard": "Verwerpen",
   "Stay": "Blijven",
   "Room": "Ruimte",
