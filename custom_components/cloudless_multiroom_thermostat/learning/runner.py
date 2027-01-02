@@ -454,6 +454,9 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin, AutotuneMixin)
             # Every room, for a model of rooms that heat along; not used by analyse()
             "rooms": {rid: [r.measured, self.ctl.effective_target(r)] for rid, r in self.ctl.rooms.items()},
         }
+        if sample["early_stop"] and leader and not self._stop_sent(leader.room_id):
+            # Planned but not applied: it says nothing about stopping early (#642)
+            sample["early_stop_unsent"] = True
         if self._entity(CONF_LEARN_CH_ACTIVE):
             # The boiler's circulation: the radiators only cool while it stands still (#466).
             # Left out without a CH active sensor, and absent from older samples.
@@ -605,6 +608,10 @@ class LearningRunner(NightMixin, GasMixin, LiveMixin, CurveMixin, AutotuneMixin)
         """Degrees below the target the heat source gets for this room now (#164), 0 for none."""
         now = self.early_stop_now
         return now["offset"] if now is not None and now["room_id"] == room_id else 0.0
+
+    def _stop_sent(self, room_id: str) -> bool:
+        """The heat source really gets the lower target: it acts on the winner only, never in shadow mode."""
+        return self.ctl.shadow is None and self.ctl.winner.room_id == room_id and self.ctl.early_stop(room_id) > 0
 
     def _update_early_stop(self) -> None:
         """Stop a top-up early by the predicted coast, where the coast model has proven itself.

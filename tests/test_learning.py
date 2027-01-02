@@ -6,8 +6,9 @@ import asyncio
 import json
 import os
 import time
+from dataclasses import replace
 from datetime import timedelta
-from unittest.mock import AsyncMock, PropertyMock, patch
+from unittest.mock import AsyncMock, Mock, PropertyMock, patch
 
 import pytest
 from freezegun.api import FrozenDateTimeFactory
@@ -2357,6 +2358,22 @@ async def test_top_up_stops_early_by_the_predicted_coast(hass: HomeAssistant) ->
 
 def _boiler_target(entry: MockConfigEntry) -> float:
     return 18.3 - entry.runtime_data.early_stop(_living_id(entry))
+
+
+@pytest.mark.parametrize("why", ["sent", "shadow", "other_winner"])
+async def test_samples_say_when_the_heat_source_did_not_get_the_stop(hass: HomeAssistant, why: str) -> None:
+    """#642: the factor must not learn from a stop that stopped nothing."""
+    entry, _ = await _top_up_minutes(hass, early_stop=True)
+    ctl = entry.runtime_data
+    runner = ctl.learning
+    room_id = _living_id(entry)
+    with (
+        patch.object(ctl, "shadow", Mock(asking=Mock(return_value=True)) if why == "shadow" else None),
+        patch.object(ctl, "winner", replace(ctl.winner, room_id="other" if why == "other_winner" else room_id)),
+    ):
+        sample = runner._sample(room_id)
+    assert sample["early_stop"] == 0.2
+    assert sample.get("early_stop_unsent", False) is (why != "sent")
 
 
 async def test_early_stop_ends_once_the_target_is_reached(hass: HomeAssistant) -> None:

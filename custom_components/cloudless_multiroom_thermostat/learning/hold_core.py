@@ -241,7 +241,8 @@ def record(episode: Episode, data: dict[str, Any] | None, records: list[dict[str
         pred = {**pred, "error": round(pred["coast"] - m["coast"], 2)}
     rec["prediction"] = pred
     rec["measure"] = m
-    stops = [x.get("early_stop") or 0.0 for x in samples]
+    # Only a stop the heat source got counts for the factor (#642)
+    stops = [x.get("early_stop") or 0.0 for x in samples if not x.get("early_stop_unsent")]
     if any(stops):
         rec["early_stop"] = max(stops)
     return rec

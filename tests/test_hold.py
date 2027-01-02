@@ -201,6 +201,15 @@ def test_factor_steps_up_after_three_good_top_ups_and_back_on_a_miss() -> None:
     assert hold_core.next_factor(capped, _stopped(0.0, 0.1)) == {"factor": 1.0, "streak": 0}
 
 
+def test_a_stop_the_heat_source_never_got_does_not_count() -> None:
+    """#642: shadow mode, or another room was the winner."""
+    unsent = [{**x, "early_stop": 0.2, "early_stop_unsent": True} for x in _top_up()]
+    ep = {"start": unsent[0]["t"], "room_id": "r1", "outdoor_avg": 5.0, "params": {}, "valid": True}
+    rec = hold_core.record(ep, {"samples": unsent}, [])
+    assert "early_stop" not in rec
+    assert hold_core.next_factor(None, rec) is None
+
+
 def test_factor_ignores_top_ups_without_an_early_stop() -> None:
     assert hold_core.next_factor(None, {"measure": {"at_off": 0.0, "coast": 0.3}}) is None
     assert hold_core.next_factor(None, {"early_stop": 0.2, "measure": {"reason": "too_short"}}) is None
