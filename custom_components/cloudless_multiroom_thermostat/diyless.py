@@ -75,8 +75,9 @@ def diyless_mac(hass: HomeAssistant, entity_id: str | None) -> str | None:
     entry = er.async_get(hass).async_get(entity_id)
     if entry is not None:
         device = dr.async_get(hass).async_get(entry.device_id) if entry.device_id else None
-        for _domain, identifier in device.identifiers if device else ():
-            if mac := find_mac(str(identifier)):
+        # Another integration's identifier can have any number of parts (#574)
+        for identifier in device.identifiers if device else ():
+            if mac := find_mac(" ".join(map(str, identifier[1:]))):
                 return mac
         if mac := find_mac(entry.unique_id):
             return mac

@@ -2,14 +2,17 @@
 
 Everything here only fills in form fields the user then sees and saves; nothing
 is stored or acted on. A field gets a suggestion only when exactly one entity
-fits: a guess between two is no help and can be wrong.
+fits: a guess between two is no help and can be wrong. A search that fails is
+logged and gives no suggestions, so the form still opens (#574).
 """
 
 from __future__ import annotations
 
+import logging
 import re
-from collections.abc import Collection, Iterable
+from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass, field
+from functools import wraps
 from typing import Any, Final
 
 from homeassistant.components.climate.const import HVACMode
@@ -50,9 +53,27 @@ from .const import (
 )
 from .diyless import diyless_mac
 
+_LOGGER = logging.getLogger(__name__)
 _WORD = re.compile(r"[a-z0-9]+")
 _LIMITS: Final = frozenset({"bound", "upper", "lower"})
 _SETTINGS: Final = frozenset({"enabled", "enable", "present", "transfer", "read", "write", "setpoint"})
+
+
+def _or_nothing[**P, T](empty: Callable[[], Any]) -> Callable[[Callable[P, T]], Callable[P, T]]:
+    """Give ``empty()`` when a search fails: suggestions must never block a form."""
+
+    def wrap(search: Callable[P, T]) -> Callable[P, T]:
+        @wraps(search)
+        def run(*args: P.args, **kwargs: P.kwargs) -> T:
+            try:
+                return search(*args, **kwargs)
+            except Exception:
+                _LOGGER.exception("Could not search for suggestions; the form opens without them")
+                return empty()
+
+        return run
+
+    return wrap
 
 
 class _Rule:
@@ -115,6 +136,7 @@ def _the_one(candidates: list[str]) -> str | None:
     return candidates[0] if len(candidates) == 1 else None
 
 
+@_or_nothing(dict)
 def learning_suggestions(hass: HomeAssistant, heat_source: str | None) -> dict[str, str]:
     """Learning fields filled from the entities on the heat source's own device."""
     suggestions: dict[str, str] = {}
@@ -167,6 +189,7 @@ def _can_be_trv(hass: HomeAssistant, entry: er.RegistryEntry) -> bool:
     return HVACMode.HEAT in modes and not {HVACMode.COOL, HVACMode.HEAT_COOL} & set(modes)
 
 
+@_or_nothing(dict)
 def room_suggestions(
     hass: HomeAssistant, room_name: str, heat_sources: Collection[str], area_id: str | None = None
 ) -> dict[str, Any]:
@@ -254,7 +277,8 @@ def _is_ems_esp(entry: er.RegistryEntry, device: Any) -> bool:
     texts: list[str | None] = [entry.unique_id, entry.entity_id]
     if device is not None:
         texts += [device.manufacturer, device.model, device.name]
-        texts += [str(identifier) for _domain, identifier in device.identifiers]
+        # Another integration's identifier can have any number of parts (#574)
+        texts += [str(part) for identifier in device.identifiers for part in identifier[1:]]
     return any(_EMS_ESP.search(text) for text in texts if text)
 
 
@@ -267,6 +291,7 @@ def _on_device(siblings: list[tuple[er.RegistryEntry, set[str]]], rules: dict[st
     return out
 
 
+@_or_nothing(list)
 def heat_sources(hass: HomeAssistant, taken: Iterable[str] = ()) -> list[FoundSource]:
     """The supported heat sources Home Assistant knows, not in use by another heating system.
 
